@@ -249,7 +249,8 @@ public class PoseTests
         // so its feet are never planted).
         var lifted = new[]
         {
-            "luohan_quan_1.windup", "luohan_quan_3.windup", "luohan_quan_3.strike", "huxing_quan_1.strike", "huxing_quan_3.windup@100",
+            "luohan_quan_1.windup", "luohan_quan_1.windup@100", "luohan_quan_3.windup", "luohan_quan_3.windup@100", "luohan_quan_3.strike",
+            "huxing_quan_1.strike", "huxing_quan_3.windup@100",
             "zongyun_ti.strike",
         };
         foreach (var name in sheet.Names)

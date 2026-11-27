@@ -326,4 +326,24 @@ public class PoseTimelineTests
         Assert.Equal(raised.Pitch(Joint.KneeR), finish.Pitch(Joint.KneeR));
         Assert.Equal(raised.Pitch(Joint.KneeL), finish.Pitch(Joint.KneeL));
     }
+
+    [Fact]
+    public void Luohan_quan_never_freezes_in_a_wind_up_and_strikes_2_and_4_from_the_bow_stance_they_sink_into()
+    {
+        var s = PlayString("luohan_quan_1", 4);
+        var sheet = PoseCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("poses.csv"))).Sheet!;
+        var legs = new[] { Joint.LegL, Joint.KneeL, Joint.LegR, Joint.KneeR };
+        for (int hit = 1; hit <= 4; hit++)
+        {
+            // Each wind-up moves on every frame (it passes its tell halfway and keeps building) and peaks on its last frame.
+            int windUp = FirstIndex(s, hit, FighterState.Startup), strike = FirstIndex(s, hit, FighterState.Active);
+            for (int i = windUp; i < strike; i++)
+                Assert.False(s[i].pose.SameAngles(i == 0 ? sheet.Stance : s[i - 1].pose), $"hit {hit} wind-up frame {s[i].frame + 1}: frozen");
+            Assert.True(s[strike - 1].pose.SameAngles(sheet.Find($"luohan_quan_{hit}.windup@100")!), $"hit {hit} doesn't peak on its last wind-up frame");
+            // Hits 2 and 4 sink into their bow stance during the wind-up, so the strike snaps out with the arms, the feet planted.
+            if (hit == 2 || hit == 4)
+                foreach (var j in legs)
+                    Assert.Equal(s[strike - 1].pose.Pitch(j), s[strike].pose.Pitch(j));
+        }
+    }
 }
