@@ -16,6 +16,8 @@ namespace Shaolin36.Game;
 /// Name a technique instead of a pose (huxing_quan_1) for a strip: the whole string played as a fight plays it (each next
 /// hit chained on its first chain frame), one picture per frame from the fighter's right, labelled with the hit, the part
 /// of the move and how far the body has moved. "huxing_quan_1:1" stops after 1 hit (to see its recovery), ":2" after 2.
+/// A strip is filmed from the fighter's right; add "/front" (as you see an opponent) or "/left" for another view:
+/// "tiesha_zhang/front", "huxing_quan_1:1/left" (saved as tiesha_zhang.front.strip.png, huxing_quan_1-1.left.strip.png).
 /// Run with "-- --pose-shots &lt;folder&gt; [pose or technique names...]"; with no names it renders every pose.
 /// </summary>
 public partial class PoseShots : Node3D
@@ -32,6 +34,9 @@ public partial class PoseShots : Node3D
         new(5.6f, 1.0f, 0f),     // from its right: it faces to the right of the picture
         new(-5.6f, 1.0f, 0f),    // from its left: it faces to the left of the picture
     };
+
+    // A strip's view, named after a slash: "tiesha_zhang/front".
+    private static readonly string[] ViewNames = { "front", "right", "left" };
 
     private readonly PoseSheet _sheet = null!;
     private readonly Rules _rules = null!;
@@ -96,18 +101,21 @@ public partial class PoseShots : Node3D
         int saved = 0;
         foreach (var name in _names)
         {
-            var pose = _sheet.Find(name);
-            int colon = name.IndexOf(':');
-            int hits = colon > 0 && int.TryParse(name[(colon + 1)..], out int n) && n > 0 ? n : int.MaxValue;
-            var id = colon > 0 ? name[..colon] : name;
+            int slash = name.IndexOf('/');
+            var pose = slash > 0 ? null : _sheet.Find(name);
+            var bare = slash > 0 ? name[..slash] : name;
+            int view = slash < 0 ? 1 : System.Array.IndexOf(ViewNames, name[(slash + 1)..]);
+            int colon = bare.IndexOf(':');
+            int hits = colon > 0 && int.TryParse(bare[(colon + 1)..], out int n) && n > 0 ? n : int.MaxValue;
+            var id = colon > 0 ? bare[..colon] : bare;
             var technique = _techniques.FirstOrDefault(t => t.Id == id);
-            Image? picture = pose != null ? await Picture(name, pose) : technique != null ? await Strip(technique, hits) : null;
+            Image? picture = pose != null ? await Picture(name, pose) : technique != null && view >= 0 ? await Strip(technique, hits, view) : null;
             if (picture == null)
             {
                 GD.PushError($"pose shots: no pose or technique called '{name}'");
                 continue;
             }
-            var path = System.IO.Path.Combine(_folder, name.Replace(':', '-') + (pose != null ? "" : ".strip") + ".png");
+            var path = System.IO.Path.Combine(_folder, name.Replace(':', '-').Replace('/', '.') + (pose != null ? "" : ".strip") + ".png");
             if (picture.SavePng(path) == Error.Ok) saved++;
             else GD.PushError($"pose shots: couldn't save {path}");
         }
@@ -128,9 +136,10 @@ public partial class PoseShots : Node3D
 
     /// <summary>
     /// The string <paramref name="first"/> starts, frame by frame: the fighter presses it, then chains each next hit on its
-    /// first chain frame (up to <paramref name="hits"/> hits), against a standing opponent placed so the first hit lands.
+    /// first chain frame (up to <paramref name="hits"/> hits), against a standing opponent placed so the first hit lands,
+    /// filmed from <see cref="Views"/>[<paramref name="view"/>].
     /// </summary>
-    private async System.Threading.Tasks.Task<Image> Strip(Technique first, int hits)
+    private async System.Threading.Tasks.Task<Image> Strip(Technique first, int hits, int view)
     {
         var book = new TechniqueBook(_techniques);
         var mine = new Loadout(book);
@@ -166,7 +175,7 @@ public partial class PoseShots : Node3D
             _body.Apply(frames[i].pose);
             _label.Text = frames[i].label;
             _label.Modulate = frames[i].active ? new Color(0.8f, 0.05f, 0.05f) : Colors.Black;
-            var shot = await Shot(Views[1], StripSize);
+            var shot = await Shot(Views[view], StripSize);
             strip.BlitRect(shot, new Rect2I(0, 0, StripSize, StripSize), new Vector2I(i % StripColumns * StripSize, i / StripColumns * StripSize));
         }
         return strip;

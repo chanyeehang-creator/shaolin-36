@@ -5,6 +5,7 @@ rem   scripts\pose-shots.bat                                      every pose
 rem   scripts\pose-shots.bat luohan_quan_1.windup luohan_quan_1.strike   just these
 rem   scripts\pose-shots.bat huxing_quan_1                        the string in motion, one picture per frame
 rem   scripts\pose-shots.bat huxing_quan_1:1                      ...stopping after the first hit
+rem   scripts\pose-shots.bat tiesha_zhang/front                   a strip as you see an opponent (/left: from its left)
 setlocal
 cd /d "%~dp0.."
 if "%GODOT%"=="" set GODOT=godot

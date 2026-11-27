@@ -25,3 +25,6 @@ builds/
 
 # Pose pictures (scripts/pose-shots.bat)
 pose-shots/
+
+# Python bytecode (the pose tools in .claude/skills)
+__pycache__/
