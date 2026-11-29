@@ -79,8 +79,9 @@ namespace Shaolin36.Core.Poses
                 {
                     var raw = Cell(name);
                     if (raw.Length == 0) return 0;
-                    int max = Pose.MaxAngleOf(joint);
-                    if (int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) && Pose.InRange(joint, v)) return v;
+                    bool yaw = name == "yaw";
+                    int max = Pose.MaxAngleOf(joint, yaw);
+                    if (int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) && Pose.InRange(joint, v, yaw)) return v;
                     rowErrors.Add($"'{name}' must be a whole number of degrees from -{max} to {max}, got '{raw}'");
                     return 0;
                 }

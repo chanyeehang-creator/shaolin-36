@@ -1,6 +1,8 @@
 # Pose sheet: the stick-figure mannequin's key poses. Look only: the hitboxes stay where techniques.csv puts them.
-# One row per joint of a pose, angles in whole degrees (-180 to 180; body -360 to 360). Joints a pose leaves out stay at 0 (standing straight, arms down).
+# One row per joint of a pose, angles in whole degrees (-180 to 180; body and the hips' yaw -360 to 360). Joints a pose leaves out stay at 0 (standing straight, arms down).
 # joints: hips (yaw turns the whole body, legs too; pitch and roll lean the body at the waist, leaving the legs), chest, head, arm_r, elbow_r, arm_l, elbow_l, leg_r, knee_r, leg_l, knee_l,
+#         (the hips' yaw goes a full turn either way and turns the short way, like the body's angles: laid out flat by the body's
+#         pitch, it corkscrews the figure round its own head-to-feet line, while the body's yaw spins it round like a propeller)
 #         body (turns the whole figure over, for rolls and flips: pitch = forward roll or front flip (minus = backward), roll = cartwheel,
 #         yaw = spin round. Up to a full turn either way. It turns the short way between two poses, so give a roll a key pose at
 #         least every 180 degrees: 0, 120, 240, 360. While turned over the figure rests on whatever part of it is lowest.)
@@ -156,6 +158,8 @@ luohan_quan_1.strike,leg_r,72,-55,0
 luohan_quan_1.strike,knee_r,75,0,0
 # 罗汉拳 2: the right arm comes down from the arch, its fist cocked by the head, the left fist drawn back to the hip;
 # then a left bow stance (弓步) and the right fist punches forward and up, the right shoulder driving through.
+# The punch is a hook (Chan's 'hit 2 edit'): at the end of the wind-up the fist swings out to the right of the shoulder
+# and round in an arc (windup@90, @100), forward and up onto the same spot, as the chest turns into it.
 luohan_quan_2.windup,hips,5,-45,0
 luohan_quan_2.windup,chest,5,-10,0
 luohan_quan_2.windup,head,0,50,0
@@ -167,17 +171,37 @@ luohan_quan_2.windup,leg_l,45,0,8
 luohan_quan_2.windup,knee_l,50,0,0
 luohan_quan_2.windup,leg_r,-35,0,8
 luohan_quan_2.windup,knee_r,0,0,0
-luohan_quan_2.windup@100,hips,5,-25,0
-luohan_quan_2.windup@100,chest,5,-20,0
-luohan_quan_2.windup@100,head,0,45,0
-luohan_quan_2.windup@100,arm_r,55,0,25
-luohan_quan_2.windup@100,elbow_r,135,0,0
+luohan_quan_2.windup@80,hips,5,-25,0
+luohan_quan_2.windup@80,chest,5,-20,0
+luohan_quan_2.windup@80,head,0,45,0
+luohan_quan_2.windup@80,arm_r,55,0,25
+luohan_quan_2.windup@80,elbow_r,135,0,0
+luohan_quan_2.windup@80,arm_l,-30,0,10
+luohan_quan_2.windup@80,elbow_l,110,0,0
+luohan_quan_2.windup@80,leg_l,72,0,8
+luohan_quan_2.windup@80,knee_l,82,0,0
+luohan_quan_2.windup@80,leg_r,-48,0,8
+luohan_quan_2.windup@80,knee_r,0,0,0
+luohan_quan_2.windup@90,hips,5,-25,0
+luohan_quan_2.windup@90,chest,5,-15,0
+luohan_quan_2.windup@90,head,0,40,0
+luohan_quan_2.windup@90,arm_l,-30,0,10
+luohan_quan_2.windup@90,elbow_l,110,0,0
+luohan_quan_2.windup@90,arm_r,90,-15,40
+luohan_quan_2.windup@90,elbow_r,70,0,0
+luohan_quan_2.windup@90,leg_l,72,0,8
+luohan_quan_2.windup@90,knee_l,82,0,0
+luohan_quan_2.windup@90,leg_r,-48,0,8
+luohan_quan_2.windup@100,hips,5,-22,0
+luohan_quan_2.windup@100,chest,5,10,0
+luohan_quan_2.windup@100,head,0,15,0
 luohan_quan_2.windup@100,arm_l,-30,0,10
 luohan_quan_2.windup@100,elbow_l,110,0,0
+luohan_quan_2.windup@100,arm_r,10,30,120
+luohan_quan_2.windup@100,elbow_r,50,0,0
 luohan_quan_2.windup@100,leg_l,72,0,8
 luohan_quan_2.windup@100,knee_l,82,0,0
 luohan_quan_2.windup@100,leg_r,-48,0,8
-luohan_quan_2.windup@100,knee_r,0,0,0
 luohan_quan_2.strike,hips,10,-20,0
 luohan_quan_2.strike,chest,5,35,0
 luohan_quan_2.strike,head,-5,-15,0
@@ -535,28 +559,66 @@ tiesha_zhang.recovery@43,leg_r,70,-45,30
 tiesha_zhang.recovery@43,knee_r,80,0,0
 tiesha_zhang.recovery@43,leg_l,70,-45,30
 tiesha_zhang.recovery@43,knee_l,80,0,0
-# 狮吼功: breathe in, leaning back with the arms drawn back wide, then roar forward with the arms thrown open.
-shihou_gong.windup,chest,-25,0,0
-shihou_gong.windup,head,-25,0,0
-shihou_gong.windup,arm_l,-35,0,45
-shihou_gong.windup,elbow_l,60,0,0
-shihou_gong.windup,arm_r,-35,0,45
-shihou_gong.windup,elbow_r,60,0,0
-shihou_gong.windup,leg_l,15,0,22
-shihou_gong.windup,knee_l,40,0,0
-shihou_gong.windup,leg_r,-10,0,22
-shihou_gong.windup,knee_r,40,0,0
-shihou_gong.strike,hips,10,0,0
-shihou_gong.strike,chest,20,0,0
-shihou_gong.strike,head,10,0,0
-shihou_gong.strike,arm_l,40,0,65
-shihou_gong.strike,elbow_l,10,0,0
-shihou_gong.strike,arm_r,40,0,65
-shihou_gong.strike,elbow_r,10,0,0
-shihou_gong.strike,leg_l,20,0,25
-shihou_gong.strike,knee_l,45,0,0
-shihou_gong.strike,leg_r,-15,0,25
-shihou_gong.strike,knee_r,45,0,0
+# 狮吼功 (Chan's reference folder 狮吼功, from a kung-fu film): square on to the opponent. The wind-up gathers Qi the standard
+# way, side view frames 1-2: a deep breath, leaning back with the chest lifted, the hands at the sides of the 丹田 (palms
+# up, elbows back) drawing gradually closer (windup@30, @70). Then front view frames 3-4: the hands rise to the chest,
+# elbows out wide, and draw in close to it (@88, @100). The roar is instant (Chan): on its first frame both palms are
+# already pushed right out, forward and wide, the body leaning in (frames 5-6), and it holds that still all through
+# the 12 frames the ring is live. The recovery just eases back to the stance.
+shihou_gong.windup@30,hips,-5,0,0
+shihou_gong.windup@30,chest,-8,0,0
+shihou_gong.windup@30,head,-5,0,0
+shihou_gong.windup@30,arm_l,-20,15,0
+shihou_gong.windup@30,elbow_l,60,0,0
+shihou_gong.windup@30,arm_r,-20,15,0
+shihou_gong.windup@30,elbow_r,60,0,0
+shihou_gong.windup@30,leg_l,8,0,12
+shihou_gong.windup@30,knee_l,22,0,0
+shihou_gong.windup@30,leg_r,-6,0,12
+shihou_gong.windup@30,knee_r,24,0,0
+shihou_gong.windup@70,hips,-10,0,0
+shihou_gong.windup@70,chest,-15,0,0
+shihou_gong.windup@70,head,-10,0,0
+shihou_gong.windup@70,arm_l,-10,30,0
+shihou_gong.windup@70,elbow_l,50,0,0
+shihou_gong.windup@70,arm_r,-10,30,0
+shihou_gong.windup@70,elbow_r,50,0,0
+shihou_gong.windup@70,leg_l,8,0,12
+shihou_gong.windup@70,knee_l,22,0,0
+shihou_gong.windup@70,leg_r,-6,0,12
+shihou_gong.windup@70,knee_r,24,0,0
+shihou_gong.windup@88,hips,-6,0,0
+shihou_gong.windup@88,chest,-8,0,0
+shihou_gong.windup@88,head,-4,0,0
+shihou_gong.windup@88,arm_l,-20,45,30
+shihou_gong.windup@88,elbow_l,100,0,0
+shihou_gong.windup@88,arm_r,-20,45,30
+shihou_gong.windup@88,elbow_r,100,0,0
+shihou_gong.windup@88,leg_l,8,0,12
+shihou_gong.windup@88,knee_l,22,0,0
+shihou_gong.windup@88,leg_r,-6,0,12
+shihou_gong.windup@88,knee_r,24,0,0
+shihou_gong.windup@100,hips,-2,0,0
+shihou_gong.windup@100,chest,-5,0,0
+shihou_gong.windup@100,arm_l,-40,45,30
+shihou_gong.windup@100,elbow_l,140,0,0
+shihou_gong.windup@100,arm_r,-40,45,30
+shihou_gong.windup@100,elbow_r,140,0,0
+shihou_gong.windup@100,leg_l,8,0,12
+shihou_gong.windup@100,knee_l,22,0,0
+shihou_gong.windup@100,leg_r,-6,0,12
+shihou_gong.windup@100,knee_r,24,0,0
+shihou_gong.strike,hips,12,0,0
+shihou_gong.strike,chest,10,0,0
+shihou_gong.strike,head,8,0,0
+shihou_gong.strike,arm_l,20,60,100
+shihou_gong.strike,elbow_l,30,0,0
+shihou_gong.strike,arm_r,20,60,100
+shihou_gong.strike,elbow_r,30,0,0
+shihou_gong.strike,leg_l,18,0,20
+shihou_gong.strike,knee_l,40,0,0
+shihou_gong.strike,leg_r,-14,0,20
+shihou_gong.strike,knee_r,40,0,0
 # ---- 点穴 default (封穴, 无相劫指): sword fingers cocked by the ear, then a straight jab.
 dianxue.windup,hips,5,-25,0
 dianxue.windup,chest,0,-15,0
@@ -647,46 +709,298 @@ yingqi_gong.strike,leg_l,15,0,22
 yingqi_gong.strike,knee_l,50,0,0
 yingqi_gong.strike,leg_r,15,0,22
 yingqi_gong.strike,knee_r,50,0,0
-# ---- 轻功 default (冲步 dash): drop low, then lean into a long running stride.
-qinggong.windup,hips,25,0,0
-qinggong.windup,arm_l,-35,0,10
-qinggong.windup,elbow_l,40,0,0
-qinggong.windup,arm_r,-35,0,10
-qinggong.windup,elbow_r,40,0,0
-qinggong.windup,leg_l,40,0,6
-qinggong.windup,knee_l,55,0,0
-qinggong.windup,leg_r,-10,0,6
-qinggong.windup,knee_r,50,0,0
-qinggong.strike,hips,30,0,0
-qinggong.strike,head,-20,0,0
-qinggong.strike,arm_l,-50,0,10
-qinggong.strike,elbow_l,60,0,0
-qinggong.strike,arm_r,50,0,5
-qinggong.strike,elbow_r,80,0,0
-qinggong.strike,leg_l,60,0,5
-qinggong.strike,knee_l,45,0,0
-qinggong.strike,leg_r,-40,0,5
-qinggong.strike,knee_r,70,0,0
-# 纵云梯: crouch to spring, then tuck up in the air.
-zongyun_ti.windup,hips,20,0,0
-zongyun_ti.windup,arm_l,-40,0,10
-zongyun_ti.windup,elbow_l,30,0,0
-zongyun_ti.windup,arm_r,-40,0,10
-zongyun_ti.windup,elbow_r,30,0,0
-zongyun_ti.windup,leg_l,50,0,8
-zongyun_ti.windup,knee_l,80,0,0
-zongyun_ti.windup,leg_r,40,0,8
-zongyun_ti.windup,knee_r,80,0,0
-zongyun_ti.strike,hips,15,0,0
-zongyun_ti.strike,head,-10,0,0
-zongyun_ti.strike,arm_l,60,0,25
-zongyun_ti.strike,elbow_l,90,0,0
-zongyun_ti.strike,arm_r,60,0,25
-zongyun_ti.strike,elbow_r,90,0,0
-zongyun_ti.strike,leg_l,85,0,8
-zongyun_ti.strike,knee_l,120,0,0
-zongyun_ti.strike,leg_r,70,0,8
-zongyun_ti.strike,knee_r,120,0,0
+# ---- 轻功 default (瞬身术 dash, Chan's reference folder 轻功瞬身术, frames 1-21, and Chan's two edits): a wuxia float, the
+# body laid back in the air, tucked small, spinning round once like a propeller (body yaw, 360) while it corkscrews once
+# round its own head-to-feet line (hips yaw, 360) and flips over backward (half the flip during the turn, half after),
+# landing feet first on the far side. Posed for a dash straight back:
+# the game turns these keys for any other way (left faces right so the back leads, right is mirrored, forward dives face down
+# and flips forward; see DashWay in the code). Its frame data is Chan's (2 + 15 + 15 frames), one key a frame in the air.
+# Wind-up (frames 1-2): springs up off the floor, the arms opening into wings, starting to lean back.
+qinggong.windup@100,body,-15,0,0
+qinggong.windup@100,chest,-5,0,0
+qinggong.windup@100,head,-5,0,0
+qinggong.windup@100,arm_l,5,0,75
+qinggong.windup@100,elbow_l,15,0,0
+qinggong.windup@100,arm_r,5,0,75
+qinggong.windup@100,elbow_r,15,0,0
+qinggong.windup@100,leg_l,8,0,6
+qinggong.windup@100,knee_l,20,0,0
+qinggong.windup@100,leg_r,12,0,6
+qinggong.windup@100,knee_r,25,0,0
+# HIT 1 (frames 3-4): leans back hard, the head thrown back, the left arm thrown up overhead, the right a wing.
+qinggong.strike,body,-50,0,0
+qinggong.strike,chest,-10,15,0
+qinggong.strike,head,-30,0,0
+qinggong.strike,arm_l,160,0,20
+qinggong.strike,elbow_l,10,0,0
+qinggong.strike,arm_r,10,0,80
+qinggong.strike,elbow_r,15,0,0
+qinggong.strike,leg_l,5,0,5
+qinggong.strike,knee_l,30,0,0
+qinggong.strike,leg_r,15,0,5
+qinggong.strike,knee_r,20,0,0
+# HIT 2 (Chan's edit 1): the spin starts and the hands fling in with it, the left arm sweeping down from overhead in
+# front of the face, the right curling up from the side, to wrap the chest like a skater pulling in to spin.
+qinggong.strike@8,body,-80,35,0
+qinggong.strike@8,hips,0,35,0
+qinggong.strike@8,chest,-5,0,0
+qinggong.strike@8,head,-35,0,0
+qinggong.strike@8,arm_l,-20,60,140
+qinggong.strike@8,elbow_l,60,0,0
+qinggong.strike@8,arm_r,20,15,30
+qinggong.strike@8,elbow_r,80,0,0
+qinggong.strike@8,leg_l,-5,0,3
+qinggong.strike@8,knee_l,25,0,0
+qinggong.strike@8,leg_r,5,0,3
+qinggong.strike@8,knee_r,15,0,0
+# HIT 3-10 (the roll, 8 frames: Chan made it half as long again to give it time): arms hugged in, one propeller turn
+# and one corkscrew together, easing in and out (35, 30, 35, 40, 42, 42, 40, 36, 32, 28 degrees a frame), the knees
+# pulled up to the belly (HIT 4-10) so the whole roll is small and tight. It is already flipping back as it turns, about
+# 12 degrees a frame: from flat on its back (HIT 3) to head down (HIT 10), half the backflip.
+qinggong.strike@15,body,-95,65,0
+qinggong.strike@15,hips,0,65,0
+qinggong.strike@15,chest,-5,0,0
+qinggong.strike@15,head,-30,0,0
+qinggong.strike@15,arm_l,10,75,50
+qinggong.strike@15,elbow_l,100,0,0
+qinggong.strike@15,arm_r,0,90,30
+qinggong.strike@15,elbow_r,70,0,0
+qinggong.strike@15,leg_l,60,0,5
+qinggong.strike@15,knee_l,75,0,0
+qinggong.strike@15,leg_r,65,0,5
+qinggong.strike@15,knee_r,80,0,0
+qinggong.strike@22,body,-107,100,0
+qinggong.strike@22,hips,0,100,0
+qinggong.strike@22,chest,-5,0,0
+qinggong.strike@22,head,-30,0,0
+qinggong.strike@22,arm_l,10,75,50
+qinggong.strike@22,elbow_l,100,0,0
+qinggong.strike@22,arm_r,0,90,30
+qinggong.strike@22,elbow_r,70,0,0
+qinggong.strike@22,leg_l,125,0,6
+qinggong.strike@22,knee_l,140,0,0
+qinggong.strike@22,leg_r,130,0,6
+qinggong.strike@22,knee_r,145,0,0
+qinggong.strike@29,body,-119,140,0
+qinggong.strike@29,hips,0,140,0
+qinggong.strike@29,chest,-5,0,0
+qinggong.strike@29,head,-30,0,0
+qinggong.strike@29,arm_l,10,75,50
+qinggong.strike@29,elbow_l,100,0,0
+qinggong.strike@29,arm_r,0,90,30
+qinggong.strike@29,elbow_r,70,0,0
+qinggong.strike@29,leg_l,125,0,6
+qinggong.strike@29,knee_l,140,0,0
+qinggong.strike@29,leg_r,130,0,6
+qinggong.strike@29,knee_r,145,0,0
+qinggong.strike@36,body,-131,182,0
+qinggong.strike@36,hips,0,182,0
+qinggong.strike@36,chest,-5,0,0
+qinggong.strike@36,head,-30,0,0
+qinggong.strike@36,arm_l,10,75,50
+qinggong.strike@36,elbow_l,100,0,0
+qinggong.strike@36,arm_r,0,90,30
+qinggong.strike@36,elbow_r,70,0,0
+qinggong.strike@36,leg_l,125,0,6
+qinggong.strike@36,knee_l,140,0,0
+qinggong.strike@36,leg_r,130,0,6
+qinggong.strike@36,knee_r,145,0,0
+qinggong.strike@43,body,-143,224,0
+qinggong.strike@43,hips,0,224,0
+qinggong.strike@43,chest,-5,0,0
+qinggong.strike@43,head,-28,0,0
+qinggong.strike@43,arm_l,10,75,50
+qinggong.strike@43,elbow_l,100,0,0
+qinggong.strike@43,arm_r,0,90,30
+qinggong.strike@43,elbow_r,70,0,0
+qinggong.strike@43,leg_l,125,0,6
+qinggong.strike@43,knee_l,140,0,0
+qinggong.strike@43,leg_r,130,0,6
+qinggong.strike@43,knee_r,145,0,0
+qinggong.strike@50,body,-155,264,0
+qinggong.strike@50,hips,0,264,0
+qinggong.strike@50,chest,-5,0,0
+qinggong.strike@50,head,-25,0,0
+qinggong.strike@50,arm_l,10,75,50
+qinggong.strike@50,elbow_l,100,0,0
+qinggong.strike@50,arm_r,0,90,30
+qinggong.strike@50,elbow_r,70,0,0
+qinggong.strike@50,leg_l,125,0,6
+qinggong.strike@50,knee_l,140,0,0
+qinggong.strike@50,leg_r,130,0,6
+qinggong.strike@50,knee_r,145,0,0
+qinggong.strike@58,body,-168,300,0
+qinggong.strike@58,hips,0,300,0
+qinggong.strike@58,chest,-5,0,0
+qinggong.strike@58,head,-22,0,0
+qinggong.strike@58,arm_l,10,75,50
+qinggong.strike@58,elbow_l,100,0,0
+qinggong.strike@58,arm_r,0,90,30
+qinggong.strike@58,elbow_r,70,0,0
+qinggong.strike@58,leg_l,125,0,6
+qinggong.strike@58,knee_l,140,0,0
+qinggong.strike@58,leg_r,130,0,6
+qinggong.strike@58,knee_r,145,0,0
+qinggong.strike@65,body,-180,332,0
+qinggong.strike@65,hips,0,332,0
+qinggong.strike@65,chest,-5,0,0
+qinggong.strike@65,head,-20,0,0
+qinggong.strike@65,arm_l,10,75,50
+qinggong.strike@65,elbow_l,100,0,0
+qinggong.strike@65,arm_r,0,90,30
+qinggong.strike@65,elbow_r,70,0,0
+qinggong.strike@65,leg_l,125,0,6
+qinggong.strike@65,knee_l,140,0,0
+qinggong.strike@65,leg_r,130,0,6
+qinggong.strike@65,knee_r,145,0,0
+# HIT 11-15: the turn done, the other half of the backflip (Chan's edit 2), still tucked: past head down, the arms opening
+# out of the hug (HIT 12), then quickly over face down (HIT 12-13) to nearly upright, the wings spread, the knees kept
+# folded in (HIT 11-14, Chan) and the body leaning toward the opponent; on HIT 15 the legs reach down for the floor on the
+# far side, and it lands feet first.
+qinggong.strike@72,body,-200,0,0
+qinggong.strike@72,chest,-5,0,0
+qinggong.strike@72,head,-10,0,0
+qinggong.strike@72,arm_l,10,75,50
+qinggong.strike@72,elbow_l,100,0,0
+qinggong.strike@72,arm_r,0,90,30
+qinggong.strike@72,elbow_r,70,0,0
+qinggong.strike@72,leg_l,125,0,6
+qinggong.strike@72,knee_l,140,0,0
+qinggong.strike@72,leg_r,130,0,6
+qinggong.strike@72,knee_r,145,0,0
+qinggong.strike@79,body,-230,0,0
+qinggong.strike@79,chest,-5,0,0
+qinggong.strike@79,head,-5,0,0
+qinggong.strike@79,arm_l,50,-45,0
+qinggong.strike@79,elbow_l,60,0,0
+qinggong.strike@79,arm_r,50,-45,0
+qinggong.strike@79,elbow_r,60,0,0
+qinggong.strike@79,leg_l,125,0,6
+qinggong.strike@79,knee_l,140,0,0
+qinggong.strike@79,leg_r,130,0,6
+qinggong.strike@79,knee_r,145,0,0
+qinggong.strike@86,body,-290,0,0
+qinggong.strike@86,head,-20,0,0
+qinggong.strike@86,arm_l,40,0,85
+qinggong.strike@86,elbow_l,15,0,0
+qinggong.strike@86,arm_r,30,0,85
+qinggong.strike@86,elbow_r,15,0,0
+qinggong.strike@86,leg_l,125,0,6
+qinggong.strike@86,knee_l,140,0,0
+qinggong.strike@86,leg_r,130,0,6
+qinggong.strike@86,knee_r,145,0,0
+qinggong.strike@93,body,-315,0,0
+qinggong.strike@93,head,-20,0,0
+qinggong.strike@93,arm_l,25,0,82
+qinggong.strike@93,elbow_l,18,0,0
+qinggong.strike@93,arm_r,25,0,82
+qinggong.strike@93,elbow_r,18,0,0
+qinggong.strike@93,leg_l,125,0,6
+qinggong.strike@93,knee_l,140,0,0
+qinggong.strike@93,leg_r,130,0,6
+qinggong.strike@93,knee_r,145,0,0
+qinggong.strike@100,body,-330,0,0
+qinggong.strike@100,head,-20,0,0
+qinggong.strike@100,arm_l,20,0,80
+qinggong.strike@100,elbow_l,20,0,0
+qinggong.strike@100,arm_r,20,0,80
+qinggong.strike@100,elbow_r,20,0,0
+qinggong.strike@100,leg_l,60,0,8
+qinggong.strike@100,knee_l,70,0,0
+qinggong.strike@100,leg_r,65,0,8
+qinggong.strike@100,knee_r,75,0,0
+# Recovery (15 frames, Chan: half as long again). Frame 19: lands feet first facing the opponent, the wings spread wide,
+# the knees a little bent so it stays low (the hips 9 cm under the stance's) through the first 40% (Chan), then stands
+# up tall by 70% as the hands come in, and settles into the stance. No deep sink (Chan: no horse stance).
+qinggong.recovery@6,hips,12,0,0
+qinggong.recovery@6,head,-5,0,0
+qinggong.recovery@6,arm_l,5,0,85
+qinggong.recovery@6,elbow_l,15,0,0
+qinggong.recovery@6,arm_r,5,0,85
+qinggong.recovery@6,elbow_r,15,0,0
+qinggong.recovery@6,leg_l,40,0,12
+qinggong.recovery@6,knee_l,50,0,0
+qinggong.recovery@6,leg_r,40,0,12
+qinggong.recovery@6,knee_r,50,0,0
+qinggong.recovery@40,hips,12,-3,0
+qinggong.recovery@40,chest,0,3,0
+qinggong.recovery@40,head,-3,0,0
+qinggong.recovery@40,arm_l,15,0,70
+qinggong.recovery@40,elbow_l,25,0,0
+qinggong.recovery@40,arm_r,15,0,70
+qinggong.recovery@40,elbow_r,25,0,0
+qinggong.recovery@40,leg_l,38,0,11
+qinggong.recovery@40,knee_l,48,0,0
+qinggong.recovery@40,leg_r,38,0,11
+qinggong.recovery@40,knee_r,48,0,0
+qinggong.recovery@70,hips,5,-12,0
+qinggong.recovery@70,chest,3,9,0
+qinggong.recovery@70,head,0,3,0
+qinggong.recovery@70,arm_l,36,0,25
+qinggong.recovery@70,elbow_l,46,0,0
+qinggong.recovery@70,arm_r,-6,0,33
+qinggong.recovery@70,elbow_r,73,0,0
+qinggong.recovery@70,leg_l,25,0,7
+qinggong.recovery@70,knee_l,22,0,0
+qinggong.recovery@70,leg_r,-12,0,7
+qinggong.recovery@70,knee_r,28,0,0
+# 纵云梯 (Chan's reference folder 轻功踩云梯: two photos of a monk high in the air, and Chan's sketch). One pose, held like a wuxia
+# film (Chan): the moment the feet leave the floor (the jump's first frame, as its curve starts at once) it is already in the
+# flying pose, and it keeps it, not moving, up to the top and down again, until the feet touch the floor on its last active
+# frame. The pose: both arms spread wide like wings, the forearms lifting a little; the knees out wide with the soles
+# touching under the hips, a diamond from the front (Chan's sketch); the head tilted down, looking at the floor and the
+# fighter below. On the floor it snaps to a soft landing, sinks a little and rises into the stance.
+# windup@25 is its first frame (of 4), strike@96 its last frame in the air.
+zongyun_ti.windup@25,hips,5,0,0
+zongyun_ti.windup@25,head,20,0,0
+zongyun_ti.windup@25,arm_l,90,0,85
+zongyun_ti.windup@25,elbow_l,20,0,0
+zongyun_ti.windup@25,arm_r,90,0,85
+zongyun_ti.windup@25,elbow_r,20,0,0
+zongyun_ti.windup@25,leg_l,65,-80,-15
+zongyun_ti.windup@25,knee_l,145,0,0
+zongyun_ti.windup@25,leg_r,65,-80,-15
+zongyun_ti.windup@25,knee_r,145,0,0
+zongyun_ti.strike,hips,5,0,0
+zongyun_ti.strike,head,20,0,0
+zongyun_ti.strike,arm_l,90,0,85
+zongyun_ti.strike,elbow_l,20,0,0
+zongyun_ti.strike,arm_r,90,0,85
+zongyun_ti.strike,elbow_r,20,0,0
+zongyun_ti.strike,leg_l,65,-80,-15
+zongyun_ti.strike,knee_l,145,0,0
+zongyun_ti.strike,leg_r,65,-80,-15
+zongyun_ti.strike,knee_r,145,0,0
+zongyun_ti.strike@96,hips,5,0,0
+zongyun_ti.strike@96,head,20,0,0
+zongyun_ti.strike@96,arm_l,90,0,85
+zongyun_ti.strike@96,elbow_l,20,0,0
+zongyun_ti.strike@96,arm_r,90,0,85
+zongyun_ti.strike@96,elbow_r,20,0,0
+zongyun_ti.strike@96,leg_l,65,-80,-15
+zongyun_ti.strike@96,knee_l,145,0,0
+zongyun_ti.strike@96,leg_r,65,-80,-15
+zongyun_ti.strike@96,knee_r,145,0,0
+zongyun_ti.strike@100,hips,15,0,0
+zongyun_ti.strike@100,head,5,0,0
+zongyun_ti.strike@100,arm_l,0,0,80
+zongyun_ti.strike@100,elbow_l,20,0,0
+zongyun_ti.strike@100,arm_r,0,0,80
+zongyun_ti.strike@100,elbow_r,20,0,0
+zongyun_ti.strike@100,leg_l,35,0,10
+zongyun_ti.strike@100,knee_l,55,0,0
+zongyun_ti.strike@100,leg_r,35,0,10
+zongyun_ti.strike@100,knee_r,55,0,0
+zongyun_ti.recovery@25,hips,20,0,0
+zongyun_ti.recovery@25,head,-10,0,0
+zongyun_ti.recovery@25,arm_l,5,0,55
+zongyun_ti.recovery@25,elbow_l,25,0,0
+zongyun_ti.recovery@25,arm_r,5,0,55
+zongyun_ti.recovery@25,elbow_r,25,0,0
+zongyun_ti.recovery@25,leg_l,50,0,12
+zongyun_ti.recovery@25,knee_l,75,0,0
+zongyun_ti.recovery@25,leg_r,50,0,12
+zongyun_ti.recovery@25,knee_r,75,0,0
 # ---- 炼气 default (仙辽术 heal): sink into a horse stance, palms together at the chest, head bowed.
 lianqi.windup,chest,5,0,0
 lianqi.windup,arm_l,25,0,-5

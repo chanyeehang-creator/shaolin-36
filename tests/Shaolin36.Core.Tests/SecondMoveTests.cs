@@ -214,6 +214,26 @@ public class SecondMoveTests
     }
 
     [Fact]
+    public void Shihou_gongs_ring_stays_live_long_enough_to_catch_someone_who_steps_in_just_after_it_goes_off()
+    {
+        // Chan: a roar a little early is still safe. The opponent is just outside the ring when it goes off and walks in;
+        // the ring (12 frames, was 6) still catches them after its first 6 frames.
+        var roar = T("shihou_gong");
+        Assert.Equal(12, roar.ActiveFrames);
+        var d = DuelOf(Second(), Second(), roar.ReachCm + 30, oneQi: 5);
+        var hits = new List<HitEvent>();
+        while (d.Tick < roar.TotalFrames && !d.IsOver)
+        {
+            int t = d.Tick;
+            hits.AddRange(d.Step(t == 0 ? P(Slot.Triangle) : None, None, MoveInput.None,
+                t >= roar.StartupFrames ? MoveInput.WalkForward : MoveInput.None));
+        }
+        var hit = Assert.Single(hits, h => h.Attacker == Side.One);
+        Assert.InRange(hit.Tick, roar.StartupFrames + 6, roar.StartupFrames + roar.ActiveFrames - 1);
+        Assert.True(hit.KnockedDown);
+    }
+
+    [Fact]
     public void A_physical_strike_cant_clash_pure_energy_it_just_hits_the_wind_up()
     {
         // 罗汉拳 hit 1 (13 frames) pressed on tick 5 lands on tick 18, inside 狮吼功's clash window (frames 16-23).

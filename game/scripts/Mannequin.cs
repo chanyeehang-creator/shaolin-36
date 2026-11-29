@@ -128,16 +128,24 @@ public partial class Mannequin : Node3D
         _lastFrame = inMove ? f.MoveFrame : -1;
         var pose = sheet.PoseAt(f, _entry);
         _lastPose = pose;
-        Apply(pose, plantFeet: !f.IsAirborne && !f.IsDown && !f.State.IsGroundState());
+        // 瞬身术 flies: it turns over around its hips instead of resting on the floor.
+        bool flying = f.IsInDashFlight;
+        LastFooting = (!f.IsAirborne && !flying && !f.IsDown && !f.State.IsGroundState(), !flying);
+        Apply(pose, LastFooting.plantFeet, LastFooting.restOnFloor);
     }
+
+    /// <summary>How <see cref="Show"/> last stood the mannequin (the <see cref="Apply"/> flags), to show that pose again.</summary>
+    public (bool plantFeet, bool restOnFloor) LastFooting { get; private set; } = (true, true);
 
     /// <summary>
     /// Sets every joint to <paramref name="p"/> (a pose gallery or tool can call this directly). With
     /// <paramref name="plantFeet"/>, the lower foot rests on the floor and the other knee straightens until that foot
     /// reaches it too, so stances stand on both feet; a leg raised to about hip level (<see cref="FootLift"/>: a kick, a
-    /// knee raise) keeps its foot in the air instead. Leave it off in the air or lying down.
+    /// knee raise) keeps its foot in the air instead. Leave it off in the air or lying down. Turned over (a roll, a flip), the
+    /// lowest part of the body rests on the floor; without <paramref name="restOnFloor"/> (瞬身术's flight) it turns over around
+    /// its hips at their standing height instead, never dipping below the floor.
     /// </summary>
-    public void Apply(Pose p, bool plantFeet = true)
+    public void Apply(Pose p, bool plantFeet = true, bool restOnFloor = true)
     {
         // The whole figure turns over around the hips (a roll, a flip), then the hips turn it left or right as usual.
         var body = Basis.FromEuler(new Vector3(
@@ -160,7 +168,8 @@ public partial class Mannequin : Node3D
         if (p.IsTurnedOver)
         {
             // Rolling or flipping: whatever part of the body is lowest (back, shoulders, head, hands) rests on the floor.
-            _hips.Position = new Vector3(0, HipHeight - LowestPoint(), 0);
+            float low = LowestPoint();
+            _hips.Position = new Vector3(0, restOnFloor ? HipHeight - low : Mathf.Max(HipHeight, HipHeight - low), 0);
             return;
         }
         float right = FootY(_legR, _kneeR), left = FootY(_legL, _kneeL);

@@ -147,6 +147,25 @@ public class PoseTimelineTests
         Assert.Contains(r.Errors, e => e.Contains("from -180 to 180")); // the limbs still stop at half a turn
     }
 
+    [Fact]
+    public void The_hips_turn_a_full_turn_either_way_the_short_way_round_so_a_flat_body_can_corkscrew()
+    {
+        var r = PoseCsv.Parse(Header + "stance,hips,0,-360,0\n");
+        Assert.True(r.Ok, string.Join("\n", r.Errors));
+        Assert.Equal(-360, r.Sheet!.Stance.Yaw(Joint.Hips));
+        // Only the yaw: bending at the waist still stops at half a turn.
+        Assert.Contains(PoseCsv.Parse(Header + "stance,hips,200,0,0\n").Errors, e => e.Contains("from -180 to 180"));
+        Assert.Contains(PoseCsv.Parse(Header + "stance,hips,0,361,0\n").Errors, e => e.Contains("from -360 to 360"));
+
+        Pose HipsAt(int yaw) => PoseCsv.Parse(Header + $"stance,hips,0,{yaw},0\n").Sheet!.Stance;
+        // A second turn: 240 on to 360, then on to -240 (= 120 more), each the same way round.
+        Assert.Equal(300, (Pose.Blend(HipsAt(240), HipsAt(360), 500).Yaw(Joint.Hips) + 360) % 360);
+        Assert.Equal(60, (Pose.Blend(HipsAt(360), HipsAt(-240), 500).Yaw(Joint.Hips) + 360) % 360);
+        Assert.Equal(0, Pose.Blend(HipsAt(360), HipsAt(0), 500).Yaw(Joint.Hips) % 360);
+        // Turns well under half a turn apart (every stance there is) blend just as before.
+        Assert.Equal(-20, Pose.Blend(HipsAt(-75), HipsAt(35), 500).Yaw(Joint.Hips));
+    }
+
     private static Pose BodyAt(int pitch) =>
         PoseCsv.Parse(Header + $"stance,body,{pitch},0,0\n").Sheet!.Stance;
 
@@ -345,5 +364,210 @@ public class PoseTimelineTests
                 foreach (var j in legs)
                     Assert.Equal(s[strike - 1].pose.Pitch(j), s[strike].pose.Pitch(j));
         }
+    }
+
+    [Fact]
+    public void Luohan_quan_2_hooks_the_fist_out_round_the_right_onto_the_same_spot()
+    {
+        // Chan's 'hit 2 edit': not a straight punch. At the end of the wind-up the fist swings out to the right of the shoulder
+        // and comes round in an arc, the chest turning into it, onto the spot the punch always hit.
+        var s = PlayString("luohan_quan_1", 4);
+        var sheet = PoseCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("poses.csv"))).Sheet!;
+        int strike = FirstIndex(s, 2, FighterState.Active);
+        var swung = s[strike - 1].pose;
+        Assert.True(swung.Roll(Joint.ArmR) >= 90, $"the arm should be out wide to the side ({swung.Roll(Joint.ArmR)})");
+        for (int i = strike - 3; i <= strike; i++)
+            Assert.True(s[i].pose.Yaw(Joint.Chest) > s[i - 1].pose.Yaw(Joint.Chest), $"tick {i}: the chest should turn into the hook");
+        var hit = s[strike].pose;
+        var target = sheet.Find("luohan_quan_2.strike")!;
+        Assert.Equal(target.Pitch(Joint.ArmR), hit.Pitch(Joint.ArmR));
+        Assert.Equal(target.Roll(Joint.ArmR), hit.Roll(Joint.ArmR));
+        Assert.Equal(0, hit.Pitch(Joint.ElbowR));
+    }
+
+    [Fact]
+    public void Shihou_gong_breathes_in_leaning_back_then_pushes_both_palms_out_instantly_and_holds_them_through_the_roar()
+    {
+        var sheet = PoseCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("poses.csv"))).Sheet!;
+        var roar = TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques.Single(t => t.Id == "shihou_gong");
+        int s = roar.StartupFrames, a = roar.ActiveFrames;
+        // The wind-up moves on every frame: a deep breath, leaning back (the hips and chest) with the hands gathered low,
+        // the elbows drawn back...
+        var before = sheet.Stance;
+        for (int f = 0; f < s; f++)
+        {
+            var p = sheet.MovePose(roar, f);
+            Assert.False(p.SameAngles(before), $"wind-up frame {f + 1}: frozen");
+            before = p;
+        }
+        var breath = sheet.MovePose(roar, s * 7 / 10 - 1);
+        Assert.True(breath.Pitch(Joint.Hips) + breath.Pitch(Joint.Chest) <= -20, "it should lean back, breathing in");
+        Assert.True(breath.Pitch(Joint.ArmR) <= 0 && breath.Pitch(Joint.ArmL) <= 0, "the elbows should be drawn back beside the 丹田");
+        // ...then the roar is instant (Chan): on its first frame it leans in with both palms already pushed right out (the
+        // elbows nearly straight, from folded against the chest on the last wind-up frame), and holds that still all
+        // through the frames the ring is live.
+        var charged = sheet.MovePose(roar, s - 1);
+        var go = sheet.MovePose(roar, s);
+        Assert.True(go.Pitch(Joint.Hips) > 0, "it should lean in to roar");
+        Assert.True(charged.Pitch(Joint.ElbowR) >= 90 && charged.Pitch(Joint.ElbowL) >= 90, "the hands should be drawn in to the chest");
+        Assert.True(go.Pitch(Joint.ElbowR) <= 40 && go.Pitch(Joint.ElbowL) <= 40, "the palms should be pushed right out at once");
+        for (int f = s + 1; f < s + a; f++)
+            Assert.True(sheet.MovePose(roar, f).SameAngles(go), $"active frame {f - s + 1}: moved");
+        Assert.True(sheet.MovePose(roar, roar.TotalFrames - 1).SameAngles(sheet.Stance));
+    }
+
+    // ---------- 瞬身术: the dash flies the way it goes ----------
+
+    private static Technique FlashStep() =>
+        TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques.Single(t => t.Id == "qinggong_dash");
+
+    // Keys posed for a dash straight back: it leans back, lies flat with a corkscrew and the right arm up, and lands wide.
+    private const string DashKeys =
+        "qinggong.windup@100,body,-30,0,0\nqinggong.windup@100,arm_r,150,0,20\n" +
+        "qinggong.strike,body,-90,40,0\nqinggong.strike,hips,0,60,0\nqinggong.strike,arm_r,150,0,20\nqinggong.strike,leg_l,20,0,0\n" +
+        "qinggong.recovery@50,arm_r,10,0,60\nqinggong.recovery@50,leg_l,30,0,10\nqinggong.recovery@50,leg_r,30,0,10\n";
+
+    private static Pose FlightPose(int forward, int right) =>
+        Sheet(DashKeys).MovePose(FlashStep(), FlashStep().StartupFrames, null, new DashWay(forward, right));
+
+    [Fact]
+    public void A_dash_straight_back_shows_its_keys_as_posed()
+    {
+        var sheet = Sheet(DashKeys);
+        var dash = FlashStep();
+        for (int frame = 0; frame < dash.StartupFrames + dash.ActiveFrames + dash.RecoveryFrames; frame++)
+            Assert.True(sheet.MovePose(dash, frame, null, new DashWay(-MoveInput.Full, 0)).SameAngles(sheet.MovePose(dash, frame)));
+        var p = FlightPose(-MoveInput.Full, 0);
+        Assert.Equal((-90, 40), (p.Pitch(Joint.Body), p.Yaw(Joint.Body)));
+    }
+
+    [Fact]
+    public void A_dash_to_the_left_turns_its_back_to_the_left_and_a_dash_to_the_right_mirrors_it()
+    {
+        // Left (Chan): it faces right, so its back leads, leaning back the way it flies; the keys otherwise as posed.
+        var left = FlightPose(0, -MoveInput.Full);
+        Assert.Equal((-90, 40 - 90), (left.Pitch(Joint.Body), left.Yaw(Joint.Body)));
+        Assert.Equal((60, 150, 0), (left.Yaw(Joint.Hips), left.Pitch(Joint.ArmR), left.Pitch(Joint.ArmL)));
+        // Right: faces left, and mirrored: the left arm is up, the spin and the corkscrew go the other way round.
+        var right = FlightPose(0, MoveInput.Full);
+        Assert.Equal((-90, -40 + 90), (right.Pitch(Joint.Body), right.Yaw(Joint.Body)));
+        Assert.Equal((-60, 0, 150, 20), (right.Yaw(Joint.Hips), right.Pitch(Joint.ArmR), right.Pitch(Joint.ArmL), right.Pitch(Joint.LegR)));
+        // A diagonal back and to the right turns just part way, its back to where it goes (and mirrored, the spin reversed).
+        Assert.Equal(-40 + 45, FlightPose(-70, 70).Yaw(Joint.Body));
+    }
+
+    [Fact]
+    public void A_dash_toward_the_opponent_dives_face_down_facing_where_it_goes()
+    {
+        var forward = FlightPose(MoveInput.Full, 0);
+        Assert.Equal((90, 40), (forward.Pitch(Joint.Body), forward.Yaw(Joint.Body)));
+        Assert.Equal(150, forward.Pitch(Joint.ArmR));
+        var forwardLeft = FlightPose(70, -70);
+        Assert.Equal((90, 40 + 45), (forwardLeft.Pitch(Joint.Body), forwardLeft.Yaw(Joint.Body)));
+        // The wind-up leans forward into the dive too.
+        var dash = FlashStep();
+        Assert.Equal(30, Sheet(DashKeys).MovePose(dash, dash.StartupFrames - 1, null, new DashWay(MoveInput.Full, 0)).Pitch(Joint.Body));
+    }
+
+    [Fact]
+    public void Whichever_way_it_dashes_it_lands_facing_the_opponent_as_posed()
+    {
+        var sheet = Sheet(DashKeys);
+        var dash = FlashStep();
+        int landed = dash.StartupFrames + dash.ActiveFrames + (dash.RecoveryFrames * 50 + 99) / 100 - 1; // recovery@50
+        foreach (var (forward, right) in new[] { (0, -100), (0, 100), (100, 0), (70, -70), (-70, 70) })
+        {
+            var way = new DashWay(forward, right);
+            Assert.True(sheet.MovePose(dash, landed, null, way).SameAngles(sheet.MovePose(dash, landed)), $"{way}: lands turned");
+            Assert.True(sheet.MovePose(dash, dash.StartupFrames + dash.ActiveFrames + dash.RecoveryFrames - 1, null, way).SameAngles(sheet.Stance));
+        }
+    }
+
+    [Fact]
+    public void A_fighter_dashes_the_way_its_stick_is_held_and_straight_at_the_opponent_without_one()
+    {
+        var dash = FlashStep();
+        DashWay Pressed(MoveInput stick)
+        {
+            var f = new Fighter();
+            f.Loadout.Assign(Slot.Cross, dash);
+            f.Tick(SlotInput.Press(Slot.Cross), stick: stick);
+            Assert.True(f.IsDashing);
+            return DashWay.Of(f);
+        }
+        Assert.Equal(new DashWay(0, -MoveInput.Full), Pressed(MoveInput.WalkLeft));
+        Assert.Equal(new DashWay(MoveInput.Full, 0), Pressed(MoveInput.None)); // no stick: a forward dive
+        Assert.Equal(default, DashWay.Of(new Fighter()));
+    }
+
+    [Fact]
+    public void Shunshen_shu_spins_and_corkscrews_once_tucked_small_flipping_back_as_it_turns_and_lands_feet_first_facing_you()
+    {
+        var sheet = PoseCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("poses.csv"))).Sheet!;
+        var dash = FlashStep();
+        int s = dash.StartupFrames, a = dash.ActiveFrames;
+        // The short-way step of an angle from one frame to the next, and an angle as -180 to 179.
+        static int Step(int from, int to) => ((to - from) % 360 + 540) % 360 - 180;
+        static int Norm(int angle) => Step(0, angle);
+        int spin = 0, twist = 0, flip = 0, tucked = 0, flipByTurnEnd = 0;
+        var before = sheet.Stance;
+        for (int frame = 0; frame <= s + a; frame++)
+        {
+            var p = sheet.MovePose(dash, frame);
+            Assert.False(p.SameAngles(before), $"frame {frame + 1}: still in the air");
+            int ds = Step(before.Yaw(Joint.Body), p.Yaw(Joint.Body)), dt = Step(before.Yaw(Joint.Hips), p.Yaw(Joint.Hips));
+            int df = Step(before.Pitch(Joint.Body), p.Pitch(Joint.Body));
+            before = p;
+            flip += df;
+            Assert.True(df <= 0, $"frame {frame + 1}: flips forward ({df})"); // back over, one way round only
+            if (frame == s + a) break; // the landing: the recovery turns it back to face the opponent
+            Assert.True(ds >= 0 && dt >= 0, $"frame {frame + 1}: turns back ({ds}, {dt})");
+            spin += ds;
+            twist += dt;
+            if (frame >= s) Assert.True(p.IsTurnedOver, $"frame {frame + 1}: not laid out");
+            // While it turns, the hands hug the chest (Chan): both elbows well bent.
+            if (frame > s && spin > 0 && spin < 360)
+                Assert.True(p.Pitch(Joint.ElbowL) >= 60 && p.Pitch(Joint.ElbowR) >= 60, $"frame {frame + 1}: arms out mid-turn");
+            // ...and the knees pull up to the belly, so the roll is small (Chan).
+            if (spin < 360 && p.Pitch(Joint.LegL) >= 110 && p.Pitch(Joint.LegR) >= 110 && p.Pitch(Joint.KneeL) >= 120 && p.Pitch(Joint.KneeR) >= 120)
+                tucked++;
+            if (spin == 360 && flipByTurnEnd == 0)
+                flipByTurnEnd = flip;
+        }
+        Assert.Equal(360, spin);                                                // one propeller turn...
+        Assert.Equal(360 + Step(sheet.Stance.Yaw(Joint.Hips), 0), twist);        // ...one corkscrew, out of the stance's turn...
+        Assert.Equal(-360, flip);                                               // ...and a whole backflip, landing on its feet
+        Assert.True(tucked >= 4, $"tucked for {tucked} frames of the turn");
+        // It flips back as it turns: by the end of the turn it is already past head down, half the flip done (Chan).
+        Assert.InRange(flipByTurnEnd, -235, -180);
+        // Its last frames in the air come round nearly upright, quickly after head down. On the very last the wings are
+        // spread again and the body leans toward the opponent, its feet reaching down behind it, the way it flies, so they
+        // touch first.
+        for (int frame = s + a - 3; frame < s + a; frame++)
+            Assert.InRange(Norm(sheet.MovePose(dash, frame).Pitch(Joint.Body)), 1, 75);
+        var last = sheet.MovePose(dash, s + a - 1);
+        Assert.InRange(Norm(last.Pitch(Joint.Body)), 1, 45);
+        Assert.True(last.Pitch(Joint.ElbowL) <= 30 && last.Pitch(Joint.ElbowR) <= 30 && last.Roll(Joint.ArmL) >= 60 && last.Roll(Joint.ArmR) >= 60);
+        // Lands facing the opponent, as posed, whichever way it went, its knees a little bent so it stays low through the
+        // first 40% of the recovery, then stands up by 70% and settles into the stance (Chan). The knees never bend deeper
+        // than on landing: no sinking into a horse stance.
+        var landed = sheet.MovePose(dash, s + a);
+        Assert.Equal(0, landed.Yaw(Joint.Body));
+        Assert.False(landed.IsTurnedOver);
+        int deepest = System.Math.Max(landed.Pitch(Joint.KneeL), landed.Pitch(Joint.KneeR));
+        int standing = System.Math.Max(sheet.Stance.Pitch(Joint.KneeL), sheet.Stance.Pitch(Joint.KneeR));
+        Assert.True(deepest <= 60, $"lands in a deep crouch ({deepest})");
+        int r = dash.RecoveryFrames;
+        for (int i = 0; i < r; i++)
+        {
+            var p = sheet.MovePose(dash, s + a + i);
+            int knees = System.Math.Max(p.Pitch(Joint.KneeL), p.Pitch(Joint.KneeR));
+            Assert.True(knees <= deepest, $"recovery {i + 1}: sinks on landing ({knees})");
+            if (i < r * 4 / 10)
+                Assert.True(p.Pitch(Joint.KneeL) >= 40 && p.Pitch(Joint.KneeR) >= 40, $"recovery {i + 1}: stands up too soon");
+            if (i >= r * 7 / 10)
+                Assert.True(knees <= standing, $"recovery {i + 1}: not standing yet ({knees})");
+        }
+        Assert.True(sheet.MovePose(dash, dash.TotalFrames - 1, null, new DashWay(0, MoveInput.Full)).SameAngles(sheet.Stance));
     }
 }

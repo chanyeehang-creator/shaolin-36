@@ -27,7 +27,7 @@ namespace Shaolin36.Core.Data
             "down_min", "down_max", "rise_frames", "roll_frames", "roll_distance",
             "block_stamina_light", "block_stamina_medium", "block_stamina_heavy", "block_heavy_damage_pct",
             "cripple_walk_pct", "grab_strike_gap", "grab_break_recoil", "grab_break_push", "relock_turn_frames", "quick_step_invincible",
-            "side_step_lose_frames", "cpu_walk_back_pct", "jump_height", "strike_top",
+            "side_step_lose_frames", "cpu_walk_back_pct", "jump_height", "strike_top", "dash_float_height", "dash_ease_frames",
         };
 
         private readonly Dictionary<string, int> _values;
@@ -181,6 +181,19 @@ namespace Shaolin36.Core.Data
         /// <summary>Strikes reach up to this height in centimetres: a jumper whose feet are this high or higher can't be hit or grabbed.</summary>
         public int StrikeTop => V("strike_top");
 
+        /// <summary>
+        /// 瞬身术 (look only): how far a 轻功 dash lifts the body at the top of its flight, in centimetres above where it stands.
+        /// Hits ignore it.
+        /// </summary>
+        public int DashFloatHeight => V("dash_float_height");
+
+        /// <summary>
+        /// 瞬身术: the last this-many frames of a 轻功 dash's slide slow down evenly to a gentle touchdown, the frames before
+        /// them going a little faster so the whole distance still takes the same frames. 0 = one speed all the way (it stops
+        /// dead on landing). A 纵云梯 always keeps one speed.
+        /// </summary>
+        public int DashEaseFrames => V("dash_ease_frames");
+
         /// <summary>The most frames from the first tap of a direction to the second that still makes a quick step.</summary>
         public int QuickStepTapWindow => V("quick_step_tap_window");
     }
@@ -294,6 +307,8 @@ namespace Shaolin36.Core.Data
                 Check(values["cpu_walk_back_pct"] >= 1 && values["cpu_walk_back_pct"] <= 100, "cpu_walk_back_pct", "must be between 1 and 100 (100 = as fast as walking forward)");
                 Check(values["jump_height"] <= 600, "jump_height", "must be 600 cm or less");
                 Check(values["strike_top"] >= 1, "strike_top", "must be at least 1 cm");
+                Check(values["dash_float_height"] <= 300, "dash_float_height", "must be 300 cm or less");
+                Check(values["dash_ease_frames"] <= 60, "dash_ease_frames", "must be 60 frames (1 s) or fewer");
                 Check(values["quick_step_tap_window"] >= 1 && values["quick_step_tap_window"] <= 30, "quick_step_tap_window",
                     "must be between 1 and 30 frames (half a second)");
             }

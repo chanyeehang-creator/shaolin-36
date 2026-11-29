@@ -118,6 +118,47 @@ public class DashTests
         Assert.True(d.One.CanAct);
     }
 
+    /// <summary>How far <paramref name="d"/>'s fighter One moves along X on each of the next <paramref name="ticks"/> ticks.</summary>
+    private static List<int> StepsCm(Duel d, int ticks, SlotInput first, MoveInput stick)
+    {
+        var steps = new List<int>();
+        int at = d.One.XCm;
+        for (int t = 0; t < ticks; t++)
+        {
+            if (t == 0) d.Step(first, None, stick, MoveInput.None);
+            else d.Step(None, None);
+            steps.Add(Math.Abs(d.One.XCm - at));
+            at = d.One.XCm;
+        }
+        return steps;
+    }
+
+    [Fact]
+    public void It_slows_down_over_its_last_frames_to_touch_down_gently_instead_of_stopping_dead()
+    {
+        // Chan: the landing stopped dead. Full speed, then dash_ease_frames each slower than the last, the same distance in
+        // the same frames.
+        int ease = Rules.DashEaseFrames, full = Dash.DashFrames - ease;
+        Assert.InRange(ease, 3, Dash.DashFrames / 2);
+        var steps = StepsCm(DuelAt(600), Dash.DashFrames, Cross, MoveInput.WalkBack);
+        Assert.Equal(Dash.DashCm, steps.Sum());
+        Assert.True(steps.Take(full).Max() - steps.Take(full).Min() <= 1, string.Join(" ", steps)); // whole cm
+        for (int t = full; t < Dash.DashFrames; t++)
+            Assert.True(steps[t] < steps[t - 1], $"frame {t + 1}: {string.Join(" ", steps)}");
+        Assert.True(steps[^1] * 4 <= steps[0], $"touches down at {steps[^1]} cm a frame: {string.Join(" ", steps)}");
+    }
+
+    [Fact]
+    public void The_jump_keeps_one_speed_all_through_its_arc()
+    {
+        var jump = Book.Find("zongyun_ti")!;
+        var l = new Loadout(Book);
+        l.Assign(Slot.Cross, jump);
+        var steps = StepsCm(new Duel(Rules, l, Starter(), 0, 600), jump.DashFrames, Cross, MoveInput.None);
+        Assert.Equal(jump.DashCm, steps.Sum());
+        Assert.True(steps.Max() - steps.Min() <= 1, string.Join(" ", steps));
+    }
+
     [Fact]
     public void Its_way_is_fixed_when_pressed_not_by_the_stick_afterwards()
     {
@@ -327,5 +368,78 @@ public class DashTests
         Assert.True(dashed);
         Assert.DoesNotContain(d.Hits, h => h.Landed);
         Assert.Equal(Rules.HpMax, d.Two.Hp);
+    }
+
+    // ---------- 瞬身术's float (look only) ----------
+
+    [Fact]
+    public void The_flash_step_floats_up_off_the_push_stays_up_through_its_flight_and_is_down_by_its_last_active_frame()
+    {
+        Assert.InRange(Rules.DashFloatHeight, 1, 60); // a float, not a jump
+        var d = DuelAt(300);
+        d.Step(Cross, None, MoveInput.WalkBack, MoveInput.None);
+        var lift = new List<int>();
+        while (d.One.IsDashing)
+        {
+            Assert.Equal(d.One.IsInDashFlight, d.One.MoveFrame < Dash.DashFrames);
+            Assert.Equal(0, d.HeightCm(d.One)); // the rules' height (a 纵云梯's) never moves: hits work as on the floor
+            lift.Add(d.DashLiftCm(d.One));
+            d.Step(None, None);
+        }
+        Assert.Equal(Dash.TotalFrames, lift.Count);
+        Assert.True(lift[0] >= Rules.DashFloatHeight / 3, $"off the push: {lift[0]}");
+        Assert.InRange(lift.Max(), Rules.DashFloatHeight - 1, Rules.DashFloatHeight); // an odd flight has no middle frame
+        // Up through the middle of the flight (all but its first two and last three frames), then down on its last active
+        // frame and through the recovery.
+        Assert.All(lift.Skip(2).Take(Dash.DashFrames - 5), h => Assert.True(h >= Rules.DashFloatHeight * 3 / 4, $"sagged to {h}"));
+        Assert.All(lift.Skip(Dash.DashFrames - 1), h => Assert.Equal(0, h));
+        Assert.Equal(0, d.DashLiftCm(d.One));
+    }
+
+    [Fact]
+    public void Only_the_flash_step_floats_not_the_jump()
+    {
+        var l = new Loadout(Book);
+        l.Assign(Slot.Cross, Book.Find("zongyun_ti")!);
+        var d = new Duel(Rules, l, Starter(), 0, 300);
+        d.Step(Cross, None);
+        Assert.True(d.One.IsAirborne);
+        Assert.False(d.One.IsInDashFlight);
+        Assert.Equal(0, d.DashLiftCm(d.One));
+    }
+
+    [Fact]
+    public void Zongyun_ti_holds_one_flying_pose_from_leaving_the_floor_until_it_touches_down()
+    {
+        // Wuxia film style (Chan): in the pose the moment the feet are off the floor, still in it all the way up and down,
+        // and out of it the moment they touch.
+        var sheet = Shaolin36.Core.Poses.PoseCsv.Parse(System.IO.File.ReadAllText(GameDataTests.SheetPath("poses.csv"))).Sheet!;
+        var l = new Loadout(Book);
+        l.Assign(Slot.Cross, Book.Find("zongyun_ti")!);
+        var d = new Duel(Rules, l, Starter(), 0, 300);
+        Shaolin36.Core.Poses.Pose? flying = null;
+        int inAir = 0;
+        bool landed = false;
+        d.Step(Cross, None);
+        while (d.One.State.IsInMove())
+        {
+            var pose = sheet.PoseAt(d.One);
+            if (d.HeightCm(d.One) > 0)
+            {
+                Assert.False(landed, "takes off again");
+                flying ??= pose;
+                Assert.True(pose.SameAngles(flying), $"frame {d.One.MoveFrame + 1}: moves in the air");
+                inAir++;
+            }
+            else if (flying != null && !landed)
+            {
+                landed = true;
+                Assert.False(pose.SameAngles(flying), "still flying on the floor");
+            }
+            d.Step(None, None);
+        }
+        Assert.True(landed);
+        Assert.Equal(Book.Find("zongyun_ti")!.DashFrames - 1, inAir); // off the floor from its first frame
+        Assert.False(flying!.SameAngles(sheet.Stance));
     }
 }

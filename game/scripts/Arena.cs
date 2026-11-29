@@ -1178,7 +1178,8 @@ public partial class Arena : Node3D
         // Lying down, lift by the body's thickness so it rests on the floor instead of sinking into it.
         var lift = new Vector3(0, 0.15f * Mathf.Sin(lean), 0);
         // 纵云梯: up and over on the rules' own curve (jump_height at the top; above strike_top nothing can reach you).
-        lift.Y += _duel.HeightCm(f) / 100f;
+        // 瞬身术: a float through the dash's flight (dash_float_height; look only).
+        lift.Y += (_duel.HeightCm(f) + _duel.DashLiftCm(f)) / 100f;
         body.Transform = new Transform3D(basis, feet + lift);
         body.Show(f, _poses);
         var cue = WindUpCues.Of(f);

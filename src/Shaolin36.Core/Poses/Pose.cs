@@ -42,8 +42,15 @@ namespace Shaolin36.Core.Poses
         /// <summary>Most a <see cref="Joint.Body"/> angle can be, either way: a full turn, so a roll or flip can go all the way round.</summary>
         public const int MaxBodyAngle = 360;
 
-        /// <summary>Most an angle of <paramref name="j"/> can be, either way.</summary>
-        public static int MaxAngleOf(Joint j) => j == Joint.Body ? MaxBodyAngle : MaxAngle;
+        /// <summary>
+        /// Most an angle of <paramref name="j"/> can be, either way (<paramref name="yaw"/>: its yaw). The body's angles and the
+        /// hips' yaw go to a full turn: laid out flat (body pitch), the hips' yaw corkscrews the figure round its own
+        /// head-to-feet line, as many turns as the keys carry it (瞬身术).
+        /// </summary>
+        public static int MaxAngleOf(Joint j, bool yaw = false) => j == Joint.Body || (yaw && j == Joint.Hips) ? MaxBodyAngle : MaxAngle;
+
+        // Where the hips' yaw sits in the angles: it turns the short way round, like the body's.
+        private const int HipsYaw = (int)Joint.Hips * 3 + 1;
 
         /// <summary>
         /// True if the whole figure is turned over (<see cref="Joint.Body"/> not at a whole number of turns): a roll or a flip.
@@ -55,9 +62,9 @@ namespace Shaolin36.Core.Poses
         /// <summary>
         /// The pose <paramref name="permille"/>/1000 of the way from <paramref name="from"/> to <paramref name="to"/>
         /// (0 = from, 1000 = to), each angle rounded to a whole degree. Pure integer maths, the same on every machine.
-        /// The whole-body angles (<see cref="Joint.Body"/>) turn the shorter way round, whole turns counting as nothing: from 360
-        /// (a roll just finished) to 0 doesn't spin back, and from 330 to 0 goes on forward 30. So a roll needs a key pose at
-        /// least every 180 degrees (0, 120, 240, 360).
+        /// The whole-body angles (<see cref="Joint.Body"/>) and the hips' yaw turn the shorter way round, whole turns counting as
+        /// nothing: from 360 (a roll just finished) to 0 doesn't spin back, and from 330 to 0 goes on forward 30. So a roll or a
+        /// spin needs a key pose at least every 180 degrees (0, 120, 240, 360).
         /// </summary>
         public static Pose Blend(Pose from, Pose to, int permille)
         {
@@ -68,7 +75,7 @@ namespace Shaolin36.Core.Poses
             for (int i = 0; i < angles.Length; i++)
             {
                 int a = from._angles[i], b = to._angles[i];
-                if (i >= body)
+                if (i >= body || i == HipsYaw)
                 {
                     while (b - a > 180) a += 360;
                     while (a - b > 180) a -= 360;
@@ -90,6 +97,47 @@ namespace Shaolin36.Core.Poses
             return (int)(x * x * (3000 - 2 * x) / 1_000_000);
         }
 
+        /// <summary>
+        /// This pose mirrored, left for right: the arms and legs swap sides (they use the same signs on both sides) and the turns
+        /// and tilts of the hips, chest, head and whole body go the other way.
+        /// </summary>
+        public Pose Mirrored()
+        {
+            var m = new Pose(Name);
+            for (int i = 0; i < Joints.Count; i++)
+            {
+                var j = (Joint)i;
+                var from = MirrorOf(j);
+                bool middle = j == Joint.Hips || j == Joint.Chest || j == Joint.Head || j == Joint.Body;
+                m.Set(j, Pitch(from), middle ? -Yaw(from) : Yaw(from), middle ? -Roll(from) : Roll(from));
+            }
+            return m;
+        }
+
+        private static Joint MirrorOf(Joint j)
+        {
+            switch (j)
+            {
+                case Joint.ArmR: return Joint.ArmL;
+                case Joint.ArmL: return Joint.ArmR;
+                case Joint.ElbowR: return Joint.ElbowL;
+                case Joint.ElbowL: return Joint.ElbowR;
+                case Joint.LegR: return Joint.LegL;
+                case Joint.LegL: return Joint.LegR;
+                case Joint.KneeR: return Joint.KneeL;
+                case Joint.KneeL: return Joint.KneeR;
+                default: return j;
+            }
+        }
+
+        /// <summary>This pose with the whole body (<see cref="Joint.Body"/>) set to these angles, the rest as they are.</summary>
+        public Pose WithBody(int pitch, int yaw, int roll)
+        {
+            var p = new Pose(Name, (int[])_angles.Clone());
+            p.Set(Joint.Body, pitch, yaw, roll);
+            return p;
+        }
+
         public bool SameAngles(Pose other)
         {
             for (int i = 0; i < _angles.Length; i++)
@@ -99,6 +147,6 @@ namespace Shaolin36.Core.Poses
 
         public override string ToString() => Name;
 
-        internal static bool InRange(Joint j, int angle) => Math.Abs(angle) <= MaxAngleOf(j);
+        internal static bool InRange(Joint j, int angle, bool yaw = false) => Math.Abs(angle) <= MaxAngleOf(j, yaw);
     }
 }

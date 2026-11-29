@@ -245,18 +245,18 @@ public class PoseTests
     public void Every_stance_in_the_game_stands_on_both_feet_and_the_luohan_kick_lifts_the_right_foot()
     {
         var sheet = RealPoses();
-        // Only knee raises, kicks and 虎形拳's pounce (its back leg flies up behind) lift a foot (纵云梯's jump is in the air,
-        // so its feet are never planted).
+        // Only knee raises, kicks and 虎形拳's pounce (its back leg flies up behind) lift a foot. 纵云梯 is in the air from its
+        // first frame to its last active one, so only its landing (its recovery keys) stands.
         var lifted = new[]
         {
             "luohan_quan_1.windup", "luohan_quan_1.windup@100", "luohan_quan_3.windup", "luohan_quan_3.windup@100", "luohan_quan_3.strike",
             "huxing_quan_1.strike", "huxing_quan_3.windup@100",
-            "zongyun_ti.strike",
         };
         foreach (var name in sheet.Names)
         {
             // A roll or flip rests on whatever part of the body is lowest, not on its feet.
             if (System.Array.IndexOf(lifted, name) >= 0 || sheet.Find(name)!.IsTurnedOver) continue;
+            if (name.StartsWith("zongyun_ti.") && !name.StartsWith("zongyun_ti.recovery")) continue;
             Assert.True(FootLift.Of(sheet.Find(name)!, out _) == 0, $"{name} lifts a foot");
         }
         Assert.Equal(1000, FootLift.Of(sheet.Find("luohan_quan_3.strike")!, out bool right));

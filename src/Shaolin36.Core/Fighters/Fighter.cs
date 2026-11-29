@@ -437,6 +437,12 @@ namespace Shaolin36.Core.Fighters
         /// <summary>True while in a 轻功 dash (its slide or its recovery).</summary>
         public bool IsDashing => State.IsInMove() && Technique!.IsDash;
 
+        /// <summary>
+        /// True while a 轻功 dash that isn't a jump carries the fighter (its startup and active frames): 瞬身术 flies through the
+        /// air. Look only: the slide and its hits are the same as on the floor.
+        /// </summary>
+        public bool IsInDashFlight => IsDashing && !Technique!.IsJump && MoveFrame < Technique.DashFrames;
+
         /// <summary>True while the current move was started out of hitstun (a combo escape). Such a dash never earns a just dodge.</summary>
         public bool EscapedHitstun { get; private set; }
 

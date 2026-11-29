@@ -6,7 +6,11 @@ namespace Shaolin36.Core.Poses
     /// </summary>
     public enum Joint
     {
-        /// <summary>Turn (yaw) of the whole body, legs and all; lean (pitch) and tilt (roll) bend the body at the waist, leaving the legs alone.</summary>
+        /// <summary>
+        /// Turn (yaw) of the whole body, legs and all; lean (pitch) and tilt (roll) bend the body at the waist, leaving the legs
+        /// alone. The yaw goes to ±360 and turns the short way, like <see cref="Body"/>: with the figure laid out flat it spins
+        /// it round its own head-to-feet line (a corkscrew), where the body's yaw spins it round the upright (a propeller).
+        /// </summary>
         Hips,
         /// <summary>The upper body, on top of the hips.</summary>
         Chest,

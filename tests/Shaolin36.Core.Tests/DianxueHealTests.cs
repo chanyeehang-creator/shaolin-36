@@ -52,7 +52,7 @@ public class DianxueHealTests
         Assert.True(Finger.Clashable); // Chan: light and clashable, so its wind-up can be read and clashed
         Assert.Equal(Weight.Light, Finger.Weight);
         Assert.Equal(0, Finger.AdvanceCm); // stands still through the wind-up
-        Assert.InRange(Finger.LungeCm, 91, 199); // Chan: between the quick step (70 / 90 cm) and the 轻功 dash (200 cm)
+        Assert.InRange(Finger.LungeCm, 91, 259); // Chan: between the quick step (70 / 90 cm) and the 轻功 dash (260 cm)
     }
 
     [Fact]

@@ -290,14 +290,14 @@ JOINTS = ("hips", "chest", "head", "arm_r", "elbow_r", "arm_l", "elbow_l", "leg_
 
 
 def blend(a, b, permille):
-    """Pose.Blend: each angle straight from a to b, rounded; the body angles turn the short way round."""
+    """Pose.Blend: each angle straight from a to b, rounded; the body angles and the hips' yaw turn the short way round."""
     out = {}
     for j in JOINTS:
         va, vb = list(_g(a, j)), _g(b, j)
         row = []
         for i in range(3):
             x, y = va[i], vb[i]
-            if j == "body":
+            if j == "body" or (j == "hips" and i == 1):
                 while y - x > 180:
                     x += 360
                 while x - y > 180:

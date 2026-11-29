@@ -387,6 +387,22 @@ namespace Shaolin36.Core.Combat
             return (int)(4L * Rules.JumpHeight * p * (total - p) / ((long)total * total));
         }
 
+        /// <summary>
+        /// 瞬身术 (look only): how far <paramref name="f"/>'s 轻功 dash lifts the body above where it stands, in cm. It floats up
+        /// off the push, stays near dash_float_height through the flight (a parabola flattened at the top) and is down again on
+        /// its last active frame. 0 on the floor and in a jump. Hits ignore it.
+        /// </summary>
+        public int DashLiftCm(Fighter f)
+        {
+            if (f == null) throw new ArgumentNullException(nameof(f));
+            if (!f.IsInDashFlight) return 0;
+            int total = f.Technique!.DashFrames;
+            int p = f.MoveFrame + 1;
+            if (total <= 0 || p >= total) return 0;
+            long q = 4000L * p * (total - p) / ((long)total * total); // 0 to 1000 and back
+            return (int)(Rules.DashFloatHeight * (2000 - q) * q / 1_000_000);
+        }
+
         /// <summary>True while <paramref name="f"/> is high enough in a 纵云梯 leap (feet at strike_top or above) that no strike or grab reaches.</summary>
         public bool IsAboveStrikes(Fighter f) => f.IsAirborne && HeightCm(f) >= Rules.StrikeTop;
 
@@ -868,9 +884,27 @@ namespace Shaolin36.Core.Combat
         public int DashLeftCm(Side side) => _dashLeft[(int)side];
 
         /// <summary>
+        /// How far (whole cm, rounded up) a 瞬身术 dash of <paramref name="cm"/> over <paramref name="frames"/> has slid after
+        /// <paramref name="done"/> of them, when its last <paramref name="ease"/> frames slow down evenly to a gentle touchdown
+        /// (dash_ease_frames, Chan: it used to stop dead on landing). Each of those goes 1 / (ease + 1) slower than the one
+        /// before; the frames before them go at one full speed, so the whole distance still takes the same frames.
+        /// </summary>
+        internal static int EasedDashCm(int cm, int frames, int ease, int done)
+        {
+            int full = frames - ease;                       // frames at full speed, each worth ease + 1
+            long total = (long)full * (ease + 1) + (long)ease * (ease + 1) / 2;
+            long sofar = done <= full
+                ? (long)done * (ease + 1)
+                : (long)full * (ease + 1) + (long)(done - full) * ease - (long)(done - full) * (done - full - 1) / 2;
+            return (int)((cm * sofar + total - 1) / total);
+        }
+
+        /// <summary>
         /// This tick's share of <paramref name="side"/>'s 轻功 dash: its dash distance slid over its startup and active
         /// frames from the tick it starts (whole centimetres, larger steps first), the way it was aimed relative to where
-        /// the other fighter is now. Being knocked out of the move stops it where it is.
+        /// the other fighter is now. A 瞬身术 slows down over its last dash_ease_frames to touch down gently (see
+        /// <see cref="EasedDashCm"/>); a 纵云梯 keeps one speed all through its arc. Being knocked out of the move stops it
+        /// where it is.
         /// </summary>
         private FloorPoint DashStep(Side side)
         {
@@ -887,7 +921,11 @@ namespace Shaolin36.Core.Combat
                 _dashTicks[i] = f.Technique.DashFrames;
             }
             if (_dashLeft[i] <= 0 || _dashTicks[i] <= 0) return FloorPoint.Zero;
-            int step = (_dashLeft[i] + _dashTicks[i] - 1) / _dashTicks[i];
+            int ease = f.Technique!.IsJump ? 0 : Math.Min(Rules.DashEaseFrames, f.Technique.DashFrames);
+            int step = ease == 0
+                ? (_dashLeft[i] + _dashTicks[i] - 1) / _dashTicks[i]
+                : EasedDashCm(f.Technique.DashCm, f.Technique.DashFrames, ease, f.Technique.DashFrames - _dashTicks[i] + 1)
+                  - EasedDashCm(f.Technique.DashCm, f.Technique.DashFrames, ease, f.Technique.DashFrames - _dashTicks[i]);
             _dashLeft[i] -= step;
             _dashTicks[i]--;
 

@@ -18,6 +18,9 @@ namespace Shaolin36.Game;
 /// of the move and how far the body has moved. "huxing_quan_1:1" stops after 1 hit (to see its recovery), ":2" after 2.
 /// A strip is filmed from the fighter's right; add "/front" (as you see an opponent) or "/left" for another view:
 /// "tiesha_zhang/front", "huxing_quan_1:1/left" (saved as tiesha_zhang.front.strip.png, huxing_quan_1-1.left.strip.png).
+/// A dash goes the way named after a plus ("qinggong_dash+left": forward, back, left, right, forwardleft, forwardright,
+/// backleft, backright), straight at the opponent without one. In the air (纵云梯's jump, 瞬身术's float) the camera rises
+/// with the fighter and the label gives the height.
 /// Run with "-- --pose-shots &lt;folder&gt; [pose or technique names...]"; with no names it renders every pose.
 /// </summary>
 public partial class PoseShots : Node3D
@@ -105,11 +108,24 @@ public partial class PoseShots : Node3D
             var pose = slash > 0 ? null : _sheet.Find(name);
             var bare = slash > 0 ? name[..slash] : name;
             int view = slash < 0 ? 1 : System.Array.IndexOf(ViewNames, name[(slash + 1)..]);
+            var stick = MoveInput.None;
+            int plus = bare.IndexOf('+');
+            if (plus > 0)
+            {
+                int end = bare.IndexOf(':', plus);
+                if (end < 0) end = bare.Length;
+                if (!TryWay(bare[(plus + 1)..end], out stick))
+                {
+                    GD.PushError($"pose shots: '{name}': a dash's way is forward, back, left, right, forwardleft, forwardright, backleft or backright");
+                    continue;
+                }
+                bare = bare[..plus] + bare[end..];
+            }
             int colon = bare.IndexOf(':');
             int hits = colon > 0 && int.TryParse(bare[(colon + 1)..], out int n) && n > 0 ? n : int.MaxValue;
             var id = colon > 0 ? bare[..colon] : bare;
             var technique = _techniques.FirstOrDefault(t => t.Id == id);
-            Image? picture = pose != null ? await Picture(name, pose) : technique != null && view >= 0 ? await Strip(technique, hits, view) : null;
+            Image? picture = pose != null ? await Picture(name, pose) : technique != null && view >= 0 ? await Strip(technique, hits, view, stick) : null;
             if (picture == null)
             {
                 GD.PushError($"pose shots: no pose or technique called '{name}'");
@@ -134,35 +150,59 @@ public partial class PoseShots : Node3D
         return sheet;
     }
 
+    /// <summary>A dash's way by name, as the stick would hold it.</summary>
+    private static bool TryWay(string name, out MoveInput stick)
+    {
+        const int F = MoveInput.Full, D = 70;
+        (bool ok, MoveInput s) = name.ToLowerInvariant() switch
+        {
+            "forward" => (true, new MoveInput(F, 0)),
+            "back" => (true, new MoveInput(-F, 0)),
+            "left" => (true, new MoveInput(0, -F)),
+            "right" => (true, new MoveInput(0, F)),
+            "forwardleft" => (true, new MoveInput(D, -D)),
+            "forwardright" => (true, new MoveInput(D, D)),
+            "backleft" => (true, new MoveInput(-D, -D)),
+            "backright" => (true, new MoveInput(-D, D)),
+            _ => (false, MoveInput.None),
+        };
+        stick = s;
+        return ok;
+    }
+
     /// <summary>
-    /// The string <paramref name="first"/> starts, frame by frame: the fighter presses it, then chains each next hit on its
-    /// first chain frame (up to <paramref name="hits"/> hits), against a standing opponent placed so the first hit lands,
-    /// filmed from <see cref="Views"/>[<paramref name="view"/>].
+    /// The string <paramref name="first"/> starts, frame by frame: the fighter presses it (holding <paramref name="stick"/>,
+    /// for a dash's way), then chains each next hit on its first chain frame (up to <paramref name="hits"/> hits), against a
+    /// standing opponent placed so the first hit lands, filmed from <see cref="Views"/>[<paramref name="view"/>].
     /// </summary>
-    private async System.Threading.Tasks.Task<Image> Strip(Technique first, int hits, int view)
+    private async System.Threading.Tasks.Task<Image> Strip(Technique first, int hits, int view, MoveInput stick)
     {
         var book = new TechniqueBook(_techniques);
         var mine = new Loadout(book);
         mine.Assign(Slot.Square, first);
         int apart = System.Math.Max(_rules.MinDistance + 10, first.FullReachCm - 20);
-        var duel = new Duel(_rules, mine, new Loadout(book), 0, apart);
+        // Full Qi, so a move that needs some (狮吼功) can be filmed too.
+        var duel = new Duel(_rules, mine, new Loadout(book), 0, apart, _rules.QiMax);
         var me = duel.One;
 
-        var frames = new List<(Pose pose, string label, bool active)>();
+        var frames = new List<(Pose pose, string label, bool active, (bool plant, bool rest) footing, float up)>();
         var shown = new Mannequin();
         AddChild(shown);
         shown.Visible = false;
         for (int tick = 0; tick < 400; tick++)
         {
             bool press = tick == 0 || me.InChainWindow && me.StringHit < hits;
-            duel.Step(press ? SlotInput.Press(Slot.Square) : SlotInput.None, SlotInput.None);
+            duel.Step(press ? SlotInput.Press(Slot.Square) : SlotInput.None, SlotInput.None, tick == 0 ? stick : MoveInput.None, MoveInput.None);
             if (tick > 0 && !me.State.IsInMove()) break;
             shown.Show(me, _sheet);
             var t = me.Technique!;
             string part = me.State == FighterState.Startup ? "wind-up" : me.State == FighterState.Active ? "HIT" : "recovery";
             int of = me.State == FighterState.Startup ? t.StartupFrames : me.State == FighterState.Active ? t.ActiveFrames : t.RecoveryFrames;
             int at = me.State == FighterState.Startup ? me.MoveFrame : me.State == FighterState.Active ? me.MoveFrame - t.StartupFrames : me.MoveFrame - t.StartupFrames - t.ActiveFrames;
-            frames.Add((shown.LastPose!, $"hit {me.StringHit} {part} {at + 1}/{of}\n+{me.XCm} cm", me.State == FighterState.Active));
+            int up = duel.HeightCm(me) + duel.DashLiftCm(me);
+            string moved = $"{me.XCm:+0;-0;+0} cm" + (me.ZCm != 0 ? $" side {me.ZCm:+0;-0}" : "") + (up > 0 ? $" up {up}" : "");
+            frames.Add((shown.LastPose!, $"hit {me.StringHit} {part} {at + 1}/{of}\n{moved}", me.State == FighterState.Active,
+                shown.LastFooting, up / 100f));
         }
         shown.QueueFree();
 
@@ -172,19 +212,26 @@ public partial class PoseShots : Node3D
         _label.Visible = true;
         for (int i = 0; i < frames.Count; i++)
         {
-            _body.Apply(frames[i].pose);
-            _label.Text = frames[i].label;
-            _label.Modulate = frames[i].active ? new Color(0.8f, 0.05f, 0.05f) : Colors.Black;
-            var shot = await Shot(Views[view], StripSize);
+            var (pose, label, active, footing, up) = frames[i];
+            _body.Apply(pose, footing.plant, footing.rest);
+            // In the air the fighter rises, and the camera and the label with it.
+            _body.Position = new Vector3(0, up, 0);
+            _label.Position = new Vector3(0, 2.0f + up, 0);
+            _label.Text = label;
+            _label.Modulate = active ? new Color(0.8f, 0.05f, 0.05f) : Colors.Black;
+            var shot = await Shot(Views[view], StripSize, up);
             strip.BlitRect(shot, new Rect2I(0, 0, StripSize, StripSize), new Vector2I(i % StripColumns * StripSize, i / StripColumns * StripSize));
         }
+        _body.Position = Vector3.Zero;
+        _label.Position = new Vector3(0, 2.0f, 0);
         return strip;
     }
 
-    /// <summary>A square picture from <paramref name="from"/>, <paramref name="size"/> pixels across.</summary>
-    private async System.Threading.Tasks.Task<Image> Shot(Vector3 from, int size)
+    /// <summary>A square picture from <paramref name="from"/>, <paramref name="size"/> pixels across, raised <paramref name="up"/> metres.</summary>
+    private async System.Threading.Tasks.Task<Image> Shot(Vector3 from, int size, float up = 0)
     {
-        _camera.LookAtFromPosition(from, Aim);
+        var rise = new Vector3(0, up, 0);
+        _camera.LookAtFromPosition(from + rise, Aim + rise);
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         var shot = GetViewport().GetTexture().GetImage();

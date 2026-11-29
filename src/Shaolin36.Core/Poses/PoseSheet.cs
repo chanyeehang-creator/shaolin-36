@@ -164,9 +164,21 @@ namespace Shaolin36.Core.Poses
             return keys.Count > 0 ? keys[0].Pose : Stance;
         }
 
-        /// <summary>The move's key poses timed to its frame data.</summary>
-        public MoveTimeline TimelineOf(Technique t) =>
-            MoveTimeline.Of(t, KeysOf(t, MovePhase.WindUp), KeysOf(t, MovePhase.Strike), KeysOf(t, MovePhase.Recovery), Stance);
+        /// <summary>
+        /// The move's key poses timed to its frame data. For a 轻功 dash, <paramref name="way"/> turns its wind-up and flight keys
+        /// the way it flies (see <see cref="DashWay"/>); the default shows them as posed.
+        /// </summary>
+        public MoveTimeline TimelineOf(Technique t, DashWay way = default) =>
+            MoveTimeline.Of(t, Turned(KeysOf(t, MovePhase.WindUp), way), Turned(KeysOf(t, MovePhase.Strike), way),
+                KeysOf(t, MovePhase.Recovery), Stance);
+
+        private static IReadOnlyList<MoveKey> Turned(IReadOnlyList<MoveKey> keys, DashWay way)
+        {
+            if (way.AsPosed) return keys;
+            var turned = new MoveKey[keys.Count];
+            for (int i = 0; i < keys.Count; i++) turned[i] = new MoveKey(way.Apply(keys[i].Pose), keys[i].Phase, keys[i].Percent);
+            return turned;
+        }
 
         /// <summary>
         /// Problems with the sheet against the techniques: a base pose missing, a move with no wind-up or strike pose,
@@ -229,7 +241,7 @@ namespace Shaolin36.Core.Poses
                 case FighterState.Startup:
                 case FighterState.Active:
                 case FighterState.Recovery:
-                    return MovePose(f.Technique!, f.MoveFrame, entry);
+                    return MovePose(f.Technique!, f.MoveFrame, entry, DashWay.Of(f));
                 case FighterState.Hitstun:
                 case FighterState.Recoil:
                     return Base("hitstun");
@@ -245,7 +257,8 @@ namespace Shaolin36.Core.Poses
             }
         }
 
-        /// <summary>The pose on frame <paramref name="frame"/> of a move (see <see cref="MoveTimeline"/>).</summary>
-        public Pose MovePose(Technique t, int frame, Pose? entry = null) => TimelineOf(t).At(frame, entry ?? Stance);
+        /// <summary>The pose on frame <paramref name="frame"/> of a move (see <see cref="MoveTimeline"/>), a dash flying <paramref name="way"/>.</summary>
+        public Pose MovePose(Technique t, int frame, Pose? entry = null, DashWay way = default) =>
+            TimelineOf(t, way).At(frame, entry ?? Stance);
     }
 }

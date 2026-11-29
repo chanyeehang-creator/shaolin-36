@@ -26,6 +26,7 @@ public class RulesCsvTests
             ("clash_recoil_push", Make.RuleValue("clash_recoil_push").ToString()),
             ("grab_break_push", Make.RuleValue("grab_break_push").ToString()),
             ("jump_height", Make.RuleValue("jump_height").ToString()),
+            ("dash_ease_frames", "5"), // at most 60, and 0 by default in tests
             ("quick_step_invincible", "7"))).Rules!; // at most quick_step_frames, so not its distinct default
         var values = typeof(Rules).GetProperties()
             .Where(p => p.PropertyType == typeof(int))

@@ -62,7 +62,19 @@ Use it with:
   - A key that repeats the one before it is a hold.
   - `.strike` snaps on the first active frame. `.strike@100` carries on through the active frames.
   - `.recovery@p` keys are passed on the way back to the stance.
-- **Rolls and flips** use the `body` joint (±360) and turn the short way, so give a key at least every 180 degrees.
+- **Rolls, flips and spins** use the `body` joint (±360) and turn the short way, so give a key at least every 180 degrees.
+  - Body pitch flips the figure (minus = back), roll cartwheels it, and yaw spins it round the upright like a propeller.
+  - The hips' yaw also goes to ±360 the short way. With the body laid flat it corkscrews the figure round its own head-to-feet line (瞬身术 does both at once).
+  - To spin on past 360, carry on from the equal angle: 240, 360, then -240 (= 120 more).
+- **A 轻功 dash's wind-up and strike keys are posed for a dash straight back** (`DashWay` in the core turns them).
+  - Any other way, the back still leads: left faces right, and right is mirrored.
+  - A forward dash dives: its body pitch is flipped. Recovery keys aren't turned, so it lands facing the opponent.
+  - While the dash flies (startup + active), a turned-over figure turns round its hips at standing height instead of resting on the floor, and floats `dash_float_height` (rules.csv, look only).
+  - `pose_fk.py` doesn't model flight: its `marks` rest a turned-over figure on the floor. Judge flying poses by the strip.
+  - To finish a flip feet first, keep turning the same way past -180 to about -330 on the last frame in the air (the recovery's 0 is the short way on); turning back up to 0 lands the feet on the wrong side.
+  - The body's yaw turns about the floor's upright, outside its pitch: a yaw spin with the body flat on its back is a propeller, and the same spin while it flips toward head down becomes a twist round its own length. To keep such a spin small, tuck the knees to the belly (legs about 125-130, knees 140-145, clear of arms hugging the chest).
+- **One pose held in the air** (纵云梯, Chan's wuxia style): give the same key on the first frame off the floor and the last one in the air (`windup@25` and `strike@96` for its 4 + 26 frames), then the landing on the frame its feet touch (`strike@100`).
+- **The feet have no ankles:** they turn with the shins, so a deep crouch with the shins tipped back pushes the toes into the floor. Bend the hips forward more and the knees less (`marks` shows `toe` below 0).
 
 ## Workflow
 
@@ -86,6 +98,8 @@ Use it with:
 4. **Render pictures.**
    - `scripts\pose-shots.bat <pose> ...` renders keys three ways: 0 = as the opponent sees it, 1 = from its right (facing right), 2 = from its left (facing left).
    - `scripts\pose-shots.bat <technique>` renders a strip of the whole string, frame by frame, from the right. `<technique>:1` stops after hit 1. `<technique>/front` or `/left` films from that view.
+   - A dash goes the way named after a plus: `qinggong_dash+left/front` (forward, back, left, right, forwardleft, backright...). In the air (a jump, a dash's float) the camera rises with the fighter and the label gives the height.
+   - To put strip frames on a comparison sheet, crop the 220 px cells (10 to a row) into their own PNGs first.
    - Without the .bat: `"$GODOT" --path game -- --pose-shots "<absolute folder>" <names...>`, after `dotnet build game/Shaolin36.csproj`.
    - Keep a `_before` set when you polish an existing move.
 5. **Compare.** `python -B .claude/skills/pose-from-reference/scripts/compare_sheet.py sheet.json` puts the references on the left and the game on the right; the spec format is in the script's docstring.
