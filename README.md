@@ -47,13 +47,13 @@ CI runs all three on every push.
 
 ## Buttons are slots
 
-A fighter has 8 slots: □ △ ○ ✕ L1 L2 R1 R2. Each holds any technique or nothing, and the rules only ever see "slot N pressed", never "parry pressed". So 化绵掌 can sit on L1, ○ or ✕, and its 防身 (formerly 化劲) alternative 硬气功 drops into the same slot the same way. A held move such as 硬气功 also reads which slots are held down each tick (`SlotInput.HeldBits`). A gamepad (including DirectInput pads like the Logitech Dual Action) and keyboard + mouse both map their buttons onto these 8 slots, at the same time (`game/scripts/Controls.cs`). In the game, the loadout screen (Tab, Esc or the pad's Start button) puts any technique on any button.
+A fighter has 8 slots: □ △ ○ ✕ L1 L2 R1 R2. Each holds any technique or nothing, and the rules only ever see "slot N pressed", never "parry pressed". So 少林柔掌 can sit on L1, ○ or ✕, and its 防身 (formerly 化劲) alternative 硬气功 drops into the same slot the same way. A held move such as 硬气功 also reads which slots are held down each tick (`SlotInput.HeldBits`). A gamepad (including DirectInput pads like the Logitech Dual Action) and keyboard + mouse both map their buttons onto these 8 slots, at the same time (`game/scripts/Controls.cs`). In the game, the loadout screen (Tab, Esc or the pad's Start button) puts any technique on any button.
 
 ## The floor, facing and reach (full 3D)
 
 Two fighters stand anywhere on a square floor, `arena_width` cm each way. Positions are whole numbers in 1/60 cm (`FloorPoint`), so a speed of N cm per second is exactly N units per tick and the same inputs always give the same positions. The fighters face each other automatically (lock-on). An attack takes its aim on the tick it starts, and its whole string keeps that aim; turning resumes once the fighter is free again.
 
-A hit connects when, on any of its active frames, the other fighter is within the technique's `reach` across the floor (centre to centre) **and** inside its `hit_angle`, a wedge centred on the aim (60 = 30° either side; empty or 360 = all round). So stepping to the side during a wind-up can make a strike miss. Each move hits at most once. The hit deals its `damage` and freezes the defender for `hitstun` frames counted from the hit frame. Hits on the same tick trade. A technique with reach 0, like 化绵掌, never hits.
+A hit connects when, on any of its active frames, the other fighter is within the technique's `reach` across the floor (centre to centre) **and** inside its `hit_angle`, a wedge centred on the aim (60 = 30° either side; empty or 360 = all round). So stepping to the side during a wind-up can make a strike miss. Each move hits at most once. The hit deals its `damage` and freezes the defender for `hitstun` frames counted from the hit frame. Hits on the same tick trade. A technique with reach 0, like 少林柔掌, never hits.
 
 ## Walking, stepping in, quick step and the training dummy
 

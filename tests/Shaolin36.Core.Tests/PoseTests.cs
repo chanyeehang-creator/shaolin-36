@@ -96,16 +96,76 @@ public class PoseTests
     [Fact]
     public void The_check_finds_missing_poses_and_typos()
     {
-        var r = PoseCsv.Parse(Header + "stance,hips,0,0,0\nwaigong.windup,arm_r,1,0,0\nwaigong.strike,arm_r,1,0,0\nluohan_quan_9.strike,arm_r,1,0,0\nwaigong.hit,arm_r,1,0,0\nwave,arm_r,1,0,0\n");
+        var r = PoseCsv.Parse(Header + "stance,hips,0,0,0\nwaigong.windup,arm_r,1,0,0\nwaigong.strike,arm_r,1,0,0\nluohan_quan_9.strike,arm_r,1,0,0\nwaigong.swing,arm_r,1,0,0\nwave,arm_r,1,0,0\n");
         Assert.True(r.Ok);
         var errors = r.Sheet!.Check(new[] { Make.Move("punch"), Make.Move("palm", category: Category.Neigong) });
         Assert.Contains(errors, e => e.Contains("missing pose 'hitstun'"));
         Assert.Contains(errors, e => e.Contains("'palm' has no wind-up pose"));
         Assert.Contains(errors, e => e.Contains("'palm' has no strike pose"));
         Assert.Contains(errors, e => e.Contains("no technique or category called 'luohan_quan_9'"));
-        Assert.Contains(errors, e => e.Contains("'waigong.hit' must end in .windup, .strike or .recovery"));
+        Assert.Contains(errors, e => e.Contains("'waigong.swing' must end in .windup, .strike or .recovery"));
         Assert.Contains(errors, e => e.Contains("pose 'wave' is not used"));
         Assert.DoesNotContain(errors, e => e.Contains("'punch'"));
+    }
+
+    private static Technique ParryLike(string id) => Make.Move(id, Weight.Light, startup: 2, active: 17, recovery: 10, window: 0, perfect: 0,
+        clashable: false, category: Category.Fangshen, hitstun: 0, reach: 0, perfectParry: 4);
+
+    [Fact]
+    public void The_check_finds_parry_keys_that_cant_play()
+    {
+        string rows = string.Join("\n", new[]
+        {
+            "stance,hips,0,0,0", "hitstun,hips,0,0,0", "stagger,hips,0,0,0", "grabbed,hips,0,0,0", "down,hips,0,0,0", "step,hips,0,0,0",
+            "fall,hips,0,0,0", "fangshen.windup,arm_r,1,0,0", "fangshen.strike,arm_r,1,0,0", "waigong.windup,arm_r,1,0,0", "waigong.strike,arm_r,1,0,0",
+            "soft.guard,arm_r,1,0,0", "soft.guard_swapped,arm_l,1,0,0", "soft.parry,arm_r,2,0,0", "soft.parry@30,arm_r,3,0,0",
+            "fangshen.guard,arm_r,4,0,0", "soft.guard@50,arm_r,1,0,0", "soft.parry@0,arm_r,1,0,0", "punch.guard,arm_r,1,0,0",
+            "soft.parry@030,arm_r,5,0,0",
+        }) + "\n";
+        var r = PoseCsv.Parse(Header + rows);
+        Assert.True(r.Ok, string.Join("\n", r.Errors));
+        var soft = ParryLike("soft");
+        var errors = r.Sheet!.Check(new[] { soft, Make.Move("punch") });
+        Assert.Contains(errors, e => e.Contains("'soft.guard@50'") && e.Contains("no '@'"));
+        Assert.Contains(errors, e => e.Contains("'soft.parry@0'") && e.Contains("@1 to @100"));
+        Assert.Contains(errors, e => e.Contains("'punch.guard'") && e.Contains("belong to a 化劲 parry"));
+        Assert.Contains(errors, e => e.Contains("both 30% through the parry"));
+        Assert.True(errors.Count == 4, string.Join("\n", errors));
+
+        // The guards and the follow-through are found by name, and a move without its own falls back to 防身's.
+        Assert.Equal(1, r.Sheet.GuardOf(soft, false).Pitch(Joint.ArmR));
+        Assert.Equal(1, r.Sheet.GuardOf(soft, true).Pitch(Joint.ArmL));
+        Assert.Equal(4, r.Sheet.GuardOf(ParryLike("other"), true).Pitch(Joint.ArmR)); // no swapped guard of its own or 防身's: the plain one
+        Assert.Equal(new[] { 0, 30, 30 }, r.Sheet.ParryKeysOf(soft).Select(k => k.Percent));
+    }
+
+    private static Technique GrabMove(string id, int hold, int grabHits = 0) =>
+        new(id, id, Category.Qinna, Weight.Light, false, 10, 4, 30, 0, 0, 15, 0, 7, false, 0, 100,
+            holdFrames: hold, knockdown: true, grabHits: grabHits);
+
+    [Fact]
+    public void The_check_finds_grab_keys_that_cant_play()
+    {
+        string rows = string.Join("\n", new[]
+        {
+            "stance,hips,0,0,0", "hitstun,hips,0,0,0", "stagger,hips,0,0,0", "grabbed,hips,0,0,0", "down,hips,0,0,0", "step,hips,0,0,0",
+            "fall,hips,0,0,0", "qinna.windup,arm_r,1,0,0", "qinna.strike,arm_r,1,0,0", "waigong.windup,arm_r,1,0,0", "waigong.strike,arm_r,1,0,0",
+            "claw.hold@50,arm_r,1,0,0", "claw.hit1,arm_r,1,0,0", "claw.hit3@40,arm_r,1,0,0", "claw.held1@50,arm_r,1,0,0",
+            "lock.hold@50,arm_r,1,0,0", "lock.throw,arm_r,1,0,0", "lock.throw@60,arm_r,1,0,0", "lock.held@20,arm_r,1,0,0",
+            "claw.hit4,arm_r,1,0,0", "claw.held3@10,arm_r,1,0,0", "claw.throw,arm_r,1,0,0", "lock.throw@100,arm_r,1,0,0",
+            "lock.hit,arm_r,1,0,0", "punch.held@50,arm_r,1,0,0", "lock.hold2@50,arm_r,1,0,0",
+        }) + "\n";
+        var r = PoseCsv.Parse(Header + rows);
+        Assert.True(r.Ok, string.Join("\n", r.Errors));
+        var errors = r.Sheet!.Check(new[] { GrabMove("claw", 45, 3), GrabMove("lock", 60), Make.Move("punch") });
+        Assert.Contains(errors, e => e.Contains("'claw.hit4'") && e.Contains("no strike 4"));
+        Assert.Contains(errors, e => e.Contains("'claw.held3@10'") && e.Contains("isn't held any more"));
+        Assert.Contains(errors, e => e.Contains("'claw.throw'") && e.Contains("strikes instead of throwing"));
+        Assert.Contains(errors, e => e.Contains("'lock.throw@100'") && e.Contains("@1 to @99"));
+        Assert.Contains(errors, e => e.Contains("'lock.hit'") && e.Contains("needs the strike it follows"));
+        Assert.Contains(errors, e => e.Contains("'punch.held@50'") && e.Contains("belong to a 擒拿 grab"));
+        Assert.Contains(errors, e => e.Contains("'lock.hold2@50'") && e.Contains("only '.hitN' and '.heldN'"));
+        Assert.Equal(7, errors.Count);
     }
 
     [Fact]
@@ -144,7 +204,7 @@ public class PoseTests
     [InlineData(13, 3, 21)] // 罗汉拳 1
     [InlineData(36, 4, 36)] // 铁砂掌
     [InlineData(1, 1, 8)]   // 硬气功: guards from frame 0
-    [InlineData(2, 17, 10)] // 化绵掌
+    [InlineData(2, 17, 10)] // 少林柔掌
     [InlineData(3, 2, 6)]   // 无相劫指
     public void The_strike_pose_shows_exactly_on_the_active_frames(int startup, int active, int recovery)
     {
@@ -245,12 +305,16 @@ public class PoseTests
     public void Every_stance_in_the_game_stands_on_both_feet_and_the_luohan_kick_lifts_the_right_foot()
     {
         var sheet = RealPoses();
-        // Only knee raises, kicks and 虎形拳's pounce (its back leg flies up behind) lift a foot. 纵云梯 is in the air from its
+        // Only knee raises (罗汉拳 1, 无相劫指 2), kicks and 虎形拳's pounce (its back leg flies up behind) lift a foot. 纵云梯 is in the air from its
         // first frame to its last active one, so only its landing (its recovery keys) stands.
         var lifted = new[]
         {
             "luohan_quan_1.windup", "luohan_quan_1.windup@100", "luohan_quan_3.windup", "luohan_quan_3.windup@100", "luohan_quan_3.strike",
             "huxing_quan_1.strike", "huxing_quan_3.windup@100",
+            "wuxiang_zhi_2.windup@100", "wuxiang_zhi_2.strike", "wuxiang_zhi_2.recovery@30", // 无相劫指 2's knee raise
+            "qinna_shou.throw", "qinna_shou.throw@22", "qinna_shou.throw@50", // 小擒拿手's kick
+            // ...and its held fighter down on one knee: the front thigh level (so the back knee can rest on the floor), the front foot standing.
+            "qinna_shou.held@95", "qinna_shou.held@100",
         };
         foreach (var name in sheet.Names)
         {

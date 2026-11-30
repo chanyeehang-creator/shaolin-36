@@ -19,7 +19,7 @@ namespace Shaolin36.Core.Data
         };
 
         /// <summary>Columns a sheet may leave out; an empty cell means the default (no empowered version).</summary>
-        public static readonly string[] OptionalColumns = { "empower_qi", "empower_damage_pct", "empower_armor", "knockback", "hit_angle", "advance", "dash", "invincible", "escape", "seal", "heal", "lunge", "hold", "knockdown", "hits_down", "early_block", "hit_recovery", "jump", "cripple", "auto_chain", "guard", "grab_hits", "buff", "buff_damage_pct", "lunge_stops", "recovery_advance" };
+        public static readonly string[] OptionalColumns = { "empower_qi", "empower_damage_pct", "empower_armor", "knockback", "hit_angle", "advance", "dash", "invincible", "escape", "seal", "heal", "lunge", "hold", "knockdown", "hits_down", "early_block", "hit_recovery", "jump", "cripple", "auto_chain", "guard", "grab_hits", "buff", "buff_damage_pct", "lunge_stops", "recovery_advance", "evade_cancel", "hold_distance", "break_frames", "hold_drag", "drag_from" };
 
         /// <summary>Most a hit can push the defender back, in centimetres.</summary>
         public const int MaxKnockback = 500;
@@ -185,7 +185,12 @@ namespace Shaolin36.Core.Data
                 int lunge = Cell("lunge").Length == 0 ? 0 : Int("lunge");
                 bool lungeStops = Cell("lunge_stops").Length != 0 && Bool("lunge_stops");
                 int recoveryAdvance = Cell("recovery_advance").Length == 0 ? 0 : Int("recovery_advance");
+                bool evadeCancel = Cell("evade_cancel").Length != 0 && Bool("evade_cancel");
                 int hold = Cell("hold").Length == 0 ? 0 : Int("hold");
+                int holdDistance = Cell("hold_distance").Length == 0 ? 0 : Int("hold_distance");
+                int breakFrames = Cell("break_frames").Length == 0 ? 0 : Int("break_frames");
+                int holdDrag = Cell("hold_drag").Length == 0 ? 0 : Int("hold_drag");
+                int dragFrom = Cell("drag_from").Length == 0 ? 0 : Int("drag_from");
                 bool knockdown = Cell("knockdown").Length != 0 && Bool("knockdown");
                 bool hitsDown = Cell("hits_down").Length != 0 && Bool("hits_down");
                 int earlyBlock = Cell("early_block").Length == 0 ? 0 : Int("early_block");
@@ -252,6 +257,7 @@ namespace Shaolin36.Core.Data
                 if (recoveryAdvance > MaxAdvance) rowErrors.Add($"'recovery_advance' ({recoveryAdvance}) must be {MaxAdvance} cm or less");
                 if (recoveryAdvance > 0 && recovery == 0) rowErrors.Add("'recovery_advance' is set but 'recovery' is 0, so there's no recovery to move in");
                 if (lungeStops && lunge == 0) rowErrors.Add("'lunge_stops' is set but 'lunge' is 0, so there's no lunge to stop");
+                if (evadeCancel && recovery == 0) rowErrors.Add("'evade_cancel' is set but 'recovery' is 0, so there's no recovery to cut short");
                 if (hold > 0 && empowerQi > 0) rowErrors.Add("a grab has no empowered version yet: leave 'empower_qi' 0");
                 if (empowerQi > 0 && empowerPct == 0) rowErrors.Add("'empower_damage_pct' must be above 0");
                 if (jump && dash == 0) rowErrors.Add("'jump' is set but 'dash' is 0: a jump is a dash that leaps, so it needs a distance");
@@ -265,6 +271,16 @@ namespace Shaolin36.Core.Data
                 if (guard && reach > 0) rowErrors.Add("a guard can't also be a strike: 'guard' needs 'reach' 0");
                 if (grabHits > 10) rowErrors.Add($"'grab_hits' ({grabHits}) must be 10 or fewer");
                 if (grabHits > 0 && hold == 0) rowErrors.Add("'grab_hits' is set but 'hold' is 0: only a grab can strike while it holds");
+                if (holdDistance > 0 && hold == 0) rowErrors.Add("'hold_distance' is set but 'hold' is 0: only a grab holds anyone");
+                if (holdDistance > MaxKnockback) rowErrors.Add($"'hold_distance' ({holdDistance}) must be {MaxKnockback} cm or less");
+                if (breakFrames > 0 && hold == 0) rowErrors.Add("'break_frames' is set but 'hold' is 0: only a grab's hold can be broken");
+                if (breakFrames > 0 && grabHits > 0) rowErrors.Add("'break_frames' doesn't apply to a multi-strike grab: it can be broken before its last strike");
+                if (breakFrames > hold && hold > 0) rowErrors.Add($"'break_frames' ({breakFrames}) must be at most 'hold' ({hold})");
+                if (holdDrag < 0) rowErrors.Add($"'hold_drag' ({holdDrag}) can't be negative");
+                if (holdDrag > 0 && (hold == 0 || grabHits > 0 || dragFrom < 1 || dragFrom >= hold))
+                    rowErrors.Add("'hold_drag' needs a single grab with 'drag_from' set during its 'hold' (1 to hold - 1): the drag starts once the lock is set");
+                if (dragFrom != 0 && holdDrag == 0) rowErrors.Add("'drag_from' is set but 'hold_drag' isn't: there's no drag to start");
+                if (holdDrag > MaxKnockback) rowErrors.Add($"'hold_drag' ({holdDrag}) must be {MaxKnockback} cm or less");
                 if (buff > MaxSeal) rowErrors.Add($"'buff' ({buff}) must be {MaxSeal} frames or less");
                 if (buff > 0 && category != Category.Lianqi) rowErrors.Add("only 炼气 (lianqi) techniques can have 'buff'");
                 if (buff > 0 && recovery == 0) rowErrors.Add("a buff lands on its first recovery frame, so it needs 'recovery' 1 or more");
@@ -283,7 +299,7 @@ namespace Shaolin36.Core.Data
                 techniques.Add(new Technique(id, displayName, category, weight, weapon,
                     startup, active, recovery, window, perfect, stamina, qi, damage, clashable,
                     hitstun, reach, next, chain, perfectParry, empowerQi, empowerPct, empowerArmor, knockback, hitAngle, advance, dash, invincible, escape, seal, heal, lunge, hold, knockdown, hitsDown, earlyBlock, hitRecovery,
-                    jump, cripple, autoChain, guard, grabHits, buff, buffPct, lungeStops, recoveryAdvance));
+                    jump, cripple, autoChain, guard, grabHits, buff, buffPct, lungeStops, recoveryAdvance, evadeCancel, holdDistance, breakFrames, holdDrag, dragFrom));
             }
 
             foreach (var (line, id, next) in chains)

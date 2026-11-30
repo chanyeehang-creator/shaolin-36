@@ -161,4 +161,48 @@ public class TechniqueCsvTests
         var r = TechniqueCsv.Parse(DashHeader + "\nd,Dash," + rest);
         Assert.Contains(r.Errors, e => e.Contains(expected));
     }
+
+    [Theory]
+    [InlineData("true")]
+    [InlineData("false")]
+    public void Evade_cancel_is_an_optional_column(string value)
+    {
+        const string finger = "finger,指,dianxue,light,false,3,2,24,2,1,12,0,5,true,27,95,,0,0";
+        var r = TechniqueCsv.Parse(Header + ",evade_cancel\n" + finger + "," + value + "\n");
+        Assert.True(r.Ok, string.Join("\n", r.Errors));
+        Assert.Equal(value == "true", r.Techniques[0].EvadeCancel);
+        Assert.False(TechniqueCsv.Parse(Header + "\n" + finger + "\n").Techniques[0].EvadeCancel);
+    }
+
+    private const string GrabHeader = Header + ",hold,break_frames,hold_drag,drag_from";
+    private const string GrabRow = "g,擒,qinna,light,false,10,4,32,0,0,15,0,14,false,20,100,,0,0,";
+
+    [Fact]
+    public void Hold_drag_is_read_from_its_column()
+    {
+        var r = TechniqueCsv.Parse(GrabHeader + "\n" + GrabRow + "40,,30,21\n");
+        Assert.True(r.Ok, string.Join("\n", r.Errors));
+        Assert.Equal(30, r.Techniques[0].HoldDragCm);
+        Assert.Equal(21, r.Techniques[0].DragFrom);
+        Assert.Equal(0, r.Techniques[0].BreakFrames); // breakable all through the hold, the drag too
+        Assert.Equal(0, TechniqueCsv.Parse(GrabHeader + "\n" + GrabRow + "40,21,,\n").Techniques[0].HoldDragCm);
+        Assert.Contains(TechniqueCsv.Parse(GrabHeader + "\n" + GrabRow + "40,,,21\n").Errors, e => e.Contains("'drag_from' is set but 'hold_drag' isn't"));
+    }
+
+    [Theory]
+    [InlineData("40,,30,")]   // no lock to wait for
+    [InlineData("40,,30,40")] // the lock never sets before the throw
+    [InlineData("0,,30,10")]  // not a grab
+    public void Hold_drag_needs_a_lock_that_sets_during_the_hold(string cells)
+    {
+        var r = TechniqueCsv.Parse(GrabHeader + "\n" + GrabRow + cells + "\n");
+        Assert.Contains(r.Errors, e => e.Contains("'hold_drag' needs a single grab with 'drag_from'"));
+    }
+
+    [Fact]
+    public void Evade_cancel_without_a_recovery_is_reported()
+    {
+        var r = TechniqueCsv.Parse(Header + ",evade_cancel\nfinger,指,dianxue,light,false,3,2,0,2,1,12,0,5,true,27,95,,0,0,true\n");
+        Assert.Contains(r.Errors, e => e.Contains("'evade_cancel' is set but 'recovery' is 0"));
+    }
 }

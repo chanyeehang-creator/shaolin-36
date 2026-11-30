@@ -77,8 +77,8 @@ namespace Shaolin36.Core.Fighters
     ///
     /// 擒拿 grab: when a grab catches, the <see cref="Combat.Duel"/> calls <see cref="Hold"/> on the grabber and stuns the other
     /// fighter in <see cref="FighterState.Grabbed"/>. While holding, the grabber's move is paused on the frame it caught;
-    /// on the tick the hold runs out <see cref="ThrewThisTick"/> is true (the Duel lands the throw), and the move carries on
-    /// from the next frame.
+    /// on the tick the hold runs out <see cref="ThrewThisTick"/> is true (the Duel lands the throw), and the move goes
+    /// straight into its recovery on that tick (<see cref="AfterHold"/> says how the hold ended, for the poses).
     ///
     /// Knocked down (<see cref="KnockDown"/>, needs <see cref="DownRules"/>; a <see cref="Combat.Duel"/> always gives them):
     /// the fighter lies in <see cref="FighterState.KnockedDown"/> and can't act. Once <see cref="Fighters.DownRules.MinFrames"/>
@@ -152,6 +152,54 @@ namespace Shaolin36.Core.Fighters
         public bool ThrewThisTick { get; private set; }
 
         /// <summary>
+        /// Frames since the hold (or, for a multi-strike grab, its latest strike) began: 0 on the tick it caught or struck.
+        /// -1 when not holding.
+        /// </summary>
+        public int HoldFrame => IsHolding ? Technique!.HoldFrames - HoldFramesLeft : -1;
+
+        /// <summary>
+        /// How the current grab's hold ended, once it has: thrown, its last strike, or let go (a multi-strike grab with no tap
+        /// in time). <see cref="HoldEnd.None"/> while holding, for a grab that caught nothing, and outside a grab. The recovery
+        /// that follows shows the throw, the strike or the letting go (the pose sheet's ".throw", ".hitN" keys).
+        /// </summary>
+        public HoldEnd AfterHold { get; private set; }
+
+        private Fighter? _grabbedBy;
+
+        /// <summary>While <see cref="FighterState.Grabbed"/>: the fighter holding this one (for the poses). Null otherwise.</summary>
+        public Fighter? GrabbedBy => State == FighterState.Grabbed ? _grabbedBy : null;
+
+        /// <summary>A grab caught this fighter: held by <paramref name="grabber"/> for <paramref name="frames"/> ticks.</summary>
+        public void HeldBy(Fighter grabber, int frames)
+        {
+            Stun(FighterState.Grabbed, frames);
+            _grabbedBy = grabber ?? throw new ArgumentNullException(nameof(grabber));
+        }
+
+        private bool _steppingBack;
+
+        /// <summary>True while recoiling from a grab break-out: a step back to the stance, not a reel (Chan).</summary>
+        public bool SteppingBack => State == FighterState.Recoil && _steppingBack;
+
+        /// <summary>A grab break-out: can't act for <paramref name="frames"/> while stepping back (the Duel pushes).</summary>
+        public void StepBack(int frames)
+        {
+            Stun(FighterState.Recoil, frames);
+            _steppingBack = true;
+        }
+
+        /// <summary>The hold ended (<paramref name="end"/>): the move goes straight into its recovery, from its first frame.</summary>
+        private void EndHold(HoldEnd end)
+        {
+            HoldFramesLeft = 0;
+            AfterHold = end;
+            var t = Technique!;
+            // No recovery: it stays on its last frame this tick (the Duel still reads the move to land the throw) and ends on the next.
+            MoveFrame = Math.Min(t.StartupFrames + t.ActiveFrames, MoveEndFrame - 1);
+            State = PhaseAt(t, MoveFrame);
+        }
+
+        /// <summary>
         /// The current grab caught: pause the move here for <paramref name="frames"/> ticks (counted from the next tick),
         /// then throw. Only a fighter in a move can hold.
         /// </summary>
@@ -205,7 +253,7 @@ namespace Shaolin36.Core.Fighters
             LostFramesLeft = frames;
         }
 
-        /// <summary>True if this fighter can raise its 防身 (化绵掌 or 硬气功) while in hitstun: the player and the boss (set by the game).</summary>
+        /// <summary>True if this fighter can raise its 防身 (少林柔掌 or 硬气功) while in hitstun: the player and the boss (set by the game).</summary>
         public bool DefendsInHitstun { get; set; }
 
         /// <summary>True if this fighter can start a 纵云梯 jump while in hitstun, like the dash escape: the player (set by the game).</summary>
@@ -322,11 +370,14 @@ namespace Shaolin36.Core.Fighters
         private int _grabStrikeCooldown;
 
         /// <summary>
-        /// True while the fighter this one holds may still break free with a grab of their own: any time in an ordinary
-        /// grab's hold, and in a multi-strike grab's windows before its last strike (龙爪手: before strikes 1 and 2).
+        /// True while the fighter this one holds may still break free with a grab of their own: in an ordinary grab's first
+        /// break_frames (all of its hold if 0, as 小擒拿手: up to the kick), and in a multi-strike grab's windows
+        /// before its last strike (龙爪手: before strikes 1 and 2).
         /// </summary>
         public bool HoldCanBeBroken =>
-            IsHolding && (!Technique!.IsMultiGrab || GrabHitsDone - (GrabStrikeThisTick ? 1 : 0) < Technique.GrabHits - 1);
+            IsHolding && (Technique!.IsMultiGrab
+                ? GrabHitsDone - (GrabStrikeThisTick ? 1 : 0) < Technique.GrabHits - 1
+                : Technique.BreakFrames == 0 || HoldFrame < Technique.BreakFrames);
 
         /// <summary>While grabbed: the grab technique pressed this tick to break out with, or null.</summary>
         public Technique? GrabBreakWith { get; private set; }
@@ -350,6 +401,36 @@ namespace Shaolin36.Core.Fighters
 
         /// <summary>Frame within the current rise or roll, 0-based. -1 when not getting up.</summary>
         public int GetUpFrame { get; private set; } = -1;
+
+        /// <summary>
+        /// How many strikes this fighter has met with a 化劲 parry (少林柔掌), blocked or perfect: the pose tracker watches it to swap
+        /// the guard's hands on each block and play the follow-through on a perfect parry (look only).
+        /// </summary>
+        public int Parries { get; private set; }
+
+        /// <summary>How the latest of <see cref="Parries"/> went: <see cref="Combat.ParryOutcome.Parried"/> (a block) or a perfect parry.</summary>
+        public Combat.ParryOutcome LastParry { get; private set; }
+
+        /// <summary>The parry move that made the latest of <see cref="Parries"/>.</summary>
+        public Technique? LastParryMove { get; private set; }
+
+        /// <summary>
+        /// Look only: how long the latest parry's pose holds, from the parry. A block: the guard (rules parry_guard_hold). A perfect
+        /// parry: the follow-through, held while the attacker is staggered.
+        /// </summary>
+        public int LastParryHoldFrames { get; private set; }
+
+        /// <summary>The stick was held this tick (walking, or holding a direction).</summary>
+        public bool StickHeld => _stick.IsWalking;
+
+        /// <summary>Count a parry made with <paramref name="move"/> (see <see cref="Parries"/>).</summary>
+        public void MarkParry(Combat.ParryOutcome outcome, Technique move, int holdFrames)
+        {
+            Parries++;
+            LastParry = outcome;
+            LastParryMove = move;
+            LastParryHoldFrames = holdFrames;
+        }
 
         /// <summary>Which way the current roll goes, relative to the lock-on (out of 100). 0, 0 when not rolling.</summary>
         public int RollForward { get; private set; }
@@ -678,9 +759,18 @@ namespace Shaolin36.Core.Fighters
             ClearBuffer();
         }
 
-        /// <summary>True if a quick step could start now: free, able to quick-step, and not out of breath for it.</summary>
+        /// <summary>
+        /// True in the recovery of a move a quick step or a 轻功 move can cut short (<see cref="Data.Technique.EvadeCancel"/>,
+        /// Chan: 无相劫指 hit 1 holds its finish, and you can still get away).
+        /// </summary>
+        public bool InEvadeCancel => State == FighterState.Recovery && Technique!.EvadeCancel;
+
+        /// <summary>
+        /// True if a quick step could start now: free (or in the recovery of a move it can cut short, <see cref="InEvadeCancel"/>),
+        /// able to quick-step, and not out of breath for it.
+        /// </summary>
         public bool CanQuickStep =>
-            CanAct && QuickStepRules != null && (!IsExhausted || QuickStepRules.Stamina == 0) && !IsCrippled;
+            (CanAct || InEvadeCancel) && QuickStepRules != null && (!IsExhausted || QuickStepRules.Stamina == 0) && !IsCrippled;
 
         /// <summary>
         /// True if a quick step could start now out of hitstun, as a combo escape (<see cref="StepsInHitstun"/>): it pays its stamina
@@ -695,6 +785,7 @@ namespace Shaolin36.Core.Fighters
             bool escape = CanQuickStepOutOfHitstun;
             if (!escape && !CanQuickStep) return false;
             if (escape) StunFramesLeft = 0;
+            if (State.IsInMove()) EndMove(); // cutting an evade_cancel recovery short
             LoseStamina(QuickStepRules!.Stamina);
             State = FighterState.QuickStep;
             QuickStepDirection = direction;
@@ -728,7 +819,8 @@ namespace Shaolin36.Core.Fighters
                 GrabHitsDone++;
                 GrabStrikeThisTick = true;
                 _grabStrikeCooldown = GrabStrikeGap;
-                HoldFramesLeft = GrabHitsDone >= Technique.GrabHits ? 0 : Technique.HoldFrames;
+                if (GrabHitsDone >= Technique.GrabHits) EndHold(HoldEnd.LastStrike);
+                else HoldFramesLeft = Technique.HoldFrames;
                 return true;
             }
 
@@ -774,6 +866,20 @@ namespace Shaolin36.Core.Fighters
                     StunFramesLeft = 0;
                     Start(slot, escape);
                     EscapedHitstun = true;
+                    return true;
+                }
+                return false;
+            }
+
+            if (InEvadeCancel)
+            {
+                // Only a 轻功 move (a dash or a jump) cuts this recovery short; any other press waits in the buffer.
+                foreach (var slot in Slots.All)
+                {
+                    if (!input.IsPressed(slot)) continue;
+                    var evade = Loadout[slot];
+                    if (evade == null || evade.Category != Category.Qinggong || !CanUse(evade)) continue;
+                    Start(slot, evade);
                     return true;
                 }
                 return false;
@@ -891,7 +997,12 @@ namespace Shaolin36.Core.Fighters
             GetUpFrame = -1;
             State = state;
             StunFramesLeft = frames;
+            StunTotalFrames = frames;
+            _steppingBack = false;
         }
+
+        /// <summary>How many frames the current stun was set for (<see cref="StunFramesLeft"/> counts them down).</summary>
+        public int StunTotalFrames { get; private set; }
 
         /// <summary>
         /// Take a hit on this tick: lose <paramref name="damage"/> HP (never below 0), then,
@@ -985,7 +1096,11 @@ namespace Shaolin36.Core.Fighters
                 // until the held fighter breaks free).
                 if (_grabStrikeCooldown > 0) _grabStrikeCooldown--;
                 HoldFramesLeft--;
-                if (HoldFramesLeft == 0) ThrewThisTick = true;
+                if (HoldFramesLeft == 0)
+                {
+                    ThrewThisTick = true;
+                    EndHold(Technique!.IsMultiGrab ? HoldEnd.LetGo : HoldEnd.Thrown);
+                }
             }
             else if (State.IsInMove() && Technique!.IsGuard && MoveFrame == Technique.StartupFrames + Technique.ActiveFrames - 1
                 && _held && !IsExhausted)
@@ -1055,6 +1170,7 @@ namespace Shaolin36.Core.Fighters
             StringConnected = false;
             GrabHitsDone = 0;
             _grabStrikeCooldown = 0;
+            AfterHold = HoldEnd.None;
         }
 
         /// <summary>Which phase frame <paramref name="frame"/> of a technique is in.</summary>

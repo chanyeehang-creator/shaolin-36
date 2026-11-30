@@ -36,7 +36,7 @@ namespace Shaolin36.Core.Combat
 
     /// <summary>
     /// A strike that reached the other fighter on a tick. Most deal their damage, but a strike
-    /// can also be deflected by a 化绵掌 parry or meet the defender's wind-up in a clash
+    /// can also be deflected by a 少林柔掌 parry or meet the defender's wind-up in a clash
     /// (<see cref="Landed"/> tells which).
     /// </summary>
     public sealed class HitEvent
@@ -93,7 +93,7 @@ namespace Shaolin36.Core.Combat
         /// <summary>The defender's frame within <see cref="DefenderTechnique"/> when the hit landed; -1 if none.</summary>
         public int DefenderMoveFrame { get; }
 
-        /// <summary>How a 化绵掌 parry dealt with the strike; <see cref="ParryOutcome.NotParried"/> if it didn't.</summary>
+        /// <summary>How a 少林柔掌 parry dealt with the strike; <see cref="ParryOutcome.NotParried"/> if it didn't.</summary>
         public ParryOutcome Parry { get; }
 
         /// <summary>The parry's numbers (stamina and Qi already applied); null if not parried.</summary>
@@ -185,7 +185,7 @@ namespace Shaolin36.Core.Combat
     /// both deal damage and both fighters go into hitstun. Hitstun counts from this tick
     /// (see <see cref="Fighter"/>).</item>
     /// </list>
-    /// A technique with reach 0 (such as the 化绵掌 parry) never hits.
+    /// A technique with reach 0 (such as the 少林柔掌 parry) never hits.
     /// Once a fighter is down the duel is over and ticks do nothing.
     ///
     /// What a connecting strike does depends on what the defender was doing on that tick
@@ -208,7 +208,7 @@ namespace Shaolin36.Core.Combat
     /// <item>Otherwise the hit lands: damage and hitstun.</item>
     /// </list>
     /// Stamina (see <see cref="Fighter"/> for costs, regen and exhaustion): every move pays its cost
-    /// when it starts, so each 化绵掌 tap costs its stamina whether it blocks, misses or is perfect.
+    /// when it starts, so each 少林柔掌 tap costs its stamina whether it blocks, misses or is perfect.
     /// A perfect parry refunds the defender that cost and drains the attacker parry_perfect_drain.
     /// Clashes take each side's clash stamina. A landed hit on an exhausted fighter deals
     /// exhausted_damage_pct of its damage.
@@ -236,7 +236,7 @@ namespace Shaolin36.Core.Combat
     /// larger steps first), so the step is done as the hit comes out. It stops at min_distance like walking,
     /// and a hit that knocks the fighter out of the move stops it.
     ///
-    /// Lunge: a move with a lunge (such as 点穴 封穴) surges its fighter forward along its aim from its first active frame,
+    /// Lunge: a move with a lunge (such as 点穴 打穴冲指) surges its fighter forward along its aim from its first active frame,
     /// slid over the active frames, so the hit connects farther out (see <see cref="LungeStep"/>). It stops at min_distance,
     /// and a lunge_stops one (虎形拳 1's pounce) also stops where its hit connects instead of chasing a fighter it knocked back.
     ///
@@ -350,7 +350,7 @@ namespace Shaolin36.Core.Combat
         public bool Roaming { get; set; }
 
         /// <summary>
-        /// The single-player edge (Chan: the game is never PvP, so the player is favoured). Fighter One is you: you can raise 化绵掌 or
+        /// The single-player edge (Chan: the game is never PvP, so the player is favoured). Fighter One is you: you can raise 少林柔掌 or
         /// 硬气功 and 纵云梯 out of hitstun, and once a 外功 or 点穴 hit of a string connects the next hits turn to face your opponent.
         /// Fighter Two is the opponent brain: it walks back at cpu_walk_back_pct and loses you when you quick-step left or right
         /// (<see cref="Fighter.CanLoseLock"/>, set by the game, also needed). Only a boss (<paramref name="twoIsBoss"/>) may raise its
@@ -401,6 +401,19 @@ namespace Shaolin36.Core.Combat
             if (total <= 0 || p >= total) return 0;
             long q = 4000L * p * (total - p) / ((long)total * total); // 0 to 1000 and back
             return (int)(Rules.DashFloatHeight * (2000 - q) * q / 1_000_000);
+        }
+
+        /// <summary>
+        /// Knocked down (look only): how high <paramref name="f"/> flies in the fall's arc this tick, in centimetres (0 at the
+        /// knockdown and on landing, down_fall_height at the top). Hits ignore it: nothing can hit a fighter who's down.
+        /// </summary>
+        public int FallLiftCm(Fighter f)
+        {
+            if (f == null) throw new ArgumentNullException(nameof(f));
+            var down = f.DownRules;
+            if (down == null || !down.IsFalling(f)) return 0;
+            int total = down.FallFrames, p = f.DownFrame;
+            return (int)(4L * Rules.DownFallHeight * p * (total - p) / ((long)total * total));
         }
 
         /// <summary>True while <paramref name="f"/> is high enough in a 纵云梯 leap (feet at strike_top or above) that no strike or grab reaches.</summary>
@@ -456,6 +469,9 @@ namespace Shaolin36.Core.Combat
             var broken = new List<HitEvent>(1);
             BreakOut(Side.One, broken);
             BreakOut(Side.Two, broken);
+            // 小擒拿手: the lock is set, so the grabber starts dragging them down and back (hold_drag).
+            Drag(Side.One);
+            Drag(Side.Two);
             // A left or right quick step: a fighter who can lose you loses you for a moment (side_step_lose_frames).
             SideStepLoseLock(One, Two);
             SideStepLoseLock(Two, One);
@@ -504,7 +520,7 @@ namespace Shaolin36.Core.Combat
             HitEvent? twoLand = twoHits ? Land(Side.Two, twoMove!, twoEmpowered, One, oneMove, oneFrame, oneArmored) : null;
             if (oneLand != null) landed.Add(oneLand);
             if (twoLand != null) landed.Add(twoLand);
-            // A hit that lands cuts a hit_recovery move short (点穴 封穴: long recovery only on a miss). After both
+            // A hit that lands cuts a hit_recovery move short (点穴 打穴冲指: long recovery only on a miss). After both
             // lands, so a fighter hit on the same tick (out of their move) is left alone.
             if (oneLand != null && oneLand.Landed) One.CutRecoveryOnHit(oneMove!);
             if (twoLand != null && twoLand.Landed) Two.CutRecoveryOnHit(twoMove!);
@@ -548,8 +564,10 @@ namespace Shaolin36.Core.Combat
             _pushLeft[d] = 0;
             _pushTicks[d] = 0;
             // Held one tick past the hold, so the throw (which puts them in hitstun) finds them still grabbed.
-            defender.Stun(FighterState.Grabbed, move.HoldFrames + 1);
+            defender.HeldBy(grabber, move.HoldFrames + 1);
             grabber.Hold(move.HoldFrames);
+            // Drawn to the grab's hold distance, so the hands meet the same way wherever it caught (never inside min_distance).
+            if (move.HoldDistanceCm > 0) StartPush((Side)d, move.HoldDistanceCm - DistanceCm);
             return new HitEvent(Tick, attacker, move, 0, 0, defender.Hp, defenderMove, defenderFrame, grab: GrabPhase.Caught);
         }
 
@@ -567,11 +585,24 @@ namespace Shaolin36.Core.Combat
             var grab = grabber.Technique;
             int frame = grabber.MoveFrame;
             held.LoseStamina(with.StaminaCost);
-            held.Stun(FighterState.Recoil, Rules.GrabBreakRecoil);
-            grabber.Stun(FighterState.Recoil, Rules.GrabBreakRecoil);
+            held.StepBack(Rules.GrabBreakRecoil);
+            grabber.StepBack(Rules.GrabBreakRecoil);
             StartPush(side, Rules.GrabBreakPush);
             StartPush(OtherSide(side), Rules.GrabBreakPush);
             into.Add(new HitEvent(Tick, side, with, 0, 0, grabber.Hp, grab, frame, grab: GrabPhase.Broken, knockbackCm: Rules.GrabBreakPush));
+        }
+
+        /// <summary>
+        /// The grabber on <paramref name="side"/> holds with a hold_drag grab and its lock has just set (drag_from frames into
+        /// the hold): it slides back hold_drag cm over the rest of the hold, pulling the held fighter's arm out straight.
+        /// </summary>
+        private void Drag(Side side)
+        {
+            var f = this[side];
+            if (!f.IsHolding) return;
+            var move = f.Technique!;
+            if (move.HoldDragCm <= 0 || f.HoldFrame != move.DragFrom) return;
+            StartPush(side, move.HoldDragCm, move.HoldFrames - move.DragFrom);
         }
 
         /// <summary>
@@ -593,13 +624,13 @@ namespace Shaolin36.Core.Combat
             if (!defender.IsDown)
             {
                 if (down) defender.KnockDown();
-                else if (!last) defender.Stun(FighterState.Grabbed, move.HoldFrames + 1);
+                else if (!last) defender.HeldBy(grabber, move.HoldFrames + 1);
                 else if (move.HitstunFrames > 0) defender.Stun(FighterState.Hitstun, hitstun = move.HitstunFrames);
                 else defender.Release();
             }
             int qi = grabber.GainQi(Rules.QiPerHit);
             int knockback = last ? move.KnockbackCm : 0;
-            StartPush(OtherSide(attacker), knockback);
+            StartPush(OtherSide(attacker), knockback, down ? Rules.DownFallFrames : 0);
             return new HitEvent(Tick, attacker, move, dealt, hitstun, defender.Hp,
                 defenderExhausted: exhausted, attackerQiGained: qi, knockbackCm: knockback, grab: GrabPhase.Strike, knockedDown: down);
         }
@@ -623,7 +654,7 @@ namespace Shaolin36.Core.Combat
             defender.TakeHit(dealt, hitstun);
             if (down) defender.KnockDown();
             int qi = grabber.GainQi(Rules.QiPerHit);
-            StartPush(OtherSide(attacker), move.KnockbackCm);
+            StartPush(OtherSide(attacker), move.KnockbackCm, down ? Rules.DownFallFrames : 0);
             return new HitEvent(Tick, attacker, move, dealt, hitstun, defender.Hp,
                 defenderExhausted: exhausted, attackerQiGained: qi, knockbackCm: move.KnockbackCm, grab: GrabPhase.Thrown,
                 knockedDown: down);
@@ -678,11 +709,12 @@ namespace Shaolin36.Core.Combat
                 {
                     var e = Combat.Parry.Effect(parry, defenderMove, Rules);
                     defender.Stun(FighterState.Recoil, e.DefenderRecoveryFrames);
+                    defender.MarkParry(parry, defenderMove, parry == ParryOutcome.PerfectParry ? e.AttackerStaggerFrames : Rules.ParryGuardHold);
                     if (e.AttackerStaggerFrames > 0) striker.Stun(FighterState.Stagger, e.AttackerStaggerFrames);
                     defender.GainStamina(e.DefenderStaminaRefund);
                     striker.LoseStamina(e.AttackerStaminaLoss);
                     int parryQi = defender.GainQi(e.DefenderQiGain);
-                    // Every block works the same (Chan): a plain 化绵掌 block, like 硬气功, still lets block_heavy_damage_pct of a
+                    // Every block works the same (Chan): a plain 少林柔掌 block, like 硬气功, still lets block_heavy_damage_pct of a
                     // heavy or energy strike through. A perfect parry deflects it all.
                     int through = parry == ParryOutcome.Parried ? BlockedDamage(striker, move, empowered) : 0;
                     int blockedDealt = defender.DamageTaken(through);
@@ -741,7 +773,7 @@ namespace Shaolin36.Core.Combat
             int hitQi = striker.GainQi(Rules.QiPerHit);
             // Hyper armor holds its ground.
             int knockback = defenderArmored ? 0 : move.KnockbackCm;
-            StartPush(OtherSide(attacker), knockback);
+            StartPush(OtherSide(attacker), knockback, down ? Rules.DownFallFrames : 0);
             // 点穴: the defender's 外功 is sealed, hyper armor or not.
             defender.Seal(move.SealFrames);
             int crippled = Cripple(striker, move, defender);
@@ -751,7 +783,7 @@ namespace Shaolin36.Core.Combat
         }
 
         /// <summary>
-        /// What a blocked strike still deals (before the exhausted bonus), the same for every block (化绵掌 or 硬气功): nothing from
+        /// What a blocked strike still deals (before the exhausted bonus), the same for every block (少林柔掌 or 硬气功): nothing from
         /// light and medium, block_heavy_damage_pct from heavy and pure energy.
         /// </summary>
         private int BlockedDamage(Fighter striker, Technique move, bool empowered) =>
@@ -785,11 +817,15 @@ namespace Shaolin36.Core.Combat
         /// <summary>Centimetres of knockback <paramref name="side"/> still has to slide.</summary>
         public int PushLeftCm(Side side) => _pushLeft[(int)side];
 
-        private void StartPush(Side side, int cm)
+        /// <summary>
+        /// Slides <paramref name="side"/> <paramref name="cm"/> away from the other fighter (minus: toward them, never inside
+        /// min_distance) over <paramref name="frames"/> ticks (0 = knockback_frames).
+        /// </summary>
+        private void StartPush(Side side, int cm, int frames = 0)
         {
-            if (cm <= 0) return;
+            if (cm == 0) return;
             _pushLeft[(int)side] += cm;
-            _pushTicks[(int)side] = Rules.KnockbackFrames;
+            _pushTicks[(int)side] = frames > 0 ? frames : Rules.KnockbackFrames;
         }
 
         /// <summary>Centimetres <paramref name="side"/>'s current move still has to step forward.</summary>
@@ -825,7 +861,7 @@ namespace Shaolin36.Core.Combat
         public int LungeLeftCm(Side side) => _lungeLeft[(int)side];
 
         /// <summary>
-        /// This tick's share of <paramref name="side"/>'s lunge: a move with a lunge (such as 封穴) surges forward along its aim
+        /// This tick's share of <paramref name="side"/>'s lunge: a move with a lunge (such as 打穴冲指) surges forward along its aim
         /// from its first active frame, slid over the active frames (whole centimetres, larger steps first). The hit is
         /// checked after the move each tick, so the hitbox goes with the body. Being knocked out of the move stops it.
         /// </summary>
@@ -1050,19 +1086,23 @@ namespace Shaolin36.Core.Combat
             return way.WithLength(step * FloorPoint.UnitsPerCm);
         }
 
-        /// <summary>This tick's share of <paramref name="side"/>'s push (whole centimetres, larger steps first), away from the other fighter.</summary>
+        /// <summary>
+        /// This tick's share of <paramref name="side"/>'s push (whole centimetres, larger steps first), away from the other
+        /// fighter (toward them for a grab drawing them in).
+        /// </summary>
         private FloorPoint PushStep(Side side)
         {
             int i = (int)side;
-            if (_pushLeft[i] <= 0 || _pushTicks[i] <= 0) return FloorPoint.Zero;
-            int step = (_pushLeft[i] + _pushTicks[i] - 1) / _pushTicks[i];
-            _pushLeft[i] -= step;
+            if (_pushLeft[i] == 0 || _pushTicks[i] <= 0) return FloorPoint.Zero;
+            int sign = _pushLeft[i] > 0 ? 1 : -1;
+            int step = (sign * _pushLeft[i] + _pushTicks[i] - 1) / _pushTicks[i];
+            _pushLeft[i] -= sign * step;
             _pushTicks[i]--;
 
             var away = this[side].Position - this[OtherSide(side)].Position;
             // If they stand on the same spot, One goes toward -X and Two toward +X.
             if (away.IsZero) away = new FloorPoint(side == Side.One ? -1 : 1, 0);
-            return away.WithLength(step * FloorPoint.UnitsPerCm);
+            return (sign > 0 ? away : -away).WithLength(step * FloorPoint.UnitsPerCm);
         }
 
         private static void ApplyClashSide(Fighter f, ClashSide side, FighterState state)

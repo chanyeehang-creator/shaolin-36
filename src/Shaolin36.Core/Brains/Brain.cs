@@ -27,11 +27,11 @@ namespace Shaolin36.Core.Brains
     {
         /// <summary>Switched off, or nothing to do.</summary>
         Still,
-        /// <summary>Walking (or quick-stepping) in to get in reach.</summary>
+        /// <summary>Going in to attack: walking (or quick-stepping, or dashing) in until the move it picked reaches.</summary>
         Closing,
-        /// <summary>In reach, waiting for its moment.</summary>
+        /// <summary>Not attacking: standing its ground, watching the other fighter.</summary>
         Waiting,
-        /// <summary>In reach, circling round the other fighter.</summary>
+        /// <summary>Not attacking: circling round the other fighter, watching.</summary>
         Circling,
         /// <summary>Attacking (or carrying on a string).</summary>
         Attacking,
@@ -69,6 +69,8 @@ namespace Shaolin36.Core.Brains
         Searching,
         /// <summary>Found you again after losing you: turning round to face you.</summary>
         Turning,
+        /// <summary>Its attack over: backing off out of its reach before it watches again.</summary>
+        BackingOff,
     }
 
     /// <summary>
@@ -91,10 +93,12 @@ namespace Shaolin36.Core.Brains
     /// fighter's longest reach while they aren't in a move, heals (<see cref="BrainStyle.Heal"/> chance, rolled every think_every frames);</item>
     /// <item>backs off to breathe when (and, hurt with a heal it can pay for, far enough to heal: <see cref="HealMarginCm"/> past your longest reach) its stamina is under <see cref="BrainStyle.RestBelow"/>;</item>
     /// <item>punishes when it sees the other fighter recovering, staggered, recoiling or winding up / channelling a 炼气 heal in reach (<see cref="BrainStyle.Punish"/>);</item>
-    /// <item>otherwise walks in until its attacks reach (with <see cref="BrainStyle.Step"/> chance per choice it dashes in from far
-    /// off, or quick-steps in), then every <see cref="BrainStyle.ThinkEvery"/> frames
-    /// grabs with a 擒拿 grab in reach (<see cref="BrainStyle.Grab"/>), attacks (<see cref="BrainStyle.Aggression"/>), parries on a guess (<see cref="BrainStyle.Guess"/>),
-    /// circles (<see cref="BrainStyle.Circle"/>) or waits.</item>
+    /// <item>otherwise, every <see cref="BrainStyle.ThinkEvery"/> frames, decides (Chan): to go in with a 擒拿 grab (<see cref="BrainStyle.Grab"/>)
+    /// or an attack (<see cref="BrainStyle.Aggression"/>), picking the move then; to parry on a guess (<see cref="BrainStyle.Guess"/>); or to
+    /// watch, circling (<see cref="BrainStyle.Circle"/>) or standing its ground. Going in, it walks (with <see cref="BrainStyle.Step"/> chance
+    /// per choice it dashes in from far off, or quick-steps in) and presses the move the moment you are in its <see cref="PressReach"/>.
+    /// Watching, it never walks in; step in to the reach of one of its attacks and it attacks at once. After each attack of its own it
+    /// first backs off to its <see cref="WatchDistance"/>, so it is never left face to face doing nothing.</item>
     /// </list>
     /// It does nothing for the first opponent_ready ticks of a duel (rules.csv), so a new duel never opens with a hit.
     /// Every chance is rolled on a seeded <see cref="Dice"/>, so the same seed and the same fight give the same
@@ -119,15 +123,17 @@ namespace Shaolin36.Core.Brains
             public FighterState State;
             public Technique? Technique;
             public int StartTick; // the tick the move (or the stun) started on
+            public FloorPoint Position;
         }
 
         private int _unlockedTicks;
-        private readonly Seen[] _history = new Seen[BrainStyle.MaxReaction + 1];
+        private readonly Seen[] _history = new Seen[BrainStyle.MaxReaction + 1 + StepInTicks];
         private int _recorded;
         private readonly Dice _dice;
 
         private int _decidedAttack = int.MinValue; // start tick of the last strike it chose an answer for
         private int _plannedParryTick = -1;        // tick to press the parry on, or -1
+        private int _getUpFrame = -1;              // knocked down: the down frame it gets up on (rolled once per knockdown), or -1
         private int _plannedAgainst = int.MinValue;
         private int _plannedDashTick = -1;         // tick to press the dash on, or -1
         private int _plannedDashRight;             // -100 left or 100 right
@@ -148,6 +154,8 @@ namespace Shaolin36.Core.Brains
         private int _guardUntil = -1;              // keeps the guard up at least until this tick
         private int _grabWindowKey = int.MinValue; // which grab window (held or holding) it last planned for
         private int _grabPressTick = -1;           // tick to press the grab button in that window, or -1
+        private Slot? _planned;                    // the attack (or grab) it decided to go in with, or null while it watches
+        private bool _resetting;                   // its own attack is over: backing off to its watch distance before it watches
 
         public Brain(BrainStyle style, int seed)
         {
@@ -198,12 +206,16 @@ namespace Shaolin36.Core.Brains
             {
                 _plannedParryTick = -1;
                 _plannedClashTick = -1;
+                _planned = null;
                 Intent = BrainIntent.Still;
                 return BrainInput.None;
             }
 
             var next = me.NextState();
             int distance = duel.DistanceCm;
+
+            // Its own attack under way: afterwards it backs off to watch (Chan: never left face to face doing nothing).
+            if (me.State.IsInMove() && me.Technique!.ReachCm > 0) _resetting = true;
 
             // Its own attack under way: the opening runs OpeningFrames past its last frame.
             if (OpeningFrames > 0 && me.State.IsInMove() && me.Technique!.ReachCm > 0) _openUntil = duel.Tick + OpeningFrames;
@@ -256,13 +268,17 @@ namespace Shaolin36.Core.Brains
             _hitstunTicks = 0;
             _escapeDecided = false;
 
-            // 0b. Knocked down: as soon as it can, roll back away (step chance) or rise.
+            // 0b. Knocked down: it lies there get_up_min to get_up_max frames (rolled once per knockdown, Chan: not straight back up even
+            // with stamina to spare), then rolls back away (step chance) or rises.
             if (me.State == FighterState.KnockedDown)
             {
                 Intent = BrainIntent.GettingUp;
-                if (!me.CanGetUp) return BrainInput.None;
+                if (_getUpFrame < 0)
+                    _getUpFrame = Style.GetUpMin + (Style.GetUpMax > Style.GetUpMin ? _dice.Below(Style.GetUpMax - Style.GetUpMin + 1) : 0);
+                if (!me.CanGetUp || me.DownFrame < _getUpFrame) return BrainInput.None;
                 return _dice.Chance(Style.Step) ? Walk(MoveInput.WalkBack) : new BrainInput(SlotInput.Press(Slot.Square), MoveInput.None);
             }
+            _getUpFrame = -1;
 
             // 0c. Grabbed: maybe break out with a grab of its own, its reaction time after the window opens.
             if (me.State == FighterState.Grabbed)
@@ -505,6 +521,7 @@ namespace Shaolin36.Core.Brains
             {
                 Intent = BrainIntent.Resting;
                 _circle = 0;
+                _planned = null;
                 // Hurt with a heal it can pay for (and a will to heal): back off far enough to heal safely.
                 int restAt = RestDistanceCm;
                 var healer = HealSlot(me);
@@ -530,47 +547,46 @@ namespace Shaolin36.Core.Brains
                 }
             }
 
-            // 6. Neutral: walk in, then attack, circle or wait.
-            int engage = EngageDistance(me);
-            if (engage > 0 && distance > engage)
-            {
-                _circle = 0;
-                if (--_choiceTicksLeft <= 0)
-                {
-                    _choiceTicksLeft = Style.ThinkEvery;
-                    var dashIn = DashSlot(me);
-                    // A 纵云梯 leap would fly over: it only walks or quick-steps in with that.
-                    if (dashIn != null && !me.Loadout[dashIn.Value]!.IsJump && me.CanUse(me.Loadout[dashIn.Value]!)
-                        && distance - me.Loadout[dashIn.Value]!.DashCm / 2 >= engage && _dice.Chance(Style.Step))
-                        return Dash(dashIn.Value, MoveInput.None, BrainIntent.Closing); // no direction: straight in
-                    var steps = me.QuickStepRules;
-                    if (steps != null && me.CanQuickStep && distance - steps.DistanceCm >= engage - EngageMarginCm
-                        && _dice.Chance(Style.Step))
-                    {
-                        Intent = BrainIntent.Closing;
-                        return new BrainInput(SlotInput.None, MoveInput.Step(StepDirection.Forward));
-                    }
-                }
-                Intent = BrainIntent.Closing;
-                return Walk(MoveInput.WalkForward);
-            }
-            if (Intent == BrainIntent.Closing || Intent == BrainIntent.Still) _choiceTicksLeft = 0;
-
+            // 6. Neutral (Chan): it watches until it decides to attack, then goes in and attacks the moment it reaches, so
+            // it is never face to face with you doing nothing. Nothing it has can hit a fighter who is down: it waits.
             if (foeDown)
             {
                 Intent = BrainIntent.Waiting;
                 _circle = 0;
                 return BrainInput.None;
             }
+            if (_planned != null) return GoIn(duel, me, foe, distance);
+
+            // Watching, it sees you step in to the reach of one of its attacks (its PressReach): it attacks at once (Chan). Not
+            // in its opening: that one is yours to punish.
+            if (!selfOpen && SeesYouStepIn(me))
+            {
+                var answer = PickAttack(me, foe, distance, duel.Rules.BrainPressBeyond);
+                if (answer != null)
+                {
+                    _planned = answer;
+                    _resetting = false;
+                    return GoIn(duel, me, foe, distance, fresh: true);
+                }
+            }
 
             if (--_choiceTicksLeft <= 0)
             {
                 _choiceTicksLeft = Style.ThinkEvery;
                 _circle = 0;
-                var grab = GrabSlot(me, foe, distance);
-                if (grab != null && _dice.Chance(Style.Grab)) return Press(grab.Value, BrainIntent.Grabbing);
-                var attack = PickAttack(me, foe, distance);
-                if (attack != null && _dice.Chance(Style.Aggression)) return Press(attack.Value, BrainIntent.Attacking);
+                // Decide to go in: with a grab (if you can be grabbed) or with an attack, the move picked now.
+                var grab = GrabSlot(me, foe, 0);
+                if (grab != null && _dice.Chance(Style.Grab))
+                {
+                    _planned = grab;
+                    return GoIn(duel, me, foe, distance, fresh: true);
+                }
+                var attack = PickAttack(me, foe, 0);
+                if (attack != null && _dice.Chance(Style.Aggression))
+                {
+                    _planned = attack;
+                    return GoIn(duel, me, foe, distance, fresh: true);
+                }
                 var guessSlot = ParrySlot(me) ?? GuardSlot(me);
                 int foeReach = EngageDistance(foe);
                 if (!IsOpen(duel.Tick) && guessSlot != null && foeReach > 0 && distance <= foeReach + EngageMarginCm && foe.State == FighterState.Idle
@@ -587,6 +603,19 @@ namespace Shaolin36.Core.Brains
                 if (_dice.Chance(Style.Circle)) _circle = _dice.Chance(50) ? -1 : 1;
             }
 
+            // Watching. Right after its own attack it first backs off out of its reach (unless it decided to go again), so it
+            // isn't left face to face doing nothing; walk up to it while it watches and it stands its ground or circles.
+            // A mini boss's opening after its attack is for you to punish: it stands there until the opening is over.
+            if (_resetting && !selfOpen)
+            {
+                int watch = WatchDistance(me, duel.Rules.BrainPressBeyond);
+                if (watch > 0 && distance < watch)
+                {
+                    Intent = BrainIntent.BackingOff;
+                    return Walk(MoveInput.WalkBack);
+                }
+                _resetting = false;
+            }
             if (_circle != 0)
             {
                 Intent = BrainIntent.Circling;
@@ -596,10 +625,88 @@ namespace Shaolin36.Core.Brains
             return BrainInput.None;
         }
 
+        /// <summary>
+        /// Going in with the move it decided on: pressed the moment you are in its <see cref="PressReach"/>, otherwise it walks in
+        /// (every think_every frames, with its step chance, it dashes in from far off or quick-steps in). Dropped if it can no
+        /// longer use it (stamina, or a seal on a fighter already sealed, or a grab on someone who can't be grabbed now).
+        /// <paramref name="fresh"/>: just decided, so the dash or quick-step roll comes at once.
+        /// </summary>
+        private BrainInput GoIn(Duel duel, Fighter me, Fighter foe, int distance, bool fresh = false)
+        {
+            var slot = _planned!.Value;
+            var t = me.Loadout[slot];
+            if (t == null || !me.CanUse(t) || t.SealFrames > 0 && foe.IsSealed || t.IsGrab && !Duel.CanBeGrabbed(foe)
+                || t.HasNext && me.Loadout.Book?.Find(t.Next)?.CrippleFrames > 0 && foe.IsCrippled)
+            {
+                _planned = null;
+                Intent = BrainIntent.Waiting;
+                return BrainInput.None;
+            }
+            int reach = PressReach(t, me.Loadout.Book, duel.Rules.BrainPressBeyond);
+            if (distance <= reach) return Press(slot, t.IsGrab ? BrainIntent.Grabbing : BrainIntent.Attacking);
+
+            _circle = 0;
+            if (fresh) _choiceTicksLeft = 0;
+            if (--_choiceTicksLeft <= 0)
+            {
+                _choiceTicksLeft = Style.ThinkEvery;
+                var dashIn = DashSlot(me);
+                // A 纵云梯 leap would fly over: it only walks or quick-steps in with that.
+                if (dashIn != null && !me.Loadout[dashIn.Value]!.IsJump && me.CanUse(me.Loadout[dashIn.Value]!)
+                    && distance - me.Loadout[dashIn.Value]!.DashCm / 2 >= reach && _dice.Chance(Style.Step))
+                    return Dash(dashIn.Value, MoveInput.None, BrainIntent.Closing); // no direction: straight in
+                var steps = me.QuickStepRules;
+                if (steps != null && me.CanQuickStep && distance - steps.DistanceCm >= reach - EngageMarginCm && _dice.Chance(Style.Step))
+                {
+                    Intent = BrainIntent.Closing;
+                    return new BrainInput(SlotInput.None, MoveInput.Step(StepDirection.Forward));
+                }
+            }
+            Intent = BrainIntent.Closing;
+            return Walk(MoveInput.WalkForward);
+        }
+
+        /// <summary>
+        /// How far off an opponent going in with <paramref name="t"/> presses it: the move's full reach (reach plus step-in plus
+        /// lunge), or up to <paramref name="beyond"/> cm more (rules.csv brain_press_beyond) when a later hit of its string, carried
+        /// forward by the hits before it, still reaches from there (Chan: slightly out of reach, the combo stepping in catches you).
+        /// A grab, or a move with no string, presses from its full reach only.
+        /// </summary>
+        public static int PressReach(Technique t, TechniqueBook? book, int beyond)
+        {
+            int reach = t.FullReachCm;
+            if (t.IsGrab || beyond <= 0 || book == null || !t.HasNext) return reach;
+            int travel = 0, best = reach;
+            var hit = t;
+            for (int i = 0; hit != null && i < 16; i++)
+            {
+                best = Math.Max(best, travel + hit.FullReachCm);
+                travel += hit.AdvanceCm + hit.LungeCm;
+                hit = hit.HasNext ? book.NextOf(hit) : null;
+            }
+            return Math.Min(reach + beyond, best);
+        }
+
+        /// <summary>
+        /// After each attack of its own it backs off at least this far before it watches: just out of the shortest <see cref="PressReach"/>
+        /// among its attacks (plus <see cref="EngageMarginCm"/>). 0 with no attacks.
+        /// </summary>
+        public static int WatchDistance(Fighter me, int beyond)
+        {
+            int best = int.MaxValue;
+            foreach (var s in Slots.All)
+            {
+                var t = me.Loadout[s];
+                if (IsAttack(t) && !t!.IsGrab) best = Math.Min(best, PressReach(t, me.Loadout.Book, beyond));
+            }
+            return best == int.MaxValue ? 0 : best + EngageMarginCm;
+        }
+
         private BrainInput Press(Slot slot, BrainIntent intent)
         {
             Intent = intent;
             _circle = 0;
+            _planned = null;
             return new BrainInput(SlotInput.Press(slot), MoveInput.None);
         }
 
@@ -622,7 +729,7 @@ namespace Shaolin36.Core.Brains
             return null;
         }
 
-        /// <summary>The first slot holding a 擒拿 grab that reaches from <paramref name="distance"/>, can be paid for and can catch <paramref name="foe"/> now; or null.</summary>
+        /// <summary>The first slot holding a 擒拿 grab that reaches from <paramref name="distance"/> (0: from anywhere), can be paid for and can catch <paramref name="foe"/> now; or null.</summary>
         private static Slot? GrabSlot(Fighter me, Fighter foe, int distance)
         {
             if (!Duel.CanBeGrabbed(foe)) return null;
@@ -772,6 +879,7 @@ namespace Shaolin36.Core.Brains
                 State = foe.State,
                 Technique = foe.State.IsInMove() ? foe.Technique : null,
                 StartTick = foe.State.IsInMove() ? MoveStart(foe, tick) : _lastFoeStateTick,
+                Position = foe.Position,
             };
             // A chained hit has a new start tick even if the state stays the same.
             _history[_recorded % _history.Length] = seen;
@@ -783,6 +891,30 @@ namespace Shaolin36.Core.Brains
         {
             int back = Math.Min(Style.Reaction, _recorded - 1);
             return _history[(_recorded - 1 - back) % _history.Length];
+        }
+
+        /// <summary>It compares where it saw you this many ticks apart to see you step in (<see cref="SeesYouStepIn"/>).</summary>
+        private const int StepInTicks = 3;
+
+        /// <summary>Coming at least this many cm closer over <see cref="StepInTicks"/> ticks is stepping in (a walk covers 10).</summary>
+        private const int StepInCm = 3;
+
+        /// <summary>
+        /// As it sees you now (<see cref="BrainStyle.Reaction"/> ticks late): you are coming at it, walking or quick-stepping in,
+        /// not in a move of your own.
+        /// </summary>
+        private bool SeesYouStepIn(Fighter me)
+        {
+            int back = Math.Min(Style.Reaction, _recorded - 1);
+            if (_recorded - 1 - back - StepInTicks < 0) return false;
+            var now = _history[(_recorded - 1 - back) % _history.Length];
+            var before = _history[(_recorded - 1 - back - StepInTicks) % _history.Length];
+            if (now.State != FighterState.Idle && now.State != FighterState.QuickStep) return false;
+            var toMe = me.Position - before.Position;
+            double length = toMe.Length;
+            if (length <= 0) return false;
+            double closer = FloorPoint.Dot(now.Position - before.Position, toMe) / length;
+            return closer >= StepInCm * FloorPoint.UnitsPerCm;
         }
 
         /// <summary>Which frame of the parry's window to meet the strike on: in the perfect part, or in the plain block part.</summary>
@@ -869,7 +1001,7 @@ namespace Shaolin36.Core.Brains
         /// <summary>
         /// How close it walks in before it will attack: the shortest full reach (reach plus step-in) among its
         /// attacks, less <see cref="EngageMarginCm"/>, so every attack it has will reach. 0 if it has no attacks.
-        /// A lunge (the step on the hit, 罗汉拳's or 封穴's) doesn't count: it walks in until the hit reaches as it comes out.
+        /// A lunge (the step on the hit, 罗汉拳's or 打穴冲指's) doesn't count: it walks in until the hit reaches as it comes out.
         /// </summary>
         public static int EngageDistance(Fighter me)
         {
@@ -883,11 +1015,12 @@ namespace Shaolin36.Core.Brains
         }
 
         /// <summary>
-        /// An attack that reaches from <paramref name="distance"/> and it can pay for: a Qi-empowered one first,
+        /// An attack that reaches from <paramref name="distance"/> (0: from anywhere) and it can pay for: a Qi-empowered one first,
         /// otherwise a heavy one with <see cref="BrainStyle.Heavy"/> chance, otherwise a lighter one. It doesn't throw a 点穴 seal
-        /// at a fighter who is already sealed (the seal shows by their HP bar, so a person wouldn't either).
+        /// at a fighter who is already sealed (the seal shows by their HP bar, so a person wouldn't either). With
+        /// <paramref name="beyond"/> 0 or more, "reaches" is its <see cref="PressReach"/> with that brain_press_beyond.
         /// </summary>
-        private Slot? PickAttack(Fighter me, Fighter foe, int distance)
+        private Slot? PickAttack(Fighter me, Fighter foe, int distance, int beyond = -1)
         {
             Slot? empowered = null;
             int heavyCount = 0, lightCount = 0;
@@ -896,7 +1029,8 @@ namespace Shaolin36.Core.Brains
             foreach (var s in Slots.All)
             {
                 var t = me.Loadout[s];
-                if (!IsAttack(t) || t!.IsGrab || !me.CanUse(t) || t.FullReachCm < distance) continue;
+                if (!IsAttack(t) || t!.IsGrab || !me.CanUse(t)) continue;
+                if ((beyond >= 0 ? PressReach(t, me.Loadout.Book, beyond) : t.FullReachCm) < distance) continue;
                 if (t.SealFrames > 0 && foe.IsSealed) continue;
                 if (t.HasNext && me.Loadout.Book?.Find(t.Next)?.CrippleFrames > 0 && foe.IsCrippled) continue;
                 if (empowered == null && t.CanEmpower && me.Qi - t.QiCost >= t.EmpowerQi) empowered = s;

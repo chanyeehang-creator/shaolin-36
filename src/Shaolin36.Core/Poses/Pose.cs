@@ -131,10 +131,13 @@ namespace Shaolin36.Core.Poses
         }
 
         /// <summary>This pose with the whole body (<see cref="Joint.Body"/>) set to these angles, the rest as they are.</summary>
-        public Pose WithBody(int pitch, int yaw, int roll)
+        public Pose WithBody(int pitch, int yaw, int roll) => With(Joint.Body, pitch, yaw, roll);
+
+        /// <summary>This pose with joint <paramref name="j"/> set to these angles, the rest as they are.</summary>
+        public Pose With(Joint j, int pitch, int yaw, int roll)
         {
             var p = new Pose(Name, (int[])_angles.Clone());
-            p.Set(Joint.Body, pitch, yaw, roll);
+            p.Set(j, pitch, yaw, roll);
             return p;
         }
 

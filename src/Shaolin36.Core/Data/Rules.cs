@@ -28,6 +28,7 @@ namespace Shaolin36.Core.Data
             "block_stamina_light", "block_stamina_medium", "block_stamina_heavy", "block_heavy_damage_pct",
             "cripple_walk_pct", "grab_strike_gap", "grab_break_recoil", "grab_break_push", "relock_turn_frames", "quick_step_invincible",
             "side_step_lose_frames", "cpu_walk_back_pct", "jump_height", "strike_top", "dash_float_height", "dash_ease_frames",
+            "brain_press_beyond", "down_fall_frames", "down_fall_height", "parry_guard_hold",
         };
 
         private readonly Dictionary<string, int> _values;
@@ -72,6 +73,12 @@ namespace Shaolin36.Core.Data
         public int ParryPerfectStagger => V("parry_perfect_stagger");
         public int ParryPerfectDrain => V("parry_perfect_drain");
         public int ParryPerfectQi => V("parry_perfect_qi");
+
+        /// <summary>
+        /// Look only: after a plain 少林柔掌 block the guard holds, hands swapped, this many frames from the block (unless you walk or
+        /// act) before easing back into the stance; press the parry again in that time and it keeps the hands as they are (Chan).
+        /// </summary>
+        public int ParryGuardHold => V("parry_guard_hold");
 
         /// <summary>
         /// A press that can't be used on the tick it's made (the fighter is busy) is kept and
@@ -194,6 +201,23 @@ namespace Shaolin36.Core.Data
         /// </summary>
         public int DashEaseFrames => V("dash_ease_frames");
 
+        /// <summary>
+        /// Opponent brains: an opponent going in to attack presses its move as soon as you are in its full reach, or up to this
+        /// many centimetres beyond it when the string's later hits step far enough forward to catch you there (Chan). 0 = only
+        /// from inside the first hit's reach.
+        /// </summary>
+        public int BrainPressBeyond => V("brain_press_beyond");
+
+        /// <summary>
+        /// Knocked down: the fall. A knockdown's knockback slides the fighter over this many frames (instead of
+        /// knockback_frames), and the body falls back through the air over them to lie face up (Chan: 小擒拿手's kick sends
+        /// them flying). Counted in down_min. 0 = it slides over knockback_frames and lies down at once.
+        /// </summary>
+        public int DownFallFrames => V("down_fall_frames");
+
+        /// <summary>Knocked down (look only): how high the body flies at the top of its fall, in centimetres. Hits ignore it.</summary>
+        public int DownFallHeight => V("down_fall_height");
+
         /// <summary>The most frames from the first tap of a direction to the second that still makes a quick step.</summary>
         public int QuickStepTapWindow => V("quick_step_tap_window");
     }
@@ -309,6 +333,11 @@ namespace Shaolin36.Core.Data
                 Check(values["strike_top"] >= 1, "strike_top", "must be at least 1 cm");
                 Check(values["dash_float_height"] <= 300, "dash_float_height", "must be 300 cm or less");
                 Check(values["dash_ease_frames"] <= 60, "dash_ease_frames", "must be 60 frames (1 s) or fewer");
+                Check(values["brain_press_beyond"] <= 100, "brain_press_beyond", "must be 100 cm or less");
+                Check(values["down_fall_frames"] <= values["down_min"], "down_fall_frames",
+                    $"({values["down_fall_frames"]}) cannot be more than 'down_min' ({values["down_min"]}): nobody gets up in mid-air");
+                Check(values["down_fall_height"] <= 200, "down_fall_height", "must be 200 cm or less");
+                Check(values["parry_guard_hold"] <= 300, "parry_guard_hold", "must be 300 frames (5 s) or fewer");
                 Check(values["quick_step_tap_window"] >= 1 && values["quick_step_tap_window"] <= 30, "quick_step_tap_window",
                     "must be between 1 and 30 frames (half a second)");
             }

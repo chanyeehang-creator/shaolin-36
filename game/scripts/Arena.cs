@@ -163,7 +163,7 @@ public partial class Arena : Node3D
         _playerLoadout.Assign(Slot.R1, Find("xianliao_shu"));
         _playerLoadout.Assign(Slot.R2, Find("qinna_shou"));
 
-        // The opponent gets the same starting techniques as you: 罗汉拳 on □, 铁砂掌 on △, 点穴 on ○, 轻功 dash on ✕, 化绵掌 on L1, 仙辽术 on R1,
+        // The opponent gets the same starting techniques as you: 罗汉拳 on □, 铁砂掌 on △, 点穴 on ○, 轻功 dash on ✕, 少林柔掌 on L1, 仙辽术 on R1,
         // 擒拿手 on R2.
         // (The training dummy only ever presses □.)
         _dummyLoadout = new Loadout(_book);
@@ -555,7 +555,7 @@ public partial class Arena : Node3D
         }
     }
 
-    /// <summary>The starting set on each button: 罗汉拳 □, 铁砂掌 △, 封穴 ○, dash ✕, 化绵掌 L1, 仙辽术 R1, 小擒拿手 R2.</summary>
+    /// <summary>The starting set on each button: 罗汉拳 □, 铁砂掌 △, 打穴冲指 ○, dash ✕, 少林柔掌 L1, 仙辽术 R1, 小擒拿手 R2.</summary>
     private Technique? StartingSet(Slot s) => s switch
     {
         Slot.Square => Find("luohan_quan_1"),
@@ -840,7 +840,7 @@ public partial class Arena : Node3D
         if (f.IsExhausted)
         {
             _event.Text += you
-                ? "\n[color=#ff8c1a][b]You're exhausted![/b][/color] No moves (and no 化绵掌) until your stamina is back to " +
+                ? "\n[color=#ff8c1a][b]You're exhausted![/b][/color] No moves (and no 少林柔掌) until your stamina is back to " +
                   $"{_rules.ExhaustedUntil}. You walk slower and take {_rules.ExhaustedDamagePct - 100}% extra damage. Stand still to recover faster."
                 : $"\n[color=#ff8c1a][b]Your opponent is exhausted![/b][/color] It can't attack or parry, and takes {_rules.ExhaustedDamagePct - 100}% extra damage. Punish it!";
             if (_floatingText) Float(side, "Exhausted!", ExhaustedColor);
@@ -870,7 +870,9 @@ public partial class Arena : Node3D
             bool throughParry = hit.DefenderTechnique != null && hit.DefenderTechnique.Category == Category.Fangshen;
             var breakHint = hit.Technique.IsMultiGrab
                 ? $" Press your grab button to break out before its 2nd strike."
-                : $" Press your grab button to break out before the throw ({Seconds(hit.Technique.HoldFrames)}).";
+                : hit.Technique.BreakFrames > 0
+                    ? $" Press your grab button to break out now, before the lock sets ({Seconds(hit.Technique.BreakFrames)})."
+                    : $" Press your grab button to break out before the throw ({Seconds(hit.Technique.HoldFrames)}).";
             return mine
                 ? hit.Technique.IsMultiGrab
                     ? $"[color=#e67333][b]Grabbed![/b][/color] {name} caught your opponent{(throughParry ? " right through its guard" : "")}. [b]Tap your grab button[/b] to strike, up to {hit.Technique.GrabHits} times (the last knocks down)."
@@ -969,8 +971,8 @@ public partial class Arena : Node3D
         int windowStart = parry.StartupFrames;
         int windowEnd = parry.StartupFrames + parry.ActiveFrames; // first frame after the window
         return frame < windowStart
-            ? $"化绵掌 [b]too late[/b]: it was still winding up. Press {windowStart - frame} frame(s) earlier."
-            : $"化绵掌 [b]too early[/b]: the window had closed. Press {frame - windowEnd + 1} frame(s) later.";
+            ? $"少林柔掌 [b]too late[/b]: it was still winding up. Press {windowStart - frame} frame(s) earlier."
+            : $"少林柔掌 [b]too early[/b]: the window had closed. Press {frame - windowEnd + 1} frame(s) later.";
     }
 
     // ---------------------------------------------------------------- floating debug text
@@ -1172,14 +1174,12 @@ public partial class Arena : Node3D
         var feet = Floor(f.Position);
         // Hit reaction: lean back from the feet, away from the way the fighter faces (see ArenaFeel.cs).
         float lean = Mathf.DegToRad(LeanDegrees(side));
-        // Placeholder roll away: spin about the body's long axis while lying down.
-        float spin = f.State == FighterState.Rolling ? Mathf.Tau * 1.5f * (f.GetUpFrame + 1) / f.GetUpTotalFrames : 0f;
-        var basis = new Basis(Vector3.Up, Yaw(f.Facing)) * new Basis(Vector3.Right, lean) * new Basis(Vector3.Up, spin);
-        // Lying down, lift by the body's thickness so it rests on the floor instead of sinking into it.
+        var basis = new Basis(Vector3.Up, Yaw(f.Facing)) * new Basis(Vector3.Right, lean);
+        // Leaning back from a hit, lift by the body's thickness so it doesn't sink into the floor.
         var lift = new Vector3(0, 0.15f * Mathf.Sin(lean), 0);
         // 纵云梯: up and over on the rules' own curve (jump_height at the top; above strike_top nothing can reach you).
-        // 瞬身术: a float through the dash's flight (dash_float_height; look only).
-        lift.Y += (_duel.HeightCm(f) + _duel.DashLiftCm(f)) / 100f;
+        // 瞬身术: a float through the dash's flight (dash_float_height; look only). Knocked down: the fall's arc (down_fall_height).
+        lift.Y += (_duel.HeightCm(f) + _duel.DashLiftCm(f) + _duel.FallLiftCm(f)) / 100f;
         body.Transform = new Transform3D(basis, feet + lift);
         body.Show(f, _poses);
         var cue = WindUpCues.Of(f);
@@ -1283,9 +1283,10 @@ public partial class Arena : Node3D
         if (_brain == null) return "repeating 罗汉拳";
         switch (_brain.Intent)
         {
-            case BrainIntent.Closing: return "closing in";
-            case BrainIntent.Waiting: return "waiting for its moment";
-            case BrainIntent.Circling: return "circling you";
+            case BrainIntent.Closing: return "[color=#ff9966]coming in to attack[/color]";
+            case BrainIntent.Waiting: return "watching you";
+            case BrainIntent.Circling: return "circling you, watching";
+            case BrainIntent.BackingOff: return "backing off to watch you";
             case BrainIntent.Attacking: return "attacking";
             case BrainIntent.Punishing: return "[color=#ff6666]punishing your opening[/color]";
             case BrainIntent.Parrying: return "[color=#33bfff]saw your strike, parrying[/color]";
@@ -1315,7 +1316,9 @@ public partial class Arena : Node3D
                 ? $"{f.Technique.Name} · holding · strike {f.GrabHitsDone}/{f.Technique.GrabHits} · lets go in {f.HoldFramesLeft} frames"
                 : $"{f.Technique.Name} · holding · throw in {f.HoldFramesLeft} frames";
         if (f.State == FighterState.Grabbed)
-            return "[color=#e67333]grabbed · press a grab button to break out[/color]";
+            return f.GrabbedBy?.HoldCanBeBroken == true
+                ? "[color=#e67333]grabbed · press a grab button to break out[/color]"
+                : "[color=#e67333]grabbed · locked: too late to break out[/color]";
         if (f.State.IsInMove() && f.Technique!.IsGuard && f.State != FighterState.Recovery)
             return $"{f.Technique.Name} · [color=#33bfff]guarding[/color] (hold the button)";
         if (f.State == FighterState.KnockedDown)

@@ -25,9 +25,7 @@ public partial class Mannequin : Node3D
     private readonly StandardMaterial3D _skin = new() { Roughness = 0.7f };
     private readonly StandardMaterial3D _dark = new() { AlbedoColor = new Color(0.12f, 0.12f, 0.14f) };
 
-    private Pose? _lastPose, _entry;
-    private object? _lastMove;
-    private int _lastFrame = -1;
+    private readonly PoseTracker _tracker = new();
 
     public Mannequin()
     {
@@ -115,19 +113,14 @@ public partial class Mannequin : Node3D
     }
 
     /// <summary>The pose <see cref="Show"/> last put the mannequin in.</summary>
-    public Pose? LastPose => _lastPose;
+    public Pose? LastPose => _tracker.Last;
 
     /// <summary>Poses the mannequin for this tick: what <paramref name="f"/> is doing, from the pose sheet.</summary>
     public void Show(Fighter f, PoseSheet sheet)
     {
-        // A new move winds up from whatever was showing when it started (a string's next hit from the last hit).
-        bool inMove = f.State.IsInMove();
-        if (inMove && (!ReferenceEquals(f.Technique, _lastMove) || f.MoveFrame < _lastFrame))
-            _entry = _lastPose ?? sheet.Stance;
-        _lastMove = inMove ? f.Technique : null;
-        _lastFrame = inMove ? f.MoveFrame : -1;
-        var pose = sheet.PoseAt(f, _entry);
-        _lastPose = pose;
+        // A new move winds up from whatever was showing when it started (a string's next hit from the last hit); a fighter
+        // grabbed, knocked down or stepping back starts from the pose it was in.
+        var pose = _tracker.Next(f, sheet);
         // 瞬身术 flies: it turns over around its hips instead of resting on the floor.
         bool flying = f.IsInDashFlight;
         LastFooting = (!f.IsAirborne && !flying && !f.IsDown && !f.State.IsGroundState(), !flying);

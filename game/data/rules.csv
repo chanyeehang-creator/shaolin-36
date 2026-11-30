@@ -25,6 +25,7 @@ parry_perfect_recovery,4,Perfect parry: the defender recovers in this many frame
 parry_perfect_stagger,30,Perfect parry: the attacker is staggered this long
 parry_perfect_drain,15,Perfect parry: the attacker loses this much stamina (the defender's parry cost is refunded)
 parry_perfect_qi,10,Perfect parry: the defender gains this much Qi
+parry_guard_hold,30,少林柔掌 (look only): after a plain block the guard holds with its hands swapped this many frames (0.5 s) unless you walk or act; press it again meanwhile and it keeps the hands as they are, and the next block swaps them back (Chan)
 input_buffer,6,A press made while busy is kept this many frames and used as soon as it can be (chain window or idle)
 knockback_frames,8,Knockback and clash pushes slide the fighter back over this many frames (8 = 0.13 s)
 walk_speed,200,Walking speed in cm per second (only while idle). The same every way for both fighters, so your back walk keeps pace with the opponent's forward walk (Chan); opponents walk back slower (cpu_walk_back_pct)
@@ -50,10 +51,10 @@ roll_distance,150,Roll away: how far it goes in cm (the way the stick is held: b
 block_stamina_light,6,硬气功 guard: stamina a blocked light strike costs (stamina is only lost when hit; at 0 the guard drops)
 block_stamina_medium,10,硬气功 guard: stamina a blocked medium strike costs
 block_stamina_heavy,16,硬气功 guard: stamina a blocked heavy or pure energy strike costs
-block_heavy_damage_pct,50,Every block (化绵掌's block frames and 硬气功): heavy and energy strikes still deal this % of their damage (light and medium deal none). A perfect parry takes nothing
+block_heavy_damage_pct,50,Every block (少林柔掌's block frames and 硬气功): heavy and energy strikes still deal this % of their damage (light and medium deal none). A perfect parry takes nothing
 cripple_walk_pct,50,无相劫指 movement lock: walking speed while locked (no quick step and no 轻功 at all)
 grab_strike_gap,12,龙爪手: fewest frames between two strikes while holding (0.2 s); taps sooner are buffered
-grab_break_recoil,20,Grab break-out (press any grab while held): both fighters recoil this long (0.33 s)
+grab_break_recoil,14,Grab break-out (press any grab while held): both fighters step back and can't act this long (0.23 s, like a quick step; Chan: a step back to the stance, not a reel)
 grab_break_push,40,Grab break-out: each fighter steps back this many cm (Street Fighter style; from touching 80 cm they end about 160 apart)
 relock_turn_frames,18,纵云梯: once an opponent who lost you finds you again it turns back round over this many frames per half turn (0.3 s), not at once
 side_step_lose_frames,30,A left or right quick step makes the opponent lose you for this many frames (0.5 s) like 纵云梯 does, then it turns back round (relock_turn_frames). Forward and back steps don't. Hitting it finds you at once (Chan)
@@ -61,4 +62,7 @@ cpu_walk_back_pct,90,Opponents walk backwards at this % of walk_speed (90 = 180 
 jump_height,240,纵云梯: how high your feet rise at the top of the jump in cm (was 160 on screen). The jump is a curve over its startup + active frames
 strike_top,150,Strikes and grabs reach up to this height in cm: while a 纵云梯 has your feet this high (frames 7 to 23 of its 30 in the air at jump_height 240) nothing can touch you
 dash_ease_frames,5,瞬身术: the last this-many frames of a 轻功 dash's slide slow down evenly to a gentle touchdown (Chan: it stopped dead on landing). The frames before them go a little faster so the whole distance still takes the same frames; 0 = one speed all the way. 纵云梯 always keeps one speed
+brain_press_beyond,15,Opponents going in to attack press their move as soon as you're in its full reach (reach + step-in + lunge), or up to this many cm beyond it if the string's next hits step far enough forward to still catch you (Chan: no more standing face to face doing nothing)
+down_fall_frames,18,Knocked down: the fall (Chan: kicked flying). A knockdown's knockback slides over this many frames (0.3 s) as the body falls back through the air to lie face up. Part of down_min. 0 = slides over knockback_frames and lies down at once
+down_fall_height,30,Knocked down (look only): how high the body flies at the top of its fall in cm
 dash_float_height,15,瞬身术 (look only): how far a 轻功 dash lifts the body at the top of its flight in cm. Through the flight it turns over around its hips at standing height (laid out flat at about an opponent's waist) and floats up this much more. Hits ignore it: after its invincible frames it can be hit as on the floor (Chan)

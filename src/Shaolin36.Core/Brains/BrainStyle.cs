@@ -15,8 +15,12 @@ namespace Shaolin36.Core.Brains
         public const int MaxThinkEvery = 120;
 
         public BrainStyle(string id, string name, int reaction, int thinkEvery, int aggression, int punish, int chain,
-            int parry, int perfect, int step, int circle, int restBelow, int heavy, int guess = 0, int heal = 0, int grab = 0, int clash = 0, int breakOut = 0, int relock = 0)
+            int parry, int perfect, int step, int circle, int restBelow, int heavy, int guess = 0, int heal = 0, int grab = 0, int clash = 0, int breakOut = 0, int relock = 0,
+            int getUpMin = 0, int getUpMax = 0)
         {
+            if (getUpMin < 0 || getUpMax < getUpMin) throw new ArgumentOutOfRangeException(nameof(getUpMax), getUpMax, "from get_up_min up");
+            GetUpMin = getUpMin;
+            GetUpMax = getUpMax;
             Relock = relock;
             BreakOut = breakOut;
             Clash = clash;
@@ -115,6 +119,19 @@ namespace Shaolin36.Core.Brains
         /// </summary>
         public int Relock { get; }
 
+        /// <summary>Longest stay on the floor the sheet allows: 5 s (the rules' down_max still stands it up by itself sooner).</summary>
+        public const int MaxGetUp = 300;
+
+        /// <summary>
+        /// Knocked down, it lies on the floor a number of frames rolled from <see cref="GetUpMin"/> to <see cref="GetUpMax"/> (each knockdown)
+        /// before it rises or rolls away, even with stamina to spare, so you have a moment to reposition and breathe (Chan). Never sooner than
+        /// the rules' down_min; the rules' down_max still stands it up by itself. 0 and 0 = as soon as it can.
+        /// </summary>
+        public int GetUpMin { get; }
+
+        /// <inheritdoc cref="GetUpMin"/>
+        public int GetUpMax { get; }
+
         public override string ToString() => $"{Id} ({Name})";
     }
 
@@ -128,7 +145,7 @@ namespace Shaolin36.Core.Brains
         };
 
         /// <summary>Columns a sheet may leave out (an empty or missing cell is 0).</summary>
-        public static readonly string[] OptionalColumns = { "heal", "grab", "clash", "break", "relock" };
+        public static readonly string[] OptionalColumns = { "heal", "grab", "clash", "break", "relock", "get_up_min", "get_up_max" };
 
         private readonly List<BrainStyle> _styles;
 
@@ -232,11 +249,18 @@ namespace Shaolin36.Core.Brains
                 int clash = Cell("clash").Length == 0 ? 0 : Pct("clash");
                 int breakOut = Cell("break").Length == 0 ? 0 : Pct("break");
                 int relock = Cell("relock").Length == 0 ? 0 : Number("relock", 0, BrainStyle.MaxRelock, " frames");
+                int getUpMin = Cell("get_up_min").Length == 0 ? 0 : Number("get_up_min", 0, BrainStyle.MaxGetUp, " frames");
+                int getUpMax = Cell("get_up_max").Length == 0 ? getUpMin : Number("get_up_max", 0, BrainStyle.MaxGetUp, " frames");
+                if (ok && getUpMax < getUpMin)
+                {
+                    errors.Add($"line {lineNo} ({id}, get_up_max): can't be less than get_up_min ({getUpMin}), got {getUpMax}");
+                    ok = false;
+                }
                 var name = Cell("name");
 
                 if (ok)
                     styles.Add(new BrainStyle(id, name.Length > 0 ? name : id, reaction, thinkEvery, aggression, punish, chain,
-                        parry, perfect, step, circle, restBelow, heavy, guess, heal, grab, clash, breakOut, relock));
+                        parry, perfect, step, circle, restBelow, heavy, guess, heal, grab, clash, breakOut, relock, getUpMin, getUpMax));
             }
 
             if (errors.Count == 0 && styles.Count == 0) errors.Add($"line {lines.Count}: no brain rows, expected at least one");

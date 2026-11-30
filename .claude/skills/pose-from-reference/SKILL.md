@@ -36,7 +36,7 @@ Use it with:
 | Timing of keys | `src/Shaolin36.Core/Poses/MoveTimeline.cs`, `Pose.Blend` / `Pose.Ease` |
 | The figure's geometry | `game/scripts/Mannequin.cs`. `scripts/pose_fk.py` copies it, so if one changes, change the other. |
 | Pictures | `scripts\pose-shots.bat`, which writes to the git-ignored `pose-shots/` folder |
-| Rhythm tests | `tests/Shaolin36.Core.Tests/PoseTimelineTests.cs` (`PlayString`), `PoseTests.cs` (which keys lift a foot) |
+| Rhythm tests | `tests/Shaolin36.Core.Tests/PoseTimelineTests.cs` (`PlayString`; `PlayGrab` for both fighters of a grab), `PoseTests.cs` (which keys lift a foot) |
 
 ## The pose system in brief (the things that bite)
 
@@ -70,9 +70,23 @@ Use it with:
   - Any other way, the back still leads: left faces right, and right is mirrored.
   - A forward dash dives: its body pitch is flipped. Recovery keys aren't turned, so it lands facing the opponent.
   - While the dash flies (startup + active), a turned-over figure turns round its hips at standing height instead of resting on the floor, and floats `dash_float_height` (rules.csv, look only).
+- **擒拿 grabs pose both fighters.** After the catch the move's keys stop and these take over (each stretch starts from where the last one left off; a key with no `@` snaps in on the stretch's first frame):
+  - `<id>.hold@p`: the grabber through the hold (`hold` frames in techniques.csv). A multi-grab (龙爪手) restarts the hold at each tap: `.hitN` snaps in on strike N's tap, `.hitN@p` plays on through that window, and the last strike's keys play over the recovery into the stance.
+  - `<id>.throw` / `.throw@p`: a single grab's throw, over the recovery into the stance (小擒拿手's is the kick).
+  - `<id>.held@p`, `.heldN` / `.heldN@p`: the fighter being held, timed to the grabber's hold (no keys: the base `grabbed` pose). Nothing after the last strike: that one knocks down.
+  - The held fighter stands at the move's `hold_distance`, so hands only meet there. Pose the two together with `pose_fk`: put the opponent `D` cm in front facing back, so a point in its frame is `(D - fwd, up, -side)` in the grabber's. Check hand to grip, and heads, elbows and knees well apart (heads at least 25 cm).
+  - `hold_drag` (techniques.csv) slides the grabber back that many cm once the lock is set (`drag_from` frames into the hold), front-loaded a whole cm a tick, so the distance changes under the hold keys: pose each `.hold@p` / `.held@p` pair at the distance the strip's label gives for that frame (小擒拿手: 110 until the lock, 140 at the end).
+  - A kick straight out of a hold (小擒拿手, no chamber) lands on the throw's first frame: pose the held fighter's last key so its head sits where the kick's heel already is, rather than reaching a low head with the kick (the heel falls short or the toes go through the head).
+  - Knockdowns fall from the pose they were hit in through the base `fall` pose (at `PoseSheet.FallKeyPercent`, 30%) to `down` (face up). A grab break-out steps back through `step`.
+  - A kneel needs its front thigh at 85+ (a "lifted" leg) so the levelling doesn't straighten the knee that's down; add such keys to the `lifted` list.
   - `pose_fk.py` doesn't model flight: its `marks` rest a turned-over figure on the floor. Judge flying poses by the strip.
   - To finish a flip feet first, keep turning the same way past -180 to about -330 on the last frame in the air (the recovery's 0 is the short way on); turning back up to 0 lands the feet on the wrong side.
   - The body's yaw turns about the floor's upright, outside its pitch: a yaw spin with the body flat on its back is a propeller, and the same spin while it flips toward head down becomes a twist round its own length. To keep such a spin small, tuck the knees to the belly (legs about 125-130, knees 140-145, clear of arms hugging the chest).
+- **A 防身 parry (少林柔掌) has look-only keys after its window** (`PoseTracker`, driven by `Fighter.Parries`/`LastParry`, which `Duel` sets when a strike meets the window):
+  - `<id>.guard`: the pose its strike keys end in, held after a plain block; `<id>.guard_swapped`: the same with the hands mirrored. Each block swaps between them; a re-press keeps the hands as they are. Held `parry_guard_hold` frames (rules.csv), cut by a walk, step or move, then eased into the stance over the move's recovery.
+  - `<id>.parry` (snapped in on a perfect parry, from any frame of the window) and `.parry@p`, timed over the attacker's stagger (`parry_perfect_stagger`) and held at the last key; any move cuts it.
+  - The legs and body of `.guard`, `.guard_swapped` and the last strike key must match, or the feet slide on each block.
+  - A 硬气功-style held guard (`guard` column) needs nothing new: `.windup` = `.strike` snaps in on its 1-frame startup and holds while the button is held.
 - **One pose held in the air** (纵云梯, Chan's wuxia style): give the same key on the first frame off the floor and the last one in the air (`windup@25` and `strike@96` for its 4 + 26 frames), then the landing on the frame its feet touch (`strike@100`).
 - **The feet have no ankles:** they turn with the shins, so a deep crouch with the shins tipped back pushes the toes into the floor. Bend the hips forward more and the knees less (`marks` shows `toe` below 0).
 
@@ -80,6 +94,8 @@ Use it with:
 
 1. **Read the reference.**
    - Line up Chan's pictures with the move's parts: wind-up, hit, recovery, chained hits.
+   - **Mark the joints on the pictures** for Chan to check (Chan's idea): `scripts/mark_refs.py grid <picture> <out.png>` draws a coordinate grid to read positions off, then `mark_refs.py draw marks.json` dots and joins head, neck, hips, shoulders, elbows, hands, knees and feet (right red, left blue, the opponent magenta/cyan; `"?"` for a guess) with optional motion arrows, and puts them on one sheet. The marked pictures also go on the comparison sheet.
+   - **Work out whether the clip is mirrored** before reading left and right: follow one limb through several pictures (a raised arm, a stepping leg, a blurred foot). 龙爪手's front-on clip wasn't, so his right side is on the picture's left. **Check each group of pictures separately**: in 少林柔掌's folder the form frames weren't mirrored but the parry frames were (the scroll text and the timestamp read backwards). Tell Chan, and ask which side to use.
    - Note what each joint does. Name the stance (马步 horse, 弓步 bow, 虚步, 仆步...), where each hand is relative to the head, chest and hip, and which side faces the opponent.
    - Decide the keys and their percentages from the pictures' order and Chan's words, for example "1-8 is the wind-up, 13-16 the recovery".
 2. **Write rough keys.**
@@ -99,10 +115,13 @@ Use it with:
    - `scripts\pose-shots.bat <pose> ...` renders keys three ways: 0 = as the opponent sees it, 1 = from its right (facing right), 2 = from its left (facing left).
    - `scripts\pose-shots.bat <technique>` renders a strip of the whole string, frame by frame, from the right. `<technique>:1` stops after hit 1. `<technique>/front` or `/left` films from that view.
    - A dash goes the way named after a plus: `qinggong_dash+left/front` (forward, back, left, right, forwardleft, backright...). In the air (a jump, a dash's float) the camera rises with the fighter and the label gives the height.
+   - A grab's strip films the opponent too (orange), from further back, until it has fallen: the labels give the hold frame and how far apart they are. 龙爪手 taps 18 frames into each window. `<id>!break` (`qinna_shou!break`) has the opponent break out 10 frames into the hold.
+   - A 防身 strip against an opponent's 罗汉拳: `yingqi_gong!block` holds the guard through hit 1; `timed_parry!block` blocks hits 1 and 2 in the window's plain part (re-pressed between); `timed_parry!perfect` parries hit 1. Labels give BLOCK n / PARRY and the frames since.
    - To put strip frames on a comparison sheet, crop the 220 px cells (10 to a row) into their own PNGs first.
    - Without the .bat: `"$GODOT" --path game -- --pose-shots "<absolute folder>" <names...>`, after `dotnet build game/Shaolin36.csproj`.
    - Keep a `_before` set when you polish an existing move.
 5. **Compare.** `python -B .claude/skills/pose-from-reference/scripts/compare_sheet.py sheet.json` puts the references on the left and the game on the right; the spec format is in the script's docstring.
+   - For frames that need motion or both fighters (a grab), `scripts/strip_sheet.py sheet.json` takes the frames straight from a strip by their labels.
    - Pick the view that matches the reference camera. The references often face left, which is view 2.
    - Save the sheet as `pose-shots/_<move>_vs_reference.png`, or `_<move>_before_after.png`.
    - Open the PNG and judge it yourself before showing Chan.

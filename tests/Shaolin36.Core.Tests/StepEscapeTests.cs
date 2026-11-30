@@ -119,13 +119,13 @@ public class StepEscapeTests
 
     /// <summary>
     /// You land 罗汉拳 hit 1 on the brain (Two). <paramref name="caught"/>: while it stands there (from 100 cm); while its 铁砂掌
-    /// winds up (it presses first, you hit it early in the wind-up); or right after its own 罗汉拳 whiffs from 200 cm (you quick
-    /// step in once it's free, then punch). True if it got out of the combo (a quick step, or a dash with <paramref name="dash"/>).
+    /// winds up (it presses first, you hit it early in the wind-up); or right after its own 罗汉拳 whiffs from 180 cm (you quick
+    /// step in through its strike, then punch as soon as you can: it lands just after it's free). True if it got out of the combo (a quick step, or a dash with <paramref name="dash"/>).
     /// It notices <paramref name="reaction"/> frames late.
     /// </summary>
     private static bool GetsOut(Caught caught, int stepEscapePct, int opening = 0, bool dash = false, int step = 0, int reaction = 0)
     {
-        var d = new Duel(Rules, Set(), Set(dash), 0, caught == Caught.InItsOpening ? 200 : 100);
+        var d = new Duel(Rules, Set(), Set(dash), 0, caught == Caught.InItsOpening ? 180 : 100);
         d.FavourOne(false);
         var style = new BrainStyle("test", "test", reaction, 10, 0, 0, 0, 0, 0, step, 0, 0, 0);
         var brain = new Brain(style, 3) { StepEscapePct = stepEscapePct, OpeningFrames = opening };
@@ -146,12 +146,20 @@ public class StepEscapeTests
                     one = SlotInput.Press(Slot.Square);
                     pressed = true;
                 }
-                else if (caught == Caught.InItsOpening && i > 0 && d.Two.CanAct && d.One.CanAct)
+                else if (caught == Caught.InItsOpening && i > 0 && d.One.CanAct)
                 {
-                    if (!stepped) oneMove = MoveInput.Step(StepDirection.Forward);
-                    else one = SlotInput.Press(Slot.Square);
-                    pressed = stepped;
-                    stepped = true;
+                    // Step in through its strike (the slide is invincible) and punch as soon as you can: the punch lands just
+                    // after it's free, before it has backed off out of your reach (Chan: and before it sees you stepping in).
+                    if (!stepped && d.Two.State == FighterState.Active)
+                    {
+                        oneMove = MoveInput.Step(StepDirection.Forward);
+                        stepped = true;
+                    }
+                    else if (stepped)
+                    {
+                        one = SlotInput.Press(Slot.Square);
+                        pressed = true;
+                    }
                 }
             }
             d.Step(one, two, oneMove, b.Move);

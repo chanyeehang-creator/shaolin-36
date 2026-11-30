@@ -187,7 +187,7 @@ public class AdvanceTests
     {
         var sheet = TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques;
         // 虎形拳 leaps (Chan: each hit a leap forward, farther than 罗汉拳), so up to 50; its first hit pounces almost as far
-        // as 封穴's lunge, a little less (Chan), and hit 2's wind-up rolls after the opponent that pounce knocked back.
+        // as 打穴冲指's lunge, a little less (Chan), and hit 2's wind-up rolls after the opponent that pounce knocked back.
         int lunge = sheet.Single(t => t.Id == "fengxue").LungeCm;
         foreach (var t in sheet.Where(t => t.Category == Category.Waigong))
             Assert.InRange(t.AdvanceCm + t.LungeCm, 5, t.Id == "huxing_quan_1" ? lunge - 1 : t.Id == "huxing_quan_2" ? 120 : t.Id.StartsWith("huxing") ? 50 : 30);

@@ -64,8 +64,18 @@ namespace Shaolin36.Core.Data
             int buffFrames = 0,
             int buffDamagePct = 100,
             bool lungeStops = false,
-            int recoveryAdvanceCm = 0)
+            int recoveryAdvanceCm = 0,
+            bool evadeCancel = false,
+            int holdDistanceCm = 0,
+            int breakFrames = 0,
+            int holdDragCm = 0,
+            int dragFrom = 0)
         {
+            HoldDragCm = holdDragCm;
+            DragFrom = dragFrom;
+            EvadeCancel = evadeCancel;
+            HoldDistanceCm = holdDistanceCm;
+            BreakFrames = breakFrames;
             LungeStops = lungeStops;
             RecoveryAdvanceCm = recoveryAdvanceCm;
             Jump = jump;
@@ -227,6 +237,13 @@ namespace Shaolin36.Core.Data
         public bool LungeStops { get; }
 
         /// <summary>
+        /// True: a quick step or a 轻功 move (a dash or a 纵云梯 jump) can cut its recovery short, so you can get away while it
+        /// holds its finish (Chan: 无相劫指 hit 1). Another attack still has to wait for the recovery to end; the string's
+        /// next hit chains in its chain window as usual.
+        /// </summary>
+        public bool EvadeCancel { get; }
+
+        /// <summary>
         /// How far the attacker carries on forward along its aim during the recovery, in whole centimetres, slid over the
         /// recovery frames from the first (虎形拳 1: the forward roll after the pounce, when hit 2 doesn't follow). Stops at
         /// min_distance like walking, and stops when the move ends early: chained into the next hit, knocked out of it, or cut
@@ -244,6 +261,33 @@ namespace Shaolin36.Core.Data
         public int HoldFrames { get; }
 
         public bool IsGrab => HoldFrames > 0;
+
+        /// <summary>
+        /// 擒拿 grab: once it catches, the held fighter is drawn to this many centimetres from the grabber (centre to
+        /// centre, over knockback_frames), so the two figures' hands meet the same way wherever it caught them (Chan:
+        /// 小擒拿手's wrist lock). Never closer than min_distance. 0 = they stay where they were caught.
+        /// </summary>
+        public int HoldDistanceCm { get; }
+
+        /// <summary>
+        /// 擒拿 grab: frames from the catch in which the held fighter can still break out with a grab of their own; after
+        /// them it's too late. 0 = the whole hold (Chan: 小擒拿手 can be broken any time before its kick). A multi-strike grab (龙爪手) has its own
+        /// rule instead: before its last strike.
+        /// </summary>
+        public int BreakFrames { get; }
+
+        /// <summary>
+        /// 擒拿 grab: once the lock is set (<see cref="DragFrom"/> frames into the hold), the grabber drags the held fighter down
+        /// and back, sliding back this many centimetres over the rest of the hold (Chan: 小擒拿手's 下蹲回拉, their arm pulled out
+        /// straight). The held fighter stays where it is, so they end this much further apart. 0 = no drag.
+        /// </summary>
+        public int HoldDragCm { get; }
+
+        /// <summary>
+        /// 擒拿 grab with a <see cref="HoldDragCm"/>: the frame of the hold the lock sets and the drag starts (小擒拿手: 21). The
+        /// held fighter can still break out after it, until <see cref="BreakFrames"/> runs out (Chan: all the hold, up to the kick).
+        /// </summary>
+        public int DragFrom { get; }
 
         /// <summary>
         /// True if a landed hit (or a grab's throw) knocks the defender down (<see cref="Fighters.FighterState.KnockedDown"/>)

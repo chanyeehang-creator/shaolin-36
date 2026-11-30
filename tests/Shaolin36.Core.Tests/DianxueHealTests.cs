@@ -7,7 +7,7 @@ using Xunit;
 namespace Shaolin36.Core.Tests;
 
 /// <summary>
-/// 点穴 封穴 (a slow, costly finger strike with a long recovery that seals the target's 外功 for a while) and
+/// 点穴 打穴冲指 (a slow, costly finger strike with a long recovery that seals the target's 外功 for a while) and
 /// 仙辽术 (spend 10 Qi, channel, heal 10 HP; a hit before the heal lands cancels it). Played on the real sheets.
 /// </summary>
 public class DianxueHealTests
@@ -24,7 +24,7 @@ public class DianxueHealTests
 
     private static readonly SlotInput None = SlotInput.None;
 
-    /// <summary>罗汉拳 □, 铁砂掌 △, 点穴 ○, 化绵掌 L1, 仙辽术 R1: the playtest loadout.</summary>
+    /// <summary>罗汉拳 □, 铁砂掌 △, 点穴 ○, 少林柔掌 L1, 仙辽术 R1: the playtest loadout.</summary>
     private static Loadout Full()
     {
         var l = new Loadout(Book);
@@ -164,7 +164,7 @@ public class DianxueHealTests
     [Fact]
     public void A_hit_during_fengxue_recovery_interrupts_it()
     {
-        // One's 封穴 whiffs from 300 cm away; Two walks in and jabs One during the 1 s recovery.
+        // One's 打穴冲指 whiffs from 300 cm away; Two walks in and jabs One during the 1 s recovery.
         var d = DuelAt(300);
         int recoveryStart = Finger.StartupFrames + Finger.ActiveFrames;
         for (int t = 0; t < recoveryStart + 5; t++) d.Step(t == 0 ? SlotInput.Press(Slot.Circle) : None, None);
@@ -194,7 +194,7 @@ public class DianxueHealTests
         int hitTick = -1;
         for (int t = 0; t < Finger.TotalFrames && hitTick < 0; t++)
             if (d.Step(t == 0 ? SlotInput.Press(Slot.Circle) : None, None).Any(h => h.Landed)) hitTick = t;
-        Assert.True(hitTick > 0, "封穴 should land from 120 cm");
+        Assert.True(hitTick > 0, "打穴冲指 should land from 120 cm");
         int free = -1;
         for (int t = hitTick + 1; t < hitTick + Finger.TotalFrames && free < 0; t++)
         {
@@ -233,7 +233,7 @@ public class DianxueHealTests
         for (; t < Finger.TotalFrames - 1; t++)
         {
             d.Step(None, None);
-            Assert.False(d.One.CanAct, $"free on tick {t} after a blocked 封穴");
+            Assert.False(d.One.CanAct, $"free on tick {t} after a blocked 打穴冲指");
         }
     }
 

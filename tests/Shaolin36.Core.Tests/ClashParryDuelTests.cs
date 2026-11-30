@@ -69,7 +69,7 @@ public class ClashParryDuelTests
         }
     }
 
-    // ---------- 化绵掌 parry ----------
+    // ---------- 少林柔掌 parry ----------
 
     [Fact]
     public void A_parry_in_its_window_deflects_the_hit()

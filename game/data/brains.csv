@@ -1,37 +1,44 @@
 # Brain sheet: how an opponent plays. Stage 3 starting values: tune freely, then run scripts/test.sh.
 # The brain plays through the same buttons and stick as you: same techniques, stamina, Qi and frame data. It never reads your inputs.
 # reaction    = frames before it notices what you do (0-60). A person takes about 15-20 frames (0.25-0.33 s).
-# think_every = in reach with nothing to react to, it makes a new choice (attack, circle or wait) this often, in frames (1-120).
+# think_every = with nothing to react to, it makes a new choice this often, in frames (1-120): go in to attack, or watch (circle or stand its ground).
+#               Chan: it only walks in when it means to attack, and then presses the move the moment you're in its reach (or up to
+#               brain_press_beyond in rules.csv further, where its string steps in to catch you), so it never stands face to face doing nothing.
+#               After each attack of its own it backs off just out of its reach before it watches again (not in a mini boss's opening).
+#               Watching, it never backs away from you: step in to the reach of one of its attacks and it attacks as soon as it notices (reaction).
 # The rest are chances out of 100 (0 = never, 100 = always), except rest_below:
-# aggression  = at each choice in reach, the chance it attacks.
+# aggression  = at each choice, the chance it decides to attack: it picks the move then and goes in with it.
 # punish      = the chance it attacks when it sees you recovering from a move, staggered or recoiling, in its reach.
 # chain       = at each link of its string, the chance it presses for the next hit (it chains on the first chain frame, a true combo).
 # parry       = the chance it answers a strike it sees coming with its 化劲 parry, timed for your hit frame.
 # perfect     = when it parries, the chance it aims for the perfect part of the window (otherwise the plain block part).
-# step        = the chance it quick-steps to the side to slip a strike it didn't parry; also the chance per choice of a quick step forward to close a long gap.
-# circle      = at each choice in reach where it doesn't attack, the chance it circles round you instead of standing and waiting.
+# step        = the chance it quick-steps to the side to slip a strike it didn't parry; also, going in to attack, the chance per choice of a quick step (or dash) forward to close a long gap.
+# circle      = at each choice where it doesn't attack, the chance it circles round you instead of standing its ground, watching.
 # rest_below  = below this much stamina it stops attacking and backs off to 250 cm to breathe (it still parries if it can pay).
 # guess       = at each choice in your reach where it doesn't attack, the chance it throws its parry on a guess, the way a person predicts a strike
 #               too fast to react to (罗汉拳 hit 1 lands in 13 frames, quicker than anyone reacts). A wrong guess costs it 10 stamina and leaves it open: bait it and punish.
 # heavy       = when it attacks, the chance it picks a heavy technique (such as 铁砂掌) over a lighter one. With enough Qi it always uses the empowered one.
-# heal        = rolled every think_every frames while it is hurt by at least a heal's worth and 60 cm beyond your longest reach (封穴's lunge reaches 255 cm, so that's 315 cm; resting, it backs off that far to heal) (you not mid-move):
+# heal        = rolled every think_every frames while it is hurt by at least a heal's worth and 60 cm beyond your longest reach (打穴冲指's lunge reaches 255 cm, so that's 315 cm; resting, it backs off that far to heal) (you not mid-move):
 #               the chance it channels its 炼气 heal (仙辽术, 10 Qi for 10 HP). Hit it in the 1.5 s before the heal lands to cancel it.
-# It uses 点穴 封穴 like its other light attacks (but not on you while you're already sealed), and while you have it sealed it can't use 外功 either.
+# It uses 点穴 打穴冲指 like its other light attacks (but not on you while you're already sealed), and while you have it sealed it can't use 外功 either.
 # grab        = at each choice in reach of its 擒拿 grab (you not in hitstun), the chance it grabs, rolled before aggression. A grab beats a parry,
 #               so it's how it cracks a guard; it never parries your grab (it steps or dashes instead). Stay out of 115 cm or hit it as it reaches in.
 # clash       = the chance it answers a strike it sees coming with a clash (拼招), rolled before parry: it times one of its own strikes to land in
 #               your move's clash window. perfect is then the chance it aims for the perfect frames (your move breaks, it gains Qi); otherwise it
 #               aims for the plain frames with a move at least as heavy as yours. It must see your move in time, so it clashes slow strikes:
-#               your 铁砂掌 (36-frame wind-up, window frames 28-35) or 封穴 (30, window 24-29) against its 罗汉拳 hit 1 (13). 擒拿手 can't be clashed.
+#               your 铁砂掌 (36-frame wind-up, window frames 28-35) or 打穴冲指 (30, window 24-29) against its 罗汉拳 hit 1 (13). 擒拿手 can't be clashed.
 #               The novice (reaction 24) sees 铁砂掌 too late to clash it, so it practically never clashes; the master (12) can always try.
 # break       = each time it is grabbed (and at each 龙爪手 strike window), the chance it breaks out with its own grab, pressed its reaction
 #               time after the window opens (小擒拿手's hold is 30 frames, 龙爪手's windows 45). The novice never grabs, so it never breaks out (Chan).
 # relock      = after you jump over it with 纵云梯 it loses you and keeps going the way it was moving or attacking. Once it stands still
 #               this many frames (0-600) it locks back on and turns round, which takes a moment (rules.csv relock_turn_frames).
 #               Hitting it or knocking it down relocks it at once. Novice 3 s, monk 1.5 s, master as soon as it stops (Chan).
-# With 硬气功 on its 防身 slot instead of 化绵掌, parry is the chance it raises and holds the guard against a strike it sees coming, and guess
+# get_up_min, get_up_max = knocked down, it lies on the floor this many frames (rolled between the two each time) before it rises or rolls
+#               away, even with stamina to spare, so you get a moment to reposition and breathe (Chan). Never before rules.csv down_min (20),
+#               and down_max (90) still stands it up by itself. Novice and monk 1-1.5 s; the master (mini boss and boss too) 0.5-1 s.
+# With 硬气功 on its 防身 slot instead of 少林柔掌, parry is the chance it raises and holds the guard against a strike it sees coming, and guess
 #               the chance it raises it on a guess. 易筋经 uses the heal chance: out of reach, unbuffed and with 10 Qi, it channels it.
-id,name,reaction,think_every,aggression,punish,chain,parry,perfect,step,circle,rest_below,heavy,guess,heal,grab,clash,break,relock,note
-novice,弟子 (novice),24,30,35,30,60,15,20,10,40,20,15,5,20,0,5,0,180,Slow to react and rarely parries: for learning the duel
-monk,武僧 (monk),18,20,50,60,80,40,35,20,50,25,25,15,40,20,15,40,90,The baseline opponent: reacts like a person and parries about 2 strikes in 5
-master,方丈 (master),12,12,60,90,90,65,60,30,50,30,25,25,60,30,35,80,0,Sharp: reacts fast, clashes and parries often and punishes almost every opening
+id,name,reaction,think_every,aggression,punish,chain,parry,perfect,step,circle,rest_below,heavy,guess,heal,grab,clash,break,relock,get_up_min,get_up_max,note
+novice,弟子 (novice),24,30,35,30,60,15,20,10,40,20,15,5,20,0,5,0,180,60,90,Slow to react and rarely parries: for learning the duel
+monk,武僧 (monk),18,20,50,60,80,40,35,20,50,25,25,15,40,20,15,40,90,60,90,The baseline opponent: reacts like a person and parries about 2 strikes in 5
+master,方丈 (master),12,12,60,90,90,65,60,30,50,30,25,25,60,30,35,80,0,30,60,Sharp: reacts fast, clashes and parries often and punishes almost every opening

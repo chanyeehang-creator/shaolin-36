@@ -15,12 +15,49 @@ namespace Shaolin36.Core.Poses
     /// share of the way through its part of the move: "&lt;id&gt;.windup@30" (30% through the startup), "&lt;id&gt;.strike@100"
     /// (the last active frame), "&lt;id&gt;.recovery@50" (halfway through the recovery). A plain ".windup" is "@50" and a plain
     /// ".strike" is "@0"; see <see cref="MoveTimeline"/> for how they're timed. The other states use the <see cref="BasePoses"/>.
+    ///
+    /// A 擒拿 grab adds keys for after it catches (<see cref="GrabPart"/>), each a share of the way through its own stretch
+    /// (see <see cref="MoveTimeline.Segment"/>), and a key with no "@" snaps in on that stretch's first frame:
+    /// "&lt;id&gt;.hold@p" the grabber through the hold (龙爪手: until the first tap); "&lt;id&gt;.hitN" and ".hitN@p" after its
+    /// Nth strike (through the next window, or for the last strike over the recovery into the stance); "&lt;id&gt;.throw" and
+    /// ".throw@p" after the throw, over the recovery into the stance (小擒拿手's kick); "&lt;id&gt;.held@p" and ".heldN@p" the
+    /// fighter it holds, through the same stretches. A knocked-down fighter falls back from the pose it was hit in through
+    /// "fall" (if the sheet has it) to "down" over the rules' down_fall_frames; a grab break-out steps back through "step".
+    ///
+    /// A 化劲 parry (少林柔掌) adds the guard it holds after a block, "&lt;id&gt;.guard" with the hands as posed and
+    /// "&lt;id&gt;.guard_swapped" with them swapped (each block swaps them, see <see cref="PoseTracker"/>), and a perfect parry's
+    /// follow-through, "&lt;id&gt;.parry" (snapped into on the parry) and ".parry@p", timed over the attacker's stagger.
     /// Pose only: none of this changes the rules (the hitboxes stay where the technique sheet puts them).
     /// </summary>
     public sealed class PoseSheet
     {
         /// <summary>Poses every sheet must have, for the states that aren't moves.</summary>
         public static readonly string[] BasePoses = { "stance", "hitstun", "stagger", "grabbed", "down", "step" };
+
+        /// <summary>Poses a sheet may add for the states: "fall", the body flying back at the top of a knockdown's fall.</summary>
+        public static readonly string[] OptionalBasePoses = { "fall" };
+
+        /// <summary>The parts of a 擒拿 grab after it catches, each with its own keys.</summary>
+        public enum GrabPart
+        {
+            /// <summary>The grabber holding (".hold@p"), and after each strike of a multi-strike grab (".hitN").</summary>
+            Hold,
+
+            /// <summary>The grabber after the throw (".throw"), over the recovery.</summary>
+            Throw,
+
+            /// <summary>The fighter held (".held@p", ".heldN").</summary>
+            Held,
+        }
+
+        public const string HoldSuffix = ".hold";
+        public const string HitSuffix = ".hit";
+        public const string ThrowSuffix = ".throw";
+        public const string HeldSuffix = ".held";
+
+        public const string GuardSuffix = ".guard";
+        public const string GuardSwappedSuffix = ".guard_swapped";
+        public const string ParrySuffix = ".parry";
 
         public const string WindUpSuffix = ".windup";
         public const string StrikeSuffix = ".strike";
@@ -33,6 +70,15 @@ namespace Shaolin36.Core.Poses
         // Move keys by owner (technique id or category name) and phase, each list in order of percent.
         private readonly Dictionary<string, List<MoveKey>[]> _keys = new Dictionary<string, List<MoveKey>[]>(StringComparer.OrdinalIgnoreCase);
 
+        // 擒拿 keys by owner, then part and strike number (0 = before any strike), each list in order of percent.
+        private readonly Dictionary<string, Dictionary<(GrabPart, int), List<MoveKey>>> _grabKeys =
+            new Dictionary<string, Dictionary<(GrabPart, int), List<MoveKey>>>(StringComparer.OrdinalIgnoreCase);
+
+        // 化劲 parry keys by owner: its perfect parry's follow-through, in order of percent.
+        private readonly Dictionary<string, List<MoveKey>> _parryKeys = new Dictionary<string, List<MoveKey>>(StringComparer.OrdinalIgnoreCase);
+
+        private enum ParryKey { Guard, GuardSwapped, Parry }
+
         public PoseSheet(IEnumerable<Pose> poses)
         {
             _poses = new Dictionary<string, Pose>(StringComparer.OrdinalIgnoreCase);
@@ -40,6 +86,32 @@ namespace Shaolin36.Core.Poses
             Stance = Find("stance") ?? new Pose("stance");
             foreach (var p in _poses.Values)
             {
+                if (TryParseParryKey(p.Name, out var parryOwner, out var kind, out int parryAt, out _) == KeyName.Ok)
+                {
+                    if (kind != ParryKey.Parry) continue; // the guards are looked up by name
+                    if (!_parryKeys.TryGetValue(parryOwner, out var follow))
+                    {
+                        follow = new List<MoveKey>();
+                        _parryKeys[parryOwner] = follow;
+                    }
+                    follow.Add(new MoveKey(p, MovePhase.Strike, parryAt));
+                    continue;
+                }
+                if (TryParseGrabKey(p.Name, out var grabOwner, out var part, out int n, out int at, out _) == KeyName.Ok)
+                {
+                    if (!_grabKeys.TryGetValue(grabOwner, out var parts))
+                    {
+                        parts = new Dictionary<(GrabPart, int), List<MoveKey>>();
+                        _grabKeys[grabOwner] = parts;
+                    }
+                    if (!parts.TryGetValue((part, n), out var list))
+                    {
+                        list = new List<MoveKey>();
+                        parts[(part, n)] = list;
+                    }
+                    list.Add(new MoveKey(p, MovePhase.Strike, at));
+                    continue;
+                }
                 if (TryParseKey(p.Name, out var owner, out var phase, out int percent, out _) != KeyName.Ok) continue;
                 if (!_keys.TryGetValue(owner, out var phases))
                 {
@@ -51,6 +123,11 @@ namespace Shaolin36.Core.Poses
             foreach (var phases in _keys.Values)
                 foreach (var list in phases)
                     list.Sort((x, y) => x.Percent != y.Percent ? x.Percent.CompareTo(y.Percent) : string.CompareOrdinal(x.Pose.Name, y.Pose.Name));
+            foreach (var parts in _grabKeys.Values)
+                foreach (var list in parts.Values)
+                    list.Sort((x, y) => x.Percent != y.Percent ? x.Percent.CompareTo(y.Percent) : string.CompareOrdinal(x.Pose.Name, y.Pose.Name));
+            foreach (var list in _parryKeys.Values)
+                list.Sort((x, y) => x.Percent != y.Percent ? x.Percent.CompareTo(y.Percent) : string.CompareOrdinal(x.Pose.Name, y.Pose.Name));
         }
 
         public int Count => _poses.Count;
@@ -140,6 +217,135 @@ namespace Shaolin36.Core.Poses
         }
 
         /// <summary>
+        /// Reads a 化劲 parry key's name: "&lt;owner&gt;.guard", ".guard_swapped" (no "@"), or ".parry" (the pose it snaps into) and
+        /// ".parry@percent" (1-100).
+        /// </summary>
+        private static KeyName TryParseParryKey(string name, out string owner, out ParryKey kind, out int percent, out string why)
+        {
+            owner = "";
+            kind = ParryKey.Parry;
+            percent = 0;
+            why = "";
+            int dot = name.LastIndexOf('.');
+            if (dot <= 0) return KeyName.NotAMoveKey;
+            owner = name.Substring(0, dot);
+            var suffix = name.Substring(dot);
+            string? at = null;
+            int sign = suffix.IndexOf('@');
+            if (sign >= 0)
+            {
+                at = suffix.Substring(sign + 1);
+                suffix = suffix.Substring(0, sign);
+            }
+            if (suffix.Equals(GuardSuffix, StringComparison.OrdinalIgnoreCase)) kind = ParryKey.Guard;
+            else if (suffix.Equals(GuardSwappedSuffix, StringComparison.OrdinalIgnoreCase)) kind = ParryKey.GuardSwapped;
+            else if (suffix.Equals(ParrySuffix, StringComparison.OrdinalIgnoreCase)) kind = ParryKey.Parry;
+            else return KeyName.NotAMoveKey;
+            if (at == null) return KeyName.Ok;
+            if (kind != ParryKey.Parry)
+            {
+                why = $"'{suffix}' is one pose held after a block: no '@'";
+                return KeyName.BadPercent;
+            }
+            if (!int.TryParse(at, NumberStyles.None, CultureInfo.InvariantCulture, out percent) || percent < 1 || percent > 100)
+            {
+                why = $"'@{at}': a parry key is @1 to @100, or no '@' for the pose it snaps into on the parry";
+                return KeyName.BadPercent;
+            }
+            return KeyName.Ok;
+        }
+
+        /// <summary>
+        /// The guard a 化劲 parry (<paramref name="t"/>) holds after a block, its hands as posed or <paramref name="swapped"/>:
+        /// "&lt;id&gt;.guard" / ".guard_swapped", else its category's; with none, the end of its window (its last strike key).
+        /// </summary>
+        public Pose GuardOf(Technique t, bool swapped)
+        {
+            var suffix = swapped ? GuardSwappedSuffix : GuardSuffix;
+            var own = Find(t.Id + suffix) ?? Find(CategoryName(t.Category) + suffix);
+            if (own != null) return own;
+            if (swapped) return GuardOf(t, false);
+            var strikes = KeysOf(t, MovePhase.Strike);
+            return strikes.Count > 0 ? strikes[strikes.Count - 1].Pose : Stance;
+        }
+
+        /// <summary>A 化劲 parry's perfect-parry follow-through keys, in order: its own if it has any, otherwise its category's.</summary>
+        public IReadOnlyList<MoveKey> ParryKeysOf(Technique t)
+        {
+            if (_parryKeys.TryGetValue(t.Id, out var own) && own.Count > 0) return own;
+            if (_parryKeys.TryGetValue(CategoryName(t.Category), out var cat) && cat.Count > 0) return cat;
+            return NoKeys;
+        }
+
+        /// <summary>
+        /// Reads a 擒拿 key's name: "&lt;owner&gt;.hold", ".hitN", ".throw", ".held" or ".heldN" (N = 1 to 10), then "@percent"
+        /// (1-100; a ".throw" key 1-99, since the stance comes last) or nothing (the pose it snaps into on the stretch's first frame).
+        /// </summary>
+        private static KeyName TryParseGrabKey(string name, out string owner, out GrabPart part, out int n, out int percent, out string why)
+        {
+            owner = "";
+            part = GrabPart.Hold;
+            n = 0;
+            percent = 0;
+            why = "";
+            int dot = name.LastIndexOf('.');
+            if (dot <= 0) return KeyName.NotAMoveKey;
+            owner = name.Substring(0, dot);
+            var suffix = name.Substring(dot);
+            string? at = null;
+            int sign = suffix.IndexOf('@');
+            if (sign >= 0)
+            {
+                at = suffix.Substring(sign + 1);
+                suffix = suffix.Substring(0, sign);
+            }
+            int digits = suffix.Length;
+            while (digits > 0 && char.IsDigit(suffix[digits - 1])) digits--;
+            var word = suffix.Substring(0, digits);
+            var number = suffix.Substring(digits);
+            bool numbered;
+            if (word.Equals(HoldSuffix, StringComparison.OrdinalIgnoreCase)) { part = GrabPart.Hold; numbered = false; }
+            else if (word.Equals(HitSuffix, StringComparison.OrdinalIgnoreCase)) { part = GrabPart.Hold; numbered = true; }
+            else if (word.Equals(ThrowSuffix, StringComparison.OrdinalIgnoreCase)) { part = GrabPart.Throw; numbered = false; }
+            else if (word.Equals(HeldSuffix, StringComparison.OrdinalIgnoreCase)) { part = GrabPart.Held; numbered = number.Length > 0; }
+            else return KeyName.NotAMoveKey;
+
+            if (numbered)
+            {
+                if (number.Length == 0 || !int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out n) || n < 1 || n > 10)
+                {
+                    why = $"'{suffix}' needs the strike it follows, 1 to 10 (like '{HitSuffix}1')";
+                    return KeyName.BadPercent;
+                }
+            }
+            else if (number.Length > 0)
+            {
+                why = $"'{suffix}': only '{HitSuffix}N' and '{HeldSuffix}N' take a strike number";
+                return KeyName.BadPercent;
+            }
+
+            if (at == null) return KeyName.Ok;
+            int top = part == GrabPart.Throw ? 99 : 100;
+            if (!int.TryParse(at, NumberStyles.None, CultureInfo.InvariantCulture, out percent) || percent < 1 || percent > top)
+            {
+                why = $"'@{at}': a grab key is @1 to @{top}" + (top == 99 ? " (the stance is always @100)" : "") + ", or no '@' to snap in on the first frame";
+                return KeyName.BadPercent;
+            }
+            return KeyName.Ok;
+        }
+
+        /// <summary>
+        /// The 擒拿 keys <paramref name="t"/> uses for <paramref name="part"/> after <paramref name="strikes"/> strikes (0 for the
+        /// hold, the throw and the fighter held before any strike), in order: its own if it has any, otherwise its category's.
+        /// </summary>
+        public IReadOnlyList<MoveKey> GrabKeysOf(Technique t, GrabPart part, int strikes)
+        {
+            if (_grabKeys.TryGetValue(t.Id, out var own) && own.TryGetValue((part, strikes), out var mine) && mine.Count > 0) return mine;
+            if (_grabKeys.TryGetValue(CategoryName(t.Category), out var cat) && cat.TryGetValue((part, strikes), out var theirs) && theirs.Count > 0) return theirs;
+            return NoKeys;
+        }
+
+        /// <summary>
         /// The key poses <paramref name="t"/> uses in <paramref name="phase"/>, in order: its own if it has any for that phase,
         /// otherwise its category's.
         /// </summary>
@@ -202,14 +408,49 @@ namespace Shaolin36.Core.Poses
                     errors.Add($"'{t.Id}' has no strike pose: add '{t.Id}{StrikeSuffix}' or '{CategoryName(t.Category)}{StrikeSuffix}'");
             }
 
+            var grabs = new Dictionary<string, Technique>(StringComparer.OrdinalIgnoreCase);
+            foreach (var t in techniques) if (t.IsGrab) grabs[t.Id] = t;
+            var parries = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var t in techniques) if (t.PerfectParryFrames > 0) parries.Add(t.Id);
             foreach (var name in _poses.Keys)
             {
+                var parryKey = TryParseParryKey(name, out var parryOwner, out _, out _, out var parryWhy);
+                if (parryKey == KeyName.BadPercent)
+                {
+                    errors.Add($"pose '{name}': {parryWhy}");
+                    continue;
+                }
+                if (parryKey == KeyName.Ok)
+                {
+                    if (!parryOwner.Equals(CategoryName(Category.Fangshen), StringComparison.OrdinalIgnoreCase) && !parries.Contains(parryOwner))
+                        errors.Add($"pose '{name}': guard and parry keys belong to a 化劲 parry ('{CategoryName(Category.Fangshen)}' or a technique with 'perfect_parry'), not '{parryOwner}'");
+                    continue;
+                }
+                var grabKey = TryParseGrabKey(name, out var grabOwner, out var part, out int n, out _, out var grabWhy);
+                if (grabKey == KeyName.BadPercent)
+                {
+                    errors.Add($"pose '{name}': {grabWhy}");
+                    continue;
+                }
+                if (grabKey == KeyName.Ok)
+                {
+                    bool category = grabOwner.Equals(CategoryName(Category.Qinna), StringComparison.OrdinalIgnoreCase);
+                    if (!category && !grabs.ContainsKey(grabOwner))
+                        errors.Add($"pose '{name}': grab keys belong to a 擒拿 grab ('{CategoryName(Category.Qinna)}' or a technique with 'hold'), not '{grabOwner}'");
+                    else if (!category && n > 0 && n > grabs[grabOwner].GrabHits)
+                        errors.Add($"pose '{name}': '{grabOwner}' strikes {grabs[grabOwner].GrabHits} time(s) while it holds, so there's no strike {n}");
+                    else if (!category && part == GrabPart.Throw && grabs[grabOwner].IsMultiGrab)
+                        errors.Add($"pose '{name}': '{grabOwner}' strikes instead of throwing: use '{grabOwner}{HitSuffix}{grabs[grabOwner].GrabHits}' for its last strike");
+                    else if (!category && part == GrabPart.Held && n > 0 && n >= grabs[grabOwner].GrabHits)
+                        errors.Add($"pose '{name}': after the last strike the fighter isn't held any more (they're knocked down or let go)");
+                    continue;
+                }
                 var parsed = TryParseKey(name, out var owner, out _, out _, out var why);
                 if (parsed == KeyName.NotAMoveKey)
                 {
                     if (name.IndexOf('.') >= 0)
                         errors.Add($"pose '{name}' must end in {WindUpSuffix}, {StrikeSuffix} or {RecoverySuffix}@<percent> (wind-up and strike keys may add @<percent> too)");
-                    else if (Array.IndexOf(BasePoses, name.ToLowerInvariant()) < 0)
+                    else if (Array.IndexOf(BasePoses, name.ToLowerInvariant()) < 0 && Array.IndexOf(OptionalBasePoses, name.ToLowerInvariant()) < 0)
                         errors.Add($"pose '{name}' is not used: name it after a state ({string.Join(", ", BasePoses)}) or '<technique or category>{WindUpSuffix}' / '{StrikeSuffix}'");
                 }
                 else if (parsed == KeyName.BadPercent) errors.Add($"pose '{name}': {why}");
@@ -226,6 +467,15 @@ namespace Shaolin36.Core.Poses
                 if (strikes.Count > 0 && strikes[0].Percent != 0)
                     errors.Add($"'{pair.Key}' has strike keys but no '{pair.Key}{StrikeSuffix}': the pose the hit snaps into on its first active frame");
             }
+            foreach (var parts in _grabKeys.Values)
+                foreach (var list in parts.Values)
+                    for (int i = 1; i < list.Count; i++)
+                        if (list[i].Percent == list[i - 1].Percent)
+                            errors.Add($"poses '{list[i - 1].Pose.Name}' and '{list[i].Pose.Name}' are both {list[i].Percent}% through the same part of the grab");
+            foreach (var list in _parryKeys.Values)
+                for (int i = 1; i < list.Count; i++)
+                    if (list[i].Percent == list[i - 1].Percent)
+                        errors.Add($"poses '{list[i - 1].Pose.Name}' and '{list[i].Pose.Name}' are both {list[i].Percent}% through the parry");
             return errors;
         }
 
@@ -235,26 +485,126 @@ namespace Shaolin36.Core.Poses
         /// </summary>
         public Pose PoseAt(Fighter f, Pose? entry = null)
         {
-            if (f.IsDown) return Base("down");
+            if (f.IsDown) return Lying;
             switch (f.State)
             {
                 case FighterState.Startup:
                 case FighterState.Active:
                 case FighterState.Recovery:
-                    return MovePose(f.Technique!, f.MoveFrame, entry, DashWay.Of(f));
+                {
+                    var t = f.Technique!;
+                    if (f.IsHolding) return HoldAt(t, f.GrabHitsDone, f.HoldFrame, MovePose(t, f.MoveFrame, entry));
+                    if (f.AfterHold != HoldEnd.None && f.State == FighterState.Recovery)
+                    {
+                        var after = AfterHold(f, entry);
+                        if (after != null) return after;
+                    }
+                    return MovePose(t, f.MoveFrame, entry, DashWay.Of(f));
+                }
                 case FighterState.Hitstun:
-                case FighterState.Recoil:
                     return Base("hitstun");
+                case FighterState.Recoil:
+                    return f.SteppingBack ? StepBack(f, entry) : Base("hitstun");
                 case FighterState.Stagger: return Base("stagger");
-                case FighterState.Grabbed: return Base("grabbed");
-                case FighterState.KnockedDown:
+                case FighterState.Grabbed: return Held(f, entry);
+                case FighterState.KnockedDown: return Fall(f, entry);
                 case FighterState.Rolling:
-                    return Base("down");
+                {
+                    // Rolling away: the figure lying down corkscrews round its own length, one and a half turns.
+                    var lying = Lying;
+                    int turn = 540 * (f.GetUpFrame + 1) / Math.Max(1, f.GetUpTotalFrames) % 360;
+                    return lying.With(Joint.Hips, lying.Pitch(Joint.Hips), turn, lying.Roll(Joint.Hips));
+                }
                 case FighterState.Rising:
-                    return Pose.Blend(Base("down"), Stance, Pose.Ease((f.GetUpFrame + 1) * 1000 / Math.Max(1, f.GetUpTotalFrames)));
+                    return Pose.Blend(Lying, Stance, Pose.Ease((f.GetUpFrame + 1) * 1000 / Math.Max(1, f.GetUpTotalFrames)));
                 case FighterState.QuickStep: return Base("step");
                 default: return Stance;
             }
+        }
+
+        /// <summary>Lying on the floor face up ("down"): knocked down, or KO.</summary>
+        private Pose Lying => Base("down");
+
+        /// <summary>
+        /// The grabber holding: <paramref name="strikes"/> strikes done, <paramref name="frame"/> frames into the hold (or since the
+        /// latest strike), having caught in pose <paramref name="caught"/>. With no keys for a stretch it stays as the one
+        /// before left it (no keys at all: frozen where it caught).
+        /// </summary>
+        private Pose HoldAt(Technique t, int strikes, int frame, Pose caught)
+        {
+            var keys = GrabKeysOf(t, GrabPart.Hold, strikes);
+            var start = strikes == 0 ? caught : HoldAt(t, strikes - 1, t.HoldFrames - 1, caught);
+            return keys.Count == 0 ? start : MoveTimeline.Segment(t.HoldFrames, keys).At(frame, start);
+        }
+
+        /// <summary>The grabber after its hold ended: the throw, its last strike or letting go, over its recovery. Null: no keys for it.</summary>
+        private Pose? AfterHold(Fighter f, Pose? entry)
+        {
+            var t = f.Technique!;
+            int frame = f.MoveFrame - t.StartupFrames - t.ActiveFrames, r = t.RecoveryFrames;
+            if (frame < 0 || r < 1) return null;
+            var caught = MovePose(t, t.StartupFrames, entry);
+            switch (f.AfterHold)
+            {
+                case HoldEnd.LetGo:
+                {
+                    // Nothing to strike: it lets go and settles back from wherever the hold left it (no hold keys: the move's recovery).
+                    if (f.GrabHitsDone == 0 && GrabKeysOf(t, GrabPart.Hold, 0).Count == 0) return null;
+                    var from = HoldAt(t, f.GrabHitsDone, t.HoldFrames - 1, caught);
+                    return Pose.Blend(from, Stance, Pose.Ease((frame + 1) * 1000 / r));
+                }
+                case HoldEnd.Thrown:
+                {
+                    var keys = GrabKeysOf(t, GrabPart.Throw, 0);
+                    return keys.Count == 0 ? null : MoveTimeline.Segment(r, keys, Stance).At(frame, HoldAt(t, 0, t.HoldFrames - 1, caught));
+                }
+                case HoldEnd.LastStrike:
+                {
+                    var keys = GrabKeysOf(t, GrabPart.Hold, t.GrabHits);
+                    return keys.Count == 0 ? null : MoveTimeline.Segment(r, keys, Stance).At(frame, HoldAt(t, t.GrabHits - 1, t.HoldFrames - 1, caught));
+                }
+                default: return null;
+            }
+        }
+
+        /// <summary>A grabbed fighter: the holder's ".held" keys, from the pose it was caught in; "grabbed" if there are none.</summary>
+        private Pose Held(Fighter f, Pose? entry)
+        {
+            var by = f.GrabbedBy;
+            if (by == null || !by.IsHolding) return Base("grabbed");
+            return HeldAt(by.Technique!, by.GrabHitsDone, by.HoldFrame, entry ?? Stance);
+        }
+
+        private Pose HeldAt(Technique t, int strikes, int frame, Pose caught)
+        {
+            var keys = GrabKeysOf(t, GrabPart.Held, strikes);
+            if (strikes == 0) return keys.Count == 0 ? Base("grabbed") : MoveTimeline.Segment(t.HoldFrames, keys).At(frame, caught);
+            var start = HeldAt(t, strikes - 1, t.HoldFrames - 1, caught);
+            return keys.Count == 0 ? start : MoveTimeline.Segment(t.HoldFrames, keys).At(frame, start);
+        }
+
+        /// <summary>How far into the fall (percent) the body reaches "fall": early, so it's knocked back off its feet at once.</summary>
+        public const int FallKeyPercent = 30;
+
+        /// <summary>
+        /// Knocked down: over the rules' down_fall_frames the body falls back from the pose it was hit in, through "fall" (if the
+        /// sheet has it) at <see cref="FallKeyPercent"/>, to lie face up ("down").
+        /// </summary>
+        private Pose Fall(Fighter f, Pose? entry)
+        {
+            var rules = f.DownRules;
+            if (rules == null || !rules.IsFalling(f)) return Lying;
+            var air = Find("fall");
+            var keys = air == null ? NoKeys : new[] { new MoveKey(air, MovePhase.Strike, FallKeyPercent) };
+            return MoveTimeline.Segment(rules.FallFrames, keys, Lying).At(f.DownFrame, entry ?? Stance);
+        }
+
+        /// <summary>A grab break-out (Chan): a quick step back ("step") and straight into the stance, over the recoil.</summary>
+        private Pose StepBack(Fighter f, Pose? entry)
+        {
+            int total = Math.Max(1, f.StunTotalFrames);
+            var keys = new[] { new MoveKey(Base("step"), MovePhase.Strike, 40) };
+            return MoveTimeline.Segment(total, keys, Stance).At(total - f.StunFramesLeft, entry ?? Stance);
         }
 
         /// <summary>The pose on frame <paramref name="frame"/> of a move (see <see cref="MoveTimeline"/>), a dash flying <paramref name="way"/>.</summary>

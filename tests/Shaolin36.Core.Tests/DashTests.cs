@@ -23,7 +23,7 @@ public class DashTests
     private static readonly SlotInput Cross = SlotInput.Press(Slot.Cross);
     private static readonly SlotInput Square = SlotInput.Press(Slot.Square);
 
-    /// <summary>The playtest loadout: 罗汉拳 on □, 铁砂掌 on △, 轻功 dash on ✕, 化绵掌 on L1.</summary>
+    /// <summary>The playtest loadout: 罗汉拳 on □, 铁砂掌 on △, 轻功 dash on ✕, 少林柔掌 on L1.</summary>
     private static Loadout Starter()
     {
         var l = new Loadout(Book);
@@ -314,8 +314,8 @@ public class DashTests
 
     // ---------- The brain uses it ----------
 
-    private static BrainStyle Style(int step) =>
-        new("test", "test", 0, 10, 0, 0, 0, 0, 0, step, 0, 0, 0, 0);
+    private static BrainStyle Style(int step, int aggression = 0) =>
+        new("test", "test", 0, 10, aggression, 0, 0, 0, 0, step, 0, 0, 0, 0);
 
     private static void Run(Duel duel, Brain brain, int ticks, Func<int, SlotInput>? you = null, Action? each = null)
     {
@@ -331,7 +331,7 @@ public class DashTests
     public void The_brain_dashes_in_to_close_a_long_gap()
     {
         var d = DuelAt(600);
-        var brain = new Brain(Style(step: 100), 1);
+        var brain = new Brain(Style(step: 100, aggression: 100), 1); // it only goes in once it decides to attack (Chan)
         bool dashed = false;
         Run(d, brain, 30, each: () => dashed |= d.Two.IsDashing);
         Assert.True(dashed);

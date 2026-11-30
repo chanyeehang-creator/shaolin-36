@@ -104,14 +104,40 @@ namespace Shaolin36.Core.Poses
                 m.Add(start + r - 1, stance, true, start + r - 1);
             }
 
-            // A key that repeats the one before it is a hold: the body stops on it, easing into it and out of it.
-            for (int i = 1; i < m._poses.Count; i++)
-            {
-                var before = m._poses[i - 1];
-                var key = m._poses[i];
-                if (before != null && key != null && before.SameAngles(key)) m._rest[i - 1] = m._rest[i] = true;
-            }
+            m.MarkHolds();
             return m;
+        }
+
+        /// <summary>
+        /// A stretch of <paramref name="length"/> frames that isn't a move's own startup, active frames and recovery: a 擒拿
+        /// grab's hold, the throw or strike after it, the fighter held, a fall or a step back. It starts from the pose shown
+        /// when it began (the entry, given to <see cref="At"/>), or snaps to a key at 0% on its first frame (a strike); keys at
+        /// p% are reached (length × p / 100) frames in, like recovery keys. With <paramref name="end"/> it settles into that
+        /// pose on its last frame (the stance, after a throw); without, its last key is held to the end (a hold waiting for
+        /// the next tap). A key that repeats the one before it holds still between them, as in a move.
+        /// </summary>
+        public static MoveTimeline Segment(int length, IReadOnlyList<MoveKey> keys, Pose? end = null)
+        {
+            var m = new MoveTimeline();
+            m.Add(-1, null, true);
+            if (length < 1) return m;
+            int latest = end != null && length > 1 ? length - 2 : length - 1;
+            foreach (var k in keys) m.Add(k.Percent == 0 ? 0 : Math.Max(0, (length * k.Percent + 99) / 100 - 1), k.Pose, false, latest);
+            if (end != null) m.Add(length - 1, end, true, length - 1);
+            else if (keys.Count > 0) m.HoldTo(length - 1, true);
+            m.MarkHolds();
+            return m;
+        }
+
+        /// <summary>A key that repeats the one before it is a hold: the body stops on it, easing into it and out of it.</summary>
+        private void MarkHolds()
+        {
+            for (int i = 1; i < _poses.Count; i++)
+            {
+                var before = _poses[i - 1];
+                var key = _poses[i];
+                if (before != null && key != null && before.SameAngles(key)) _rest[i - 1] = _rest[i] = true;
+            }
         }
 
         /// <summary>

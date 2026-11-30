@@ -54,6 +54,10 @@ internal static class Make
                 : key == "cpu_walk_back_pct" ? "95" : key == "jump_height" ? "0"
                 // No dash ease (capped at 60 frames anyway): dashes slide at one speed, as the tests were written for.
                 : key == "dash_ease_frames" ? "0"
+                // Opponents press only from inside their first hit's reach, unless a test asks.
+                : key == "brain_press_beyond" ? "0"
+                // No fall: a knockdown slides over knockback_frames and lies down at once, as the tests were written for.
+                : key == "down_fall_frames" ? "0" : key == "down_fall_height" ? "0"
                 : (101 + i).ToString();
             foreach (var (k, v) in overrides) if (k == key) value = v;
             sb.Append(key).Append(',').Append(value).Append(",test\n");

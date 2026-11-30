@@ -244,7 +244,7 @@ public class PoseTimelineTests
         Technique? lastMove = null;
         for (int tick = 0; tick < 400; tick++)
         {
-            d.Step(tick == 0 || me.InChainWindow ? SlotInput.Press(Slot.Square) : SlotInput.None, SlotInput.None);
+            d.Step(tick == 0 || me.InChainWindow && me.StringHit < hits ? SlotInput.Press(Slot.Square) : SlotInput.None, SlotInput.None);
             if (tick > 0 && !me.State.IsInMove()) break;
             if (!ReferenceEquals(me.Technique, lastMove)) entry = last ?? sheet.Stance;
             lastMove = me.Technique;
@@ -364,6 +364,79 @@ public class PoseTimelineTests
                 foreach (var j in legs)
                     Assert.Equal(s[strike - 1].pose.Pitch(j), s[strike].pose.Pitch(j));
         }
+    }
+
+    [Fact]
+    public void Wuxiang_zhi_arcs_up_from_a_deep_crouch_holds_it_then_rises_onto_the_left_leg_for_hit_2()
+    {
+        // Chan's drawings: hit 1 sinks into a deep crouch on the left leg as the right hand arcs from low up to the front and
+        // the left pulls back; after a pause, hit 2 rises onto the straight left leg, right knee raised, the left hand striking.
+        var s = PlayString("wuxiang_zhi_1", 2);
+        var sheet = PoseCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("poses.csv"))).Sheet!;
+        int strike1 = FirstIndex(s, 1, FighterState.Active), windUp2 = FirstIndex(s, 2, FighterState.Startup);
+        int strike2 = FirstIndex(s, 2, FighterState.Active);
+        for (int i = 0; i < strike2; i++)
+            Assert.False(s[i].pose.SameAngles(i == 0 ? sheet.Stance : s[i - 1].pose), $"tick {i} (hit {s[i].hit} {s[i].state}): frozen");
+
+        // Hit 1: the right hand is low in front on the last wind-up frame and rises through the hit frames (the arc).
+        Assert.True(s[strike1 - 1].pose.Pitch(Joint.ArmR) <= 20, "the right hand starts its arc low");
+        Assert.True(s[strike1 + 1].pose.Pitch(Joint.ArmR) > s[strike1].pose.Pitch(Joint.ArmR), "and carries on up");
+        Assert.True(s[strike1].pose.Pitch(Joint.ArmL) < -30, "the left hand pulls back");
+        Assert.True(s[strike1].pose.Pitch(Joint.KneeL) >= 90, "a deep crouch on the left leg");
+
+        // Hit 2: 20 wind-up frames (SecondMoveTests pins it landing 22 after hit 1). Through the first third it stays down in
+        // the crouch (the pause), then it rises, the right knee coming up, and peaks on the last wind-up frame.
+        Assert.Equal(20, strike2 - windUp2);
+        int pause = (20 * 35 + 99) / 100 - 1;
+        for (int i = windUp2; i <= windUp2 + pause; i++)
+            Assert.True(s[i].pose.Pitch(Joint.KneeL) >= 90, $"hit 2 wind-up frame {s[i].frame + 1}: rose too soon");
+        Assert.True(s[strike2 - 1].pose.SameAngles(sheet.Find("wuxiang_zhi_2.windup@100")!), "hit 2 peaks on its last wind-up frame");
+        var hit2 = s[strike2].pose;
+        Assert.True(hit2.Pitch(Joint.LegR) >= 90 && hit2.Pitch(Joint.KneeR) >= 90, "the right knee raised");
+        Assert.True(hit2.Pitch(Joint.KneeL) <= 10, "standing tall on the left leg");
+        Assert.True(hit2.Pitch(Joint.ArmL) >= 90 && hit2.Pitch(Joint.ElbowL) <= 15, "the left hand struck forward");
+        Assert.True(hit2.Pitch(Joint.ElbowR) >= 80, "the right hand drawn back to the chest");
+    }
+
+    [Fact]
+    public void Wuxiang_zhi_hit_1_on_its_own_holds_its_crouch_then_eases_up_into_the_stance()
+    {
+        // Chan: not followed by hit 2, it stays in hit 1's finish a moment, then returns to the stance naturally (no pop up).
+        var s = PlayString("wuxiang_zhi_1", 1);
+        var sheet = PoseCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("poses.csv"))).Sheet!;
+        int first = FirstIndex(s, 1, FighterState.Recovery);
+        var recovery = s.Skip(first).Select(x => x.pose).ToList();
+        Assert.Equal(24, recovery.Count);
+        for (int i = 0; i < recovery.Count / 2; i++)
+            Assert.True(recovery[i].Pitch(Joint.KneeL) >= 90, $"recovery frame {i + 1}: still down in the crouch");
+        Assert.True(recovery[recovery.Count - 1].SameAngles(sheet.Stance), "back in the stance on its last frame");
+        // The rise eases off the hold: its first frames move less than its fastest, and no frame jumps.
+        var steps = Enumerable.Range(recovery.Count / 2, recovery.Count / 2 - 1)
+            .Select(i => Math.Abs(recovery[i + 1].Pitch(Joint.KneeL) - recovery[i].Pitch(Joint.KneeL))).ToList();
+        Assert.True(steps[0] < steps.Max() && steps[steps.Count - 1] < steps.Max(), $"eases off the crouch and into the stance: {string.Join(" ", steps)}");
+        Assert.True(steps.Max() <= 12, $"no jump up: {string.Join(" ", steps)}");
+    }
+
+    [Fact]
+    public void Daxue_chongzhi_draws_back_holds_the_ready_pose_a_moment_then_thrusts_with_one_huge_step()
+    {
+        // Chan (打穴冲指, was 封穴): frames 1-3 are the wind-up into a ready pose, held a brief moment, then the strike at once:
+        // the right finger thrust out and one big step, right foot forward, that the lunge carries like a dash.
+        var s = PlayString("fengxue", 1);
+        var sheet = PoseCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("poses.csv"))).Sheet!;
+        var ready = sheet.Find("fengxue.windup@75")!;
+        int strike = FirstIndex(s, 1, FighterState.Active);
+        Assert.Equal(30, strike);
+        int reached = s.FindIndex(x => x.pose.SameAngles(ready));
+        for (int i = 1; i < reached; i++) Assert.False(s[i].pose.SameAngles(s[i - 1].pose), $"wind-up frame {i + 1}: frozen before the ready pose");
+        Assert.Equal(8, strike - 1 - reached); // held still for the last 8 wind-up frames (0.13 s): reached at @75, eased into
+        for (int i = reached; i < strike; i++) Assert.True(s[i].pose.SameAngles(ready), $"wind-up frame {i + 1}: not holding");
+        Assert.True(ready.Pitch(Joint.ElbowR) >= 120, "the right hand cocked back");
+        Assert.True(ready.Pitch(Joint.ElbowL) >= 90, "the left forearm bent in front");
+
+        var hit = s[strike].pose;
+        Assert.True(hit.Pitch(Joint.ArmR) >= 90 && hit.Pitch(Joint.ElbowR) <= 10, "the right finger thrust straight out");
+        Assert.True(hit.Pitch(Joint.LegR) >= 45 && hit.Pitch(Joint.LegL) <= -30, "one huge step, right foot forward");
     }
 
     [Fact]
@@ -569,5 +642,261 @@ public class PoseTimelineTests
                 Assert.True(knees <= standing, $"recovery {i + 1}: not standing yet ({knees})");
         }
         Assert.True(sheet.MovePose(dash, dash.TotalFrames - 1, null, new DashWay(0, MoveInput.Full)).SameAngles(sheet.Stance));
+    }
+
+    /// <summary>One tick of a grab as the two mannequins show it.</summary>
+    private sealed class GrabTick
+    {
+        public FighterState MeState, FoeState;
+        public int HoldFrame, Strikes, FoeDownFrame, Apart;
+        public HoldEnd After;
+        public Pose Me = null!, Foe = null!;
+    }
+
+    /// <summary>
+    /// A 擒拿 grab played with the real sheets from just outside touching distance, both fighters posed as the mannequins
+    /// pose them; a 龙爪手 taps for its next strike <paramref name="tapAfter"/> frames into each window. Runs until both are
+    /// done (the opponent's fall included).
+    /// </summary>
+    private static (List<GrabTick> ticks, PoseSheet sheet, Rules rules) PlayGrab(string id, int tapAfter = 18)
+    {
+        var techniques = TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques;
+        var rules = RulesCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("rules.csv"))).Rules!;
+        var poses = PoseCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("poses.csv")));
+        Assert.True(poses.Ok, string.Join("\n", poses.Errors));
+        var sheet = poses.Sheet!;
+        var book = new TechniqueBook(techniques);
+        var mine = new Loadout(book);
+        var move = book.Find(id)!;
+        mine.Assign(Slot.Square, move);
+        var d = new Duel(rules, mine, new Loadout(book), 0, rules.MinDistance + 10);
+        Fighter me = d.One, foe = d.Two;
+        PoseTracker shownMe = new PoseTracker(), shownFoe = new PoseTracker();
+        var ticks = new List<GrabTick>();
+        for (int tick = 0; tick < 400; tick++)
+        {
+            bool tap = tick == 0 || me.IsHolding && move.IsMultiGrab && me.HoldFrame == tapAfter - 1;
+            d.Step(tap ? SlotInput.Press(Slot.Square) : SlotInput.None, SlotInput.None);
+            ticks.Add(new GrabTick
+            {
+                MeState = me.State, FoeState = foe.State, HoldFrame = me.HoldFrame, Strikes = me.GrabHitsDone,
+                FoeDownFrame = foe.DownFrame, Apart = d.DistanceCm, After = me.AfterHold, Me = shownMe.Next(me, sheet), Foe = shownFoe.Next(foe, sheet),
+            });
+            if (tick > 0 && !me.State.IsInMove() && foe.State != FighterState.KnockedDown) break;
+        }
+        return (ticks, sheet, rules);
+    }
+
+    [Fact]
+    public void Xiao_qinna_shou_kicks_on_the_throw_and_the_opponent_falls_from_where_the_lock_left_it()
+    {
+        var (ticks, sheet, rules) = PlayGrab("qinna_shou");
+        int thrown = ticks.FindIndex(t => t.After == HoldEnd.Thrown);
+        Assert.True(thrown > 0, "the hold ran out into the throw");
+        var before = ticks[thrown - 1];
+        // Chan: the kick comes straight out of the drag, no chamber; dragged out to hold_distance + hold_drag, his arm straight.
+        var grab = new TechniqueBook(TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques).Find("qinna_shou")!;
+        Assert.InRange(before.Apart, grab.HoldDistanceCm + grab.HoldDragCm - 1, grab.HoldDistanceCm + grab.HoldDragCm + 1);
+        // The last frame of the hold: chambered for the kick; the opponent up on its knee, face to the foot.
+        Assert.True(before.Me.SameAngles(sheet.Find("qinna_shou.hold@100")!));
+        Assert.True(before.Foe.SameAngles(sheet.Find("qinna_shou.held@100")!));
+        // The throw tick: the kick is out (罗汉拳 3's, the foot up) and the opponent is knocked down.
+        Assert.True(ticks[thrown].Me.SameAngles(sheet.Find("qinna_shou.throw")!));
+        Assert.Equal(1000, FootLift.Of(ticks[thrown].Me, out bool right));
+        Assert.True(right);
+        Assert.Equal(FighterState.KnockedDown, ticks[thrown].FoeState);
+        // It falls through "fall" early in the fall, then lies face up.
+        int key = (rules.DownFallFrames * PoseSheet.FallKeyPercent + 99) / 100 - 1;
+        Assert.True(ticks.Single(t => t.FoeState == FighterState.KnockedDown && t.FoeDownFrame == key).Foe.SameAngles(sheet.Find("fall")!));
+        Assert.True(ticks.First(t => t.FoeState == FighterState.KnockedDown && t.FoeDownFrame >= rules.DownFallFrames).Foe
+            .SameAngles(sheet.Find("down")!));
+        // The grabber lands its kick back into the stance by the end of the recovery.
+        Assert.True(ticks.Last(t => t.MeState == FighterState.Recovery).Me.SameAngles(sheet.Stance));
+    }
+
+    [Fact]
+    public void Longzhua_shou_snaps_into_each_strike_on_the_tap()
+    {
+        var (ticks, sheet, _) = PlayGrab("longzhua_shou");
+        for (int n = 1; n <= 2; n++)
+        {
+            var struck = ticks.First(t => t.MeState.IsInMove() && t.Strikes == n);
+            Assert.Equal(0, struck.HoldFrame);
+            Assert.True(struck.Me.SameAngles(sheet.Find($"longzhua_shou.hit{n}")!), $"strike {n}");
+            Assert.True(struck.Foe.SameAngles(sheet.Find($"longzhua_shou.held{n}")!), $"held {n}");
+        }
+        // The last strike ends the hold: straight into the recovery with the forearm swung down, the opponent knocked down.
+        var last = ticks.First(t => t.After == HoldEnd.LastStrike);
+        Assert.True(last.Me.SameAngles(sheet.Find("longzhua_shou.hit3")!));
+        Assert.Equal(FighterState.KnockedDown, last.FoeState);
+        Assert.True(ticks.Last(t => t.MeState == FighterState.Recovery).Me.SameAngles(sheet.Stance));
+    }
+
+    private sealed class DefenceTick
+    {
+        public FighterState MeState, FoeState;
+        public string? Move;
+        public int Parries;
+        public ParryOutcome LastParry;
+        public Pose Me = null!;
+    }
+
+    /// <summary>
+    /// 少林柔掌 (on L1, 罗汉拳 on □) against an opponent's 罗汉拳 thrown on tick 8 (chaining up to <paramref name="hits"/> hits),
+    /// the parry pressed so each strike meets it <paramref name="aim"/> frames into its window; <paramref name="extra"/> can press
+    /// something else instead and <paramref name="walk"/> hold the stick. Runs 150 ticks.
+    /// </summary>
+    private static (List<DefenceTick> ticks, PoseSheet sheet, Rules rules, Technique parry) PlayDefence(int aim, int hits,
+        Func<int, Fighter, SlotInput?>? extra = null, Func<int, Fighter, MoveInput>? walk = null)
+    {
+        var techniques = TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques;
+        var rules = RulesCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("rules.csv"))).Rules!;
+        var sheet = PoseCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("poses.csv"))).Sheet!;
+        var book = new TechniqueBook(techniques);
+        var parry = book.Find("timed_parry")!;
+        var strike = book.Find("luohan_quan_1")!;
+        var mine = new Loadout(book);
+        mine.Assign(Slot.L1, parry);
+        mine.Assign(Slot.Square, strike);
+        var theirs = new Loadout(book);
+        theirs.Assign(Slot.Square, strike);
+        var d = new Duel(rules, mine, theirs, 0, strike.FullReachCm - 20);
+        Fighter me = d.One, foe = d.Two;
+        var shown = new PoseTracker();
+        var ticks = new List<DefenceTick>();
+        int presses = 0;
+        for (int tick = 0; tick < 150; tick++)
+        {
+            bool foePress = tick == 8 || hits > 1 && foe.InChainWindow && foe.StringHit < hits;
+            var mineIn = SlotInput.None;
+            if (foe.State == FighterState.Startup && foe.Technique!.StartupFrames - foe.MoveFrame == parry.StartupFrames + aim && presses < hits)
+            {
+                mineIn = SlotInput.Press(Slot.L1);
+                presses++;
+            }
+            mineIn = extra?.Invoke(tick, me) ?? mineIn;
+            d.Step(mineIn, foePress ? SlotInput.Press(Slot.Square) : SlotInput.None, walk?.Invoke(tick, me) ?? MoveInput.None, MoveInput.None);
+            ticks.Add(new DefenceTick { MeState = me.State, Move = me.Technique?.Id, FoeState = foe.State, Parries = me.Parries, LastParry = me.LastParry, Me = shown.Next(me, sheet) });
+        }
+        return (ticks, sheet, rules, parry);
+    }
+
+    private static int PlainBlockAim(Technique parry) => parry.EarlyBlockFrames + parry.PerfectParryFrames + 2;
+
+    [Fact]
+    public void Shaolin_rouzhang_swaps_its_hands_on_each_block_and_keeps_them_when_pressed_again()
+    {
+        // Chan: blocked, the hands swap (the legs still); pressed again meanwhile it keeps them swapped; the next block swaps them back.
+        var (ticks, sheet, rules, parry) = PlayDefence(PlainBlockAim(parry: TechniquesFind("timed_parry")), 2);
+        var guard = sheet.Find("timed_parry.guard")!;
+        var swapped = sheet.Find("timed_parry.guard_swapped")!;
+        int b1 = ticks.FindIndex(t => t.Parries == 1), b2 = ticks.FindIndex(t => t.Parries == 2);
+        Assert.True(b1 > 0 && b2 > b1, "both strikes blocked");
+        Assert.Equal(ParryOutcome.Parried, ticks[b1].LastParry);
+        Assert.Equal(ParryOutcome.Parried, ticks[b2].LastParry);
+        for (int i = b1; i < b2; i++) Assert.True(ticks[i].Me.SameAngles(swapped), $"swapped from block 1 to block 2 (tick {i}, {ticks[i].MeState})");
+        Assert.Contains(ticks.Skip(b1).Take(b2 - b1), t => t.MeState == FighterState.Active); // pressed again in between
+        // Block 2 swaps them back and the guard holds parry_guard_hold frames from it, then eases into the stance.
+        int hold = rules.ParryGuardHold;
+        for (int i = b2; i < b2 + hold; i++) Assert.True(ticks[i].Me.SameAngles(guard), $"the guard holds (+{i - b2})");
+        Assert.False(ticks[b2 + hold].Me.SameAngles(guard) || ticks[b2 + hold].Me.SameAngles(sheet.Stance), "easing back");
+        Assert.True(ticks[b2 + hold + parry.RecoveryFrames - 1].Me.SameAngles(sheet.Stance));
+    }
+
+    private static Technique TechniquesFind(string id) =>
+        new TechniqueBook(TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques).Find(id)!;
+
+    [Fact]
+    public void Shaolin_rouzhang_perfect_parry_snaps_into_its_follow_through_and_holds_it_while_they_reel()
+    {
+        var parry = TechniquesFind("timed_parry");
+        var (ticks, sheet, rules, _) = PlayDefence(parry.EarlyBlockFrames + 1, 1);
+        int p = ticks.FindIndex(t => t.Parries == 1);
+        Assert.True(p > 0);
+        Assert.Equal(ParryOutcome.PerfectParry, ticks[p].LastParry);
+        Assert.True(ticks[p].Me.SameAngles(sheet.Find("timed_parry.parry")!), "parry 1 snaps in on the parry");
+        var end = sheet.Find("timed_parry.parry@30")!;
+        int stagger = rules.ParryPerfectStagger, endAt = (stagger * 30 + 99) / 100 - 1;
+        for (int i = p + endAt; i < p + stagger; i++)
+        {
+            Assert.Equal(FighterState.Stagger, ticks[i].FoeState);
+            Assert.True(ticks[i].Me.SameAngles(end), $"held while they reel (+{i - p})");
+        }
+        Assert.True(ticks[p + stagger + parry.RecoveryFrames - 1].Me.SameAngles(sheet.Stance), "then back into the stance");
+    }
+
+    [Fact]
+    public void Any_move_or_walk_cuts_the_parry_look_short()
+    {
+        // Chan: tap an attack early to end the parry animation and strike (罗汉拳 snaps out as usual).
+        var parry = TechniquesFind("timed_parry");
+        int at = -1;
+        var (ticks, sheet, _, _) = PlayDefence(parry.EarlyBlockFrames + 1, 1, extra: (tick, me) =>
+        {
+            if (me.Parries == 1 && at < 0) at = tick;
+            return at >= 0 && tick == at + 6 ? SlotInput.Press(Slot.Square) : null;
+        });
+        int hit = ticks.FindIndex(t => t.MeState == FighterState.Active && t.Move == "luohan_quan_1");
+        Assert.True(hit > 0 && ticks[hit].Parries == 1, "罗汉拳 came out after the parry");
+        Assert.Equal(FighterState.Stagger, ticks[hit - 1].FoeState); // struck out of the follow-through while they still reeled
+        Assert.True(ticks[hit].Me.SameAngles(sheet.Find("luohan_quan_1.strike")!));
+
+        // Walking off during a block's guard hold eases straight back into the stance.
+        int walkFrom = -1;
+        var (walked, sheet2, rules, _) = PlayDefence(PlainBlockAim(parry), 1, walk: (tick, me) =>
+        {
+            if (me.Parries == 1 && walkFrom < 0) walkFrom = tick + 8;
+            return walkFrom >= 0 && tick >= walkFrom ? MoveInput.WalkBack : MoveInput.None;
+        });
+        int b = walked.FindIndex(t => t.Parries == 1);
+        Assert.True(walked[b + 7].Me.SameAngles(sheet2.Find("timed_parry.guard_swapped")!));
+        Assert.False(walked[b + 9].Me.SameAngles(sheet2.Find("timed_parry.guard_swapped")!), "walking ends the hold");
+        Assert.True(b + 9 < b + rules.ParryGuardHold);
+        Assert.True(walked[b + 9 + parry.RecoveryFrames].Me.SameAngles(sheet2.Stance));
+    }
+
+    [Fact]
+    public void Yingqi_gong_snaps_into_its_brace_and_holds_it_while_the_button_is_held()
+    {
+        // Chan: the player instantly enters the pose, stays in it while blocking, and goes back to the stance on release.
+        var techniques = TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques;
+        var rules = RulesCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("rules.csv"))).Rules!;
+        var sheet = PoseCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("poses.csv"))).Sheet!;
+        var book = new TechniqueBook(techniques);
+        var guard = book.Find("yingqi_gong")!;
+        var mine = new Loadout(book);
+        mine.Assign(Slot.L1, guard);
+        var d = new Duel(rules, mine, new Loadout(book), 0, 200);
+        var shown = new PoseTracker();
+        var brace = sheet.Find("yingqi_gong.strike")!;
+        Assert.True(sheet.Find("yingqi_gong.windup")!.SameAngles(brace), "no wind-up of its own: straight into the brace");
+        const int Held = 40;
+        var poses = new List<Pose>();
+        for (int tick = 0; tick < Held + guard.RecoveryFrames + 4; tick++)
+        {
+            var input = tick == 0 ? SlotInput.Press(Slot.L1) : tick < Held ? SlotInput.Hold(Slot.L1) : SlotInput.None;
+            d.Step(input, SlotInput.None);
+            poses.Add(shown.Next(d.One, sheet));
+        }
+        for (int i = 0; i < Held; i++) Assert.True(poses[i].SameAngles(brace), $"braced on frame {i}");
+        Assert.False(poses[Held + 1].SameAngles(brace), "let go, it eases back");
+        Assert.True(poses[Held + guard.RecoveryFrames].SameAngles(sheet.Stance));
+    }
+
+    [Fact]
+    public void Longzhua_shou_winds_up_low_and_steps_in_with_the_right_foot_on_strike_1()
+    {
+        // Chan: the wind-up flows from low (no frozen frame); left foot forward through the catch and the hold, then the right
+        // foot steps forward with strike 1 and stays forward to the end.
+        var (ticks, _, _) = PlayGrab("longzhua_shou");
+        var windUp = ticks.Where(t => t.MeState == FighterState.Startup).Select(t => t.Me).ToList();
+        for (int i = 1; i < windUp.Count; i++) Assert.False(windUp[i].SameAngles(windUp[i - 1]), $"wind-up frame {i} holds still");
+        int first = ticks.FindIndex(t => t.MeState.IsInMove() && t.Strikes == 1);
+        int last = ticks.FindIndex(t => t.After == HoldEnd.LastStrike);
+        Assert.True(first > 0 && last > first);
+        foreach (var t in ticks.Take(first).Where(t => t.MeState != FighterState.Startup))
+            Assert.True(t.Me.Pitch(Joint.LegL) > t.Me.Pitch(Joint.LegR), "left foot forward before strike 1");
+        foreach (var t in ticks.Skip(first).Take(last - first + 1))
+            Assert.True(t.Me.Pitch(Joint.LegR) > t.Me.Pitch(Joint.LegL), "right foot forward from strike 1");
     }
 }
