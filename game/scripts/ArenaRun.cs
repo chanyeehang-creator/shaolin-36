@@ -406,12 +406,12 @@ public partial class Arena
     {
         DoorKind.LearnMove => $"Win: learn {d.Move!.Name}.",
         DoorKind.Medicine => $"Win: max HP +{_run.Sheet.HpUp}, stamina +{_run.Sheet.StaminaUp} or Qi +{_run.Sheet.QiUp} (choose one), and heal fully.",
-        DoorKind.Strength => "Win: power up one of your 外功 or 内功 moves (picked at random).",
-        DoorKind.Skill => "Win: power up one of your 点穴 or 擒拿 moves (picked at random).",
-        DoorKind.Mental => "Win: power up one of your 轻功 or 防身 moves (picked at random).",
-        DoorKind.Spirit => "Win: power up one of your 炼气 moves (picked at random).",
+        DoorKind.Strength => "Win: level up one of your 外功 or 内功 moves (picked at random): take option A or B.",
+        DoorKind.Skill => "Win: level up one of your 点穴 or 擒拿 moves (picked at random): take option A or B.",
+        DoorKind.Mental => "Win: level up one of your 轻功 or 防身 moves (picked at random): take option A or B.",
+        DoorKind.Spirit => "Win: level up one of your 炼气 moves (picked at random): take option A or B.",
         DoorKind.Trial => $"A mini boss. Win: learn one of {_run.Sheet.TrialChoices} new moves.",
-        DoorKind.SecretScroll => "A stronger opponent. Win: learn a new move, or power up a move of your choice.",
+        DoorKind.SecretScroll => "A stronger opponent. Win: learn a new move, or level up a move of your choice.",
         DoorKind.Elixirs => "A stronger opponent. Win: raise two of max HP, stamina and Qi, and heal fully.",
         _ => $"The last fight: {_run.Sheet.BossHp} HP.",
     };
@@ -522,6 +522,8 @@ public partial class Arena
                 break;
             case RunPhase.Reward:
                 sb.Append($"[b]{DoorName(_run.Door!)}: choose a reward[/b] (↑/↓, then any button or Enter):\n");
+                if (_run.Offers.Count > 0 && _run.Offers[0].Kind == OfferKind.Upgrade)
+                    sb.Append($"   [color=#aaaaaa]{_run.Offers[0].Move!.Name} Lv{_run.Offers[0].Option!.Level}: take A or B. The other is gone for this run.[/color]\n");
                 for (int i = 0; i < _run.Offers.Count; i++) Row(sb, i, OfferText(_run.Offers[i]));
                 sb.Append('\n');
                 AppendPlayer(sb);
@@ -545,7 +547,7 @@ public partial class Arena
     private void Row(System.Text.StringBuilder sb, int i, string text) =>
         sb.Append(i == _runRow ? $"[color=#ffd11a]▶ {text}[/color]\n" : $"   {text}\n");
 
-    /// <summary>Your stats and buttons, with each move's power-ups.</summary>
+    /// <summary>Your stats and buttons, with each move's skill levels.</summary>
     private void AppendPlayer(System.Text.StringBuilder sb)
     {
         sb.Append($"[b]You[/b]   HP {_run.Hp}/{_run.MaxHp}   ·   stamina {_run.MaxStamina}   ·   Qi {_run.Qi}/{_run.MaxQi}\n");
@@ -553,8 +555,8 @@ public partial class Arena
         {
             var t = _run.Player[s];
             if (t == null) continue;
-            var u = _run.Player.UpgradesOf(t);
-            var ups = u.Levels == 0 ? "" : $"   [color=#ffd640]{u.Levels}/{_run.Sheet.UpgradeMax}: {(u.DamageLevels > 0 ? $"damage x{u.DamagePct / 100.0:0.00}" : "")}{(u.DamageLevels > 0 && u.StaminaLevels > 0 ? ", " : "")}{(u.StaminaLevels > 0 ? $"stamina x{u.StaminaPct / 100.0:0.00}" : "")}[/color]";
+            var picks = _run.Player.PicksOf(t);
+            var ups = picks.Count == 0 ? "" : $"   [color=#ffd640]Lv{picks.Count}: {string.Join(" · ", picks.Select(p => $"{p.Option} {p.Text}"))}[/color]";
             sb.Append($"   {Slots.Label(s),-3} {t.Name}{ups}\n");
         }
     }
@@ -565,11 +567,9 @@ public partial class Arena
         switch (o.Kind)
         {
             case OfferKind.Upgrade:
-                var u = _run.Player.UpgradesOf(o.Move!);
-                var next = _run.LevelUp(u, o.Upgrade);
-                return o.Upgrade == UpgradeKind.Damage
-                    ? $"Power up {o.Move!.Name}: more damage (x{u.DamagePct / 100.0:0.00} → x{next.DamagePct / 100.0:0.00}), power-up {next.Levels}/{_run.Sheet.UpgradeMax}"
-                    : $"Power up {o.Move!.Name}: less stamina (x{u.StaminaPct / 100.0:0.00} → x{next.StaminaPct / 100.0:0.00}), power-up {next.Levels}/{_run.Sheet.UpgradeMax}";
+                return $"{o.Move!.Name} {o.Option!.Label}: {o.Option.Text}";
+            case OfferKind.PickMove:
+                return $"Level up {CategoryName(o.Move!.Category)} · {o.Move.Name} to Lv{_run.Player.LevelOf(o.Move) + 1} (see its A and B next)";
             case OfferKind.Stats:
                 var parts = new List<string>();
                 if (o.Hp > 0) parts.Add($"max HP +{o.Hp} ({_run.MaxHp} → {_run.MaxHp + o.Hp})");
@@ -578,7 +578,7 @@ public partial class Arena
                 var text = string.Join(" and ", parts);
                 return text.Length > 0 ? char.ToUpperInvariant(text[0]) + text.Substring(1) : text;
             case OfferKind.NewMove: return $"Learn {CategoryName(o.Move!.Category)} · {o.Move!.Name} (goes on an empty button)";
-            case OfferKind.ChooseUpgrade: return "Power up a move of your choice (choose which next)";
+            case OfferKind.ChooseUpgrade: return "Level up a move of your choice (choose which next)";
             default: return o.Kind.ToString();
         }
     }
@@ -591,11 +591,11 @@ public partial class Arena
         return c.ToString();
     }
 
-    /// <summary>" +2" after a move's name on the HUD when it has run power-ups.</summary>
+    /// <summary>" Lv2" after a move's name on the HUD when it has skill levels.</summary>
     private static string UpgradeMark(Loadout loadout, Technique t)
     {
-        int levels = loadout.UpgradesOf(t).Levels;
-        return levels == 0 ? "" : $" +{levels}";
+        int level = loadout.LevelOf(t);
+        return level == 0 ? "" : $" Lv{level}";
     }
 
     /// <summary>The run's line at the top of the HUD during a fight or while roaming.</summary>

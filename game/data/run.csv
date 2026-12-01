@@ -11,9 +11,6 @@ player_qi,50,Your starting max Qi. No cap. You start the run with qi_start from 
 hp_up,20,药之房 Medicine: max HP +this
 stamina_up,20,药之房 Medicine: max stamina +this (Chan: 20 / was 10)
 qi_up,10,药之房 Medicine: max Qi +this (Chan: 10 / was 20). 秘药之房 Elixirs raise two of the three by these same amounts
-upgrade_max,4,Power-ups one move can have in all (damage and stamina together). Skill levels (Lv1-3) replace these in the next phase
-upgrade_damage_pct,15,Each "deal more damage" power-up: +this % damage on every hit of the move's string
-upgrade_stamina_pct,15,Each "reduce stamina cost" power-up: -this % stamina on every hit of the move's string (never below 1)
 rarity_common,50,Chance out of 100 a door is common: 药 Medicine / 力 Strength (外功 内功) / 技 Skill (点穴 擒拿) / 心 Mental (轻功 防身) / 气 Spirit (炼气). The last three only if you know a move of theirs (Chan: 50)
 rarity_uncommon,30,Chance out of 100 a door is uncommon: 试炼之房 Trial / a mini boss who teaches a new move (Chan: 30)
 rarity_rare,20,Chance out of 100 a door is rare: 秘卷之房 Secret Scroll or 秘药之房 Elixirs / a stronger brain. The three must add up to 100 (Chan: 20)

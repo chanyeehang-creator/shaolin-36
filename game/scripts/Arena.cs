@@ -141,8 +141,10 @@ public partial class Arena : Node3D
     /// <param name="brains">The brain sheet: how each opponent plays. Practice starts against the "monk" row.</param>
     /// <param name="runSheet">The run sheet: the demo roguelike run the arena opens with (F4 switches to practice and back).</param>
     /// <param name="poses">The pose sheet: the mannequin's key poses for each move and state.</param>
+    /// <param name="upgrades">The skill-level sheet: what each move's Lv1-3 options do in the run.</param>
     /// <param name="runSeed">The run's seed (the game rolls one; the core's choices all follow from it).</param>
-    public Arena(Rules rules, IReadOnlyList<Technique> techniques, FeelSheet feel, BrainSheet brains, RunSheet runSheet, PoseSheet poses, int runSeed)
+    public Arena(Rules rules, IReadOnlyList<Technique> techniques, FeelSheet feel, BrainSheet brains, RunSheet runSheet, PoseSheet poses, UpgradeSheet upgrades,
+        int runSeed)
     {
         _rules = rules;
         _poses = poses;
@@ -178,7 +180,7 @@ public partial class Arena : Node3D
         _doubleTap = new DoubleTap(rules.QuickStepTapWindow);
         foreach (var (_, first, second) in MoveSets) { Find(first); Find(second); }
 
-        _run = new Run(runSheet, rules, _book, _starters, runSeed);
+        _run = new Run(runSheet, rules, _book, _starters, runSeed, upgrades);
         NewDuel();
     }
 

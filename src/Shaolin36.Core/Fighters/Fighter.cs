@@ -429,15 +429,10 @@ namespace Shaolin36.Core.Fighters
         public bool BuffedThisTick { get; private set; }
 
         /// <summary>
-        /// <paramref name="damage"/> of the current move with its run upgrade (<see cref="Loadout.DamagePct"/> of the move's
-        /// slot), then this fighter's 易筋经 buff on it, if one is running (each rounded half up).
+        /// <paramref name="damage"/> of the current move with this fighter's 易筋经 buff on it, if one is running (rounded half
+        /// up). Skill levels are already in the move's own damage (<see cref="Loadout.Effective"/>).
         /// </summary>
-        public int Boost(int damage)
-        {
-            var slotMove = Slot != null ? Loadout[Slot.Value] : null;
-            if (slotMove != null) damage = Loadout.UpgradedDamage(slotMove, damage);
-            return IsBuffed ? (damage * BuffDamagePct + 50) / 100 : damage;
-        }
+        public int Boost(int damage) => IsBuffed ? (damage * BuffDamagePct + 50) / 100 : damage;
 
         /// <summary>How many hits of the current string have landed (for 无相劫指: both must land to lock movement).</summary>
         public int StringHitsLanded { get; private set; }
@@ -1022,8 +1017,11 @@ namespace Shaolin36.Core.Fighters
             technique.CanEscape || JumpsInHitstun && technique.IsJump || DefendsInHitstun && technique.Category == Category.Fangshen;
 
         /// <summary>True if <paramref name="technique"/> can be started as far as stamina and Qi go (a guard never while exhausted).</summary>
-        public bool CanAfford(Technique technique) =>
-            (!IsExhausted || technique.StaminaCost == 0 && !technique.IsGuard) && Qi >= technique.QiCost;
+        public bool CanAfford(Technique technique)
+        {
+            technique = Loadout.Effective(technique);
+            return (!IsExhausted || technique.StaminaCost == 0 && !technique.IsGuard) && Qi >= technique.QiCost;
+        }
 
         /// <summary>
         /// Gain <paramref name="amount"/> Qi, never above <see cref="MaxQi"/>. Returns how much was
@@ -1155,9 +1153,9 @@ namespace Shaolin36.Core.Fighters
         private void Start(Slot slot, Technique technique)
         {
             EscapedHitstun = false;
-            // A run upgrade on the slot's move makes every hit of its string cheaper.
-            var slotMove = Loadout[slot];
-            LoseStamina(slotMove != null ? Loadout.UpgradedStaminaCost(slotMove, technique.StaminaCost) : technique.StaminaCost);
+            // The hit as this fighter's skill levels made it (cheaper, harder, longer reach ...).
+            technique = Loadout.Effective(technique);
+            LoseStamina(technique.StaminaCost);
             Qi -= technique.QiCost;
             Empowered = technique.CanEmpower && Qi >= technique.EmpowerQi;
             if (Empowered) Qi -= technique.EmpowerQi;

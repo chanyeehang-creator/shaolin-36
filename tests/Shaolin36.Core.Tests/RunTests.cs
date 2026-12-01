@@ -15,6 +15,7 @@ public class RunTests
     private static readonly TechniqueBook Book = new(All);
     private static readonly BrainSheet Brains = BrainCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("brains.csv"))).Sheet!;
     private static readonly RunSheet Sheet = RunCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("run.csv"))).Sheet!;
+    private static readonly UpgradeSheet Upgrades = UpgradeCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("upgrades.csv"))).Sheet!;
 
     /// <summary>Moves that go on a button: everything that isn't a later hit of a string.</summary>
     private static readonly List<Technique> Learnable = All.Where(t => !All.Any(o => o.Next == t.Id)).ToList();
@@ -23,7 +24,7 @@ public class RunTests
 
     private static Technique T(string id) => Book.Find(id)!;
 
-    private static Run NewRun(int seed = 1) => new(Sheet, Rules, Book, Learnable, seed);
+    private static Run NewRun(int seed = 1) => new(Sheet, Rules, Book, Learnable, seed, Upgrades);
 
     /// <summary>A run past the start: 罗汉拳 (or the other scroll) on □, roaming chamber 0.</summary>
     private static Run Started(int seed = 1, int starter = 0)
@@ -289,18 +290,27 @@ public class RunTests
     }
 
     [Fact]
-    public void The_same_set_of_doors_never_comes_up_twice_running()
+    public void The_same_set_of_doors_never_comes_up_twice_running_unless_no_other_set_can_be_made()
     {
+        var rolled = new[] { DoorKind.Medicine, DoorKind.Strength, DoorKind.Skill, DoorKind.Mental, DoorKind.Spirit, DoorKind.Trial,
+            DoorKind.SecretScroll, DoorKind.Elixirs };
+        int repeats = 0;
         for (int seed = 1; seed <= 60; seed++)
         {
             List<DoorKind>? last = null;
             PlayThrough(Started(seed), r =>
             {
                 var kinds = r.Doors.Select(d => d.Kind).OrderBy(k => k).ToList();
-                if (last != null) Assert.False(kinds.SequenceEqual(last), $"seed {seed}, chamber {r.Chamber}: {string.Join(",", kinds)} again");
+                if (last != null && kinds.SequenceEqual(last))
+                {
+                    int open = rolled.Count(k => r.IsOpen(k, r.Chamber + 1));
+                    Assert.True(open <= kinds.Count, $"seed {seed}, chamber {r.Chamber}: {string.Join(",", kinds)} again with {open} kinds open");
+                    repeats++;
+                }
                 last = kinds;
             });
         }
+        Assert.True(repeats < 60, $"{repeats} repeats in 60 runs");
     }
 
     [Fact]
@@ -352,10 +362,16 @@ public class RunTests
             // Always go for a new move: through a Trial or Secret Scroll door when there is one (its first reward is the move).
             while (run.Chamber + 1 < Sheet.MinibossRoom)
             {
-                if (run.Learnt.Count() >= Sheet.MovesBeforeMiniboss)
-                    Assert.DoesNotContain(run.Doors, d => d.Kind is DoorKind.Trial or DoorKind.SecretScroll);
+                bool full = run.Learnt.Count() >= Sheet.MovesBeforeMiniboss;
+                if (full)
+                {
+                    Assert.DoesNotContain(run.Doors, d => d.Kind == DoorKind.Trial);
+                    // A Secret Scroll can still come up to level a move, but it teaches none.
+                    if (run.Doors.Any(d => d.Kind == DoorKind.SecretScroll)) Assert.Contains(run.Learnt, run.CanUpgrade);
+                }
                 int pick = run.Doors.ToList().FindIndex(d => d.Kind is DoorKind.Trial or DoorKind.SecretScroll);
                 Win(run, Math.Max(0, pick));
+                if (full) Assert.DoesNotContain(run.Offers, o => o.Kind == OfferKind.NewMove);
                 TakeRewards(run);
             }
             Assert.InRange(run.Learnt.Count(), 2, 4);
@@ -384,7 +400,13 @@ public class RunTests
             PlayThrough(run, r =>
             {
                 if (r.Chamber == 9) return;
-                Assert.DoesNotContain(r.Doors, d => d.Kind is DoorKind.Trial or DoorKind.SecretScroll);
+                Assert.DoesNotContain(r.Doors, d => d.Kind == DoorKind.Trial);
+                if (r.Doors.Any(d => d.Kind == DoorKind.SecretScroll)) Assert.Contains(r.Learnt, r.CanUpgrade);
+            }, r =>
+            {
+                // Go through a Secret Scroll when there is one: it offers no move, only a level.
+                int i = r.Doors.ToList().FindIndex(d => d.Kind == DoorKind.SecretScroll);
+                return Math.Max(0, i);
             });
             Assert.Equal(RunPhase.Victory, run.Phase);
         }
@@ -437,7 +459,7 @@ public class RunTests
     [InlineData(DoorKind.Skill)]
     [InlineData(DoorKind.Mental)]
     [InlineData(DoorKind.Spirit)]
-    public void A_power_up_room_powers_up_one_random_move_of_its_categories(DoorKind kind)
+    public void An_upgrade_room_offers_A_or_B_of_the_next_level_of_one_random_move_of_its_categories(DoorKind kind)
     {
         var (run, i) = FindDoor(kind);
         var categories = run.Doors[i].UpgradeCategories;
@@ -445,12 +467,17 @@ public class RunTests
         Assert.Equal(RunPhase.Reward, run.Phase);
         Assert.All(run.Offers, o => Assert.Equal(OfferKind.Upgrade, o.Kind));
         var move = run.Offers[0].Move!;
-        Assert.All(run.Offers, o => Assert.Equal(move, o.Move)); // one move, the ways it can go up
+        Assert.All(run.Offers, o => Assert.Equal(move, o.Move)); // one move: its next level's two options
         Assert.Contains(move.Category, categories);
         Assert.True(run.Knows(move));
-        int before = run.Player.UpgradesOf(move).Levels;
-        run.Choose(0);
-        Assert.Equal(before + 1, run.Player.UpgradesOf(move).Levels);
+        int before = run.Player.LevelOf(move);
+        Assert.Equal(new[] { 'A', 'B' }, run.Offers.Select(o => o.Option!.Option));
+        Assert.All(run.Offers, o => Assert.Equal(before + 1, o.Option!.Level));
+        Assert.All(run.Offers, o => Assert.Equal(move.Id, o.Option!.MoveId));
+        var b = run.Offers[1].Option!;
+        run.Choose(1);
+        Assert.Equal(before + 1, run.Player.LevelOf(move));
+        Assert.Same(b, run.Player.PicksOf(move)[^1]);
         Assert.Equal(RunPhase.Roam, run.Phase);
     }
 
@@ -482,7 +509,7 @@ public class RunTests
     }
 
     [Fact]
-    public void The_secret_scroll_teaches_a_new_move_or_powers_up_a_move_of_your_choice()
+    public void The_secret_scroll_teaches_a_new_move_or_levels_up_a_move_of_your_choice()
     {
         var (run, i) = FindDoor(DoorKind.SecretScroll);
         run.EnterDoor(i);
@@ -498,13 +525,20 @@ public class RunTests
 
         run.Choose(1);
         Assert.Equal(RunPhase.Reward, run.Phase);
-        Assert.All(run.Offers, o => Assert.Equal(OfferKind.Upgrade, o.Kind));
-        // Every move you know that can still go up is on the list.
+        Assert.All(run.Offers, o => Assert.Equal(OfferKind.PickMove, o.Kind));
+        // Every move you know that can level up is on the list, once.
         Assert.Equal(run.Learnt.Where(run.CanUpgrade).ToHashSet(), run.Offers.Select(o => o.Move!).ToHashSet());
+        Assert.Equal(run.Offers.Count, run.Offers.Select(o => o.Move!).Distinct().Count());
         var move = run.Offers[^1].Move!;
-        int before = run.Player.UpgradesOf(move).Levels;
+        int before = run.Player.LevelOf(move);
+
+        // Then that move's next level: A or B.
         run.Choose(run.Offers.Count - 1);
-        Assert.Equal(before + 1, run.Player.UpgradesOf(move).Levels);
+        Assert.Equal(RunPhase.Reward, run.Phase);
+        Assert.Equal(new[] { 'A', 'B' }, run.Offers.Select(o => o.Option!.Option));
+        Assert.All(run.Offers, o => Assert.Equal(move, o.Move));
+        run.Choose(0);
+        Assert.Equal(before + 1, run.Player.LevelOf(move));
         Assert.Equal(RunPhase.Roam, run.Phase);
     }
 
@@ -596,55 +630,61 @@ public class RunTests
         Assert.Contains(EnemyTier.Boss, tiers);
     }
 
-    // ---------------------------------------------------------------- power-ups (unchanged)
+    // ---------------------------------------------------------------- skill levels in the run
 
     [Fact]
-    public void A_damage_power_up_raises_every_hit_of_the_string()
+    public void A_move_levels_up_one_level_at_a_time_and_only_when_both_options_are_built()
     {
-        var l = new Loadout(Book);
+        var run = Started(); // 罗汉拳 on □
         var luohan = T("luohan_quan_1");
-        l.Assign(Slot.Square, luohan);
-        var once = NewRun().LevelUp(MoveUpgrade.None, UpgradeKind.Damage);
-        Assert.Equal(115, once.DamagePct);
-        l.SetUpgrades(luohan, once);
-        Assert.Equal((12 * 115 + 50) / 100, l.UpgradedDamage(luohan, T("luohan_quan_4").Damage));
-        var duel = new Duel(Rules, l, new Loadout(Book), 0, 100);
-        var hits = new List<HitEvent>();
-        for (int i = 0; i < 40; i++) hits.AddRange(duel.Step(i == 0 ? SlotInput.Press(Slot.Square) : SlotInput.None, SlotInput.None));
-        Assert.Equal(7, Assert.Single(hits).Damage); // 6 -> 7
+        // 罗汉拳's Lv1 (hyper armor / ignore block) waits for a later phase, so it can't level at all yet.
+        Assert.False(Upgrades.IsReady(luohan.Id, 1));
+        Assert.False(run.CanUpgrade(luohan));
+
+        var dash = T("qinggong_dash");
+        run.Player.Assign(Slot.Cross, dash);
+        Assert.True(run.CanUpgrade(dash));
+        run.Player.AddPick(dash, Upgrades.At(dash.Id, 1)[1]);
+        Assert.Equal(1, run.Player.LevelOf(dash));
+        // Its Lv2 (dash twice / just dodge Qi) isn't built yet either.
+        Assert.False(run.CanUpgrade(dash));
+
+        var finger = T("wuxiang_zhi_1");
+        run.Player.Assign(Slot.Circle, finger);
+        run.Player.AddPick(finger, Upgrades.At(finger.Id, 1)[0]);
+        Assert.True(run.CanUpgrade(finger)); // 无相劫指 Lv2 is built
+        run.Player.AddPick(finger, Upgrades.At(finger.Id, 2)[0]);
+        Assert.False(run.CanUpgrade(finger));
     }
 
     [Fact]
-    public void A_stamina_power_up_makes_the_move_cheaper()
-    {
-        var l = new Loadout(Book);
-        var palm = T("tiesha_zhang");
-        l.Assign(Slot.Triangle, palm);
-        var run = NewRun();
-        var u = run.LevelUp(run.LevelUp(MoveUpgrade.None, UpgradeKind.Stamina), UpgradeKind.Stamina);
-        Assert.Equal(70, u.StaminaPct);
-        l.SetUpgrades(palm, u);
-        var duel = new Duel(Rules, l, new Loadout(Book), 0, 500);
-        duel.Step(SlotInput.Press(Slot.Triangle), SlotInput.None);
-        Assert.Equal(Rules.StaminaMax - (palm.StaminaCost * 70 + 50) / 100, duel.One.Stamina);
-        Assert.Equal(1, l.UpgradedStaminaCost(palm, 1));
-    }
-
-    [Fact]
-    public void With_every_move_maxed_and_every_button_full_only_medicine_and_elixirs_come_up()
+    public void A_new_run_starts_with_no_levels()
     {
         var run = Started();
-        var luohan = T("luohan_quan_1");
-        var u = MoveUpgrade.None;
-        for (int i = 0; i < 4; i++) u = run.LevelUp(u, i % 2 == 0 ? UpgradeKind.Damage : UpgradeKind.Stamina);
-        run.Player.SetUpgrades(luohan, u);
-        Assert.False(run.CanUpgrade(luohan));
-        // Fill the other buttons with moves that can't go up either (no damage, no stamina) or are maxed.
+        var dash = T("qinggong_dash");
+        run.Player.Assign(Slot.Cross, dash);
+        run.Player.AddPick(dash, Upgrades.At(dash.Id, 1)[0]);
+        run.Restart();
+        run.ChooseStarter(0);
+        run.Place(Slot.Square);
+        run.Player.Assign(Slot.Cross, dash);
+        Assert.Equal(0, run.Player.LevelOf(dash));
+        Assert.Same(dash, run.Player.Effective(dash));
+    }
+
+    [Fact]
+    public void With_no_move_able_to_level_and_every_button_full_only_medicine_and_elixirs_come_up()
+    {
+        var run = Started();
+        Assert.False(run.CanUpgrade(T("luohan_quan_1")));
+        // Fill the other buttons with moves that can't level (Lv1 not built yet), or that took their Lv1 and whose Lv2 isn't built.
         foreach (var (slot, id) in new[] { (Slot.Triangle, "tiesha_zhang"), (Slot.Circle, "fengxue"), (Slot.Cross, "qinggong_dash"),
                      (Slot.L1, "timed_parry"), (Slot.L2, "shihou_gong"), (Slot.R1, "xianliao_shu"), (Slot.R2, "qinna_shou") })
         {
-            run.Player.Assign(slot, T(id));
-            run.Player.SetUpgrades(T(id), new MoveUpgrade(4, 0, 160, 100));
+            var t = T(id);
+            run.Player.Assign(slot, t);
+            if (Upgrades.IsReady(id, 1)) run.Player.AddPick(t, Upgrades.At(id, 1)[0]);
+            Assert.False(run.CanUpgrade(t));
         }
         Win(run);
         Assert.Equal(RunPhase.Roam, run.Phase);
@@ -690,7 +730,7 @@ public class RunTests
                 sb.Append(string.Join(",", run.Doors.Select(d => $"{d.Kind}:{d.Move?.Id}"))).Append('|');
                 Win(run);
                 if (run.Phase == RunPhase.Victory) break;
-                sb.Append(string.Join(",", run.Offers.Select(o => $"{o.Kind}:{o.Move?.Id}:{o.Upgrade}:{o.Hp}:{o.Stamina}:{o.Qi}"))).Append('\n');
+                sb.Append(string.Join(",", run.Offers.Select(o => $"{o.Kind}:{o.Move?.Id}:{o.Option?.Label}:{o.Hp}:{o.Stamina}:{o.Qi}"))).Append('\n');
                 TakeRewards(run);
             }
             return sb.ToString();

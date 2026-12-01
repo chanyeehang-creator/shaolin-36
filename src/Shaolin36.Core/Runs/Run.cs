@@ -137,33 +137,26 @@ namespace Shaolin36.Core.Runs
     /// <summary>The kinds of reward to choose from after a win.</summary>
     public enum OfferKind
     {
-        /// <summary>Power up <see cref="Offer.Move"/> (<see cref="Offer.Upgrade"/> says how).</summary>
+        /// <summary>Take <see cref="Offer.Option"/>, the next skill level of <see cref="Offer.Move"/> (the level's other option is gone).</summary>
         Upgrade,
         /// <summary>Raise max HP, stamina and/or Qi by <see cref="Offer.Hp"/>, <see cref="Offer.Stamina"/> and <see cref="Offer.Qi"/>.</summary>
         Stats,
         /// <summary>Learn <see cref="Offer.Move"/> (it then goes on an empty button).</summary>
         NewMove,
-        /// <summary>秘卷之房: power up a move of your choice. Taking it lists every power-up you can take.</summary>
+        /// <summary>秘卷之房: level up a skill of your choice. Taking it lists every move that can level up (<see cref="PickMove"/>).</summary>
         ChooseUpgrade,
-    }
-
-    /// <summary>The two power-ups a move can get in the demo run.</summary>
-    public enum UpgradeKind
-    {
-        /// <summary>Every hit of its string deals more damage.</summary>
-        Damage,
-        /// <summary>Every hit of its string costs less stamina.</summary>
-        Stamina,
+        /// <summary>Level up <see cref="Offer.Move"/>: taking it lists the two options of its next level.</summary>
+        PickMove,
     }
 
     /// <summary>One reward on offer after a win.</summary>
     public sealed class Offer
     {
-        public Offer(OfferKind kind, Technique? move = null, UpgradeKind upgrade = UpgradeKind.Damage, int hp = 0, int stamina = 0, int qi = 0)
+        public Offer(OfferKind kind, Technique? move = null, SkillOption? option = null, int hp = 0, int stamina = 0, int qi = 0)
         {
             Kind = kind;
             Move = move;
-            Upgrade = upgrade;
+            Option = option;
             Hp = hp;
             Stamina = stamina;
             Qi = qi;
@@ -171,11 +164,11 @@ namespace Shaolin36.Core.Runs
 
         public OfferKind Kind { get; }
 
-        /// <summary>The move to power up (<see cref="OfferKind.Upgrade"/>) or to learn (<see cref="OfferKind.NewMove"/>).</summary>
+        /// <summary>The move to level up (<see cref="OfferKind.Upgrade"/>, <see cref="OfferKind.PickMove"/>) or to learn (<see cref="OfferKind.NewMove"/>).</summary>
         public Technique? Move { get; }
 
-        /// <summary>For <see cref="OfferKind.Upgrade"/>: which power-up.</summary>
-        public UpgradeKind Upgrade { get; }
+        /// <summary>For <see cref="OfferKind.Upgrade"/>: the skill option (upgrades.csv) it takes.</summary>
+        public SkillOption? Option { get; }
 
         /// <summary>For <see cref="OfferKind.Stats"/>: how much max HP goes up.</summary>
         public int Hp { get; }
@@ -256,9 +249,11 @@ namespace Shaolin36.Core.Runs
         private bool[] _threeShown = Array.Empty<bool>();
 
         /// <param name="learnable">Every move a run can teach or give an enemy (moves that sit on a button, not later hits of a string).</param>
-        public Run(RunSheet sheet, Rules rules, TechniqueBook book, IEnumerable<Technique> learnable, int seed)
+        /// <param name="upgrades">The skill levels (upgrades.csv); null: no move can level up.</param>
+        public Run(RunSheet sheet, Rules rules, TechniqueBook book, IEnumerable<Technique> learnable, int seed, UpgradeSheet? upgrades = null)
         {
             Sheet = sheet ?? throw new ArgumentNullException(nameof(sheet));
+            Upgrades = upgrades ?? UpgradeSheet.Empty;
             _rules = rules ?? throw new ArgumentNullException(nameof(rules));
             _book = book ?? throw new ArgumentNullException(nameof(book));
             if (learnable == null) throw new ArgumentNullException(nameof(learnable));
@@ -271,6 +266,9 @@ namespace Shaolin36.Core.Runs
         }
 
         public RunSheet Sheet { get; }
+
+        /// <summary>The skill levels moves can take (upgrades.csv).</summary>
+        public UpgradeSheet Upgrades { get; }
 
         /// <summary>The seed the current attempt rolls on (it changes on each <see cref="Restart"/>).</summary>
         public int Seed { get; private set; }
@@ -429,8 +427,9 @@ namespace Shaolin36.Core.Runs
         }
 
         /// <summary>
-        /// Take reward <paramref name="index"/>. A new move then waits for a button; the Secret Scroll's "power up a move of your
-        /// choice" lists every power-up to choose from; anything else goes on to roaming the cleared chamber.
+        /// Take reward <paramref name="index"/>. A new move then waits for a button; the Secret Scroll's "level up a move of your
+        /// choice" lists every move that can level up, and picking one lists its next level's A and B; anything else goes on to
+        /// roaming the cleared chamber.
         /// </summary>
         public void Choose(int index)
         {
@@ -440,7 +439,7 @@ namespace Shaolin36.Core.Runs
             switch (o.Kind)
             {
                 case OfferKind.Upgrade:
-                    Player.SetUpgrades(o.Move!, LevelUp(Player.UpgradesOf(o.Move!), o.Upgrade));
+                    Player.AddPick(o.Move!, o.Option!);
                     break;
                 case OfferKind.Stats:
                     MaxHp += o.Hp;
@@ -454,24 +453,21 @@ namespace Shaolin36.Core.Runs
                     Phase = RunPhase.PlaceMove;
                     return;
                 case OfferKind.ChooseUpgrade:
-                    _offers = Learnt.Where(CanUpgrade).SelectMany(UpgradesFor).ToList();
+                    _offers = Learnt.Where(CanUpgrade).Select(t => new Offer(OfferKind.PickMove, t)).ToList();
+                    if (_offers.Count == 0) StartRoam();
+                    return;
+                case OfferKind.PickMove:
+                    _offers = UpgradesFor(o.Move!).ToList();
                     if (_offers.Count == 0) StartRoam();
                     return;
             }
             StartRoam();
         }
 
-        /// <summary><paramref name="u"/> with one more power-up of <paramref name="kind"/>.</summary>
-        public MoveUpgrade LevelUp(MoveUpgrade u, UpgradeKind kind)
-        {
-            int d = u.DamageLevels + (kind == UpgradeKind.Damage ? 1 : 0);
-            int s = u.StaminaLevels + (kind == UpgradeKind.Stamina ? 1 : 0);
-            return new MoveUpgrade(d, s, 100 + d * Sheet.UpgradeDamagePct, Math.Max(0, 100 - s * Sheet.UpgradeStaminaPct));
-        }
-
-        /// <summary>True if <paramref name="t"/> can take another power-up: under upgrade_max, and it deals damage or costs stamina.</summary>
-        public bool CanUpgrade(Technique t) =>
-            Player.UpgradesOf(t).Levels < Sheet.UpgradeMax && (StringDamage(t) || StringStamina(t));
+        /// <summary>
+        /// True if <paramref name="t"/> can take its next skill level: the sheet has it (Lv1-3) and both its options are built.
+        /// </summary>
+        public bool CanUpgrade(Technique t) => Upgrades.IsReady(t.Id, Player.LevelOf(t) + 1);
 
         /// <summary>
         /// True if a door into chamber <paramref name="next"/> may teach a new move: a free button, a move left to learn, and
@@ -514,8 +510,14 @@ namespace Shaolin36.Core.Runs
 
             int count = ThreeDoorsHere(here) ? 3 : 2;
             var doors = RollSet(next, count);
-            // Never the same set twice running (Chan): roll again, a few times at most.
+            // Never the same set twice running (Chan), unless no other set can be made (only Medicine and Elixirs open, say):
+            // roll again, and if that keeps giving the same set, swap a door for an open kind that isn't in it.
             for (int i = 0; i < 20 && SameKinds(doors, _lastKinds); i++) doors = RollSet(next, count);
+            if (SameKinds(doors, _lastKinds))
+            {
+                var others = RolledKinds.Where(k => IsOpen(k, next) && doors.All(d => d.Kind != k)).ToList();
+                if (others.Count > 0) doors[_dice.Below(doors.Count)] = new Door(others[_dice.Below(others.Count)]);
+            }
             Shuffle(doors);
             return doors;
         }
@@ -557,9 +559,16 @@ namespace Shaolin36.Core.Runs
             var rarity = roll < Sheet.RarityCommon ? Rarity.Common
                 : roll < Sheet.RarityCommon + Sheet.RarityUncommon ? Rarity.Uncommon
                 : Rarity.Rare;
-            var open = KindsOf(rarity).Where(k => Open(k, next)).ToList();
+            var open = KindsOf(rarity).Where(k => IsOpen(k, next)).ToList();
             return open.Count == 0 ? (DoorKind?)null : open[_dice.Below(open.Count)];
         }
+
+        /// <summary>Every kind of door the dice can roll (not chamber 1's LearnMove, the Trial at miniboss_room or the Boss).</summary>
+        private static readonly DoorKind[] RolledKinds =
+        {
+            DoorKind.Medicine, DoorKind.Strength, DoorKind.Skill, DoorKind.Mental, DoorKind.Spirit, DoorKind.Trial,
+            DoorKind.SecretScroll, DoorKind.Elixirs,
+        };
 
         private static IEnumerable<DoorKind> KindsOf(Rarity rarity) => rarity switch
         {
@@ -570,11 +579,11 @@ namespace Shaolin36.Core.Runs
         };
 
         /// <summary>
-        /// Can a door of <paramref name="kind"/> lead into chamber <paramref name="next"/>? Medicine and Elixirs always (no caps);
-        /// a power-up room when you know a move of its categories that can still go up; Trial and Secret Scroll when there's a new
-        /// move to learn (<see cref="NewMoveOpen"/>).
+        /// Can a rolled door of <paramref name="kind"/> lead into chamber <paramref name="next"/>? Medicine and Elixirs always (no
+        /// caps); an upgrade room when you know a move of its categories that can level up; the Trial when there's a new move to
+        /// learn (<see cref="NewMoveOpen"/>); the Secret Scroll when there's a new move to learn or a move that can level up.
         /// </summary>
-        private bool Open(DoorKind kind, int next)
+        public bool IsOpen(DoorKind kind, int next)
         {
             switch (kind)
             {
@@ -582,8 +591,9 @@ namespace Shaolin36.Core.Runs
                 case DoorKind.Elixirs:
                     return true;
                 case DoorKind.Trial:
-                case DoorKind.SecretScroll:
                     return NewMoveOpen(next);
+                case DoorKind.SecretScroll:
+                    return NewMoveOpen(next) || Learnt.Any(CanUpgrade);
                 default:
                     var categories = Door.UpgradeCategoriesOf(kind);
                     return categories.Count > 0 && Learnt.Any(t => categories.Contains(t.Category) && CanUpgrade(t));
@@ -625,8 +635,9 @@ namespace Shaolin36.Core.Runs
                 }
                 case DoorKind.SecretScroll:
                 {
+                    // A new move only if one could be learnt here (the hidden cap before miniboss_room still holds).
                     var moves = _pool.Where(t => !Knows(t)).ToList();
-                    if (HasEmptySlot && moves.Count > 0) offers.Add(new Offer(OfferKind.NewMove, moves[_dice.Below(moves.Count)]));
+                    if (NewMoveOpen(Chamber) && moves.Count > 0) offers.Add(new Offer(OfferKind.NewMove, moves[_dice.Below(moves.Count)]));
                     if (Learnt.Any(CanUpgrade)) offers.Add(new Offer(OfferKind.ChooseUpgrade));
                     break;
                 }
@@ -644,20 +655,11 @@ namespace Shaolin36.Core.Runs
             return offers;
         }
 
-        /// <summary>The power-ups <paramref name="t"/> can take: more damage if it deals any, less stamina if it costs any.</summary>
-        private IEnumerable<Offer> UpgradesFor(Technique t)
-        {
-            if (StringDamage(t)) yield return new Offer(OfferKind.Upgrade, t, UpgradeKind.Damage);
-            if (StringStamina(t)) yield return new Offer(OfferKind.Upgrade, t, UpgradeKind.Stamina);
-        }
-
-        private IEnumerable<Technique> StringOf(Technique t)
-        {
-            for (var hit = t; hit != null; hit = _book.NextOf(hit)) yield return hit;
-        }
-
-        private bool StringDamage(Technique t) => StringOf(t).Any(h => h.Damage > 0);
-        private bool StringStamina(Technique t) => StringOf(t).Any(h => h.StaminaCost > 0);
+        /// <summary>The two options (A, B) of <paramref name="t"/>'s next skill level, or none if it can't level up.</summary>
+        private IEnumerable<Offer> UpgradesFor(Technique t) =>
+            CanUpgrade(t)
+                ? Upgrades.At(t.Id, Player.LevelOf(t) + 1).Select(o => new Offer(OfferKind.Upgrade, t, o))
+                : Enumerable.Empty<Offer>();
 
         // ------------------------------------------------------------ enemies
 

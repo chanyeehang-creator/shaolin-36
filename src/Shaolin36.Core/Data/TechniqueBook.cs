@@ -23,6 +23,9 @@ namespace Shaolin36.Core.Data
 
         public int Count => _byId.Count;
 
+        /// <summary>Every technique in the book.</summary>
+        public IEnumerable<Technique> All => _byId.Values;
+
         /// <summary>The technique with this id, or null if there is none.</summary>
         public Technique? Find(string id) => _byId.TryGetValue(id, out var t) ? t : null;
 

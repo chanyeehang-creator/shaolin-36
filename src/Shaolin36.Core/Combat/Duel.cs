@@ -790,9 +790,10 @@ namespace Shaolin36.Core.Combat
             if (defenderMove != null && defenderMove.IsGuarding(defenderFrame)
                 && defenderMove.Covers(defender.Facing, striker.Position - defender.Position))
             {
-                int blocked = defender.DamageTaken(BlockedDamage(striker, move, empowered));
+                int blocked = defender.DamageTaken(BlockedDamage(striker, move, empowered, defenderMove));
                 defender.TakeHit(blocked, 0);
-                defender.LoseStamina(Rules.BlockStamina(move.Weight));
+                // A skill level on the guard can make holding it cheaper.
+                defender.LoseStamina((Rules.BlockStamina(move.Weight) * defenderMove.BlockStaminaPct + 50) / 100);
                 return new HitEvent(Tick, attacker, move, blocked, 0, defender.Hp, defenderMove, defenderFrame,
                     empowered: empowered, guarded: true);
             }
@@ -811,7 +812,7 @@ namespace Shaolin36.Core.Combat
                     int parryQi = defender.GainQi(e.DefenderQiGain);
                     // Every block works the same (Chan): a plain 少林柔掌 block, like 硬气功, still lets block_heavy_damage_pct of a
                     // heavy or energy strike through. A perfect parry deflects it all.
-                    int through = parry == ParryOutcome.Parried ? BlockedDamage(striker, move, empowered) : 0;
+                    int through = parry == ParryOutcome.Parried ? BlockedDamage(striker, move, empowered, defenderMove) : 0;
                     int blockedDealt = defender.DamageTaken(through);
                     defender.TakeHit(blockedDealt, 0);
                     return new HitEvent(Tick, attacker, move, blockedDealt, 0, defender.Hp, defenderMove, defenderFrame, parry, e,
@@ -879,10 +880,15 @@ namespace Shaolin36.Core.Combat
 
         /// <summary>
         /// What a blocked strike still deals (before the exhausted bonus), the same for every block (少林柔掌 or 硬气功): nothing from
-        /// light and medium, block_heavy_damage_pct from heavy and pure energy.
+        /// light and medium, block_heavy_damage_pct from heavy and pure energy, times the block's own
+        /// <see cref="Technique.BlockThroughPct"/> (a skill level can let less through).
         /// </summary>
-        private int BlockedDamage(Fighter striker, Technique move, bool empowered) =>
-            move.Weight >= Weight.Heavy ? (striker.Boost(StrikeDamage(move, empowered)) * Rules.BlockHeavyDamagePct + 50) / 100 : 0;
+        private int BlockedDamage(Fighter striker, Technique move, bool empowered, Technique block)
+        {
+            if (move.Weight < Weight.Heavy) return 0;
+            int through = (striker.Boost(StrikeDamage(move, empowered)) * Rules.BlockHeavyDamagePct + 50) / 100;
+            return block.BlockThroughPct == 100 ? through : (through * block.BlockThroughPct + 50) / 100;
+        }
 
         /// <summary>
         /// A hit of <paramref name="move"/> landed: count it on the striker's string, and if it locks movement (无相劫指) and every
@@ -903,8 +909,9 @@ namespace Shaolin36.Core.Combat
         private void JustDodge(Side attacker, Technique move, bool empowered, Fighter dodger, List<HitEvent> into, bool early = false)
         {
             // A dash out of hitstun, a rise or roll from a knockdown, or a quick step, slips the strike but earns nothing.
-            // 纵云梯's leap has invincible frames but no just dodge. A slipped grab is no just dodge either (Chan).
-            if (dodger.EscapedHitstun || !dodger.State.IsInMove() || dodger.Technique!.IsJump || move.IsGrab) return;
+            // 纵云梯's leap has invincible frames but no just dodge. A slipped grab is no just dodge either (Chan). Only a dash
+            // earns one: wind-up invincibility a skill level gives a strike (虎形拳) slips the hit without the Qi.
+            if (dodger.EscapedHitstun || !dodger.State.IsInMove() || !dodger.Technique!.IsDash || dodger.Technique.IsJump || move.IsGrab) return;
             int qi = dodger.GainQi(Rules.JustDodgeQi);
             into.Add(new HitEvent(Tick, attacker, move, 0, 0, dodger.Hp, dodger.Technique, dodger.MoveFrame,
                 defenderQiGained: qi, empowered: empowered, justDodged: true, earlyDodge: early));

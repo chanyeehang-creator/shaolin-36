@@ -15,9 +15,10 @@ var feelPath = Path.Combine(dir, "feel.csv");
 var brainsPath = Path.Combine(dir, "brains.csv");
 var runPath = Path.Combine(dir, "run.csv");
 var posesPath = Path.Combine(dir, "poses.csv");
+var upgradesPath = Path.Combine(dir, "upgrades.csv");
 int problems = 0;
 
-foreach (var path in new[] { techniquesPath, rulesPath, feelPath, brainsPath, runPath, posesPath })
+foreach (var path in new[] { techniquesPath, rulesPath, feelPath, brainsPath, runPath, posesPath, upgradesPath })
 {
     if (File.Exists(path)) continue;
     Console.Error.WriteLine($"FAIL: {path} not found");
@@ -50,6 +51,16 @@ if (run.Ok && techniques.Ok && brains.Ok)
     problems += runErrors.Count;
 }
 
+var upgrades = UpgradeCsv.Parse(File.ReadAllText(upgradesPath));
+foreach (var error in upgrades.Errors) Console.Error.WriteLine($"{upgradesPath}: {error}");
+problems += upgrades.Errors.Count;
+if (upgrades.Ok && techniques.Ok)
+{
+    var upgradeErrors = upgrades.Sheet!.Check(new TechniqueBook(techniques.Techniques));
+    foreach (var error in upgradeErrors) Console.Error.WriteLine($"{upgradesPath}: {error}");
+    problems += upgradeErrors.Count;
+}
+
 var poses = PoseCsv.Parse(File.ReadAllText(posesPath));
 foreach (var error in poses.Errors) Console.Error.WriteLine($"{posesPath}: {error}");
 problems += poses.Errors.Count;
@@ -71,6 +82,8 @@ Console.WriteLine($"OK: {Rules.Keys.Length} rules in {rulesPath}");
 Console.WriteLine($"OK: {FeelSheet.EventNames.Count} feel events in {feelPath}");
 Console.WriteLine($"OK: {run.Sheet!.Fights} fights in {runPath}");
 Console.WriteLine($"OK: {poses.Sheet!.Count} poses in {posesPath}");
+var built = upgrades.Sheet!.Options.Count(o => o.IsBuilt);
+Console.WriteLine($"OK: {upgrades.Sheet.Options.Count} skill options in {upgradesPath} ({built} built so far)");
 Console.WriteLine($"OK: {brains.Sheet!.Styles.Count} brains in {brainsPath} ({string.Join(", ", brains.Sheet.Styles.Select(b => b.Id))})");
 
 // Tuning aid: how forgiving each string is.

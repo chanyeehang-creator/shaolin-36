@@ -19,7 +19,6 @@ namespace Shaolin36.Core.Runs
         {
             "fights", "miniboss_room", "player_hp", "player_stamina", "player_qi",
             "hp_up", "stamina_up", "qi_up",
-            "upgrade_max", "upgrade_damage_pct", "upgrade_stamina_pct",
             "rarity_common", "rarity_uncommon", "rarity_rare", "three_doors_pct",
             "moves_before_miniboss", "trial_choices",
             "band_rooms", "boss_moves",
@@ -72,12 +71,6 @@ namespace Shaolin36.Core.Runs
         public int HpUp => N("hp_up");
         public int StaminaUp => N("stamina_up");
         public int QiUp => N("qi_up");
-        /// <summary>Power-ups one move can have in all (damage and stamina together).</summary>
-        public int UpgradeMax => N("upgrade_max");
-        /// <summary>Damage each "deal more damage" power-up adds, in percent of the move's base damage.</summary>
-        public int UpgradeDamagePct => N("upgrade_damage_pct");
-        /// <summary>Stamina each "reduce stamina cost" power-up takes off, in percent of the move's base cost.</summary>
-        public int UpgradeStaminaPct => N("upgrade_stamina_pct");
         /// <summary>Chance out of 100 that a door is common (Medicine, Strength, Skill, Mental, Spirit).</summary>
         public int RarityCommon => N("rarity_common");
         /// <summary>Chance out of 100 that a door is uncommon (试炼之房 Trial).</summary>
@@ -245,7 +238,6 @@ namespace Shaolin36.Core.Runs
             if (BossMoves < 1 || BossMoves > slots) errors.Add($"boss_moves: 1 to {slots}");
             if (PlayerHp < 1) errors.Add("player_hp: at least 1");
             if (PlayerStamina < 1) errors.Add("player_stamina: at least 1");
-            if (UpgradeStaminaPct * UpgradeMax > 100) errors.Add("upgrade_stamina_pct x upgrade_max: more than 100% off");
             if (EnemyHp < 1 || BossHp < 1) errors.Add("enemy_hp and boss_hp: at least 1");
             if (MinibossOpening > 300 || BossOpening > 300) errors.Add("miniboss_opening and boss_opening: 300 frames (5 s) or fewer");
             if (MinibossStepEscape > 100 || BossStepEscape > 100) errors.Add("miniboss_step_escape and boss_step_escape: a chance, 0 to 100");
