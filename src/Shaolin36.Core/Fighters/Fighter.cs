@@ -417,6 +417,96 @@ namespace Shaolin36.Core.Fighters
             if (frames > CrippledFrames) CrippledFrames = frames;
         }
 
+        // ---- the debuffs and buffs skill levels give (each refreshes to the longer time, never stacks)
+
+        /// <summary>Frames left of 无相劫指 Lv3 B's petrify: no walking at all, no quick step, no 轻功; attacks still work. 0 when free.</summary>
+        public int PetrifiedFrames { get; private set; }
+
+        public bool IsPetrified => PetrifiedFrames > 0;
+
+        /// <summary>True while a movement lock or a petrify stops quick steps and 轻功.</summary>
+        public bool IsRooted => IsCrippled || IsPetrified;
+
+        /// <summary>Petrify this fighter for <paramref name="frames"/> frames from this tick.</summary>
+        public void Petrify(int frames) => PetrifiedFrames = Longer(PetrifiedFrames, frames);
+
+        /// <summary>Frames left in which this fighter can't start 内功 techniques (打穴冲指 Lv3 B). 0 when free.</summary>
+        public int NeigongSealedFrames { get; private set; }
+
+        public bool IsNeigongSealed => NeigongSealedFrames > 0;
+
+        /// <summary>Seal this fighter's 内功 for <paramref name="frames"/> frames from this tick.</summary>
+        public void SealNeigong(int frames) => NeigongSealedFrames = Longer(NeigongSealedFrames, frames);
+
+        /// <summary>Frames left in which this fighter can't start a 擒拿 grab or break out with one (小擒拿手 Lv3 A). 0 when free.</summary>
+        public int NoGrabFrames { get; private set; }
+
+        public bool IsGrabBanned => NoGrabFrames > 0;
+
+        /// <summary>Stop this fighter's grabs for <paramref name="frames"/> frames from this tick.</summary>
+        public void BanGrabs(int frames) => NoGrabFrames = Longer(NoGrabFrames, frames);
+
+        /// <summary>Frames left of attack down: this fighter's hits deal <see cref="AttackDownPct"/> of their damage. 0 when none.</summary>
+        public int AttackDownFrames { get; private set; }
+
+        /// <summary>While <see cref="AttackDownFrames"/> is above 0: the % of their damage this fighter's hits deal (rules attack_down_pct).</summary>
+        public int AttackDownPct { get; private set; } = 100;
+
+        public bool IsAttackDown => AttackDownFrames > 0;
+
+        /// <summary>Attack down for <paramref name="frames"/> frames from this tick, at <paramref name="pct"/>% damage.</summary>
+        public void WeakenAttack(int frames, int pct)
+        {
+            if (frames <= 0) return;
+            AttackDownFrames = Longer(AttackDownFrames, frames);
+            AttackDownPct = pct;
+        }
+
+        /// <summary>Frames left of defense down: this fighter takes <see cref="DefenseDownPct"/> of a hit's damage. 0 when none.</summary>
+        public int DefenseDownFrames { get; private set; }
+
+        /// <summary>While <see cref="DefenseDownFrames"/> is above 0: the % of a hit's damage this fighter takes (rules defense_down_pct).</summary>
+        public int DefenseDownPct { get; private set; } = 100;
+
+        public bool IsDefenseDown => DefenseDownFrames > 0;
+
+        /// <summary>Defense down for <paramref name="frames"/> frames from this tick, taking <paramref name="pct"/>% damage.</summary>
+        public void WeakenDefense(int frames, int pct)
+        {
+            if (frames <= 0) return;
+            DefenseDownFrames = Longer(DefenseDownFrames, frames);
+            DefenseDownPct = pct;
+        }
+
+        /// <summary>True while any debuff is on this fighter (a 点穴 seal, a lock, petrify, no grabs, attack or defense down).</summary>
+        public bool HasDebuff =>
+            IsSealed || IsNeigongSealed || IsGrabBanned || IsCrippled || IsPetrified || IsAttackDown || IsDefenseDown;
+
+        /// <summary>Clear every debuff on this fighter (佛心法 Lv2 B). Buffs stay.</summary>
+        public void ClearDebuffs()
+        {
+            SealedFrames = NeigongSealedFrames = NoGrabFrames = CrippledFrames = PetrifiedFrames = 0;
+            AttackDownFrames = DefenseDownFrames = 0;
+            AttackDownPct = DefenseDownPct = 100;
+        }
+
+        /// <summary>Frames left of hyper armor from 佛心法 Lv3 A: hits deal damage but don't interrupt, whatever it does. 0 when none.</summary>
+        public int ArmorBuffFrames { get; private set; }
+
+        /// <summary>Frames left of fast walking from 佛心法 Lv3 B (the Duel walks it at rules haste_walk_pct). 0 when none.</summary>
+        public int HasteFrames { get; private set; }
+
+        public bool IsHasted => HasteFrames > 0;
+
+        /// <summary>True on the tick a finished heal cleared this fighter's debuffs (佛心法 Lv2 B).</summary>
+        public bool CleansedThisTick { get; private set; }
+
+        private static int Longer(int now, int frames)
+        {
+            if (frames < 0) throw new ArgumentOutOfRangeException(nameof(frames), frames, "a debuff or buff cannot be negative");
+            return Math.Max(now, frames);
+        }
+
         /// <summary>Frames left of a 易筋经 damage buff. 0 when none.</summary>
         public int BuffFramesLeft { get; private set; }
 
@@ -432,7 +522,13 @@ namespace Shaolin36.Core.Fighters
         /// <paramref name="damage"/> of the current move with this fighter's 易筋经 buff on it, if one is running (rounded half
         /// up). Skill levels are already in the move's own damage (<see cref="Loadout.Effective"/>).
         /// </summary>
-        public int Boost(int damage) => IsBuffed ? (damage * BuffDamagePct + 50) / 100 : damage;
+        public int Boost(int damage)
+        {
+            if (IsBuffed) damage = (damage * BuffDamagePct + 50) / 100;
+            // Attack down (a skill level's debuff on this fighter): its hits deal less.
+            if (IsAttackDown) damage = (damage * AttackDownPct + 50) / 100;
+            return damage;
+        }
 
         /// <summary>How many hits of the current string have landed (for 无相劫指: both must land to lock movement).</summary>
         public int StringHitsLanded { get; private set; }
@@ -561,9 +657,13 @@ namespace Shaolin36.Core.Fighters
             if (frames > SealedFrames) SealedFrames = frames;
         }
 
-        /// <summary>True if a 点穴 debuff stops <paramref name="technique"/> right now: a seal stops 外功, a movement lock stops 轻功.</summary>
+        /// <summary>
+        /// True if a debuff stops <paramref name="technique"/> right now: a 点穴 seal stops 外功, a 内功 seal 内功, no-grab 擒拿,
+        /// and a movement lock or petrify 轻功.
+        /// </summary>
         public bool IsSealedFrom(Technique technique) =>
-            IsSealed && technique.Category == Category.Waigong || IsCrippled && technique.Category == Category.Qinggong;
+            IsSealed && technique.Category == Category.Waigong || IsRooted && technique.Category == Category.Qinggong
+            || IsNeigongSealed && technique.Category == Category.Neigong || IsGrabBanned && technique.IsGrab;
 
         /// <summary>
         /// True if <paramref name="technique"/> could start now as far as stamina, Qi and a 点穴 seal go
@@ -748,11 +848,12 @@ namespace Shaolin36.Core.Fighters
 
         /// <summary>
         /// True while hits can't interrupt this fighter: an empowered move with hyper armor, or a move a skill level gave hyper
-        /// armor (<see cref="LevelEffects.Armor"/>), in its startup or active frames. Hits still deal damage. Parries and
-        /// clashes still work on it.
+        /// armor (<see cref="LevelEffects.Armor"/>), in its startup or active frames; or, whatever it does, while 佛心法 Lv3 A's
+        /// armor lasts (<see cref="ArmorBuffFrames"/>). Hits still deal damage. Parries and clashes still work on it.
         /// </summary>
         public bool HasArmor =>
-            (State == FighterState.Startup || State == FighterState.Active)
+            ArmorBuffFrames > 0 && !IsDown
+            || (State == FighterState.Startup || State == FighterState.Active)
             && (Empowered && Technique!.EmpowerArmor || Technique!.Level.Armor);
 
         /// <summary>Which hit of the current string this is: 1 for a fresh start, 2 after one chain, and so on. 0 when not in a move.</summary>
@@ -800,8 +901,16 @@ namespace Shaolin36.Core.Fighters
             ThrewThisTick = false;
             GrabStrikeThisTick = false;
             GrabBreakWith = null;
+            CleansedThisTick = false;
             if (SealedFrames > 0) SealedFrames--;
             if (CrippledFrames > 0) CrippledFrames--;
+            if (PetrifiedFrames > 0) PetrifiedFrames--;
+            if (NeigongSealedFrames > 0) NeigongSealedFrames--;
+            if (NoGrabFrames > 0) NoGrabFrames--;
+            if (AttackDownFrames > 0 && --AttackDownFrames == 0) AttackDownPct = 100;
+            if (DefenseDownFrames > 0 && --DefenseDownFrames == 0) DefenseDownPct = 100;
+            if (ArmorBuffFrames > 0) ArmorBuffFrames--;
+            if (HasteFrames > 0) HasteFrames--;
             if (BuffFramesLeft > 0 && --BuffFramesLeft == 0) BuffDamagePct = 100;
             _held = Slot != null && input.IsHeld(Slot.Value);
             Advance();
@@ -884,14 +993,14 @@ namespace Shaolin36.Core.Fighters
         /// able to quick-step, and not out of breath for it.
         /// </summary>
         public bool CanQuickStep =>
-            (CanAct || InEvadeCancel) && QuickStepRules != null && (!IsExhausted || QuickStepRules.Stamina == 0) && !IsCrippled;
+            (CanAct || InEvadeCancel) && QuickStepRules != null && (!IsExhausted || QuickStepRules.Stamina == 0) && !IsRooted;
 
         /// <summary>
         /// True if a quick step could start now out of hitstun, as a combo escape (<see cref="StepsInHitstun"/>): it pays its stamina
         /// as usual, so not while exhausted, and not while 无相劫指 has the fighter locked.
         /// </summary>
         public bool CanQuickStepOutOfHitstun =>
-            State == FighterState.Hitstun && StepsInHitstun && QuickStepRules != null && (!IsExhausted || QuickStepRules.Stamina == 0) && !IsCrippled;
+            State == FighterState.Hitstun && StepsInHitstun && QuickStepRules != null && (!IsExhausted || QuickStepRules.Stamina == 0) && !IsRooted;
 
         private bool TryQuickStep(StepDirection direction)
         {
@@ -1018,11 +1127,14 @@ namespace Shaolin36.Core.Fighters
         public bool CanStartInHitstun(Technique technique) =>
             technique.CanEscape || JumpsInHitstun && technique.IsJump || DefendsInHitstun && technique.Category == Category.Fangshen;
 
-        /// <summary>True if <paramref name="technique"/> can be started as far as stamina and Qi go (a guard never while exhausted).</summary>
+        /// <summary>
+        /// True if <paramref name="technique"/> can be started as far as stamina and Qi go (a guard never while exhausted; a move a
+        /// skill level made usable exhausted, 易筋经 Lv3 B, always).
+        /// </summary>
         public bool CanAfford(Technique technique)
         {
             technique = Loadout.Effective(technique);
-            return (!IsExhausted || technique.StaminaCost == 0 && !technique.IsGuard) && Qi >= technique.QiCost;
+            return (!IsExhausted || technique.StaminaCost == 0 && !technique.IsGuard || technique.Level.UsableExhausted) && Qi >= technique.QiCost;
         }
 
         /// <summary>
@@ -1110,6 +1222,8 @@ namespace Shaolin36.Core.Fighters
         public int DamageTaken(int damage)
         {
             if (State.IsInMove() && Technique!.Level.DamageTakenPct != 100) damage = (damage * Technique.Level.DamageTakenPct + 50) / 100;
+            // Defense down (a skill level's debuff on this fighter): it takes more.
+            if (IsDefenseDown) damage = (damage * DefenseDownPct + 50) / 100;
             return IsExhausted ? (damage * StaminaRules!.ExhaustedDamagePct + 50) / 100 : damage;
         }
 
@@ -1294,6 +1408,14 @@ namespace Shaolin36.Core.Fighters
                         int healed = Math.Min(t.Heal, MaxHp - Hp);
                         Hp += healed;
                         HealedThisTick = healed;
+                        // 佛心法's skill levels: a finished heal clears debuffs, gives hyper armor, or fast walking.
+                        if (t.Level.HealCleanse && HasDebuff)
+                        {
+                            ClearDebuffs();
+                            CleansedThisTick = true;
+                        }
+                        ArmorBuffFrames = Longer(ArmorBuffFrames, t.Level.HealArmorFrames);
+                        HasteFrames = Longer(HasteFrames, t.Level.HealHasteFrames);
                     }
                     // A 易筋经 buff takes hold as its channel ends.
                     if (t.IsBuff && MoveFrame == t.StartupFrames + t.ActiveFrames && !IsDown)
@@ -1301,6 +1423,8 @@ namespace Shaolin36.Core.Fighters
                         BuffFramesLeft = t.BuffFrames;
                         BuffDamagePct = t.BuffDamagePct;
                         BuffedThisTick = true;
+                        // 易筋经 Lv3 A: stamina back.
+                        if (t.Level.BuffStaminaPct > 0) GainStamina((MaxStamina * t.Level.BuffStaminaPct + 50) / 100);
                     }
                 }
             }

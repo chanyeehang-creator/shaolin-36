@@ -25,12 +25,17 @@ namespace Shaolin36.Core.Data
             "parry_stagger_add",
             // dodging with it, landing it
             "just_dodge", "just_dodge_qi", "just_dodge_stagger", "just_dodge_heal", "land_buff_frames", "land_buff_pct",
+            // debuffs a landed hit puts on the defender
+            "attack_down", "defense_down", "no_grab", "seal_neigong", "petrify",
+            // when a 炼气 channel finishes
+            "heal_cleanse", "heal_armor", "heal_haste", "buff_stamina_pct", "exhausted_use",
         };
 
         /// <summary>The keys that switch something on (1) or off (0).</summary>
         public static readonly IReadOnlyCollection<string> Switches = new HashSet<string>(StringComparer.Ordinal)
         {
             "invincible_startup", "knockdown", "evade_cancel", "armor", "unblockable", "grab_refund", "just_dodge",
+            "petrify", "heal_cleanse", "exhausted_use",
         };
 
         /// <summary>
@@ -97,6 +102,16 @@ namespace Shaolin36.Core.Data
                     case "just_dodge_heal": level.JustDodgeHeal += v; break;
                     case "land_buff_frames": level.LandBuffFrames += v; break;
                     case "land_buff_pct": level.LandBuffPct = v; break;
+                    case "attack_down": level.AttackDownFrames = Math.Max(level.AttackDownFrames, v); break;
+                    case "defense_down": level.DefenseDownFrames = Math.Max(level.DefenseDownFrames, v); break;
+                    case "no_grab": level.NoGrabFrames = Math.Max(level.NoGrabFrames, v); break;
+                    case "seal_neigong": level.SealNeigongFrames = Math.Max(level.SealNeigongFrames, v); break;
+                    case "petrify": level.Petrify = on; break;
+                    case "heal_cleanse": level.HealCleanse = on; break;
+                    case "heal_armor": level.HealArmorFrames = Math.Max(level.HealArmorFrames, v); break;
+                    case "heal_haste": level.HealHasteFrames = Math.Max(level.HealHasteFrames, v); break;
+                    case "buff_stamina_pct": level.BuffStaminaPct += v; break;
+                    case "exhausted_use": level.UsableExhausted = on; break;
                     default: throw new ArgumentException($"'{e.Key}' is not a skill effect", nameof(effects));
                 }
             }
@@ -133,6 +148,15 @@ namespace Shaolin36.Core.Data
             if ((level.JustDodges || level.JustDodgeQi > 0 || level.JustDodgeStagger > 0 || level.JustDodgeHeal > 0) && invincible == 0)
                 Fail("a just dodge effect on a move with no invincible frames");
             if (level.LandBuffFrames > 0 && !t.IsJump) Fail("'land_buff_frames' on a move that isn't a jump");
+            if (!hits && level.Debuffs) Fail("a debuff on a move that never hits");
+            int longest = Math.Max(Math.Max(level.AttackDownFrames, level.DefenseDownFrames), Math.Max(level.NoGrabFrames, level.SealNeigongFrames));
+            longest = Math.Max(longest, Math.Max(level.HealArmorFrames, level.HealHasteFrames));
+            if (longest > TechniqueCsv.MaxSeal) Fail($"a debuff or buff over {TechniqueCsv.MaxSeal} frames");
+            if (level.Petrify && t.CrippleFrames == 0) Fail("'petrify' on a move with no movement lock (cripple)");
+            if ((level.HealCleanse || level.HealArmorFrames > 0 || level.HealHasteFrames > 0) && !t.IsHeal)
+                Fail("a 'heal_' effect on a move that doesn't heal");
+            if (level.BuffStaminaPct > 0 && !t.IsBuff) Fail("'buff_stamina_pct' on a move that isn't a 易筋经 buff");
+            if (level.BuffStaminaPct > 100) Fail($"'buff_stamina_pct' ({level.BuffStaminaPct}) over 100");
 
             var copy = new Technique(
                 t.Id, t.Name, t.Category, t.Weight, t.IsWeapon,

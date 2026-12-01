@@ -30,6 +30,7 @@ namespace Shaolin36.Core.Data
             "side_step_lose_frames", "cpu_walk_back_pct", "jump_height", "strike_top", "dash_float_height", "dash_ease_frames",
             "brain_press_beyond", "down_fall_frames", "down_fall_height", "parry_guard_hold", "jump_cut_gravity_pct", "boss_arena_width",
             "walk_step_distance", "walk_step_frames", "walk_step_pause", "jog_stride",
+            "attack_down_pct", "defense_down_pct", "haste_walk_pct",
         };
 
         private readonly Dictionary<string, int> _values;
@@ -225,6 +226,15 @@ namespace Shaolin36.Core.Data
         /// </summary>
         public int JogStride => V("jog_stride");
 
+        /// <summary>Attack down (a skill level's debuff, 狮吼功 and 龙爪手): the debuffed fighter's hits deal this % of their damage.</summary>
+        public int AttackDownPct => V("attack_down_pct");
+
+        /// <summary>Defense down (a skill level's debuff, 狮吼功): the debuffed fighter takes this % of a hit's damage.</summary>
+        public int DefenseDownPct => V("defense_down_pct");
+
+        /// <summary>Fast walking (佛心法 Lv3 B's buff): walking speed while it lasts, as a % of the usual.</summary>
+        public int HasteWalkPct => V("haste_walk_pct");
+
         /// <summary>
         /// 瞬身术: the last this-many frames of a 轻功 dash's slide slow down evenly to a gentle touchdown, the frames before
         /// them going a little faster so the whole distance still takes the same frames. 0 = one speed all the way (it stops
@@ -372,6 +382,9 @@ namespace Shaolin36.Core.Data
                 Check(values["walk_step_frames"] >= 2 && values["walk_step_frames"] <= 60, "walk_step_frames", "must be between 2 and 60 frames");
                 Check(values["walk_step_pause"] <= 60, "walk_step_pause", "must be 60 frames or fewer");
                 Check(values["jog_stride"] >= 20 && values["jog_stride"] <= 300, "jog_stride", "must be between 20 and 300 cm");
+                Check(values["attack_down_pct"] >= 1 && values["attack_down_pct"] <= 100, "attack_down_pct", "must be between 1 and 100 (100 = no change)");
+                Check(values["defense_down_pct"] >= 100 && values["defense_down_pct"] <= 300, "defense_down_pct", "must be between 100 (no change) and 300");
+                Check(values["haste_walk_pct"] >= 100 && values["haste_walk_pct"] <= 400, "haste_walk_pct", "must be between 100 (no change) and 400");
                 Check(values["dash_ease_frames"] <= 60, "dash_ease_frames", "must be 60 frames (1 s) or fewer");
                 Check(values["brain_press_beyond"] <= 100, "brain_press_beyond", "must be 100 cm or less");
                 Check(values["down_fall_frames"] <= values["down_min"], "down_fall_frames",

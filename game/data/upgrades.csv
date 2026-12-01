@@ -18,6 +18,11 @@
 #   parry_stagger_add=N (frames on a perfect parry's stagger)
 # Dodging with it: just_dodge=1 (a jump's i-frames earn a just dodge), just_dodge_qi=N (instead of rules just_dodge_qi),
 #   just_dodge_stagger=N, just_dodge_heal=N. Landing a jump: land_buff_frames=N land_buff_pct=N (a 易筋经-style buff)
+# Debuffs a landed hit puts on the defender (a grab: its throw, or 龙爪手's last strike), in frames (60 = 1 s): attack_down=N
+#   (their hits deal rules attack_down_pct), defense_down=N (they take rules defense_down_pct), no_grab=N (no 擒拿),
+#   seal_neigong=N (no 内功, on top of a 点穴 seal), petrify=1 (the move's movement lock petrifies instead: no walking either)
+# When a 炼气 channel finishes: heal_cleanse=1 (clears your debuffs), heal_armor=N (hyper armor), heal_haste=N (walk at rules
+#   haste_walk_pct), buff_stamina_pct=N (易筋经: this % of max stamina back). exhausted_use=1: can be used while exhausted
 # An option with no effects isn't built yet (it needs Phase 4-5: debuffs and status effects, new actions). A level is only
 # offered when both its options are built, and levels go in order, so a move whose Lv1 isn't built can't level yet.
 move,level,option,text,effects
@@ -41,8 +46,8 @@ tiesha_zhang,2,A,Take 50% less damage while doing it,damage_taken_pct=50
 tiesha_zhang,2,B,Costs 50% less stamina,stamina_pct=50
 tiesha_zhang,3,A,With 30 Qi: heals 10 HP on hit,empowered_heal=10
 tiesha_zhang,3,B,With 30 Qi: double the reach,empowered_reach_pct=200
-shihou_gong,1,A,Hit: attack down for 5 s (deals 30% less),
-shihou_gong,1,B,Hit: defense down for 5 s (takes 30% more),
+shihou_gong,1,A,Hit: attack down for 5 s (deals 30% less),attack_down=300
+shihou_gong,1,B,Hit: defense down for 5 s (takes 30% more),defense_down=300
 shihou_gong,2,A,Hyper armor while roaring,armor=1
 shihou_gong,2,B,Costs only 10 Qi,qi_cost=10
 shihou_gong,3,A,The blast can't be blocked,unblockable=1
@@ -78,13 +83,13 @@ qinna_shou,1,A,Grabs from 25% further,reach_pct=125
 qinna_shou,1,B,The throw deals 30% more damage,damage_pct=130
 qinna_shou,2,A,A grab drains 20 stamina even if they escape,drain_stamina=20
 qinna_shou,2,B,Invincible all through the wind-up,invincible_startup=1
-qinna_shou,3,A,A hit stops their grabs for 3 s,
+qinna_shou,3,A,The throw stops their grabs for 3 s,no_grab=180
 qinna_shou,3,B,A hit gives 5 Qi,hit_qi=5
 longzhua_shou,1,A,Grabs from 25% further,reach_pct=125
 longzhua_shou,1,B,Each strike deals 30% more damage,damage_pct=130
 longzhua_shou,2,A,A grab drains 20 stamina even if they escape,drain_stamina=20
 longzhua_shou,2,B,A grab that holds costs no stamina,grab_refund=1
-longzhua_shou,3,A,3rd strike: attack down for 3 s,
+longzhua_shou,3,A,3rd strike: attack down for 3 s (deals 30% less),attack_down=180
 longzhua_shou,3,B,3rd strike knocks them down,knockdown=1
 # ---- 点穴
 fengxue,1,A,Lunges 30% further,lunge_pct=130
@@ -92,23 +97,23 @@ fengxue,1,B,Deals double damage,damage_pct=200
 fengxue,2,A,A quick step or 轻功 can cut its recovery short,evade_cancel=1
 fengxue,2,B,Can't be blocked,unblockable=1
 fengxue,3,A,The seal lasts twice as long,seal_pct=200
-fengxue,3,B,Also seals 内功 for 5 s,
+fengxue,3,B,Also seals 内功 for 5 s,seal_neigong=300
 wuxiang_zhi_1,1,A,Both hits deal 40% more damage,damage_pct=140
 wuxiang_zhi_1,1,B,Costs less stamina (12 -> 8),stamina_pct=67
 wuxiang_zhi_1,2,A,First hit is invincible all through its wind-up,invincible_startup@wuxiang_zhi_1=1
 wuxiang_zhi_1,2,B,2nd hit pushes them much further away,knockback_pct@wuxiang_zhi_2=300
 wuxiang_zhi_1,3,A,2nd hit drains 5 HP,drain_hp@wuxiang_zhi_2=5
-wuxiang_zhi_1,3,B,Petrify: they can't move for 5 s,
+wuxiang_zhi_1,3,B,Petrify: both hits root them for 5 s (no walking; attacks still work),petrify@wuxiang_zhi_2=1
 # ---- 炼气
 xianliao_shu,1,A,Channel 20% shorter,active_pct=80
 xianliao_shu,1,B,Heals 20% more,heal_pct=120
 xianliao_shu,2,A,A quick step or 轻功 can cut the channel short,
-xianliao_shu,2,B,A finished heal clears your debuffs,
-xianliao_shu,3,A,A finished heal gives 5 s hyper armor,
-xianliao_shu,3,B,A finished heal gives 5 s double speed,
+xianliao_shu,2,B,A finished heal clears your debuffs,heal_cleanse=1
+xianliao_shu,3,A,A finished heal gives 5 s hyper armor,heal_armor=300
+xianliao_shu,3,B,A finished heal gives 5 s double walking speed,heal_haste=300
 yijinjing,1,A,The buff adds 10% more damage,buff_damage_add=10
 yijinjing,1,B,The buff lasts 1 s longer,buff_frames_add=60
 yijinjing,2,A,Hyper armor while channelling,armor=1
 yijinjing,2,B,A finished buff staggers them if close (no damage),
-yijinjing,3,A,A finished buff gives back 50% stamina,
-yijinjing,3,B,Usable while exhausted,
+yijinjing,3,A,A finished buff gives back 50% stamina,buff_stamina_pct=50
+yijinjing,3,B,Usable while exhausted,exhausted_use=1

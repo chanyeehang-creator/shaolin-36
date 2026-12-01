@@ -61,11 +61,14 @@ public class UpgradeTests
     {
         var s = Sheet.Sheet!;
         Assert.True(s.IsReady("qinggong_dash", 1));
-        Assert.False(s.IsReady("qinggong_dash", 2)); // dash twice / just dodge Qi: later phases
-        Assert.False(s.IsReady("shihou_gong", 1)); // attack down / defense down: the debuffs come later
+        Assert.True(s.IsReady("shihou_gong", 1)); // attack down / defense down (Phase 4)
         Assert.True(s.IsReady("luohan_quan_1", 3));
         Assert.False(s.IsReady("qinggong_dash", 4)); // no such level
-        Assert.True(s.IsReady("wuxiang_zhi_1", 2));
+        Assert.True(s.IsReady("wuxiang_zhi_1", 3));
+
+        // An option with no effects isn't built, and holds its level back.
+        var half = UpgradeCsv.Parse("move,level,option,text,effects\nfengxue,1,A,x,lunge_pct=130\nfengxue,1,B,x,\n").Sheet!;
+        Assert.False(half.IsReady("fengxue", 1));
     }
 
     [Fact]

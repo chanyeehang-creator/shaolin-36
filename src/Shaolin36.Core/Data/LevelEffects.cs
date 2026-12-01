@@ -104,6 +104,46 @@ namespace Shaolin36.Core.Data
         /// <summary>That buff's damage % (150 = +50%).</summary>
         public int LandBuffPct { get; internal set; } = 100;
 
+        // ---- debuffs a landed hit puts on the defender (a grab: its throw, or a multi-strike grab's last strike)
+
+        /// <summary>Attack down for this many frames: the defender's hits deal rules attack_down_pct (狮吼功 Lv1 A, 龙爪手 Lv3 A).</summary>
+        public int AttackDownFrames { get; internal set; }
+
+        /// <summary>Defense down for this many frames: the defender takes rules defense_down_pct (狮吼功 Lv1 B).</summary>
+        public int DefenseDownFrames { get; internal set; }
+
+        /// <summary>No grabs (擒拿) for this many frames (小擒拿手 Lv3 A).</summary>
+        public int NoGrabFrames { get; internal set; }
+
+        /// <summary>内功 sealed for this many frames, on top of the move's 外功 seal (打穴冲指 Lv3 B).</summary>
+        public int SealNeigongFrames { get; internal set; }
+
+        /// <summary>
+        /// The move's movement lock (<see cref="Technique.CrippleFrames"/>) petrifies instead: no walking at all, no quick step, no
+        /// 轻功, for as long; attacks still work and it still turns to face you (无相劫指 Lv3 B).
+        /// </summary>
+        public bool Petrify { get; internal set; }
+
+        // ---- when a 炼气 channel finishes (佛心法's heal, 易筋经's buff)
+
+        /// <summary>A finished heal clears the healer's debuffs (佛心法 Lv2 B).</summary>
+        public bool HealCleanse { get; internal set; }
+
+        /// <summary>A finished heal gives hyper armor for this many frames (佛心法 Lv3 A).</summary>
+        public int HealArmorFrames { get; internal set; }
+
+        /// <summary>A finished heal gives this many frames of fast walking at rules haste_walk_pct (佛心法 Lv3 B).</summary>
+        public int HealHasteFrames { get; internal set; }
+
+        /// <summary>A finished 易筋经 buff gives back this % of max stamina (易筋经 Lv3 A).</summary>
+        public int BuffStaminaPct { get; internal set; }
+
+        /// <summary>Can be started while exhausted (易筋经 Lv3 B).</summary>
+        public bool UsableExhausted { get; internal set; }
+
+        /// <summary>True if a landed hit with it puts any of the debuffs above on the defender (the seal and lock aside).</summary>
+        public bool Debuffs => AttackDownFrames > 0 || DefenseDownFrames > 0 || NoGrabFrames > 0 || SealNeigongFrames > 0;
+
         internal LevelEffects Copy() => (LevelEffects)MemberwiseClone();
     }
 }

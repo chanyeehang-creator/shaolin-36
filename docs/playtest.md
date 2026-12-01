@@ -22,7 +22,7 @@ A quick test of the roguelike loop. Every number below is in `game\data\run.csv`
 
 During a fight or while roaming, Tab / Esc / pad Start pauses (your stats and each move's levels and picks are on the pause screen). Paused, **Enter gives the run up** and starts over. There is no restart key or "opponent stands still" in the run. The HUD's button line shows `Lv N` after a move with N levels.
 
-**Skill levels in this build.** All 14 moves have their Lv1-3 A and B on the sheet. Hit, block, parry, dodge and grab effects are in (new); debuffs and status effects (attack down, petrify, no-grab ...) and new actions (double jump, dash twice, walk while guarding ...) come later. A level is only offered when **both** its options work, and levels go in order, so:
+**Skill levels in this build.** All 14 moves have their Lv1-3 A and B on the sheet. Hit, block, parry, dodge and grab effects are in, and now the debuffs and buffs (new: attack down, defense down, no grabs, 内功 sealed, petrify, clearing debuffs, hyper armor, fast walking); new actions (double jump, dash twice, walk while guarding ...) come later. A level is only offered when **both** its options work, and levels go in order, so:
 
 | Move | Levels you can take now | Waits for a later phase |
 |---|---|---|
@@ -30,18 +30,20 @@ During a fight or while roaming, Tab / Esc / pad Start pauses (your stats and ea
 | 虎形拳 | **Lv1-3.** Lv1: A i-frames all through the 1st hit's wind-up / B 1st hit lunges 20% further. Lv2: A 2nd hit drains 15 stamina / B 2nd hit drains 10 Qi. Lv3: A 3rd hit staggers 1 s (no escape) / B 3rd hit double damage | - |
 | 铁砂掌 | **Lv1-3.** Lv1: A drains 25 stamina / B drains 15 Qi. Lv2: A take 50% less damage while doing it / B costs 50% less stamina. Lv3 (with 30 Qi, empowered): A heals 10 on hit / B double reach | - |
 | 少林柔掌 | **Lv1-3.** Lv1: A stamina 10 → 5 / B heavy and energy hits let 50% less through. Lv2: A a block or parry drains 15 stamina / B a perfect parry staggers 1 s longer. Lv3: A a block or parry heals 5 / B deals 10 back | - |
-| 小擒拿手 | Lv1-2. Lv1: A reach +25% / B damage +30%. Lv2: A a grab drains 20 stamina as it catches / B i-frames all through the wind-up | Lv3 A (no-grab debuff) |
-| 龙爪手 | Lv1-2. Lv1: A reach +25% / B each strike +30%. Lv2: A drains 20 stamina as it catches / B a grab that holds to the 3rd strike costs no stamina | Lv3 A (attack down) |
-| 打穴冲指 | Lv1-2. Lv1: A lunges 30% further / B double damage. Lv2: A a quick step or 轻功 can cut its recovery short / B unblockable | Lv3 B (seals 内功 too) |
-| 无相劫指 | Lv1-2. Lv1: A both hits +40% damage / B stamina 12 → 8. Lv2: A i-frames through the 1st hit's wind-up / B 2nd hit pushes 3x as far | Lv3 B (petrify) |
+| 小擒拿手 | **Lv1-3.** Lv1: A reach +25% / B damage +30%. Lv2: A a grab drains 20 stamina as it catches / B i-frames all through the wind-up. Lv3: A the throw stops their grabs for 3 s / B +5 Qi on a throw | - |
+| 龙爪手 | **Lv1-3.** Lv1: A reach +25% / B each strike +30%. Lv2: A drains 20 stamina as it catches / B a grab that holds to the 3rd strike costs no stamina. Lv3: A 3rd strike: attack down 3 s / B 3rd strike knocks down | - |
+| 打穴冲指 | **Lv1-3.** Lv1: A lunges 30% further / B double damage. Lv2: A a quick step or 轻功 can cut its recovery short / B unblockable. Lv3: A the seal lasts twice as long / B also seals 内功 for 5 s | - |
+| 无相劫指 | **Lv1-3.** Lv1: A both hits +40% damage / B stamina 12 → 8. Lv2: A i-frames through the 1st hit's wind-up / B 2nd hit pushes 3x as far. Lv3: A 2nd hit drains 5 HP / B both hits petrify for 5 s instead of the lock | - |
 | 纵云梯 | Lv1-2. Lv1: A stamina 15 → 10 / B i-frames 50% longer. Lv2: A landing gives a 1 s +50% attack buff / B a well-timed jump is a just dodge | Lv3 (double jump / dive kick) |
 | 瞬身术 | Lv1: A stamina 15 → 10 / B dashes 30% further | Lv2 A (dash twice) |
 | 硬气功 | Lv1: A each block costs 50% less stamina / B heavy and energy hits let 50% less through | Lv2 B (walk while guarding) |
-| 佛心法 | Lv1: A channel 20% shorter / B heals 20% more | Lv2 (cancel the channel / clear debuffs) |
+| 佛心法 | Lv1: A channel 20% shorter / B heals 20% more | Lv2 A (cancel the channel) |
 | 易筋经 | Lv1: A buff +10% damage / B buff 1 s longer | Lv2 B (stagger wave) |
-| 狮吼功 | nothing yet | Lv1 (attack down / defense down) |
+| 狮吼功 | **Lv1-3.** Lv1: A hit: attack down 5 s / B hit: defense down 5 s. Lv2: A hyper armor while roaring / B costs 10 Qi. Lv3: A unblockable / B reaches 50% further | - |
 
-Already built for later levels: 瞬身术 Lv2 B (just dodge gives 10 Qi) and Lv3 (a just dodge staggers 1 s / heals 5), 硬气功 Lv2 A (3 Qi a block) and Lv3 A (2 chip damage), 小擒拿手 Lv3 B (+5 Qi on a throw), 龙爪手 Lv3 B (3rd strike knocks down), 打穴冲指 Lv3 A (double seal), 无相劫指 Lv3 A (2nd hit drains 5 HP), 狮吼功 Lv2 (hyper armor / 10 Qi) and Lv3 (unblockable / 50% more reach), 易筋经 Lv2 A (hyper armor).
+Already built for later levels: 瞬身术 Lv2 B (just dodge gives 10 Qi) and Lv3 (a just dodge staggers 1 s / heals 5), 硬气功 Lv2 A (3 Qi a block) and Lv3 A (2 chip damage), 佛心法 Lv2 B (a finished heal clears your debuffs) and Lv3 (5 s hyper armor / 5 s double walking speed), 易筋经 Lv2 A (hyper armor) and Lv3 (50% stamina back / usable while exhausted).
+
+**Debuffs (new):** a landed hit puts them on (a blocked, parried or dodged one doesn't), hyper armor or not; a grab's comes with its throw or 龙爪手's 3rd strike. Each shows by the HP bar with its seconds left: 【弱】 attack down (their hits deal `attack_down_pct` 70%), 【破】 defense down (they take `defense_down_pct` 130%), 【禁擒】 no grabs (no 擒拿, not even to break out of one), 【封内】 内功 sealed, 【石】 petrified (no walking, quick step or 轻功; attacks still work and it still turns to face you), next to the old 【封】 and 【困】. The same debuff again refreshes it to the longer time; nothing stacks. Buffs show in gold: 【金刚】 hyper armor (hits deal damage but never stop you, whatever you're doing), 【疾】 fast walking (`haste_walk_pct` 200%). The three percentages are in `rules.csv`.
 
 **Unblockable (Chan):** it goes through a 硬气功 guard and a 少林柔掌 plain block; only a 少林柔掌 **perfect parry** still deflects it. **Hyper armor:** hits still deal damage but don't stop the move. **Stagger** is like hitstun but a 轻功 escape can't get you out of it. Only a dash (瞬身术), or a jump with 纵云梯 Lv2 B, earns a just dodge: i-frames a level gives a strike slip the hit without the Qi. The levels are in `game/data/upgrades.csv` (one row per option: move, level, A/B, the text you see, and its effects, such as `damage_pct=200` or `drain_stamina@huxing_quan_2=15`; the file's top lists every effect); `tools/DataCheck` checks it. Enemies never level.
 

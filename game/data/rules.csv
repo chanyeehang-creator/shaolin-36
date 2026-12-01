@@ -71,3 +71,6 @@ walk_step_frames,15,Frames a step takes (the foot on the side it walks to steps 
 walk_step_pause,9,Frames it stands still in its stance between one step and follow and the next (0.15 s)
 jog_stride,182,Jogging (look only): with no enemy about (roaming) the fighter stands at ease and jogs at walk_speed instead of its stance walk; one jog cycle (a stride of each foot) carries it this many cm (30% longer with walk_speed, was 140: the same leg rhythm, longer strides). The jog keys in poses.csv are generated for it
 dash_float_height,15,瞬身术 (look only): how far a 轻功 dash lifts the body at the top of its flight in cm. Through the flight it turns over around its hips at standing height (laid out flat at about an opponent's waist) and floats up this much more. Hits ignore it: after its invincible frames it can be hit as on the floor (Chan)
+attack_down_pct,70,Attack down (a skill level's debuff: 狮吼功 Lv1 A and 龙爪手 Lv3 A): while it lasts the debuffed fighter's hits deal this % of their damage (70 = 30% less, Chan)
+defense_down_pct,130,Defense down (狮吼功 Lv1 B): while it lasts the debuffed fighter takes this % of every hit's damage (130 = 30% more, Chan)
+haste_walk_pct,200,佛心法 Lv3 B: after a finished heal you walk at this % of your usual speed for the buff's time (200 = double, Chan)

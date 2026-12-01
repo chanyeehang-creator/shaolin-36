@@ -340,6 +340,260 @@ public class LevelEffectTests
         Assert.Equal(Claw(With(Slot.R2, "longzhua_shou"), 60).One.Stamina + T("longzhua_shou").StaminaCost, Claw(refund, 60).One.Stamina);
     }
 
+    // ---------------------------------------------------------------- debuffs (Phase 4)
+
+    /// <summary>
+    /// One roars (狮吼功 with the sheet's Lv1 <paramref name="option"/>) into Two, 100 cm away; the roar lands on its first hit frame
+    /// and knocks Two down. Both have a jab on Square.
+    /// </summary>
+    private static Duel Roar(char option, out HitEvent hit)
+    {
+        var one = Sheeted(Slot.Triangle, "shihou_gong", 1, option);
+        one.Assign(Slot.Square, T("luohan_quan_1"));
+        var d = new Duel(Rules, one, Jab(), 0, 100, oneQi: 15);
+        hit = Assert.Single(RunTo(d, T("shihou_gong").StartupFrames, one: At(0, Slot.Triangle)));
+        Assert.True(hit.Landed);
+        return d;
+    }
+
+    /// <summary>
+    /// Once both are free again (the roar knocks down: Two gets up by itself), set them 100 cm apart and let
+    /// <paramref name="striker"/> jab: the damage it deals.
+    /// </summary>
+    private static int JabAfter(Duel d, Side striker)
+    {
+        while (!(d.One.CanAct && d.Two.CanAct)) d.Step(None, None);
+        d.One.XCm = 0;
+        d.One.ZCm = 0;
+        d.Two.XCm = 100;
+        d.Two.ZCm = 0;
+        int at = d.Tick;
+        var press = At(at, Slot.Square);
+        var hits = RunTo(d, at + 13, one: striker == Side.One ? press : null, two: striker == Side.Two ? press : null);
+        var hit = Assert.Single(hits, h => h.Attacker == striker);
+        Assert.True(hit.Landed);
+        return hit.Damage;
+    }
+
+    [Fact]
+    public void Lion_roar_lv1_A_weakens_their_attack_for_5_seconds()
+    {
+        int jab = T("luohan_quan_1").Damage;
+        var d = Roar('A', out var hit);
+        Assert.Equal(300, hit.Afflictions!.AttackDownFrames);
+        Assert.Equal(0, hit.Afflictions.DefenseDownFrames);
+        Assert.True(d.Two.IsAttackDown);
+        Assert.False(d.Two.IsDefenseDown);
+        Assert.Equal((jab * Rules.AttackDownPct + 50) / 100, JabAfter(d, Side.Two));
+
+        // It wears off after its 5 s.
+        RunTo(d, T("shihou_gong").StartupFrames + 300);
+        Assert.False(d.Two.IsAttackDown);
+        Assert.Equal(100, d.Two.AttackDownPct);
+        Assert.Equal(jab, d.Two.Boost(jab));
+    }
+
+    [Fact]
+    public void Lion_roar_lv1_B_lowers_their_defense_for_5_seconds()
+    {
+        int jab = T("luohan_quan_1").Damage;
+        var d = Roar('B', out var hit);
+        Assert.Equal(300, hit.Afflictions!.DefenseDownFrames);
+        Assert.True(d.Two.IsDefenseDown);
+        Assert.False(d.Two.IsAttackDown);
+        Assert.Equal((jab * Rules.DefenseDownPct + 50) / 100, JabAfter(d, Side.One));
+
+        // A plain roar puts nothing on.
+        var plain = new Duel(Rules, With(Slot.Triangle, "shihou_gong"), Jab(), 0, 100, oneQi: 15);
+        var p = Assert.Single(RunTo(plain, T("shihou_gong").StartupFrames, one: At(0, Slot.Triangle)));
+        Assert.Null(p.Afflictions);
+        Assert.False(plain.Two.HasDebuff);
+    }
+
+    [Fact]
+    public void A_blocked_roar_puts_no_debuff_on()
+    {
+        var d = new Duel(Rules, Sheeted(Slot.Triangle, "shihou_gong", 1, 'A'), With(Slot.L1, "yingqi_gong"), 0, 100, oneQi: 15);
+        var hit = Assert.Single(RunTo(d, T("shihou_gong").StartupFrames, one: At(0, Slot.Triangle), two: Holding(Slot.L1)));
+        Assert.True(hit.Guarded);
+        Assert.False(d.Two.HasDebuff);
+    }
+
+    [Fact]
+    public void Small_qinna_lv3_A_throw_stops_their_grabs_for_3_seconds()
+    {
+        var two = With(Slot.R2, "qinna_shou");
+        two.Assign(Slot.Square, T("luohan_quan_1"));
+        var d = new Duel(Rules, Sheeted(Slot.R2, "qinna_shou", 3, 'A'), two, 0, 90);
+        var hits = RunTo(d, 60, one: At(0, Slot.R2));
+        var thrown = Assert.Single(hits, h => h.Grab == GrabPhase.Thrown);
+        Assert.Equal(180, thrown.Afflictions!.NoGrabFrames);
+        Assert.True(d.Two.IsGrabBanned);
+        Assert.False(d.Two.CanUse(T("qinna_shou")));
+        Assert.True(d.Two.CanUse(T("luohan_quan_1")));
+    }
+
+    [Fact]
+    public void Dragon_claw_lv3_A_weakens_their_attack_on_the_last_strike_only()
+    {
+        Duel Claw(int until)
+        {
+            var d = new Duel(Rules, With(Slot.R2, "longzhua_shou", "attack_down=180"), new Loadout(Book), 0, 90);
+            RunTo(d, until, one: AtTicks(Slot.R2, 0, 20, 35, 50));
+            return d;
+        }
+        Assert.False(Claw(40).Two.IsAttackDown);
+        var d = Claw(60);
+        Assert.True(d.Two.IsAttackDown);
+        Assert.InRange(d.Two.AttackDownFrames, 170, 180);
+    }
+
+    [Fact]
+    public void Acupoint_thrust_lv3_B_also_seals_neigong()
+    {
+        var two = new Loadout(Book);
+        two.Assign(Slot.Square, T("luohan_quan_1"));
+        two.Assign(Slot.Triangle, T("tiesha_zhang"));
+        two.Assign(Slot.Cross, T("qinggong_dash"));
+        var d = new Duel(Rules, With(Slot.Circle, "fengxue", "seal_neigong=300"), two, 0, 100);
+        var hits = RunTo(d, 50, one: At(0, Slot.Circle));
+        var hit = Assert.Single(hits, h => h.Landed);
+        Assert.Equal(300, hit.Afflictions!.NeigongSealFrames);
+        Assert.True(d.Two.IsSealed);
+        Assert.True(d.Two.IsNeigongSealed);
+        Assert.False(d.Two.CanUse(T("luohan_quan_1")));
+        Assert.False(d.Two.CanUse(T("tiesha_zhang")));
+        Assert.True(d.Two.CanUse(T("qinggong_dash")));
+    }
+
+    [Fact]
+    public void Formless_finger_lv3_B_petrifies_instead_of_the_movement_lock()
+    {
+        var finger = T("wuxiang_zhi_1");
+        var two = Jab();
+        two.Assign(Slot.Cross, T("qinggong_dash"));
+        var d = new Duel(Rules, With(Slot.Circle, "wuxiang_zhi_1", "petrify@wuxiang_zhi_2=1"), two, 0, 90);
+        var hits = RunTo(d, 60, one: AtTicks(Slot.Circle, 0, finger.StartupFrames + finger.ActiveFrames));
+        var landed = hits.Where(h => h.Attacker == Side.One && h.Landed).ToList();
+        Assert.Equal(2, landed.Count);
+        Assert.Equal(0, landed[1].CrippleFrames);
+        Assert.Equal(T("wuxiang_zhi_2").CrippleFrames, landed[1].Afflictions!.PetrifyFrames);
+        Assert.True(d.Two.IsPetrified);
+        Assert.False(d.Two.IsCrippled);
+        Assert.False(d.Two.CanQuickStep);
+        Assert.False(d.Two.CanUse(T("qinggong_dash")));
+        Assert.True(d.Two.CanUse(T("luohan_quan_1")));
+
+        // It can't walk at all (the movement lock only halves the walk).
+        int before = d.DistanceCm;
+        for (int i = 0; i < 10; i++) d.Step(None, None, MoveInput.None, MoveInput.WalkBack);
+        Assert.Equal(before, d.DistanceCm);
+        // But it still attacks.
+        RunTo(d, d.Tick, two: At(d.Tick, Slot.Square));
+        Assert.Equal("luohan_quan_1", d.Two.Technique?.Id);
+    }
+
+    // ---------------------------------------------------------------- 炼气 finishing effects (Phase 4)
+
+    /// <summary>One channels 佛心法 (20 Qi) with <paramref name="effects"/>; returns the duel on the tick the heal lands.</summary>
+    private static Duel Heal(params string[] effects)
+    {
+        var heal = T("xianliao_shu");
+        var d = new Duel(Rules, With(Slot.R1, "xianliao_shu", effects), Jab(), 0, 400, oneQi: 20);
+        d.One.TakeHit(30, 0);
+        RunTo(d, heal.StartupFrames + heal.ActiveFrames, one: At(0, Slot.R1));
+        Assert.True(d.One.HealedThisTick > 0);
+        return d;
+    }
+
+    [Fact]
+    public void Healing_lv2_B_clears_your_debuffs_when_the_heal_lands()
+    {
+        Duel Debuffed(params string[] effects)
+        {
+            var heal = T("xianliao_shu");
+            var d = new Duel(Rules, With(Slot.R1, "xianliao_shu", effects), Jab(), 0, 400, oneQi: 20);
+            d.One.TakeHit(30, 0);
+            d.One.Seal(600);
+            d.One.WeakenAttack(600, 70);
+            d.One.WeakenDefense(600, 130);
+            d.One.BanGrabs(600);
+            RunTo(d, heal.StartupFrames + heal.ActiveFrames, one: At(0, Slot.R1));
+            return d;
+        }
+        var plain = Debuffed();
+        Assert.True(plain.One.HasDebuff);
+        Assert.False(plain.One.CleansedThisTick);
+
+        var d = Debuffed("heal_cleanse=1");
+        Assert.True(d.One.CleansedThisTick);
+        Assert.False(d.One.HasDebuff);
+        Assert.Equal(100, d.One.AttackDownPct);
+        Assert.Equal(100, d.One.DefenseDownPct);
+    }
+
+    [Fact]
+    public void Healing_lv3_A_gives_hyper_armor_for_5_seconds()
+    {
+        Assert.False(Heal().One.HasArmor);
+        var d = Heal("heal_armor=300");
+        RunTo(d, d.Tick + T("xianliao_shu").RecoveryFrames);
+        Assert.Equal(FighterState.Idle, d.One.State);
+        Assert.True(d.One.HasArmor);
+
+        // Standing there, a jab deals its damage but doesn't put it in hitstun.
+        d.Two.XCm = 100;
+        int at = d.Tick;
+        var hit = Assert.Single(RunTo(d, at + 13, two: At(at, Slot.Square)));
+        Assert.True(hit.DefenderArmored);
+        Assert.Equal(FighterState.Idle, d.One.State);
+    }
+
+    [Fact]
+    public void Healing_lv3_B_doubles_your_walking_speed_for_5_seconds()
+    {
+        int Walked(Duel d)
+        {
+            RunTo(d, d.Tick + T("xianliao_shu").RecoveryFrames);
+            int before = d.DistanceCm;
+            for (int i = 0; i < 12; i++) d.Step(None, None, MoveInput.WalkForward, MoveInput.None);
+            return before - d.DistanceCm;
+        }
+        int plain = Walked(Heal());
+        int fast = Walked(Heal("heal_haste=300"));
+        Assert.InRange(fast, plain * Rules.HasteWalkPct / 100 - 1, plain * Rules.HasteWalkPct / 100 + 1);
+    }
+
+    [Fact]
+    public void Sinew_classic_lv3_A_gives_back_half_your_stamina_when_the_buff_lands()
+    {
+        var buff = T("yijinjing");
+        int Stamina(params string[] effects)
+        {
+            var d = new Duel(Rules, With(Slot.R1, "yijinjing", effects), new Loadout(Book), 0, 400, oneQi: 10);
+            d.One.LoseStamina(80);
+            RunTo(d, buff.StartupFrames + buff.ActiveFrames, one: At(0, Slot.R1));
+            Assert.True(d.One.BuffedThisTick);
+            return d.One.Stamina;
+        }
+        Assert.Equal(Stamina() + Rules.StaminaMax / 2, Stamina("buff_stamina_pct=50"));
+    }
+
+    [Fact]
+    public void Sinew_classic_lv3_B_can_be_used_while_exhausted()
+    {
+        var plain = new Duel(Rules, With(Slot.R1, "yijinjing"), new Loadout(Book), 0, 400, oneQi: 10);
+        plain.One.LoseStamina(Rules.StaminaMax);
+        Assert.True(plain.One.IsExhausted);
+        Assert.False(plain.One.CanUse(T("yijinjing")));
+
+        var d = new Duel(Rules, With(Slot.R1, "yijinjing", "exhausted_use=1"), new Loadout(Book), 0, 400, oneQi: 10);
+        d.One.LoseStamina(Rules.StaminaMax);
+        Assert.True(d.One.CanUse(T("yijinjing")));
+        RunTo(d, 0, one: At(0, Slot.R1));
+        Assert.Equal("yijinjing", d.One.Technique?.Id);
+    }
+
     // ---------------------------------------------------------------- the sheet's limits
 
     [Fact]
@@ -356,5 +610,10 @@ public class LevelEffectTests
         Bad("qinna_shou", "unblockable=1");          // a grab already goes through blocks
         Bad("luohan_quan_1", "empowered_heal=10");   // no empowered version
         Bad("qinggong_dash", "land_buff_frames=60"); // not a jump
+        Bad("timed_parry", "attack_down=60");        // never hits
+        Bad("luohan_quan_1", "petrify=1");           // no movement lock to turn into a petrify
+        Bad("luohan_quan_1", "heal_armor=60");       // doesn't heal
+        Bad("xianliao_shu", "buff_stamina_pct=50");  // not a 易筋经 buff
+        Bad("shihou_gong", "defense_down=2000");     // too long
     }
 }

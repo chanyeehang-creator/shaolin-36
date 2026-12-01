@@ -647,28 +647,32 @@ public class RunTests
     [Fact]
     public void A_move_levels_up_one_level_at_a_time_and_only_when_both_options_are_built()
     {
-        var run = Started(); // 罗汉拳 on □
+        // A made-up sheet (the game's grows as the phases are built): 狮吼功's Lv1 has only one option built, 瞬身术's Lv2 too.
+        var half = UpgradeCsv.Parse("move,level,option,text,effects\n" +
+            "shihou_gong,1,A,x,\nshihou_gong,1,B,x,reach_pct=150\n" +
+            "qinggong_dash,1,A,x,stamina_pct=67\nqinggong_dash,1,B,x,dash_pct=130\n" +
+            "qinggong_dash,2,A,x,\nqinggong_dash,2,B,x,just_dodge_qi=10\n" +
+            "luohan_quan_1,1,A,x,armor@luohan_quan_1=1\nluohan_quan_1,1,B,x,unblockable@luohan_quan_1=1\n").Sheet!;
+        var run = new Run(Sheet, Rules, Book, Learnable, 1, half);
+        run.ChooseStarter(0);
+        Assert.True(run.Place(Slot.Square)); // 罗汉拳 on □
         Assert.True(run.CanUpgrade(T("luohan_quan_1")));
         var roar = T("shihou_gong");
         run.Player.Assign(Slot.Triangle, roar);
-        // 狮吼功's Lv1 (attack down / defense down) waits for the debuffs, so it can't level at all yet.
-        Assert.False(Upgrades.IsReady(roar.Id, 1));
+        Assert.False(half.IsReady(roar.Id, 1));
         Assert.False(run.CanUpgrade(roar));
 
         var dash = T("qinggong_dash");
         run.Player.Assign(Slot.Cross, dash);
         Assert.True(run.CanUpgrade(dash));
-        run.Player.AddPick(dash, Upgrades.At(dash.Id, 1)[1]);
+        run.Player.AddPick(dash, half.At(dash.Id, 1)[1]);
         Assert.Equal(1, run.Player.LevelOf(dash));
-        // Its Lv2 (dash twice / just dodge Qi) isn't built yet either.
+        // Its Lv2 is half built, so it stops at Lv1.
         Assert.False(run.CanUpgrade(dash));
 
-        var finger = T("wuxiang_zhi_1");
-        run.Player.Assign(Slot.Circle, finger);
-        run.Player.AddPick(finger, Upgrades.At(finger.Id, 1)[0]);
-        Assert.True(run.CanUpgrade(finger)); // 无相劫指 Lv2 is built
-        run.Player.AddPick(finger, Upgrades.At(finger.Id, 2)[0]);
-        Assert.False(run.CanUpgrade(finger));
+        // 罗汉拳 has only a Lv1 on this sheet: once taken, no more.
+        run.Player.AddPick(T("luohan_quan_1"), half.At("luohan_quan_1", 1)[0]);
+        Assert.False(run.CanUpgrade(T("luohan_quan_1")));
     }
 
     [Fact]

@@ -47,8 +47,9 @@ namespace Shaolin36.Core.Combat
             ClashOutcome clash = ClashOutcome.NoClash, ClashEffect? clashEffect = null, bool defenderExhausted = false,
             int attackerQiGained = 0, int defenderQiGained = 0, bool empowered = false, bool defenderArmored = false,
             int knockbackCm = 0, bool justDodged = false, int sealFrames = 0, GrabPhase grab = GrabPhase.None,
-            bool knockedDown = false, bool guarded = false, int crippleFrames = 0, bool earlyDodge = false)
+            bool knockedDown = false, bool guarded = false, int crippleFrames = 0, bool earlyDodge = false, Afflictions? afflictions = null)
         {
+            Afflictions = afflictions;
             EarlyDodge = earlyDodge;
             Guarded = guarded;
             CrippleFrames = crippleFrames;
@@ -159,6 +160,9 @@ namespace Shaolin36.Core.Combat
 
         /// <summary>Frames this 无相劫指 hit locked the defender's movement for (0 if it didn't: both hits must land).</summary>
         public int CrippleFrames { get; }
+
+        /// <summary>The skill levels' debuffs this hit put on the defender (attack or defense down, no grabs, 内功 sealed, petrify); null if none.</summary>
+        public Afflictions? Afflictions { get; }
 
         /// <summary>True when the strike dealt its damage and hitstun (a grab's catch doesn't; its throw does).</summary>
         public bool Landed => Grab != GrabPhase.Caught && Grab != GrabPhase.Released && Grab != GrabPhase.Broken && !JustDodged && !Guarded
@@ -709,8 +713,11 @@ namespace Shaolin36.Core.Combat
             if (last && move.Level.GrabRefund) grabber.GainStamina(move.StaminaCost);
             int knockback = last ? move.KnockbackCm : 0;
             StartPush(OtherSide(attacker), knockback, down ? Rules.DownFallFrames : 0);
+            // 龙爪手 Lv3 A: the last strike's debuff.
+            var afflictions = last ? Afflict(move, defender) : null;
             return new HitEvent(Tick, attacker, move, dealt, hitstun, defender.Hp,
-                defenderExhausted: exhausted, attackerQiGained: qi, knockbackCm: knockback, grab: GrabPhase.Strike, knockedDown: down);
+                defenderExhausted: exhausted, attackerQiGained: qi, knockbackCm: knockback, grab: GrabPhase.Strike, knockedDown: down,
+                afflictions: afflictions);
         }
 
         /// <summary>The hold ran out: the throw lands its damage, hitstun and knockback.</summary>
@@ -734,9 +741,11 @@ namespace Shaolin36.Core.Combat
             int qi = grabber.GainQi(HitQi(move));
             if (move.Level.GrabRefund) grabber.GainStamina(move.StaminaCost);
             StartPush(OtherSide(attacker), move.KnockbackCm, down ? Rules.DownFallFrames : 0);
+            // 小擒拿手 Lv3 A: the throw stops their grabs.
+            var afflictions = Afflict(move, defender);
             return new HitEvent(Tick, attacker, move, dealt, hitstun, defender.Hp,
                 defenderExhausted: exhausted, attackerQiGained: qi, knockbackCm: move.KnockbackCm, grab: GrabPhase.Thrown,
-                knockedDown: down);
+                knockedDown: down, afflictions: afflictions);
         }
 
         /// <summary>
@@ -851,10 +860,11 @@ namespace Shaolin36.Core.Combat
                         if (empowered && move.Level.EmpoweredHeal > 0) striker.RestoreHp(move.Level.EmpoweredHeal);
                         StartPush(OtherSide(attacker), move.KnockbackCm);
                         defender.Seal(move.SealFrames);
-                        int locked = Cripple(striker, move, defender);
+                        int locked = Cripple(striker, move, defender, out int stone);
+                        var broke = Afflict(move, defender, stone);
                         return new HitEvent(Tick, attacker, move, damage, frames, defender.Hp, defenderMove, defenderFrame,
                             clash: clash, clashEffect: e, defenderExhausted: tired, attackerQiGained: breakQi, empowered: empowered,
-                            knockbackCm: move.KnockbackCm, sealFrames: move.SealFrames, crippleFrames: locked);
+                            knockbackCm: move.KnockbackCm, sealFrames: move.SealFrames, crippleFrames: locked, afflictions: broke);
                     }
                     defender.LoseStamina(e.Target.StaminaLoss);
                     ApplyClashSide(striker, e.Striker, clash == ClashOutcome.TargetWins ? FighterState.Stagger : FighterState.Recoil);
@@ -894,10 +904,12 @@ namespace Shaolin36.Core.Combat
             StartPush(OtherSide(attacker), knockback, down ? Rules.DownFallFrames : 0);
             // 点穴: the defender's 外功 is sealed, hyper armor or not.
             defender.Seal(move.SealFrames);
-            int crippled = Cripple(striker, move, defender);
+            int crippled = Cripple(striker, move, defender, out int petrified);
+            // Skill levels' debuffs (attack or defense down, no grabs, 内功 sealed), hyper armor or not.
+            var afflictions = Afflict(move, defender, petrified);
             return new HitEvent(Tick, attacker, move, dealt, hitstun, defender.Hp, defenderMove, defenderFrame,
                 defenderExhausted: exhausted, attackerQiGained: hitQi, empowered: empowered, defenderArmored: defenderArmored,
-                knockbackCm: knockback, sealFrames: move.SealFrames, knockedDown: down, crippleFrames: crippled);
+                knockbackCm: knockback, sealFrames: move.SealFrames, knockedDown: down, crippleFrames: crippled, afflictions: afflictions);
         }
 
         /// <summary>
@@ -943,14 +955,37 @@ namespace Shaolin36.Core.Combat
 
         /// <summary>
         /// A hit of <paramref name="move"/> landed: count it on the striker's string, and if it locks movement (无相劫指) and every
-        /// hit of the string so far landed, lock the defender's movement. Returns the frames locked (0 if not).
+        /// hit of the string so far landed, lock the defender's movement (or, with 无相劫指 Lv3 B, petrify them: <paramref name="petrified"/>).
+        /// Returns the frames locked (0 if not, or if petrified instead).
         /// </summary>
-        private static int Cripple(Fighter striker, Technique move, Fighter defender)
+        private static int Cripple(Fighter striker, Technique move, Fighter defender, out int petrified)
         {
+            petrified = 0;
             if (striker.Technique == move) striker.CountHitLanded();
             if (move.CrippleFrames <= 0 || striker.Technique != move || !striker.WholeStringLanded || defender.IsDown) return 0;
+            if (move.Level.Petrify)
+            {
+                defender.Petrify(petrified = move.CrippleFrames);
+                return 0;
+            }
             defender.Cripple(move.CrippleFrames);
             return move.CrippleFrames;
+        }
+
+        /// <summary>
+        /// The skill levels' debuffs a landed hit of <paramref name="move"/> (a throw, a multi-strike grab's last strike) puts on
+        /// <paramref name="defender"/>, hyper armor or not; <paramref name="petrified"/> frames of petrify from <see cref="Cripple"/>.
+        /// Null when it put none on (or knocked them out).
+        /// </summary>
+        private Afflictions? Afflict(Technique move, Fighter defender, int petrified = 0)
+        {
+            var level = move.Level;
+            if (defender.IsDown || !level.Debuffs && petrified == 0) return null;
+            defender.WeakenAttack(level.AttackDownFrames, Rules.AttackDownPct);
+            defender.WeakenDefense(level.DefenseDownFrames, Rules.DefenseDownPct);
+            defender.BanGrabs(level.NoGrabFrames);
+            defender.SealNeigong(level.SealNeigongFrames);
+            return new Afflictions(level.AttackDownFrames, level.DefenseDownFrames, level.NoGrabFrames, level.SealNeigongFrames, petrified);
         }
 
         /// <summary>
@@ -1387,7 +1422,8 @@ namespace Shaolin36.Core.Combat
         /// </summary>
         private FloorPoint WalkStep(Fighter f, Fighter other, MoveInput input)
         {
-            if (!input.IsWalking || !f.CanAct)
+            // Petrified (无相劫指 Lv3 B): no walking at all.
+            if (!input.IsWalking || !f.CanAct || f.IsPetrified)
             {
                 f.StopStepping();
                 return FloorPoint.Zero;
@@ -1397,6 +1433,8 @@ namespace Shaolin36.Core.Combat
             double pct = f.IsExhausted && !f.WalksFullSpeedExhausted ? Rules.ExhaustedWalkPct : 100;
             if (input.Forward < 0) pct = pct * f.WalkBackPct / 100.0;
             if (f.IsCrippled) pct = pct * Rules.CrippleWalkPct / 100.0;
+            // 佛心法 Lv3 B: fast walking.
+            if (f.IsHasted) pct = pct * Rules.HasteWalkPct / 100.0;
             double tilt = Math.Sqrt((double)input.Forward * input.Forward + (double)input.Right * input.Right);
             pct = pct * Math.Min(tilt, MoveInput.Full) / MoveInput.Full;
 

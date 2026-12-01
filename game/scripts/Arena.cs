@@ -781,7 +781,9 @@ public partial class Arena : Node3D
         {
             var t = PlayerLoadout[s];
             if (!input.IsPressed(s) || t == null) continue;
-            if (f.IsSealedFrom(t)) Float(Side.One, t.Category == Category.Qinggong ? "轻功 locked!" : "外功 sealed!", SealColor);
+            if (f.IsSealedFrom(t))
+                Float(Side.One, t.Category == Category.Qinggong ? (f.IsPetrified ? "Petrified!" : "轻功 locked!")
+                    : t.Category == Category.Neigong ? "内功 sealed!" : t.IsGrab ? "No grabs!" : "外功 sealed!", SealColor);
             else if (f.Qi < t.QiCost) Float(Side.One, $"Need {t.QiCost} Qi", QiColor);
             else continue;
             return;
@@ -808,11 +810,15 @@ public partial class Arena : Node3D
             if (_floatingText) Float(side, $"易筋经 x{f.BuffDamagePct / 100.0:0.0#}!", QiColor);
             return;
         }
-        if (f.HealedThisTick > 0)
+        if (f.HealedThisTick > 0 || f.CleansedThisTick)
         {
             PlayHealDone(side);
-            _event.Text = $"[color=#7dffb0][b]{f.Technique!.Name}[/b][/color] {(you ? "You heal" : "Your opponent heals")} {f.HealedThisTick} HP.";
+            _event.Text = $"[color=#7dffb0][b]{f.Technique!.Name}[/b][/color] {(you ? "You heal" : "Your opponent heals")} {f.HealedThisTick} HP."
+                + (f.CleansedThisTick ? " Debuffs cleared." : "")
+                + (f.ArmorBuffFrames > 0 && f.Technique.Level.HealArmorFrames > 0 ? $" Hyper armor for {Seconds(f.ArmorBuffFrames)}." : "")
+                + (f.IsHasted && f.Technique.Level.HealHasteFrames > 0 ? $" Fast walking for {Seconds(f.HasteFrames)}." : "");
             if (_floatingText) Float(side, $"+{f.HealedThisTick} HP", HealColor);
+            if (_floatingText && f.CleansedThisTick) Float(side, "Debuffs cleared!", HealColor);
             return;
         }
         if (before == null || !(before.IsHeal || before.IsBuff) || f.Technique == before) return;
@@ -977,6 +983,7 @@ public partial class Arena : Node3D
             seal += mine
                 ? $"\n[color=#c58cff][b]困 Locked![/b][/color] Your opponent can't quick step or use 轻功, and walks at half speed, for {Seconds(hit.CrippleFrames)}."
                 : $"\n[color=#c58cff][b]困 Locked![/b][/color] No quick step and no 轻功 (dash, 纵云梯) for {Seconds(hit.CrippleFrames)}; you walk at half speed.";
+        seal += Afflicted(hit.Afflictions, mine);
         if (mine)
             return $"[color=#ffb347]{clash}You hit with {name}: {hit.Damage} damage.[/color]{combo}{seal}";
 
@@ -985,6 +992,25 @@ public partial class Arena : Node3D
             && hit.DefenderTechnique.PerfectParryFrames > 0
             ? line + "\n" + MissedParry(hit.DefenderTechnique, hit.DefenderMoveFrame)
             : line;
+    }
+
+    /// <summary>The event lines for the skill levels' debuffs a hit put on (<paramref name="mine"/>: on your opponent).</summary>
+    private string Afflicted(Afflictions? a, bool mine)
+    {
+        if (a == null) return "";
+        string who = mine ? "Your opponent" : "You";
+        var text = "";
+        if (a.AttackDownFrames > 0)
+            text += $"\n[color=#c58cff][b]弱 Attack down![/b][/color] {who} deal{(mine ? "s" : "")} {100 - _rules.AttackDownPct}% less damage for {Seconds(a.AttackDownFrames)}.";
+        if (a.DefenseDownFrames > 0)
+            text += $"\n[color=#c58cff][b]破 Defense down![/b][/color] {who} take{(mine ? "s" : "")} {_rules.DefenseDownPct - 100}% more damage for {Seconds(a.DefenseDownFrames)}.";
+        if (a.NoGrabFrames > 0)
+            text += $"\n[color=#c58cff][b]禁擒 No grabs![/b][/color] {who} can't use 擒拿 for {Seconds(a.NoGrabFrames)}.";
+        if (a.NeigongSealFrames > 0)
+            text += $"\n[color=#c58cff][b]封内 内功 sealed![/b][/color] {who} can't use 内功 for {Seconds(a.NeigongSealFrames)}.";
+        if (a.PetrifyFrames > 0)
+            text += $"\n[color=#c58cff][b]石 Petrified![/b][/color] {who} can't walk, quick step or use 轻功 for {Seconds(a.PetrifyFrames)}; attacks still work.";
+        return text;
     }
 
     /// <summary>How far a block was from the perfect parry: "N frame(s) early" or "N frame(s) late".</summary>
@@ -1100,6 +1126,14 @@ public partial class Arena : Node3D
             if (hit.DefenderArmored) Float(defender, "Armor!", QiColor);
             if (hit.SealFrames > 0) Float(defender, "封 外功 sealed!", SealColor);
             if (hit.CrippleFrames > 0) Float(defender, "困 轻功 locked!", SealColor);
+            if (hit.Afflictions is { } a)
+            {
+                if (a.AttackDownFrames > 0) Float(defender, "弱 Attack down!", SealColor);
+                if (a.DefenseDownFrames > 0) Float(defender, "破 Defense down!", SealColor);
+                if (a.NoGrabFrames > 0) Float(defender, "禁擒 No grabs!", SealColor);
+                if (a.NeigongSealFrames > 0) Float(defender, "封内 内功 sealed!", SealColor);
+                if (a.PetrifyFrames > 0) Float(defender, "石 Petrified!", SealColor);
+            }
             if (hit.DefenderTechnique != null && hit.DefenderTechnique.PerfectParryFrames > 0)
                 Float(defender, hit.DefenderMoveFrame < hit.DefenderTechnique.StartupFrames ? "Too late!" : "Too early!",
                     new Color(1, 1, 1));
@@ -1168,14 +1202,14 @@ public partial class Arena : Node3D
         if (RunRoaming) _opponentReach.Visible = false;
 
         _status.Text =
-            $"[b]You[/b]    HP {Bar(_duel.One)}{SealIcon(_duel.One)}{LockIcon(_duel.One)}{BuffIcon(_duel.One)}  stamina {StaminaBar(_duel.One)}  Qi {QiBar(_duel.One)}  {Doing(_duel.One)}\n" +
-            $"[b]Foe[/b]   HP {Bar(_duel.Two)}{SealIcon(_duel.Two)}{LockIcon(_duel.Two)}{BuffIcon(_duel.Two)}  stamina {StaminaBar(_duel.Two)}  Qi {QiBar(_duel.Two)}  {Doing(_duel.Two)}\n" +
+            $"[b]You[/b]    HP {Bar(_duel.One)}{StatusIcons(_duel.One)}  stamina {StaminaBar(_duel.One)}  Qi {QiBar(_duel.One)}  {Doing(_duel.One)}\n" +
+            $"[b]Foe[/b]   HP {Bar(_duel.Two)}{StatusIcons(_duel.Two)}  stamina {StaminaBar(_duel.Two)}  Qi {QiBar(_duel.Two)}  {Doing(_duel.Two)}\n" +
             (_runMode ? RunStatusLine() : "") +
             $"Distance {_duel.DistanceCm} cm   ·   {OpponentName}: {(_opponentActive || RunFighting ? Thinking() : "[color=#ffd11a]standing still[/color]")}   ·   tick {_duel.Tick}{(_clock.IsFrozen ? " [color=#ffd11a](hit-stop)[/color]" : "")}   ·   feel kit {(_feelOn ? "on" : "[color=#ffd11a]off[/color]")} (F3){(_slowMotion ? "   ·   [color=#ffd11a]half speed (F1)[/color]" : "")}";
 
         if (RunRoaming)
             _status.Text =
-                $"[b]You[/b]    HP {Bar(_duel.One)}{SealIcon(_duel.One)}{BuffIcon(_duel.One)}  stamina {StaminaBar(_duel.One)}  Qi {QiBar(_duel.One)}  {Doing(_duel.One)}\n" +
+                $"[b]You[/b]    HP {Bar(_duel.One)}{StatusIcons(_duel.One)}  stamina {StaminaBar(_duel.One)}  Qi {QiBar(_duel.One)}  {Doing(_duel.One)}\n" +
                 RunStatusLine() + "Walk with the left stick or W/A/S/D (the way the camera looks)  ·  turn the camera: right stick or Z / C  ·  at a door: □ goes through";
         if (RunScreenUp) _status.Text = ""; // a run screen is up: no duel to show
         // The status wraps on a narrow window: keep the event line and pad line just under it, never on top of it.
@@ -1295,6 +1329,23 @@ public partial class Arena : Node3D
     /// <summary>易筋经's damage buff by the HP bar: 【气 x1.5】 and the seconds left.</summary>
     private static string BuffIcon(Fighter f) =>
         f.IsBuffed ? $" [bgcolor=#4a3a10][color=#ffd640][b]【气 x{f.BuffDamagePct / 100.0:0.0#}】[/b][/color][/bgcolor][color=#ffd640]{Seconds(f.BuffFramesLeft)}[/color]" : "";
+
+    /// <summary>A debuff icon (purple) by the HP bar while <paramref name="frames"/> is above 0: 【label】 and the seconds left.</summary>
+    private static string DebuffIcon(int frames, string label) =>
+        frames > 0 ? $" [bgcolor=#3a2352][color=#c58cff][b]【{label}】[/b][/color][/bgcolor][color=#c58cff]{Seconds(frames)}[/color]" : "";
+
+    /// <summary>A buff icon (gold) by the HP bar while <paramref name="frames"/> is above 0.</summary>
+    private static string GoodIcon(int frames, string label) =>
+        frames > 0 ? $" [bgcolor=#4a3a10][color=#ffd640][b]【{label}】[/b][/color][/bgcolor][color=#ffd640]{Seconds(frames)}[/color]" : "";
+
+    /// <summary>
+    /// Every debuff and buff on <paramref name="f"/>, by the HP bar: 【封】 外功 sealed, 【封内】 内功 sealed, 【禁擒】 no grabs, 【困】
+    /// movement lock, 【石】 petrified, 【弱】 attack down, 【破】 defense down; 【气】 易筋经, 【金刚】 hyper armor, 【疾】 fast walking.
+    /// </summary>
+    private static string StatusIcons(Fighter f) =>
+        SealIcon(f) + DebuffIcon(f.NeigongSealedFrames, "封内") + DebuffIcon(f.NoGrabFrames, "禁擒") + LockIcon(f)
+        + DebuffIcon(f.PetrifiedFrames, "石") + DebuffIcon(f.AttackDownFrames, "弱") + DebuffIcon(f.DefenseDownFrames, "破")
+        + BuffIcon(f) + GoodIcon(f.ArmorBuffFrames, "金刚") + GoodIcon(f.HasteFrames, "疾");
 
     /// <summary>Qi in gold, spent by 铁砂掌's empowered version and by 佛心法.</summary>
     private static string QiBar(Fighter f)
