@@ -725,10 +725,10 @@ public class PoseTimelineTests
             Assert.True(struck.Me.SameAngles(sheet.Find($"longzhua_shou.hit{n}")!), $"strike {n}");
             Assert.True(struck.Foe.SameAngles(sheet.Find($"longzhua_shou.held{n}")!), $"held {n}");
         }
-        // The last strike ends the hold: straight into the recovery with the forearm swung down, the opponent knocked down.
+        // The last strike ends the hold: straight into the recovery with the forearm swung down, the opponent pushed back.
         var last = ticks.First(t => t.After == HoldEnd.LastStrike);
         Assert.True(last.Me.SameAngles(sheet.Find("longzhua_shou.hit3")!));
-        Assert.Equal(FighterState.KnockedDown, last.FoeState);
+        Assert.Equal(FighterState.Hitstun, last.FoeState);
         Assert.True(ticks.Last(t => t.MeState == FighterState.Recovery).Me.SameAngles(sheet.Stance));
     }
 

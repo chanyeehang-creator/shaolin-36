@@ -85,7 +85,7 @@ public class SecondMoveTests
         var roar = T("shihou_gong");
         Assert.Equal(Category.Neigong, roar.Category);
         Assert.True(roar.IsEnergy);
-        Assert.Equal(5, roar.QiCost);
+        Assert.Equal(15, roar.QiCost); // Chan's roguelike update: was 5
         Assert.Equal(20, roar.Damage);
         Assert.True(roar.Knockdown);
         Assert.Equal(0, roar.AdvanceCm + roar.LungeCm);
@@ -206,15 +206,15 @@ public class SecondMoveTests
     // ---------- 狮吼功 ----------
 
     [Fact]
-    public void Shihou_gong_needs_5_Qi_hits_all_round_for_20_and_knocks_down()
+    public void Shihou_gong_needs_15_Qi_hits_all_round_for_20_and_knocks_down()
     {
-        var broke = DuelOf(Second(), Second(), 200, oneQi: 4);
+        var broke = DuelOf(Second(), Second(), 200, oneQi: 14);
         RunTo(broke, 2, one: At(0, Slot.Triangle));
         Assert.Equal(FighterState.Idle, broke.One.State);
 
-        var d = DuelOf(Second(), Second(), 200, oneQi: 5);
+        var d = DuelOf(Second(), Second(), 200, oneQi: 15);
         var hits = RunTo(d, 30, one: At(0, Slot.Triangle));
-        Assert.Equal(Rules.QiPerHit, d.One.Qi); // spent all 5, then earned a hit's worth
+        Assert.Equal(Rules.QiPerHit, d.One.Qi); // spent all 15, then earned a hit's worth
         var roar = Assert.Single(hits, h => h.Attacker == Side.One);
         Assert.Equal(T("shihou_gong").StartupFrames, roar.Tick);
         Assert.Equal(20, roar.Damage);
@@ -229,7 +229,7 @@ public class SecondMoveTests
         // the ring (12 frames, was 6) still catches them after its first 6 frames.
         var roar = T("shihou_gong");
         Assert.Equal(12, roar.ActiveFrames);
-        var d = DuelOf(Second(), Second(), roar.ReachCm + 30, oneQi: 5);
+        var d = DuelOf(Second(), Second(), roar.ReachCm + 30, oneQi: 15);
         var hits = new List<HitEvent>();
         while (d.Tick < roar.TotalFrames && !d.IsOver)
         {
@@ -246,7 +246,7 @@ public class SecondMoveTests
     public void A_physical_strike_cant_clash_pure_energy_it_just_hits_the_wind_up()
     {
         // 罗汉拳 hit 1 (13 frames) pressed on tick 5 lands on tick 18, inside 狮吼功's clash window (frames 16-23).
-        var d = DuelOf(First(), Second(), 100, twoQi: 5);
+        var d = DuelOf(First(), Second(), 100, twoQi: 15);
         var hits = RunTo(d, 20, one: At(5, Slot.Square), two: At(0, Slot.Triangle));
         var hit = Assert.Single(hits);
         Assert.Equal(ClashOutcome.NoClash, hit.Clash);
@@ -259,7 +259,7 @@ public class SecondMoveTests
     [Fact]
     public void Two_energy_moves_that_meet_cancel_out_whatever_their_cost()
     {
-        var d = DuelOf(Second(), Second(), 150, oneQi: 5, twoQi: 50);
+        var d = DuelOf(Second(), Second(), 150, oneQi: 15, twoQi: 50);
         var hits = RunTo(d, 30, one: At(0, Slot.Triangle), two: At(0, Slot.Triangle));
         var cancel = Assert.Single(hits);
         Assert.Equal(ClashOutcome.EnergyCancel, cancel.Clash);
@@ -277,7 +277,7 @@ public class SecondMoveTests
         // 少林柔掌's perfect frames are 5-8; pressed 6 frames before the roar goes off it would be perfect against a strike.
         var parry = T("timed_parry");
         int press = T("shihou_gong").StartupFrames - parry.PerfectParryStart - 1;
-        var d = DuelOf(Second(), First(), 150, oneQi: 5);
+        var d = DuelOf(Second(), First(), 150, oneQi: 15);
         var hits = RunTo(d, 30, one: At(0, Slot.Triangle), two: At(press, Slot.L1));
         var hit = Assert.Single(hits);
         Assert.Equal(ParryOutcome.Parried, hit.Parry);
@@ -317,7 +317,7 @@ public class SecondMoveTests
         Assert.Contains(RunTo(seal, 40, one: At(0, Slot.Circle), two: Holding(Slot.L1)), h => h.Guarded);
         Assert.False(seal.Two.IsSealed);
 
-        var roar = DuelOf(Second(), Second(), 150, oneQi: 5);
+        var roar = DuelOf(Second(), Second(), 150, oneQi: 15);
         var r = Assert.Single(RunTo(roar, 30, one: At(0, Slot.Triangle), two: Holding(Slot.L1)));
         Assert.True(r.Guarded);
         Assert.Equal(10, r.Damage);
@@ -634,7 +634,7 @@ public class SecondMoveTests
     // ---------- 龙爪手 and the break-out ----------
 
     [Fact]
-    public void Longzhua_shou_strikes_on_each_tap_and_the_third_knocks_down()
+    public void Longzhua_shou_strikes_on_each_tap_and_the_third_pushes_them_back()
     {
         var d = DuelOf(Second(), First(), 90);
         var hits = RunTo(d, 60, one: AtTicks(Slot.R2, 0, 20, 35, 50));
@@ -642,10 +642,11 @@ public class SecondMoveTests
         var strikes = hits.Where(h => h.Grab == GrabPhase.Strike).ToList();
         Assert.Equal(3, strikes.Count);
         Assert.All(strikes, s => Assert.Equal(T("longzhua_shou").Damage, s.Damage));
-        Assert.False(strikes[0].KnockedDown);
-        Assert.True(strikes[2].KnockedDown);
+        Assert.All(strikes, s => Assert.False(s.KnockedDown)); // Chan's roguelike update: the 3rd no longer knocks down
+        Assert.Equal(40, strikes[2].KnockbackCm);
+        Assert.Equal(34, strikes[2].HitstunFrames);
         Assert.Equal(Rules.HpMax - 3 * T("longzhua_shou").Damage, d.Two.Hp);
-        Assert.Equal(FighterState.KnockedDown, d.Two.State);
+        Assert.Equal(FighterState.Hitstun, d.Two.State);
     }
 
     [Fact]
@@ -924,10 +925,10 @@ public class SecondMoveTests
         {
             var b = brain.Think(d, Side.Two);
             all.AddRange(d.Step(None, b.Slots, MoveInput.None, b.Move));
-            if (all.Any(h => h.KnockedDown)) break;
+            if (all.Count(h => h.Grab == GrabPhase.Strike) == 3) break;
         }
         Assert.Equal(3, all.Count(h => h.Grab == GrabPhase.Strike));
-        Assert.Equal(FighterState.KnockedDown, d.One.State);
+        Assert.Equal(FighterState.Hitstun, d.One.State); // the 3rd pushes back (Chan's roguelike update: was a knockdown)
     }
 
     [Fact]

@@ -129,10 +129,10 @@ huxing_quan_1,虎形拳 1 扑,waigong,medium,false,18,6,17,5,2,6,0,8,true,26,120
 huxing_quan_2,虎形拳 2 剪,waigong,medium,false,18,3,18,4,2,6,0,8,true,24,120,huxing_quan_3,6,0,,,,15,60,95,,,,,,,,,,,,,,,,,,
 huxing_quan_3,虎形拳 3 虎扑,waigong,medium,false,14,4,22,4,2,8,0,10,true,26,125,,0,0,,,,70,70,0,,,,,,45,,,,,,,,,,,,
 # 狮吼功 (内功): pure energy (weight energy). Stands still; 0.4 s wind-up, then a 220 cm ring all round (hit_angle empty = 360) that stays live
-#           for 12 frames (0.2 s; Chan: was 6, so a roar a little early still catches someone stepping in). Needs and spends 5 Qi.
+#           for 12 frames (0.2 s; Chan: was 6, so a roar a little early still catches someone stepping in). Needs and spends 15 Qi (Chan's roguelike update: was 5).
 #           20 damage and knocks down. No light/medium/heavy move can clash it; two energy moves that meet (clash window or going off) cancel out.
 #           Blocked by 少林柔掌 (its perfect frames only block it: energy can't be parried) and by 硬气功 (half damage). 0.6 s recovery: punish a miss.
-shihou_gong,狮吼功 (lion roar),neigong,energy,false,24,12,36,8,0,15,5,20,true,30,220,,0,0,,,,80,,,,,,,,,,true,,,,,,,,,,
+shihou_gong,狮吼功 (lion roar),neigong,energy,false,24,12,36,8,0,15,15,20,true,30,220,,0,0,,,,80,,,,,,,,,,true,,,,,,,,,,
 # 纵云梯 (轻功): a high jump you steer (Chan). It travels only while the stick is held: 300 cm with it held all the way, the way it was first
 #           held (on take-off or in the air), fixed on the floor, passing over them, so from 150 cm away you land 150 cm behind; no direction
 #           goes straight up. Hold the button to the top for the full height; let go sooner for a lower jump that lands sooner (rules.csv
@@ -157,10 +157,11 @@ wuxiang_zhi_2,无相劫指 2,dianxue,light,false,20,2,30,4,2,0,0,5,true,33,100,,
 #           Costs no stamina to raise; each block costs block_stamina_* (rules.csv); at 0 the guard drops. No parry. Grabs go through. 8 frames to lower.
 yingqi_gong,硬气功 (iron shirt guard),fangshen,light,false,1,1,8,0,0,0,0,0,false,0,0,,0,0,,,,,180,,,,,,,,,,,,,,,,true,,,
 # 龙爪手 (擒拿): a grab (0.2 s reach-in, 100 cm). Caught: tap the grab button again to strike, up to 3 times (7 damage each, 21 in all; 小擒拿手 14),
-#           at least grab_strike_gap frames apart; can't be blocked or dodged. The 3rd knocks down and sends them 100 cm. Each window is 45 frames (0.75 s):
+#           at least grab_strike_gap frames apart; can't be blocked or dodged. The 3rd no longer knocks down (Chan's roguelike update): it lets go and
+#           pushes them back 40 cm with 34 frames of hitstun, 4 more than your 30-frame recovery, so you are still first to act. Each window is 45 frames (0.75 s):
 #           no tap in time and they slip free while you play the 0.5 s recovery. Held by any grab, press a grab of your own to break out (both recoil):
 #           any time in 小擒拿手's hold, but only before 龙爪手's 1st and 2nd strikes (the 3rd window is too late).
-longzhua_shou,龙爪手 (dragon claw),qinna,light,false,12,4,30,0,0,18,0,7,false,0,100,,0,0,,,,100,60,15,,,,,,,45,true,false,,,,,,,3,,,,,,85
+longzhua_shou,龙爪手 (dragon claw),qinna,light,false,12,4,30,0,0,18,0,7,false,34,100,,0,0,,,,40,60,15,,,,,,,45,false,false,,,,,,,3,,,,,,85
 # 易筋经 (炼气): 0.3 s wind-up and 0.6 s channel (Chan: 40% quicker to power up than 佛心法's 0.5 s + 1 s), 0.33 s finish, for 10 Qi;
 #           when the channel ends, all your damage is 1.5x for 10 s (Chan: was 1.2x for 5 s). Hit before then: lost.
 yijinjing,易筋经 (sinew-changing classic),lianqi,light,false,18,36,20,0,0,5,10,0,false,0,0,,0,0,,,,,,,,,,,,,,,,,,,,,,,600,150
