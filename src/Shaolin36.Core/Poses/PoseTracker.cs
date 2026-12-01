@@ -130,7 +130,8 @@ namespace Shaolin36.Core.Poses
         private Pose Walk(Fighter f, PoseSheet sheet, Pose pose)
         {
             int step = f.WalkStepPermille;
-            if (!sheet.HasWalk || f.State != FighterState.Idle || f.IsAirborne)
+            // Free, or walking behind a held 硬气功 guard (硬气功 Lv2 B: the guard stays up, the legs walk).
+            if (!sheet.HasWalk || f.State != FighterState.Idle && !f.CanGuardWalk || f.IsAirborne)
             {
                 _walkIn = 0;
                 _lastStep = -1;

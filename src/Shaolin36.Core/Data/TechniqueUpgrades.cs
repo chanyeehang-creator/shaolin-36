@@ -29,6 +29,8 @@ namespace Shaolin36.Core.Data
             "attack_down", "defense_down", "no_grab", "seal_neigong", "petrify",
             // when a 炼气 channel finishes
             "heal_cleanse", "heal_armor", "heal_haste", "buff_stamina_pct", "exhausted_use",
+            // new actions
+            "dash_twice", "double_jump", "dive_kick", "guard_walk", "guard_parry", "channel_cancel", "buff_wave",
         };
 
         /// <summary>The keys that switch something on (1) or off (0).</summary>
@@ -36,6 +38,7 @@ namespace Shaolin36.Core.Data
         {
             "invincible_startup", "knockdown", "evade_cancel", "armor", "unblockable", "grab_refund", "just_dodge",
             "petrify", "heal_cleanse", "exhausted_use",
+            "dash_twice", "double_jump", "dive_kick", "guard_walk", "guard_parry", "channel_cancel", "buff_wave",
         };
 
         /// <summary>
@@ -112,6 +115,13 @@ namespace Shaolin36.Core.Data
                     case "heal_haste": level.HealHasteFrames = Math.Max(level.HealHasteFrames, v); break;
                     case "buff_stamina_pct": level.BuffStaminaPct += v; break;
                     case "exhausted_use": level.UsableExhausted = on; break;
+                    case "dash_twice": level.DashTwice = on; break;
+                    case "double_jump": level.DoubleJump = on; break;
+                    case "dive_kick": level.DiveKick = on; break;
+                    case "guard_walk": level.GuardWalk = on; break;
+                    case "guard_parry": level.GuardParry = on; break;
+                    case "channel_cancel": level.ChannelCancel = on; break;
+                    case "buff_wave": level.BuffWave = on; break;
                     default: throw new ArgumentException($"'{e.Key}' is not a skill effect", nameof(effects));
                 }
             }
@@ -157,6 +167,12 @@ namespace Shaolin36.Core.Data
                 Fail("a 'heal_' effect on a move that doesn't heal");
             if (level.BuffStaminaPct > 0 && !t.IsBuff) Fail("'buff_stamina_pct' on a move that isn't a 易筋经 buff");
             if (level.BuffStaminaPct > 100) Fail($"'buff_stamina_pct' ({level.BuffStaminaPct}) over 100");
+            if (level.DashTwice && !(t.IsDash && !t.IsJump)) Fail("'dash_twice' on a move that isn't a 轻功 dash");
+            if (level.DoubleJump && t.DoubleJump.Length == 0) Fail("'double_jump' on a move with no 'double_jump' in techniques.csv");
+            if (level.DiveKick && t.DiveKick.Length == 0) Fail("'dive_kick' on a move with no 'dive_kick' in techniques.csv");
+            if ((level.GuardWalk || level.GuardParry) && !t.IsGuard) Fail("a 'guard_' effect on a move that isn't a 硬气功 guard");
+            if (level.ChannelCancel && t.Category != Category.Lianqi) Fail("'channel_cancel' on a move that isn't 炼气");
+            if (level.BuffWave && !t.IsBuff) Fail("'buff_wave' on a move that isn't a 易筋经 buff");
 
             var copy = new Technique(
                 t.Id, t.Name, t.Category, t.Weight, t.IsWeapon,
@@ -198,7 +214,10 @@ namespace Shaolin36.Core.Data
                 breakFrames: t.BreakFrames,
                 holdDragCm: t.HoldDragCm,
                 dragFrom: t.DragFrom,
-                dodgeWindowPct: t.DodgeWindowPct);
+                dodgeWindowPct: t.DodgeWindowPct,
+                doubleJump: t.DoubleJump,
+                diveKick: t.DiveKick,
+                air: t.Air);
             copy.Level = level;
             return copy;
         }

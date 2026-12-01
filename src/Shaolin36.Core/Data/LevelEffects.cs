@@ -141,6 +141,29 @@ namespace Shaolin36.Core.Data
         /// <summary>Can be started while exhausted (易筋经 Lv3 B).</summary>
         public bool UsableExhausted { get; internal set; }
 
+        // ---- new actions
+
+        /// <summary>A 瞬身术 dash can go again once, pressed in its recovery (or buffered from its flight): 瞬身术 Lv2 A.</summary>
+        public bool DashTwice { get; internal set; }
+
+        /// <summary>A fresh tap of the jump's button in the air starts its double jump (<see cref="Technique.DoubleJump"/>): 纵云梯 Lv3 A.</summary>
+        public bool DoubleJump { get; internal set; }
+
+        /// <summary>A fresh tap of the jump's button in the air starts its dive kick (<see cref="Technique.DiveKick"/>): 纵云梯 Lv3 B.</summary>
+        public bool DiveKick { get; internal set; }
+
+        /// <summary>The 硬气功 guard can walk while held (rules guard_walk_pct): 硬气功 Lv2 B.</summary>
+        public bool GuardWalk { get; internal set; }
+
+        /// <summary>A strike that meets the 硬气功 guard in its first rules guard_parry_frames is a perfect parry: 硬气功 Lv3 B.</summary>
+        public bool GuardParry { get; internal set; }
+
+        /// <summary>A quick step or a 轻功 move can cut the whole 炼气 move short, its channel too (佛心法 Lv2 A).</summary>
+        public bool ChannelCancel { get; internal set; }
+
+        /// <summary>A finished 易筋经 buff sends out an energy wave (rules wave_*): close by, it staggers, no damage (易筋经 Lv2 B).</summary>
+        public bool BuffWave { get; internal set; }
+
         /// <summary>True if a landed hit with it puts any of the debuffs above on the defender (the seal and lock aside).</summary>
         public bool Debuffs => AttackDownFrames > 0 || DefenseDownFrames > 0 || NoGrabFrames > 0 || SealNeigongFrames > 0;
 

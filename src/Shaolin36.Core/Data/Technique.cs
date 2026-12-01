@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace Shaolin36.Core.Data
 {
     /// <summary>
@@ -70,8 +72,14 @@ namespace Shaolin36.Core.Data
             int breakFrames = 0,
             int holdDragCm = 0,
             int dragFrom = 0,
-            int dodgeWindowPct = 100)
+            int dodgeWindowPct = 100,
+            string doubleJump = "",
+            string diveKick = "",
+            bool air = false)
         {
+            DoubleJump = doubleJump ?? "";
+            DiveKick = diveKick ?? "";
+            Air = air;
             DodgeWindowPct = dodgeWindowPct;
             HoldDragCm = holdDragCm;
             DragFrom = dragFrom;
@@ -332,6 +340,37 @@ namespace Shaolin36.Core.Data
         public bool Jump { get; }
 
         public bool IsJump => Jump && DashCm > 0;
+
+        /// <summary>
+        /// A 纵云梯 jump: the id of its double jump, the move a fresh tap of its button in the air starts once 纵云梯 Lv3 A
+        /// (<see cref="LevelEffects.DoubleJump"/>) is taken. Empty for none.
+        /// </summary>
+        public string DoubleJump { get; }
+
+        /// <summary>
+        /// A 纵云梯 jump: the id of its dive kick, the move a fresh tap of its button in the air starts once 纵云梯 Lv3 B
+        /// (<see cref="LevelEffects.DiveKick"/>) is taken. Empty for none.
+        /// </summary>
+        public string DiveKick { get; }
+
+        /// <summary>
+        /// Starts only in the air, out of its jump (a double jump, or a dive kick): never on a button, never learnt on its own.
+        /// A double jump (also a jump) is a second, smaller arc from where it started (rules double_jump_pct); a dive kick drops
+        /// straight down over its startup frames, lands on its first active frame with an energy wave (rules wave_*), and
+        /// recovers.
+        /// </summary>
+        public bool Air { get; }
+
+        /// <summary>The ids of the moves this one leads to: its string's next hit, its double jump and its dive kick (if any).</summary>
+        public IEnumerable<string> FollowUps
+        {
+            get
+            {
+                if (HasNext) yield return Next;
+                if (DoubleJump.Length > 0) yield return DoubleJump;
+                if (DiveKick.Length > 0) yield return DiveKick;
+            }
+        }
 
         /// <summary>
         /// 点穴 (无相劫指): when this hit lands and every earlier hit of its string landed too, the defender can't quick step or

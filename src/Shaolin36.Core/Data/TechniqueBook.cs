@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Shaolin36.Core.Data
 {
@@ -25,6 +26,22 @@ namespace Shaolin36.Core.Data
 
         /// <summary>Every technique in the book.</summary>
         public IEnumerable<Technique> All => _byId.Values;
+
+        /// <summary>
+        /// Every move that can sit on a button (be learnt, taught, given to an enemy): everything but a later hit of a string and
+        /// a jump's air moves.
+        /// </summary>
+        public IEnumerable<Technique> Learnable
+        {
+            get
+            {
+                var followUps = new HashSet<string>(_byId.Values.SelectMany(t => t.FollowUps), StringComparer.Ordinal);
+                return _byId.Values.Where(t => !followUps.Contains(t.Id) && !t.Air).ToList();
+            }
+        }
+
+        /// <summary>True if <paramref name="id"/> is a later hit of a string or a jump's air move (never on a button).</summary>
+        public bool IsFollowUp(string id) => _byId.Values.Any(t => t.FollowUps.Contains(id)) || Find(id)?.Air == true;
 
         /// <summary>The technique with this id, or null if there is none.</summary>
         public Technique? Find(string id) => _byId.TryGetValue(id, out var t) ? t : null;

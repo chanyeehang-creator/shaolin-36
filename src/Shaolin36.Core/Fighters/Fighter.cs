@@ -717,8 +717,38 @@ namespace Shaolin36.Core.Fighters
             State.IsInMove() && Technique!.IsInvincible(MoveFrame) || State == FighterState.Rising || State == FighterState.Rolling
             || State == FighterState.QuickStep && QuickStepFrame < QuickStepRules!.InvincibleFrames;
 
-        /// <summary>True while in the air in a 纵云梯 leap (its startup and active frames): passes over the other fighter.</summary>
-        public bool IsAirborne => State.IsInMove() && Technique!.IsJump && MoveFrame < Technique.DashFrames;
+        /// <summary>
+        /// True while in the air: in a 纵云梯 leap or its double jump (startup and active frames), or dropping in a dive kick (its
+        /// startup frames). Passes over the other fighter.
+        /// </summary>
+        public bool IsAirborne =>
+            State.IsInMove() && (Technique!.IsJump ? MoveFrame < Technique.DashFrames : Technique.Air && MoveFrame < Technique.StartupFrames);
+
+        /// <summary>
+        /// While in a jump's air move (its double jump or its dive kick): the jump it came out of, as this fighter's levels made it
+        /// (its landing buff still counts). Null otherwise.
+        /// </summary>
+        public Technique? AirParent { get; private set; }
+
+        /// <summary>True on the tick a double jump or a dive kick started in the air (the Duel notes how high it started).</summary>
+        public bool AirMoveStartedThisTick { get; private set; }
+
+        /// <summary>True while in a dive kick's drop or after (an air move that isn't a jump).</summary>
+        public bool IsDiveKicking => State.IsInMove() && Technique!.Air && !Technique.IsJump;
+
+        /// <summary>Ticks since the current move started, counting the ticks a 硬气功 guard is held on its last active frame. -1 when not in a move.</summary>
+        public int MoveTicks { get; private set; } = -1;
+
+        /// <summary>True while a 硬气功 guard is held up (on its last active frame, the button held, not out of breath).</summary>
+        public bool IsHoldingGuard =>
+            State.IsInMove() && Technique!.IsGuard && MoveFrame == Technique.StartupFrames + Technique.ActiveFrames - 1 && _held && !IsExhausted;
+
+        /// <summary>True while a held 硬气功 guard may walk (硬气功 Lv2 B): the Duel walks it, and it keeps facing the other fighter.</summary>
+        public bool CanGuardWalk => IsHoldingGuard && Technique!.Level.GuardWalk;
+
+        /// <summary>True in a 瞬身术's recovery when 瞬身术 Lv2 A lets its button dash once more (not after the second).</summary>
+        public bool CanDashAgain =>
+            State == FighterState.Recovery && Technique!.IsDash && !Technique.IsJump && Technique.Level.DashTwice && StringHit == 1;
 
         /// <summary>True while in a 轻功 dash (its slide or its recovery).</summary>
         public bool IsDashing => State.IsInMove() && Technique!.IsDash;
@@ -902,6 +932,7 @@ namespace Shaolin36.Core.Fighters
             GrabStrikeThisTick = false;
             GrabBreakWith = null;
             CleansedThisTick = false;
+            AirMoveStartedThisTick = false;
             if (SealedFrames > 0) SealedFrames--;
             if (CrippledFrames > 0) CrippledFrames--;
             if (PetrifiedFrames > 0) PetrifiedFrames--;
@@ -984,9 +1015,11 @@ namespace Shaolin36.Core.Fighters
 
         /// <summary>
         /// True in the recovery of a move a quick step or a 轻功 move can cut short (<see cref="Data.Technique.EvadeCancel"/>,
-        /// Chan: 无相劫指 hit 1 holds its finish, and you can still get away).
+        /// Chan: 无相劫指 hit 1 holds its finish, and you can still get away), or anywhere in a 炼气 move whose channel a skill
+        /// level lets you cut (<see cref="LevelEffects.ChannelCancel"/>, 佛心法 Lv2 A: cut before the heal lands, it heals nothing).
         /// </summary>
-        public bool InEvadeCancel => State == FighterState.Recovery && Technique!.EvadeCancel;
+        public bool InEvadeCancel =>
+            State == FighterState.Recovery && Technique!.EvadeCancel || State.IsInMove() && Technique!.Level.ChannelCancel;
 
         /// <summary>
         /// True if a quick step could start now: free (or in the recovery of a move it can cut short, <see cref="InEvadeCancel"/>),
@@ -1074,6 +1107,29 @@ namespace Shaolin36.Core.Fighters
                 StringHit = hit;
                 StringHitsLanded = landed;
                 StringConnected = connected;
+                return true;
+            }
+
+            // 纵云梯 Lv3: a fresh tap of the jump's button in the air starts its double jump (A) or its dive kick (B), once a jump.
+            if (IsAirborne && !Technique!.Air && Slot != null && input.IsPressed(Slot.Value))
+            {
+                var jump = Technique;
+                string id = jump.Level.DoubleJump ? jump.DoubleJump : jump.Level.DiveKick ? jump.DiveKick : "";
+                var air = id.Length > 0 ? Loadout.Book?.Find(id) : null;
+                if (air == null || !CanUse(air)) return false;
+                Start(Slot.Value, air);
+                AirParent = jump;
+                AirMoveStartedThisTick = true;
+                return true;
+            }
+
+            // 瞬身术 Lv2 A: its button again in its recovery dashes once more, the way the stick is held now.
+            if (CanDashAgain && input.IsPressed(Slot!.Value))
+            {
+                var dash = Loadout[Slot.Value];
+                if (dash == null || !CanUse(dash)) return false;
+                Start(Slot.Value, dash);
+                StringHit = 2;
                 return true;
             }
 
@@ -1309,6 +1365,8 @@ namespace Shaolin36.Core.Fighters
         private void Start(Slot slot, Technique technique)
         {
             EscapedHitstun = false;
+            AirParent = null;
+            MoveTicks = 0;
             // The hit as this fighter's skill levels made it (cheaper, harder, longer reach ...).
             technique = Loadout.Effective(technique);
             LoseStamina(technique.StaminaCost);
@@ -1378,10 +1436,12 @@ namespace Shaolin36.Core.Fighters
                 && _held && !IsExhausted)
             {
                 // 硬气功: held, the guard stays up on its last active frame.
+                MoveTicks++;
             }
             else if (State.IsInMove())
             {
                 MoveFrame++;
+                MoveTicks++;
                 if (MoveFrame >= MoveEndFrame)
                 {
                     EndMove();
@@ -1395,7 +1455,7 @@ namespace Shaolin36.Core.Fighters
                     {
                         // 纵云梯 (Chan): the rise is cut short from the frame the button is let go, and the jump flies the way
                         // the stick is first held (straight up until then).
-                        if (!_held && JumpRiseFrames < 0) JumpRiseFrames = MoveFrame;
+                        if (!t.Air && !_held && JumpRiseFrames < 0) JumpRiseFrames = MoveFrame;
                         if (DashForward == 0 && DashRight == 0 && _stick.IsWalking)
                         {
                             DashForward = _stick.Forward;
@@ -1465,6 +1525,8 @@ namespace Shaolin36.Core.Fighters
             GrabHitsDone = 0;
             _grabStrikeCooldown = 0;
             AfterHold = HoldEnd.None;
+            AirParent = null;
+            MoveTicks = -1;
         }
 
         /// <summary>Which phase frame <paramref name="frame"/> of a technique is in.</summary>

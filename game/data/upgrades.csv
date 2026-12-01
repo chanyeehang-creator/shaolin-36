@@ -23,7 +23,12 @@
 #   seal_neigong=N (no 内功, on top of a 点穴 seal), petrify=1 (the move's movement lock petrifies instead: no walking either)
 # When a 炼气 channel finishes: heal_cleanse=1 (clears your debuffs), heal_armor=N (hyper armor), heal_haste=N (walk at rules
 #   haste_walk_pct), buff_stamina_pct=N (易筋经: this % of max stamina back). exhausted_use=1: can be used while exhausted
-# An option with no effects isn't built yet (it needs Phase 4-5: debuffs and status effects, new actions). A level is only
+# New actions: dash_twice=1 (瞬身术: press again in its recovery to dash once more), double_jump=1 / dive_kick=1 (纵云梯: a fresh
+#   tap in the air starts the jump's double_jump or dive_kick row, techniques.csv), guard_walk=1 (硬气功: walk while it's held, at
+#   rules guard_walk_pct), guard_parry=1 (硬气功: a strike meeting it in its first rules guard_parry_frames is a perfect parry),
+#   channel_cancel=1 (炼气: a quick step or 轻功 cuts the whole move short), buff_wave=1 (易筋经: the finished buff sends out an
+#   energy wave, rules wave_reach and wave_stagger)
+# An option with no effects isn't built yet (it needs Phase 6-7: 窍门, Awakening, 修为). A level is only
 # offered when both its options are built, and levels go in order, so a move whose Lv1 isn't built can't level yet.
 move,level,option,text,effects
 # ---- 外功
@@ -55,7 +60,7 @@ shihou_gong,3,B,The blast reaches 50% further,reach_pct=150
 # ---- 轻功
 qinggong_dash,1,A,Costs less stamina (15 -> 10),stamina_pct=67
 qinggong_dash,1,B,Dashes 30% further,dash_pct=130
-qinggong_dash,2,A,Dash twice without stopping,
+qinggong_dash,2,A,Dash twice without stopping,dash_twice=1
 qinggong_dash,2,B,Just dodge gives 10 Qi,just_dodge_qi=10
 qinggong_dash,3,A,Just dodge staggers the opponent for 1 s,just_dodge_stagger=60
 qinggong_dash,3,B,Just dodge heals 5 HP,just_dodge_heal=5
@@ -63,8 +68,8 @@ zongyun_ti,1,A,Costs less stamina (15 -> 10),stamina_pct=67
 zongyun_ti,1,B,Invincible 50% longer,invincible_pct=150
 zongyun_ti,2,A,Landing gives a 1 s attack buff,land_buff_frames=60 land_buff_pct=150
 zongyun_ti,2,B,A well-timed jump is a just dodge (Qi),just_dodge=1
-zongyun_ti,3,A,Double jump,
-zongyun_ti,3,B,Tap again in the air: dive kick (5 Qi),
+zongyun_ti,3,A,Tap again in the air: double jump,double_jump=1
+zongyun_ti,3,B,Tap again in the air: dive kick (5 Qi),dive_kick=1
 # ---- 防身
 timed_parry,1,A,Costs 50% less stamina,stamina_pct=50
 timed_parry,1,B,Heavy and energy hits let 50% less damage through,block_through_pct=50
@@ -75,9 +80,9 @@ timed_parry,3,B,A block or parry deals 10 damage back,block_damage=10
 yingqi_gong,1,A,Each block costs 50% less stamina,block_stamina_pct=50
 yingqi_gong,1,B,Heavy and energy hits let 50% less damage through,block_through_pct=50
 yingqi_gong,2,A,Each block gives 3 Qi,block_qi=3
-yingqi_gong,2,B,Walk while guarding,
+yingqi_gong,2,B,Walk while guarding,guard_walk=1
 yingqi_gong,3,A,Each block deals 2 chip damage,block_damage=2
-yingqi_gong,3,B,Guarding at parry timing parries,
+yingqi_gong,3,B,Guarding at parry timing parries,guard_parry=1
 # ---- 擒拿
 qinna_shou,1,A,Grabs from 25% further,reach_pct=125
 qinna_shou,1,B,The throw deals 30% more damage,damage_pct=130
@@ -107,13 +112,13 @@ wuxiang_zhi_1,3,B,Petrify: both hits root them for 5 s (no walking; attacks stil
 # ---- 炼气
 xianliao_shu,1,A,Channel 20% shorter,active_pct=80
 xianliao_shu,1,B,Heals 20% more,heal_pct=120
-xianliao_shu,2,A,A quick step or 轻功 can cut the channel short,
+xianliao_shu,2,A,A quick step or 轻功 can cut the channel short,channel_cancel=1
 xianliao_shu,2,B,A finished heal clears your debuffs,heal_cleanse=1
 xianliao_shu,3,A,A finished heal gives 5 s hyper armor,heal_armor=300
 xianliao_shu,3,B,A finished heal gives 5 s double walking speed,heal_haste=300
 yijinjing,1,A,The buff adds 10% more damage,buff_damage_add=10
 yijinjing,1,B,The buff lasts 1 s longer,buff_frames_add=60
 yijinjing,2,A,Hyper armor while channelling,armor=1
-yijinjing,2,B,A finished buff staggers them if close (no damage),
+yijinjing,2,B,A finished buff staggers them if close (no damage),buff_wave=1
 yijinjing,3,A,A finished buff gives back 50% stamina,buff_stamina_pct=50
 yijinjing,3,B,Usable while exhausted,exhausted_use=1

@@ -18,7 +18,7 @@ public class RunTests
     private static readonly UpgradeSheet Upgrades = UpgradeCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("upgrades.csv"))).Sheet!;
 
     /// <summary>Moves that go on a button: everything that isn't a later hit of a string.</summary>
-    private static readonly List<Technique> Learnable = All.Where(t => !All.Any(o => o.Next == t.Id)).ToList();
+    private static readonly List<Technique> Learnable = Book.Learnable.ToList();
 
     private static readonly DoorKind[] UpgradeRooms = { DoorKind.Strength, DoorKind.Skill, DoorKind.Mental, DoorKind.Spirit };
 

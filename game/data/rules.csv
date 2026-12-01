@@ -74,3 +74,8 @@ dash_float_height,15,瞬身术 (look only): how far a 轻功 dash lifts the body
 attack_down_pct,70,Attack down (a skill level's debuff: 狮吼功 Lv1 A and 龙爪手 Lv3 A): while it lasts the debuffed fighter's hits deal this % of their damage (70 = 30% less, Chan)
 defense_down_pct,130,Defense down (狮吼功 Lv1 B): while it lasts the debuffed fighter takes this % of every hit's damage (130 = 30% more, Chan)
 haste_walk_pct,200,佛心法 Lv3 B: after a finished heal you walk at this % of your usual speed for the buff's time (200 = double, Chan)
+guard_walk_pct,50,硬气功 Lv2 B: you can walk while you hold the guard, at this % of the usual walk (the legs step as usual; Chan: a small walking distance)
+guard_parry_frames,6,硬气功 Lv3 B: a strike that meets your guard within this many frames of pressing it (0.1 s) is a perfect parry: it staggers the striker like 少林柔掌's (parry_perfect_*); later it is a normal block
+wave_reach,150,The energy wave of 易筋经 Lv2 B (when the buff lands) and of 纵云梯's dive kick (when it lands): it catches anyone within this many cm all round (Chan: a small radius)
+wave_stagger,60,The energy wave: whoever it catches is staggered this many frames (1 s). No damage; a 硬气功 guard or a 少林柔掌 parry in its window blocks it, and a dodge's invincible frames slip it
+double_jump_pct,50,纵云梯 Lv3 A: the double jump rises this % of jump_height above where you tap, and goes this % of the jump's distance (Chan: 50% of the first jump)

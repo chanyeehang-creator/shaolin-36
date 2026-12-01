@@ -152,9 +152,8 @@ public partial class Arena : Node3D
         _brains = brains;
         _opponentMode = System.Math.Max(0, brains.Styles.ToList().FindIndex(b => b.Id == "monk"));
         _book = new TechniqueBook(techniques);
-        // What can sit on a slot: everything that isn't a later hit of a string.
-        var followUps = new HashSet<string>(techniques.Where(t => t.HasNext).Select(t => t.Next));
-        _starters = techniques.Where(t => !followUps.Contains(t.Id)).ToList();
+        // What can sit on a slot: everything that isn't a later hit of a string or a jump's air move.
+        _starters = _book.Learnable.ToList();
 
         _playerLoadout = new Loadout(_book);
         _playerLoadout.Assign(Slot.Square, Find("luohan_quan_1"));
@@ -918,6 +917,25 @@ public partial class Arena : Node3D
                 : $"[color=#ff6666][b]{name} strike {count}/{hit.Technique.GrabHits}:[/b] {hit.Damage} damage.{down}[/color]" +
                   (_duel[hit.Attacker].HoldCanBeBroken ? " Press your grab button to break out now!" : hit.KnockedDown ? "" : " Too late to break out.");
         }
+        if (hit.Wave)
+        {
+            var reach = $"{_rules.WaveReach} cm";
+            if (hit.Guarded)
+                return mine
+                    ? $"[color=#33bfff][b]Wave blocked.[/b][/color] Your opponent's guard took the wave from your {name}."
+                    : $"[color=#33bfff][b]Wave blocked.[/b][/color] Your guard took the wave from {name}.";
+            if (hit.HitstunFrames == 0)
+                return mine
+                    ? $"[color=#ffb347][b]Wave![/b][/color] Your {name} rocked your opponent, but its armor held."
+                    : $"[color=#33ff59][b]Armor held[/b][/color] against the wave from {name}.";
+            return mine
+                ? $"[color=#ffb347][b]Wave![/b] Your {name} staggered your opponent for {Seconds(hit.HitstunFrames)}. Hit it now![/color]"
+                : $"[color=#ff6666][b]Wave![/b] {name} staggered you for {Seconds(hit.HitstunFrames)}.[/color] No damage: a guard or a parry blocks it, or keep {reach} away.";
+        }
+        if (hit.Parry == ParryOutcome.PerfectParry && hit.DefenderTechnique != null && hit.DefenderTechnique.IsGuard)
+            return mine
+                ? $"[color=#33ff59][b]PERFECT PARRY![/b][/color] Your opponent's 硬气功 went up just in time and caught your {name}. You're staggered."
+                : $"[color=#33ff59][b]PERFECT PARRY![/b][/color] Your 硬气功 went up just in time and caught {name}; your opponent is staggered and lost {hit.ParryEffect!.AttackerStaminaLoss} stamina. Hit it now!";
         if (hit.Guarded)
         {
             var through = hit.Damage > 0 ? $"{hit.Damage} damage through it" : "no damage";
@@ -1066,6 +1084,14 @@ public partial class Arena : Node3D
             Float(defender, "Slipped free", InvincibleColor);
             return;
         }
+        if (hit.Wave)
+        {
+            Float(attacker, "Wave!", QiColor);
+            if (hit.Guarded) Float(defender, "Blocked!", ParryColor);
+            else if (hit.HitstunFrames > 0) Float(defender, "Stagger!", StaggerColor);
+            else Float(defender, "Armor!", QiColor);
+            return;
+        }
         if (hit.Guarded)
         {
             Float(defender, hit.Damage > 0 ? $"Guarded -{hit.Damage}" : "Guarded!", ParryColor);
@@ -1085,7 +1111,7 @@ public partial class Arena : Node3D
         {
             case ParryOutcome.PerfectParry:
                 Float(defender, "Parried!", ParryPerfectColor);
-                Float(defender, $"+{hit.ParryEffect!.DefenderStaminaRefund} stamina", StaminaColor);
+                if (hit.ParryEffect!.DefenderStaminaRefund > 0) Float(defender, $"+{hit.ParryEffect.DefenderStaminaRefund} stamina", StaminaColor);
                 Float(attacker, "Stagger!", StaggerColor);
                 Float(attacker, $"-{hit.ParryEffect.AttackerStaminaLoss} stamina", StaminaColor);
                 if (hit.DefenderQiGained > 0) Float(defender, $"+{hit.DefenderQiGained} Qi", QiColor);

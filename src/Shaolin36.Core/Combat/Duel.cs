@@ -47,8 +47,10 @@ namespace Shaolin36.Core.Combat
             ClashOutcome clash = ClashOutcome.NoClash, ClashEffect? clashEffect = null, bool defenderExhausted = false,
             int attackerQiGained = 0, int defenderQiGained = 0, bool empowered = false, bool defenderArmored = false,
             int knockbackCm = 0, bool justDodged = false, int sealFrames = 0, GrabPhase grab = GrabPhase.None,
-            bool knockedDown = false, bool guarded = false, int crippleFrames = 0, bool earlyDodge = false, Afflictions? afflictions = null)
+            bool knockedDown = false, bool guarded = false, int crippleFrames = 0, bool earlyDodge = false, Afflictions? afflictions = null,
+            bool wave = false)
         {
+            Wave = wave;
             Afflictions = afflictions;
             EarlyDodge = earlyDodge;
             Guarded = guarded;
@@ -161,6 +163,12 @@ namespace Shaolin36.Core.Combat
         /// <summary>Frames this 无相劫指 hit locked the defender's movement for (0 if it didn't: both hits must land).</summary>
         public int CrippleFrames { get; }
 
+        /// <summary>
+        /// True for an energy wave (易筋经 Lv2 B as its buff lands, 纵云梯's dive kick as it lands): no damage; it staggers for
+        /// <see cref="HitstunFrames"/> unless <see cref="Guarded"/> (a guard or a parry blocked it) or the defender's armor held.
+        /// </summary>
+        public bool Wave { get; }
+
         /// <summary>The skill levels' debuffs this hit put on the defender (attack or defense down, no grabs, 内功 sealed, petrify); null if none.</summary>
         public Afflictions? Afflictions { get; }
 
@@ -172,6 +180,7 @@ namespace Shaolin36.Core.Combat
             Grab == GrabPhase.Caught ? $"t{Tick} {Attacker} grabs {Defender} with {Technique.Id}"
             : Grab == GrabPhase.Released ? $"t{Tick} {Defender} slips free of {Attacker}'s {Technique.Id}"
             : Grab == GrabPhase.Broken ? $"t{Tick} {Attacker} breaks out of the grab with {Technique.Id}"
+            : Wave ? $"t{Tick} {Attacker}'s {Technique.Id} sends out a wave: {Defender} {(Guarded ? "blocks it" : HitstunFrames > 0 ? $"is staggered {HitstunFrames}f" : "holds (armor)")}"
             : Guarded ? $"t{Tick} {Defender} guards {Attacker}'s {Technique.Id}: {Damage} damage"
             : JustDodged ? $"t{Tick} {Defender} just-dodged {Attacker}'s {Technique.Id}"
             : Parry != ParryOutcome.NotParried ? $"t{Tick} {Attacker}'s {Technique.Id} is {Parry}"
@@ -326,6 +335,7 @@ namespace Shaolin36.Core.Combat
         private readonly int[] _rollLeft = new int[2];
         private readonly int[] _rollTicks = new int[2];
         private readonly FloorPoint[] _jumpWay = new FloorPoint[2];
+        private readonly int[] _airBase = new int[2]; // how high (cm) the current air move (double jump, dive kick) started
         private readonly bool[] _airborne = new bool[2];
 
         /// <param name="oneQi">Qi fighter One starts with; null for the rules sheet's qi_start. A run passes what it carried over.</param>
@@ -427,10 +437,35 @@ namespace Shaolin36.Core.Combat
         {
             if (f == null) throw new ArgumentNullException(nameof(f));
             if (!f.IsAirborne) return 0;
-            int total = f.Technique!.DashFrames;
+            var t = f.Technique!;
             int p = f.MoveFrame + 1;
+            int start = _airBase[f == One ? 0 : 1];
+            // A dive kick drops straight down from where it started, evenly over its startup frames.
+            if (!t.IsJump)
+            {
+                int s = t.StartupFrames;
+                return p >= s ? 0 : start * (s - p) / s;
+            }
+            int total = t.DashFrames;
             if (total <= 0 || p >= total) return 0;
+            // A double jump: a second, smaller arc from where it started, under the jump's own pull (its frames in the air).
+            if (t.Air) return DoubleJumpHeightCm(Rules.JumpHeight, Rules.DoubleJumpPct, f.AirParent?.DashFrames ?? total, start, p);
             return JumpHeightCm(Rules.JumpHeight, Rules.JumpCutGravityPct, total, p, f.JumpRiseFrames);
+        }
+
+        /// <summary>
+        /// A double jump's height in cm on its frame <paramref name="p"/> (1 = the tap), started <paramref name="startCm"/> up: it
+        /// rises <paramref name="pct"/>% of <paramref name="top"/> above that, under the pull of a full jump of <paramref name="top"/>
+        /// over <paramref name="frames"/>, then falls to the floor (0 once down: the Duel lands it then).
+        /// </summary>
+        public static int DoubleJumpHeightCm(int top, int pct, int frames, int startCm, int p)
+        {
+            if (frames <= 0 || p <= 0) return Math.Max(0, startCm);
+            double g = 8.0 * top / ((double)frames * frames);
+            double rise = top * pct / 100.0;
+            double speed = Math.Sqrt(2 * g * rise);
+            double h = startCm + speed * p - g * p * p / 2;
+            return h <= 0 ? 0 : (int)h;
         }
 
         /// <summary>
@@ -534,8 +569,12 @@ namespace Shaolin36.Core.Combat
         {
             if (IsOver) return Array.Empty<HitEvent>();
 
+            // How high each is before it acts: a double jump or a dive kick started this tick starts from there.
+            int oneHigh = HeightCm(One), twoHigh = HeightCm(Two);
             One.Tick(one, moveOne.IsWalking, moveOne.QuickStep, moveOne);
             Two.Tick(two, moveTwo.IsWalking, moveTwo.QuickStep, moveTwo);
+            if (One.AirMoveStartedThisTick) _airBase[0] = oneHigh;
+            if (Two.AirMoveStartedThisTick) _airBase[1] = twoHigh;
             // 纵云梯 let go early: back on the floor sooner, it lands.
             TouchDownEarly(One);
             TouchDownEarly(Two);
@@ -609,6 +648,10 @@ namespace Shaolin36.Core.Combat
             // 龙爪手: a tap while holding strikes.
             if (One.GrabStrikeThisTick && One.State.IsInMove() && Two.State == FighterState.Grabbed) landed.Add(GrabStrike(Side.One));
             if (Two.GrabStrikeThisTick && Two.State.IsInMove() && One.State == FighterState.Grabbed && !IsOver) landed.Add(GrabStrike(Side.Two));
+
+            // Energy waves: a dive kick landing (on its first active frame), a 易筋经 buff with 易筋经 Lv2 B taking hold.
+            if (!IsOver) Waves(Side.One, landed);
+            if (!IsOver) Waves(Side.Two, landed);
 
             // Hit, grabbed or knocked down: a fighter who lost you finds you again (and turns back).
             foreach (var e in landed)
@@ -802,14 +845,28 @@ namespace Shaolin36.Core.Combat
             // rest of the string turns to face the defender.
             if (striker.Technique == move) striker.MarkConnected();
 
-            // 硬气功: a strike from inside the guard's arc is blocked (not an unblockable one, Chan).
-            if (defenderMove != null && defenderMove.IsGuarding(defenderFrame) && !move.Level.Unblockable
-                && defenderMove.Covers(defender.Facing, striker.Position - defender.Position))
+            // 硬气功 Lv3 B: a strike from inside the guard's arc within guard_parry_frames of pressing it is a perfect parry, like
+            // 少林柔掌's (an unblockable one too; a pure energy one is only blocked). The guard stays up.
+            bool inGuard = defenderMove != null && defenderMove.IsGuarding(defenderFrame)
+                && defenderMove.Covers(defender.Facing, striker.Position - defender.Position);
+            if (inGuard && defenderMove!.Level.GuardParry && !move.IsEnergy && defender.MoveTicks >= 0 && defender.MoveTicks < Rules.GuardParryFrames)
             {
-                int blocked = defender.DamageTaken(BlockedDamage(striker, move, empowered, defenderMove));
+                var e = Combat.Parry.Effect(ParryOutcome.PerfectParry, defenderMove, Rules);
+                striker.Stun(FighterState.Stagger, e.AttackerStaggerFrames);
+                striker.LoseStamina(e.AttackerStaminaLoss);
+                int guardQi = defender.GainQi(e.DefenderQiGain);
+                BlockEffects(striker, defender, defenderMove);
+                return new HitEvent(Tick, attacker, move, 0, 0, defender.Hp, defenderMove, defenderFrame, ParryOutcome.PerfectParry, e,
+                    defenderQiGained: guardQi, empowered: empowered);
+            }
+
+            // 硬气功: a strike from inside the guard's arc is blocked (not an unblockable one, Chan).
+            if (inGuard && !move.Level.Unblockable)
+            {
+                int blocked = defender.DamageTaken(BlockedDamage(striker, move, empowered, defenderMove!));
                 defender.TakeHit(blocked, 0);
                 // A skill level on the guard can make holding it cheaper.
-                defender.LoseStamina((Rules.BlockStamina(move.Weight) * defenderMove.Level.BlockStaminaPct + 50) / 100);
+                defender.LoseStamina((Rules.BlockStamina(move.Weight) * defenderMove!.Level.BlockStaminaPct + 50) / 100);
                 BlockEffects(striker, defender, defenderMove);
                 return new HitEvent(Tick, attacker, move, blocked, 0, defender.Hp, defenderMove, defenderFrame,
                     empowered: empowered, guarded: true);
@@ -986,6 +1043,48 @@ namespace Shaolin36.Core.Combat
             defender.BanGrabs(level.NoGrabFrames);
             defender.SealNeigong(level.SealNeigongFrames);
             return new Afflictions(level.AttackDownFrames, level.DefenseDownFrames, level.NoGrabFrames, level.SealNeigongFrames, petrified);
+        }
+
+        /// <summary>
+        /// The energy waves <paramref name="side"/> sends out this tick: its dive kick landing (its first active frame), or its
+        /// 易筋经 buff taking hold with 易筋经 Lv2 B.
+        /// </summary>
+        private void Waves(Side side, List<HitEvent> into)
+        {
+            var f = this[side];
+            if (!f.State.IsInMove()) return;
+            var t = f.Technique!;
+            bool dive = f.IsDiveKicking && f.MoveFrame == t.StartupFrames;
+            bool buff = f.BuffedThisTick && t.IsBuff && t.Level.BuffWave;
+            if (dive || buff) Wave(side, t, into);
+        }
+
+        /// <summary>
+        /// An energy wave from <paramref name="side"/> (Chan: a small radius, no damage, it staggers, a guard blocks it): the other
+        /// fighter within wave_reach all round is staggered wave_stagger frames. A 硬气功 guard facing it or a 少林柔掌 parry in its
+        /// window blocks it; hyper armor holds; invincible frames, being high in the air, lying down, grabbing or being grabbed slip it.
+        /// </summary>
+        private void Wave(Side side, Technique move, List<HitEvent> into)
+        {
+            var source = this[side];
+            var target = this[OtherSide(side)];
+            if (Roaming || source.IsDown || target.IsDown) return;
+            long reach = (long)Rules.WaveReach * FloorPoint.UnitsPerCm;
+            if ((target.Position - source.Position).LengthSquared > reach * reach) return;
+            if (target.IsInvincible || IsAboveStrikes(target) || target.State.IsGroundState() || target.State == FighterState.Grabbed
+                || target.IsHolding) return;
+            var tm = target.Technique;
+            int tf = target.MoveFrame;
+            bool blocked = tm != null && (tm.IsGuarding(tf) && tm.Covers(target.Facing, source.Position - target.Position)
+                || Combat.Parry.Resolve(tm, tf) != ParryOutcome.NotParried);
+            if (blocked)
+            {
+                into.Add(new HitEvent(Tick, side, move, 0, 0, target.Hp, tm, tf, guarded: true, wave: true));
+                return;
+            }
+            bool armored = target.HasArmor;
+            if (!armored) target.Stun(FighterState.Stagger, Rules.WaveStagger);
+            into.Add(new HitEvent(Tick, side, move, 0, armored ? 0 : Rules.WaveStagger, target.Hp, tm, tf, defenderArmored: armored, wave: true));
         }
 
         /// <summary>
@@ -1208,7 +1307,8 @@ namespace Shaolin36.Core.Combat
         /// <summary>A 纵云梯 let go early whose lower arc is back on the floor (and the jump has a height at all) skips on to its landing frame.</summary>
         private void TouchDownEarly(Fighter f)
         {
-            if (!f.IsAirborne || f.JumpRiseFrames < 0 || Rules.JumpHeight <= 0) return;
+            // A jump let go early, or a double jump (its arc ends wherever it started from): back on the floor, it lands.
+            if (!f.IsAirborne || !f.Technique!.IsJump || f.JumpRiseFrames < 0 && !f.Technique.Air || Rules.JumpHeight <= 0) return;
             if (f.MoveFrame < f.Technique!.DashFrames - 1 && HeightCm(f) <= 0) f.SkipToJumpLanding();
         }
 
@@ -1223,9 +1323,10 @@ namespace Shaolin36.Core.Combat
             bool air = f.IsAirborne;
             if (_airborne[i] && !air && !Roaming)
             {
-                // 纵云梯 Lv2 A: a jump that lands (not knocked out of the air) gives a short attack buff.
-                if (f.State.IsInMove() && f.Technique!.IsJump && f.Technique.Level.LandBuffFrames > 0)
-                    f.StartBuff(f.Technique.Level.LandBuffFrames, f.Technique.Level.LandBuffPct);
+                // 纵云梯 Lv2 A: a jump that lands (not knocked out of the air) gives a short attack buff; so does its double jump
+                // or dive kick (the jump's level).
+                var jump = f.State.IsInMove() ? f.AirParent ?? f.Technique : null;
+                if (jump != null && jump.IsJump && jump.Level.LandBuffFrames > 0) f.StartBuff(jump.Level.LandBuffFrames, jump.Level.LandBuffPct);
                 var other = this[OtherSide(side)];
                 // Landed behind a fighter who can lose you (纵云梯 over their head): they lose the lock-on.
                 if (other.CanLoseLock && !other.IsDown && FloorPoint.Dot(other.Facing, f.Position - other.Position) < 0) other.LoseLock();
@@ -1367,10 +1468,10 @@ namespace Shaolin36.Core.Combat
             // (Landing is settled after the move, so the tick they land counts as still in the air here.)
             bool otherInAir = other.IsAirborne || _airborne[other == One ? 0 : 1];
             if (!me.IsLockedOn || me.CanLoseLock && otherInAir) return;
-            // A dash keeps the lock-on: it has no strike to aim.
+            // A dash keeps the lock-on: it has no strike to aim; so does a held guard that can walk (硬气功 Lv2 B), to keep you in its arc.
             // Once a hit of the string connected (FacesOnConnect: the player), the next hits keep turning to face you through their wind-up.
             bool tracking = me.FacesOnConnect && me.StringConnected && me.StringHit > 1 && me.State == FighterState.Startup;
-            if (me.State.IsInMove() && !me.IsDashing && (me.MoveFrame > 0 || me.StringHit > 1) && !tracking) return;
+            if (me.State.IsInMove() && !me.IsDashing && !me.CanGuardWalk && (me.MoveFrame > 0 || me.StringHit > 1) && !tracking) return;
             var target = other.Position - me.Position;
             if (me.IsTurning && !target.IsZero)
             {
@@ -1422,8 +1523,8 @@ namespace Shaolin36.Core.Combat
         /// </summary>
         private FloorPoint WalkStep(Fighter f, Fighter other, MoveInput input)
         {
-            // Petrified (无相劫指 Lv3 B): no walking at all.
-            if (!input.IsWalking || !f.CanAct || f.IsPetrified)
+            // Petrified (无相劫指 Lv3 B): no walking at all. A held 硬气功 guard with 硬气功 Lv2 B walks too, slower.
+            if (!input.IsWalking || !(f.CanAct || f.CanGuardWalk) || f.IsPetrified)
             {
                 f.StopStepping();
                 return FloorPoint.Zero;
@@ -1435,6 +1536,8 @@ namespace Shaolin36.Core.Combat
             if (f.IsCrippled) pct = pct * Rules.CrippleWalkPct / 100.0;
             // 佛心法 Lv3 B: fast walking.
             if (f.IsHasted) pct = pct * Rules.HasteWalkPct / 100.0;
+            // 硬气功 Lv2 B: walking behind the guard.
+            if (f.CanGuardWalk) pct = pct * Rules.GuardWalkPct / 100.0;
             double tilt = Math.Sqrt((double)input.Forward * input.Forward + (double)input.Right * input.Right);
             pct = pct * Math.Min(tilt, MoveInput.Full) / MoveInput.Full;
 

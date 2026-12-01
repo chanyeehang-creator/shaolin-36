@@ -198,6 +198,7 @@ namespace Shaolin36.Core.Runs
             {
                 foreach (var id in ids)
                     if (book.Find(id) == null) errors.Add($"{key}: no technique '{id}' in techniques.csv");
+                    else if (book.IsFollowUp(id)) errors.Add($"{key}: '{id}' is a later hit of a string or a jump's air move, never on a button");
             }
             Ids("starters", Starters);
             Ids("enemy_first", new[] { EnemyFirst });

@@ -31,6 +31,7 @@ namespace Shaolin36.Core.Data
             "brain_press_beyond", "down_fall_frames", "down_fall_height", "parry_guard_hold", "jump_cut_gravity_pct", "boss_arena_width",
             "walk_step_distance", "walk_step_frames", "walk_step_pause", "jog_stride",
             "attack_down_pct", "defense_down_pct", "haste_walk_pct",
+            "guard_walk_pct", "guard_parry_frames", "wave_reach", "wave_stagger", "double_jump_pct",
         };
 
         private readonly Dictionary<string, int> _values;
@@ -235,6 +236,21 @@ namespace Shaolin36.Core.Data
         /// <summary>Fast walking (佛心法 Lv3 B's buff): walking speed while it lasts, as a % of the usual.</summary>
         public int HasteWalkPct => V("haste_walk_pct");
 
+        /// <summary>硬气功 Lv2 B: walking while the guard is held, as a % of the usual walk.</summary>
+        public int GuardWalkPct => V("guard_walk_pct");
+
+        /// <summary>硬气功 Lv3 B: a strike that meets the guard within this many frames of pressing it is a perfect parry.</summary>
+        public int GuardParryFrames => V("guard_parry_frames");
+
+        /// <summary>The energy wave (易筋经 Lv2 B, 纵云梯's dive kick): how far it reaches all round, centre to centre, in cm.</summary>
+        public int WaveReach => V("wave_reach");
+
+        /// <summary>The energy wave: frames it staggers whoever it catches (no damage; a guard or parry blocks it).</summary>
+        public int WaveStagger => V("wave_stagger");
+
+        /// <summary>纵云梯 Lv3 A: the double jump rises this % of jump_height above where it starts, and goes this % of the jump's distance.</summary>
+        public int DoubleJumpPct => V("double_jump_pct");
+
         /// <summary>
         /// 瞬身术: the last this-many frames of a 轻功 dash's slide slow down evenly to a gentle touchdown, the frames before
         /// them going a little faster so the whole distance still takes the same frames. 0 = one speed all the way (it stops
@@ -385,6 +401,11 @@ namespace Shaolin36.Core.Data
                 Check(values["attack_down_pct"] >= 1 && values["attack_down_pct"] <= 100, "attack_down_pct", "must be between 1 and 100 (100 = no change)");
                 Check(values["defense_down_pct"] >= 100 && values["defense_down_pct"] <= 300, "defense_down_pct", "must be between 100 (no change) and 300");
                 Check(values["haste_walk_pct"] >= 100 && values["haste_walk_pct"] <= 400, "haste_walk_pct", "must be between 100 (no change) and 400");
+                Check(values["guard_walk_pct"] >= 1 && values["guard_walk_pct"] <= 100, "guard_walk_pct", "must be between 1 and 100 (100 = the usual walk)");
+                Check(values["guard_parry_frames"] >= 1 && values["guard_parry_frames"] <= 30, "guard_parry_frames", "must be between 1 and 30 frames");
+                Check(values["wave_reach"] >= 1 && values["wave_reach"] <= 500, "wave_reach", "must be between 1 and 500 cm");
+                Check(values["wave_stagger"] >= 1 && values["wave_stagger"] <= 300, "wave_stagger", "must be between 1 and 300 frames (5 s)");
+                Check(values["double_jump_pct"] >= 1 && values["double_jump_pct"] <= 100, "double_jump_pct", "must be between 1 and 100");
                 Check(values["dash_ease_frames"] <= 60, "dash_ease_frames", "must be 60 frames (1 s) or fewer");
                 Check(values["brain_press_beyond"] <= 100, "brain_press_beyond", "must be 100 cm or less");
                 Check(values["down_fall_frames"] <= values["down_min"], "down_fall_frames",

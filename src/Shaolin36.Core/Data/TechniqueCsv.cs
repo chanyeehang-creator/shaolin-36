@@ -19,7 +19,7 @@ namespace Shaolin36.Core.Data
         };
 
         /// <summary>Columns a sheet may leave out; an empty cell means the default (no empowered version).</summary>
-        public static readonly string[] OptionalColumns = { "empower_qi", "empower_damage_pct", "empower_armor", "knockback", "hit_angle", "advance", "dash", "invincible", "escape", "seal", "heal", "lunge", "hold", "knockdown", "hits_down", "early_block", "hit_recovery", "jump", "cripple", "auto_chain", "guard", "grab_hits", "buff", "buff_damage_pct", "lunge_stops", "recovery_advance", "evade_cancel", "hold_distance", "break_frames", "hold_drag", "drag_from", "dodge_window_pct" };
+        public static readonly string[] OptionalColumns = { "empower_qi", "empower_damage_pct", "empower_armor", "knockback", "hit_angle", "advance", "dash", "invincible", "escape", "seal", "heal", "lunge", "hold", "knockdown", "hits_down", "early_block", "hit_recovery", "jump", "cripple", "auto_chain", "guard", "grab_hits", "buff", "buff_damage_pct", "lunge_stops", "recovery_advance", "evade_cancel", "hold_distance", "break_frames", "hold_drag", "drag_from", "dodge_window_pct", "double_jump", "dive_kick", "air" };
 
         /// <summary>Most a hit can push the defender back, in centimetres.</summary>
         public const int MaxKnockback = 500;
@@ -192,6 +192,9 @@ namespace Shaolin36.Core.Data
                 int holdDrag = Cell("hold_drag").Length == 0 ? 0 : Int("hold_drag");
                 int dragFrom = Cell("drag_from").Length == 0 ? 0 : Int("drag_from");
                 int dodgeWindowPct = Cell("dodge_window_pct").Length == 0 ? 100 : Int("dodge_window_pct");
+                var doubleJump = Cell("double_jump");
+                var diveKick = Cell("dive_kick");
+                bool air = Cell("air").Length != 0 && Bool("air");
                 bool knockdown = Cell("knockdown").Length != 0 && Bool("knockdown");
                 bool hitsDown = Cell("hits_down").Length != 0 && Bool("hits_down");
                 int earlyBlock = Cell("early_block").Length == 0 ? 0 : Int("early_block");
@@ -213,6 +216,10 @@ namespace Shaolin36.Core.Data
                 if (next.Length > 0 && chain == 0) rowErrors.Add($"'next' is '{next}' but 'chain_window' is 0, so the string can never continue");
                 if (next.Length == 0 && chain > 0) rowErrors.Add("'chain_window' is set but 'next' is empty");
                 if (next.Length > 0 && next == id) rowErrors.Add("'next' cannot be the technique itself");
+                if ((doubleJump.Length > 0 || diveKick.Length > 0) && !(jump && dash > 0))
+                    rowErrors.Add("only a jump ('jump' true, with a 'dash') can have a 'double_jump' or 'dive_kick'");
+                if (air && (doubleJump.Length > 0 || diveKick.Length > 0)) rowErrors.Add("an 'air' move can't lead to another air move");
+                if (air && next.Length > 0) rowErrors.Add("an 'air' move can't start a string ('next')");
                 if (perfectParry > 0 && category != Category.Fangshen) rowErrors.Add("only 防身 (fangshen) techniques can have 'perfect_parry'");
                 if (perfectParry > active) rowErrors.Add($"'perfect_parry' ({perfectParry}) cannot be longer than 'active' ({active}), which is the parry window");
                 if (earlyBlock > 0 && perfectParry == 0) rowErrors.Add("'early_block' is set but 'perfect_parry' is 0: only a 防身 (fangshen) parry has a block window");
@@ -303,13 +310,35 @@ namespace Shaolin36.Core.Data
                 techniques.Add(new Technique(id, displayName, category, weight, weapon,
                     startup, active, recovery, window, perfect, stamina, qi, damage, clashable,
                     hitstun, reach, next, chain, perfectParry, empowerQi, empowerPct, empowerArmor, knockback, hitAngle, advance, dash, invincible, escape, seal, heal, lunge, hold, knockdown, hitsDown, earlyBlock, hitRecovery,
-                    jump, cripple, autoChain, guard, grabHits, buff, buffPct, lungeStops, recoveryAdvance, evadeCancel, holdDistance, breakFrames, holdDrag, dragFrom, dodgeWindowPct));
+                    jump, cripple, autoChain, guard, grabHits, buff, buffPct, lungeStops, recoveryAdvance, evadeCancel, holdDistance, breakFrames, holdDrag, dragFrom, dodgeWindowPct,
+                    doubleJump, diveKick, air));
             }
 
             foreach (var (line, id, next) in chains)
             {
                 if (!seenIds.Contains(next)) errors.Add($"line {line} ({id}): 'next' is '{next}', but no technique has that id");
             }
+
+            // A jump's air moves: each names an 'air' row of the right kind, and every 'air' row is some jump's.
+            var byId = new Dictionary<string, Technique>(StringComparer.Ordinal);
+            foreach (var t in techniques) byId[t.Id] = t;
+            var linked = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var t in techniques)
+            {
+                void Link(string column, string target, bool mustJump)
+                {
+                    if (target.Length == 0) return;
+                    linked.Add(target);
+                    if (!byId.TryGetValue(target, out var to)) errors.Add($"{t.Id}: '{column}' is '{target}', but no technique has that id");
+                    else if (!to.Air) errors.Add($"{t.Id}: '{column}' is '{target}', which needs 'air' true (it only starts in the air)");
+                    else if (to.IsJump != mustJump)
+                        errors.Add($"{t.Id}: '{column}' is '{target}', which {(mustJump ? "must be a jump ('jump' true, with a 'dash')" : "can't be a jump")}");
+                }
+                Link("double_jump", t.DoubleJump, true);
+                Link("dive_kick", t.DiveKick, false);
+            }
+            foreach (var t in techniques)
+                if (t.Air && !linked.Contains(t.Id)) errors.Add($"{t.Id}: 'air' is true, but no jump names it as its 'double_jump' or 'dive_kick'");
 
             return new Result(techniques, errors);
         }

@@ -321,6 +321,9 @@ public class PoseTests
             // A roll or flip rests on whatever part of the body is lowest, not on its feet.
             if (System.Array.IndexOf(lifted, name) >= 0 || sheet.Find(name)!.IsTurnedOver) continue;
             if (name.StartsWith("zongyun_ti.") && !name.StartsWith("zongyun_ti.recovery")) continue;
+            // Its air moves too: the double jump until it lands, the dive kick until it hits the floor (its strike stands).
+            if (name.StartsWith("zongyun_ti_double.") && !name.StartsWith("zongyun_ti_double.recovery")) continue;
+            if (name.StartsWith("zongyun_ti_dive.windup")) continue;
             Assert.True(FootLift.Of(sheet.Find(name)!, out _) == 0, $"{name} lifts a foot");
         }
         Assert.Equal(1000, FootLift.Of(sheet.Find("luohan_quan_3.strike")!, out bool right));
