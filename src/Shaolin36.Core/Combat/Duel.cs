@@ -640,6 +640,8 @@ namespace Shaolin36.Core.Combat
             // Held one tick past the hold, so the throw (which puts them in hitstun) finds them still grabbed.
             defender.HeldBy(grabber, move.HoldFrames + 1);
             grabber.Hold(move.HoldFrames);
+            // A skill level's drain hits as the grab catches, even if they break out afterwards (Chan).
+            Drain(move, defender);
             // Drawn to the grab's hold distance, so the hands meet the same way wherever it caught (never inside min_distance).
             if (move.HoldDistanceCm > 0) StartPush((Side)d, move.HoldDistanceCm - DistanceCm);
             return new HitEvent(Tick, attacker, move, 0, 0, defender.Hp, defenderMove, defenderFrame, grab: GrabPhase.Caught);
@@ -702,7 +704,9 @@ namespace Shaolin36.Core.Combat
                 else if (move.HitstunFrames > 0) defender.Stun(FighterState.Hitstun, hitstun = move.HitstunFrames);
                 else defender.Release();
             }
-            int qi = grabber.GainQi(Rules.QiPerHit);
+            int qi = grabber.GainQi(HitQi(move));
+            // 龙爪手 Lv2 B: a grab that held to the last strike costs nothing.
+            if (last && move.Level.GrabRefund) grabber.GainStamina(move.StaminaCost);
             int knockback = last ? move.KnockbackCm : 0;
             StartPush(OtherSide(attacker), knockback, down ? Rules.DownFallFrames : 0);
             return new HitEvent(Tick, attacker, move, dealt, hitstun, defender.Hp,
@@ -727,7 +731,8 @@ namespace Shaolin36.Core.Combat
             int hitstun = down ? 0 : move.HitstunFrames;
             defender.TakeHit(dealt, hitstun);
             if (down) defender.KnockDown();
-            int qi = grabber.GainQi(Rules.QiPerHit);
+            int qi = grabber.GainQi(HitQi(move));
+            if (move.Level.GrabRefund) grabber.GainStamina(move.StaminaCost);
             StartPush(OtherSide(attacker), move.KnockbackCm, down ? Rules.DownFallFrames : 0);
             return new HitEvent(Tick, attacker, move, dealt, hitstun, defender.Hp,
                 defenderExhausted: exhausted, attackerQiGained: qi, knockbackCm: move.KnockbackCm, grab: GrabPhase.Thrown,
@@ -751,7 +756,9 @@ namespace Shaolin36.Core.Combat
             var t = attacker.Technique;
             if (t == null || t.ReachCm <= 0) return false;
             var offset = target - attacker.Position;
-            long reach = (long)t.ReachCm * FloorPoint.UnitsPerCm;
+            // 铁砂掌 Lv3 B: empowered, the palm reaches further.
+            int cm = attacker.Empowered && t.Level.EmpoweredReachPct != 100 ? (t.ReachCm * t.Level.EmpoweredReachPct + 50) / 100 : t.ReachCm;
+            long reach = (long)cm * FloorPoint.UnitsPerCm;
             return offset.LengthSquared <= reach * reach && t.Covers(attacker.Facing, offset);
         }
 
@@ -786,14 +793,15 @@ namespace Shaolin36.Core.Combat
             // rest of the string turns to face the defender.
             if (striker.Technique == move) striker.MarkConnected();
 
-            // 硬气功: a strike from inside the guard's arc is blocked.
-            if (defenderMove != null && defenderMove.IsGuarding(defenderFrame)
+            // 硬气功: a strike from inside the guard's arc is blocked (not an unblockable one, Chan).
+            if (defenderMove != null && defenderMove.IsGuarding(defenderFrame) && !move.Level.Unblockable
                 && defenderMove.Covers(defender.Facing, striker.Position - defender.Position))
             {
                 int blocked = defender.DamageTaken(BlockedDamage(striker, move, empowered, defenderMove));
                 defender.TakeHit(blocked, 0);
                 // A skill level on the guard can make holding it cheaper.
-                defender.LoseStamina((Rules.BlockStamina(move.Weight) * defenderMove.BlockStaminaPct + 50) / 100);
+                defender.LoseStamina((Rules.BlockStamina(move.Weight) * defenderMove.Level.BlockStaminaPct + 50) / 100);
+                BlockEffects(striker, defender, defenderMove);
                 return new HitEvent(Tick, attacker, move, blocked, 0, defender.Hp, defenderMove, defenderFrame,
                     empowered: empowered, guarded: true);
             }
@@ -801,12 +809,15 @@ namespace Shaolin36.Core.Combat
             if (defenderMove != null)
             {
                 var parry = Combat.Parry.Resolve(defenderMove, defenderFrame, move);
+                // Unblockable (Chan): a 少林柔掌 plain block lets it through like a 硬气功 guard; only a perfect parry deflects it.
+                if (parry == ParryOutcome.Parried && move.Level.Unblockable) parry = ParryOutcome.NotParried;
                 if (parry != ParryOutcome.NotParried)
                 {
                     var e = Combat.Parry.Effect(parry, defenderMove, Rules);
+                    int stagger = e.AttackerStaggerFrames > 0 ? e.AttackerStaggerFrames + defenderMove.Level.ParryStaggerAdd : 0;
                     defender.Stun(FighterState.Recoil, e.DefenderRecoveryFrames);
-                    defender.MarkParry(parry, defenderMove, parry == ParryOutcome.PerfectParry ? e.AttackerStaggerFrames : Rules.ParryGuardHold);
-                    if (e.AttackerStaggerFrames > 0) striker.Stun(FighterState.Stagger, e.AttackerStaggerFrames);
+                    defender.MarkParry(parry, defenderMove, parry == ParryOutcome.PerfectParry ? stagger : Rules.ParryGuardHold);
+                    if (stagger > 0) striker.Stun(FighterState.Stagger, stagger);
                     defender.GainStamina(e.DefenderStaminaRefund);
                     striker.LoseStamina(e.AttackerStaminaLoss);
                     int parryQi = defender.GainQi(e.DefenderQiGain);
@@ -815,6 +826,7 @@ namespace Shaolin36.Core.Combat
                     int through = parry == ParryOutcome.Parried ? BlockedDamage(striker, move, empowered, defenderMove) : 0;
                     int blockedDealt = defender.DamageTaken(through);
                     defender.TakeHit(blockedDealt, 0);
+                    BlockEffects(striker, defender, defenderMove);
                     return new HitEvent(Tick, attacker, move, blockedDealt, 0, defender.Hp, defenderMove, defenderFrame, parry, e,
                         defenderQiGained: parryQi, empowered: empowered);
                 }
@@ -834,7 +846,9 @@ namespace Shaolin36.Core.Combat
                         defender.LoseStamina(e.Target.StaminaLoss);
                         int frames = Math.Max(move.HitstunFrames, e.Target.StunFrames);
                         if (frames > 0 && !defender.IsDown) defender.Stun(FighterState.Stagger, frames);
-                        int breakQi = striker.GainQi(Rules.QiPerHit);
+                        int breakQi = striker.GainQi(HitQi(move));
+                        Drain(move, defender);
+                        if (empowered && move.Level.EmpoweredHeal > 0) striker.RestoreHp(move.Level.EmpoweredHeal);
                         StartPush(OtherSide(attacker), move.KnockbackCm);
                         defender.Seal(move.SealFrames);
                         int locked = Cripple(striker, move, defender);
@@ -857,16 +871,24 @@ namespace Shaolin36.Core.Combat
             }
 
             bool exhausted = defender.IsExhausted;
-            int dealt = defender.DamageTaken(striker.Boost(StrikeDamage(move, empowered)));
+            // 无相劫指 Lv3 A: the drained HP comes on top of the damage, and goes to the striker.
+            int dealt = defender.DamageTaken(striker.Boost(StrikeDamage(move, empowered))) + move.Level.DrainHp;
             // A hit on a fighter lying down (a hits_down move): damage only, they stay down.
             bool wasDown = defender.State == FighterState.KnockedDown;
             // Knockdown: on the floor instead of hitstun (not through hyper armor, and not on the KO hit).
             bool down = !wasDown && move.Knockdown && !defenderArmored && dealt < defender.Hp;
             // Hyper armor: the damage goes through, but the defender's move isn't interrupted.
             int hitstun = defenderArmored || wasDown || down ? 0 : move.HitstunFrames;
-            defender.TakeHit(dealt, hitstun);
+            // 虎形拳 Lv3 A: a stagger instead of hitstun (no 轻功 escape out of it), at least stagger_frames long.
+            bool staggers = hitstun > 0 && move.Level.StaggerFrames > 0;
+            if (staggers) hitstun = Math.Max(hitstun, move.Level.StaggerFrames);
+            defender.TakeHit(dealt, staggers ? 0 : hitstun);
+            if (staggers && !defender.IsDown) defender.Stun(FighterState.Stagger, hitstun);
             if (down) defender.KnockDown();
-            int hitQi = striker.GainQi(Rules.QiPerHit);
+            int hitQi = striker.GainQi(HitQi(move));
+            Drain(move, defender);
+            if (move.Level.DrainHp > 0) striker.RestoreHp(move.Level.DrainHp);
+            if (empowered && move.Level.EmpoweredHeal > 0) striker.RestoreHp(move.Level.EmpoweredHeal);
             // Hyper armor holds its ground.
             int knockback = defenderArmored ? 0 : move.KnockbackCm;
             StartPush(OtherSide(attacker), knockback, down ? Rules.DownFallFrames : 0);
@@ -887,7 +909,36 @@ namespace Shaolin36.Core.Combat
         {
             if (move.Weight < Weight.Heavy) return 0;
             int through = (striker.Boost(StrikeDamage(move, empowered)) * Rules.BlockHeavyDamagePct + 50) / 100;
-            return block.BlockThroughPct == 100 ? through : (through * block.BlockThroughPct + 50) / 100;
+            int pct = block.Level.BlockThroughPct;
+            return pct == 100 ? through : (through * pct + 50) / 100;
+        }
+
+        /// <summary>The Qi a landed hit of <paramref name="move"/> gives the striker: qi_per_hit, with its skill levels' bonus.</summary>
+        private int HitQi(Technique move)
+        {
+            var level = move.Level;
+            int qi = level.QiGainPct == 100 ? Rules.QiPerHit : (Rules.QiPerHit * level.QiGainPct + 50) / 100;
+            return qi + level.HitQi;
+        }
+
+        /// <summary>A skill level's drain: a landed hit (a grab: its catch) of <paramref name="move"/> takes stamina and Qi from <paramref name="defender"/>.</summary>
+        private static void Drain(Technique move, Fighter defender)
+        {
+            if (move.Level.DrainStamina > 0) defender.LoseStamina(move.Level.DrainStamina);
+            if (move.Level.DrainQi > 0) defender.LoseQi(move.Level.DrainQi);
+        }
+
+        /// <summary>
+        /// A skill level on the block or parry that just stopped a strike (<paramref name="block"/>): drain the striker's stamina,
+        /// heal and give Qi to the defender, deal damage back.
+        /// </summary>
+        private static void BlockEffects(Fighter striker, Fighter defender, Technique block)
+        {
+            var level = block.Level;
+            if (level.BlockDrainStamina > 0) striker.LoseStamina(level.BlockDrainStamina);
+            if (level.BlockHeal > 0) defender.RestoreHp(level.BlockHeal);
+            if (level.BlockQi > 0) defender.GainQi(level.BlockQi);
+            if (level.BlockDamage > 0) striker.TakeHit(level.BlockDamage, 0);
         }
 
         /// <summary>
@@ -909,10 +960,18 @@ namespace Shaolin36.Core.Combat
         private void JustDodge(Side attacker, Technique move, bool empowered, Fighter dodger, List<HitEvent> into, bool early = false)
         {
             // A dash out of hitstun, a rise or roll from a knockdown, or a quick step, slips the strike but earns nothing.
-            // 纵云梯's leap has invincible frames but no just dodge. A slipped grab is no just dodge either (Chan). Only a dash
-            // earns one: wind-up invincibility a skill level gives a strike (虎形拳) slips the hit without the Qi.
-            if (dodger.EscapedHitstun || !dodger.State.IsInMove() || !dodger.Technique!.IsDash || dodger.Technique.IsJump || move.IsGrab) return;
-            int qi = dodger.GainQi(Rules.JustDodgeQi);
+            // 纵云梯's leap has invincible frames but no just dodge (unless a skill level makes it one). A slipped grab is no just
+            // dodge either (Chan). Only a dash earns one: wind-up invincibility a skill level gives a strike (虎形拳) slips the hit
+            // without the Qi.
+            if (dodger.EscapedHitstun || !dodger.State.IsInMove() || move.IsGrab) return;
+            var dodge = dodger.Technique!;
+            var level = dodge.Level;
+            if (!(dodge.IsDash && !dodge.IsJump || level.JustDodges)) return;
+            int qi = dodger.GainQi(level.JustDodgeQi > 0 ? level.JustDodgeQi : Rules.JustDodgeQi);
+            // 瞬身术 Lv3: the striker staggers, or the dodger heals.
+            var striker = this[attacker];
+            if (level.JustDodgeStagger > 0 && !striker.IsDown && !striker.IsHolding) striker.Stun(FighterState.Stagger, level.JustDodgeStagger);
+            if (level.JustDodgeHeal > 0) dodger.RestoreHp(level.JustDodgeHeal);
             into.Add(new HitEvent(Tick, attacker, move, 0, 0, dodger.Hp, dodger.Technique, dodger.MoveFrame,
                 defenderQiGained: qi, empowered: empowered, justDodged: true, earlyDodge: early));
         }
@@ -1129,6 +1188,9 @@ namespace Shaolin36.Core.Combat
             bool air = f.IsAirborne;
             if (_airborne[i] && !air && !Roaming)
             {
+                // 纵云梯 Lv2 A: a jump that lands (not knocked out of the air) gives a short attack buff.
+                if (f.State.IsInMove() && f.Technique!.IsJump && f.Technique.Level.LandBuffFrames > 0)
+                    f.StartBuff(f.Technique.Level.LandBuffFrames, f.Technique.Level.LandBuffPct);
                 var other = this[OtherSide(side)];
                 // Landed behind a fighter who can lose you (纵云梯 over their head): they lose the lock-on.
                 if (other.CanLoseLock && !other.IsDown && FloorPoint.Dot(other.Facing, f.Position - other.Position) < 0) other.LoseLock();

@@ -377,13 +377,10 @@ namespace Shaolin36.Core.Data
         public bool IsBuff => BuffFrames > 0;
 
         /// <summary>
-        /// A skill level on a block (少林柔掌's block frames or 硬气功): of what rules block_heavy_damage_pct lets through of a heavy or
-        /// energy strike, this % still gets through (100 = unchanged; 50 = half as much). Only skill levels set it, never the sheet.
+        /// What a fighter's skill levels add to this hit (armor, drains, parry effects ...). <see cref="LevelEffects.None"/> on the
+        /// sheet; only an upgraded copy (<see cref="TechniqueUpgrades.Apply"/>) has anything else.
         /// </summary>
-        public int BlockThroughPct { get; internal set; } = 100;
-
-        /// <summary>A skill level on 硬气功: each block costs this % of the rules' block_stamina_* (100 = unchanged). Only skill levels set it.</summary>
-        public int BlockStaminaPct { get; internal set; } = 100;
+        public LevelEffects Level { get; internal set; } = LevelEffects.None;
 
         /// <summary>Pure energy (狮吼功): see <see cref="Weight.Energy"/>.</summary>
         public bool IsEnergy => Weight == Weight.Energy;

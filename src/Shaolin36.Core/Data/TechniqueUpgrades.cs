@@ -12,18 +12,31 @@ namespace Shaolin36.Core.Data
         /// <summary>Every effect key the sheet may use.</summary>
         public static readonly IReadOnlyCollection<string> Keys = new HashSet<string>(StringComparer.Ordinal)
         {
+            // the hit's numbers
             "damage_pct", "stamina_pct", "qi_cost", "reach_pct", "knockback_pct", "lunge_pct", "advance_pct", "dash_pct",
             "startup_pct", "active_pct", "heal_pct", "seal_pct", "invincible_pct", "invincible_startup", "knockdown",
-            "evade_cancel", "buff_damage_add", "buff_frames_add", "block_through_pct", "block_stamina_pct",
+            "evade_cancel", "buff_damage_add", "buff_frames_add",
+            // the move itself (LevelEffects)
+            "armor", "unblockable", "damage_taken_pct", "empowered_reach_pct",
+            // when it lands
+            "qi_gain_pct", "hit_qi", "drain_stamina", "drain_qi", "drain_hp", "stagger_frames", "empowered_heal", "grab_refund",
+            // blocking and parrying with it
+            "block_through_pct", "block_stamina_pct", "block_drain_stamina", "block_heal", "block_qi", "block_damage",
+            "parry_stagger_add",
+            // dodging with it, landing it
+            "just_dodge", "just_dodge_qi", "just_dodge_stagger", "just_dodge_heal", "land_buff_frames", "land_buff_pct",
         };
 
         /// <summary>The keys that switch something on (1) or off (0).</summary>
         public static readonly IReadOnlyCollection<string> Switches = new HashSet<string>(StringComparer.Ordinal)
         {
-            "invincible_startup", "knockdown", "evade_cancel",
+            "invincible_startup", "knockdown", "evade_cancel", "armor", "unblockable", "grab_refund", "just_dodge",
         };
 
-        /// <summary>A copy of <paramref name="t"/> with <paramref name="effects"/> applied in order (keys not in <see cref="Keys"/> throw).</summary>
+        /// <summary>
+        /// A copy of <paramref name="t"/> with <paramref name="effects"/> applied in order. Throws ArgumentException for a key not
+        /// in <see cref="Keys"/>, or a copy techniques.csv wouldn't accept (a number past its limits, an effect the move can't use).
+        /// </summary>
         public static Technique Apply(Technique t, IEnumerable<UpgradeEffect> effects)
         {
             if (t == null) throw new ArgumentNullException(nameof(t));
@@ -31,11 +44,12 @@ namespace Shaolin36.Core.Data
             int damage = t.Damage, stamina = t.StaminaCost, qi = t.QiCost, reach = t.ReachCm, knockback = t.KnockbackCm;
             int lunge = t.LungeCm, advance = t.AdvanceCm, dash = t.DashCm, startup = t.StartupFrames, active = t.ActiveFrames;
             int heal = t.Heal, seal = t.SealFrames, invincible = t.InvincibleFrames, buffDamage = t.BuffDamagePct, buffFrames = t.BuffFrames;
-            int blockThrough = t.BlockThroughPct, blockStamina = t.BlockStaminaPct;
             bool knockdown = t.Knockdown, evadeCancel = t.EvadeCancel;
+            var level = t.Level.Copy();
             foreach (var e in effects)
             {
                 int v = e.Value;
+                bool on = v != 0;
                 switch (e.Key)
                 {
                     case "damage_pct": damage = Pct(damage, v); break;
@@ -53,18 +67,41 @@ namespace Shaolin36.Core.Data
                     case "seal_pct": seal = Pct(seal, v); break;
                     case "invincible_pct": invincible = Pct(invincible, v); break;
                     // Invincible all through the wind-up, until the hit comes out (Chan: "i-frame on startup until hit").
-                    case "invincible_startup": if (v != 0) invincible = Math.Max(invincible, startup); break;
-                    case "knockdown": knockdown = v != 0; break;
-                    case "evade_cancel": evadeCancel = v != 0; break;
+                    case "invincible_startup": if (on) invincible = Math.Max(invincible, startup); break;
+                    case "knockdown": knockdown = on; break;
+                    case "evade_cancel": evadeCancel = on; break;
                     case "buff_damage_add": buffDamage += v; break;
                     case "buff_frames_add": buffFrames += v; break;
-                    case "block_through_pct": blockThrough = Pct(blockThrough, v); break;
-                    case "block_stamina_pct": blockStamina = Pct(blockStamina, v); break;
+                    case "armor": level.Armor = on; break;
+                    case "unblockable": level.Unblockable = on; break;
+                    case "damage_taken_pct": level.DamageTakenPct = Pct(level.DamageTakenPct, v); break;
+                    case "empowered_reach_pct": level.EmpoweredReachPct = Pct(level.EmpoweredReachPct, v); break;
+                    case "qi_gain_pct": level.QiGainPct = Pct(level.QiGainPct, v); break;
+                    case "hit_qi": level.HitQi += v; break;
+                    case "drain_stamina": level.DrainStamina += v; break;
+                    case "drain_qi": level.DrainQi += v; break;
+                    case "drain_hp": level.DrainHp += v; break;
+                    case "stagger_frames": level.StaggerFrames = Math.Max(level.StaggerFrames, v); break;
+                    case "empowered_heal": level.EmpoweredHeal += v; break;
+                    case "grab_refund": level.GrabRefund = on; break;
+                    case "block_through_pct": level.BlockThroughPct = Pct(level.BlockThroughPct, v); break;
+                    case "block_stamina_pct": level.BlockStaminaPct = Pct(level.BlockStaminaPct, v); break;
+                    case "block_drain_stamina": level.BlockDrainStamina += v; break;
+                    case "block_heal": level.BlockHeal += v; break;
+                    case "block_qi": level.BlockQi += v; break;
+                    case "block_damage": level.BlockDamage += v; break;
+                    case "parry_stagger_add": level.ParryStaggerAdd += v; break;
+                    case "just_dodge": level.JustDodges = on; break;
+                    case "just_dodge_qi": level.JustDodgeQi = v; break;
+                    case "just_dodge_stagger": level.JustDodgeStagger = Math.Max(level.JustDodgeStagger, v); break;
+                    case "just_dodge_heal": level.JustDodgeHeal += v; break;
+                    case "land_buff_frames": level.LandBuffFrames += v; break;
+                    case "land_buff_pct": level.LandBuffPct = v; break;
                     default: throw new ArgumentException($"'{e.Key}' is not a skill effect", nameof(effects));
                 }
             }
 
-            // The same limits techniques.csv puts on a row, for the numbers a level can change.
+            // The same limits techniques.csv puts on a row, for the numbers a level can change, and effects only where they can work.
             void Fail(string why) => throw new ArgumentException($"{t.Id} upgraded: {why}", nameof(effects));
             if (t.ClashWindowFrames > startup) Fail($"'clash_window' ({t.ClashWindowFrames}) longer than 'startup' ({startup})");
             if (t.EarlyBlockFrames + t.PerfectParryFrames > active)
@@ -79,6 +116,23 @@ namespace Shaolin36.Core.Data
             if (heal > TechniqueCsv.MaxHeal) Fail($"'heal' ({heal}) over {TechniqueCsv.MaxHeal} HP");
             if (knockdown && t.ReachCm == 0) Fail("'knockdown' on a move that never hits");
             if (evadeCancel && t.RecoveryFrames == 0) Fail("'evade_cancel' on a move with no recovery");
+            bool hits = t.ReachCm > 0;
+            if (!hits && (level.Unblockable || level.QiGainPct != 100 || level.HitQi > 0 || level.DrainStamina > 0 || level.DrainQi > 0
+                    || level.DrainHp > 0 || level.StaggerFrames > 0 || level.EmpoweredHeal > 0))
+                Fail("a hit effect on a move that never hits");
+            if (t.IsGrab && (level.Unblockable || level.StaggerFrames > 0)) Fail("'unblockable' or 'stagger_frames' on a grab (grabs go through blocks already)");
+            if (level.GrabRefund && !t.IsGrab) Fail("'grab_refund' on a move that isn't a grab");
+            if ((level.EmpoweredHeal > 0 || level.EmpoweredReachPct != 100) && t.EmpowerQi == 0)
+                Fail("an 'empowered_' effect on a move with no empowered version (empower_qi 0)");
+            bool blocks = t.IsGuard || t.PerfectParryFrames > 0;
+            if (!blocks && (level.BlockThroughPct != 100 || level.BlockDrainStamina > 0 || level.BlockHeal > 0 || level.BlockQi > 0
+                    || level.BlockDamage > 0 || level.ParryStaggerAdd > 0))
+                Fail("a block effect on a move that doesn't block");
+            if (level.BlockStaminaPct != 100 && !t.IsGuard) Fail("'block_stamina_pct' on a move that isn't a 硬气功 guard");
+            if (level.ParryStaggerAdd > 0 && t.PerfectParryFrames == 0) Fail("'parry_stagger_add' on a move with no perfect parry");
+            if ((level.JustDodges || level.JustDodgeQi > 0 || level.JustDodgeStagger > 0 || level.JustDodgeHeal > 0) && invincible == 0)
+                Fail("a just dodge effect on a move with no invincible frames");
+            if (level.LandBuffFrames > 0 && !t.IsJump) Fail("'land_buff_frames' on a move that isn't a jump");
 
             var copy = new Technique(
                 t.Id, t.Name, t.Category, t.Weight, t.IsWeapon,
@@ -121,8 +175,7 @@ namespace Shaolin36.Core.Data
                 holdDragCm: t.HoldDragCm,
                 dragFrom: t.DragFrom,
                 dodgeWindowPct: t.DodgeWindowPct);
-            copy.BlockThroughPct = blockThrough;
-            copy.BlockStaminaPct = blockStamina;
+            copy.Level = level;
             return copy;
         }
 

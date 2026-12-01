@@ -747,11 +747,13 @@ namespace Shaolin36.Core.Fighters
         public bool Empowered { get; private set; }
 
         /// <summary>
-        /// True while hits can't interrupt this fighter: an empowered move with hyper armor, in its startup
-        /// or active frames. Hits still deal damage. Parries and clashes still work on it.
+        /// True while hits can't interrupt this fighter: an empowered move with hyper armor, or a move a skill level gave hyper
+        /// armor (<see cref="LevelEffects.Armor"/>), in its startup or active frames. Hits still deal damage. Parries and
+        /// clashes still work on it.
         /// </summary>
         public bool HasArmor =>
-            Empowered && Technique!.EmpowerArmor && (State == FighterState.Startup || State == FighterState.Active);
+            (State == FighterState.Startup || State == FighterState.Active)
+            && (Empowered && Technique!.EmpowerArmor || Technique!.Level.Armor);
 
         /// <summary>Which hit of the current string this is: 1 for a fresh start, 2 after one chain, and so on. 0 when not in a move.</summary>
         public int StringHit { get; private set; }
@@ -1035,6 +1037,40 @@ namespace Shaolin36.Core.Fighters
             return gained;
         }
 
+        /// <summary>Lose <paramref name="amount"/> Qi, never below 0 (a skill level's drain). Returns how much was lost.</summary>
+        public int LoseQi(int amount)
+        {
+            if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount), amount, "use GainQi to add Qi");
+            int lost = Math.Min(amount, Qi);
+            Qi -= lost;
+            return lost;
+        }
+
+        /// <summary>
+        /// Heal <paramref name="amount"/> HP, never above max (a skill level's drain or heal). Nothing for a fighter already
+        /// knocked out. Returns how much was healed.
+        /// </summary>
+        public int RestoreHp(int amount)
+        {
+            if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount), amount, "use TakeHit to take HP");
+            if (Hp == 0) return 0;
+            int healed = Math.Min(amount, MaxHp - Hp);
+            Hp += healed;
+            return healed;
+        }
+
+        /// <summary>
+        /// A 易筋经-style attack buff for <paramref name="frames"/> frames at <paramref name="damagePct"/> (纵云梯's landing buff).
+        /// A buff already running keeps whichever is longer and whichever is stronger.
+        /// </summary>
+        public void StartBuff(int frames, int damagePct)
+        {
+            if (frames <= 0) return;
+            BuffDamagePct = IsBuffed ? Math.Max(BuffDamagePct, damagePct) : damagePct;
+            BuffFramesLeft = Math.Max(BuffFramesLeft, frames);
+            BuffedThisTick = true;
+        }
+
         private bool CanUse(string nextId)
         {
             var next = Loadout.Book?.Find(nextId);
@@ -1067,9 +1103,15 @@ namespace Shaolin36.Core.Fighters
             if (IsExhausted && Stamina >= StaminaRules!.ExhaustedUntil) IsExhausted = false;
         }
 
-        /// <summary>The damage this fighter takes from a hit of <paramref name="damage"/>: more while exhausted (rounded half up).</summary>
-        public int DamageTaken(int damage) =>
-            IsExhausted ? (damage * StaminaRules!.ExhaustedDamagePct + 50) / 100 : damage;
+        /// <summary>
+        /// The damage this fighter takes from a hit of <paramref name="damage"/>: less during a move a skill level toughened
+        /// (<see cref="LevelEffects.DamageTakenPct"/>), more while exhausted (each rounded half up).
+        /// </summary>
+        public int DamageTaken(int damage)
+        {
+            if (State.IsInMove() && Technique!.Level.DamageTakenPct != 100) damage = (damage * Technique.Level.DamageTakenPct + 50) / 100;
+            return IsExhausted ? (damage * StaminaRules!.ExhaustedDamagePct + 50) / 100 : damage;
+        }
 
         private void Regen(bool walking)
         {

@@ -22,24 +22,28 @@ A quick test of the roguelike loop. Every number below is in `game\data\run.csv`
 
 During a fight or while roaming, Tab / Esc / pad Start pauses (your stats and each move's levels and picks are on the pause screen). Paused, **Enter gives the run up** and starts over. There is no restart key or "opponent stands still" in the run. The HUD's button line shows `Lv N` after a move with N levels.
 
-**Skill levels in this build.** All 14 moves have their Lv1-3 A and B on the sheet, but many options need hit effects, debuffs or new actions that come in later phases. A level is only offered when **both** its options work, and levels go in order, so:
+**Skill levels in this build.** All 14 moves have their Lv1-3 A and B on the sheet. Hit, block, parry, dodge and grab effects are in (new); debuffs and status effects (attack down, petrify, no-grab ...) and new actions (double jump, dash twice, walk while guarding ...) come later. A level is only offered when **both** its options work, and levels go in order, so:
 
-| Move | Works now | Waits for a later phase |
+| Move | Levels you can take now | Waits for a later phase |
 |---|---|---|
-| 虎形拳 | Lv1: A i-frames all through the 1st hit's wind-up (slips hits, no just dodge Qi) / B 1st hit lunges 20% further | Lv2 (drain stamina / Qi), so Lv3 too |
-| 瞬身术 | Lv1: A stamina 15 → 10 / B dashes 30% further | Lv2 (dash twice / just dodge 10 Qi) |
-| 纵云梯 | Lv1: A stamina 15 → 10 / B i-frames 50% longer | Lv2 (landing buff / jump just dodge) |
-| 少林柔掌 | Lv1: A stamina 10 → 5 / B heavy and energy hits let 50% less through | Lv2 (drain on block / longer stagger) |
-| 硬气功 | Lv1: A each block costs 50% less stamina / B heavy and energy hits let 50% less through | Lv2 (Qi on block / walk while guarding) |
-| 小擒拿手 | Lv1: A reach +25% / B damage +30% | Lv2 A (drain stamina on a grab) |
-| 龙爪手 | Lv1: A reach +25% / B each strike +30% damage | Lv2 (drain / free grab) |
-| 打穴冲指 | Lv1: A lunges 30% further / B double damage | Lv2 B (unblockable) |
-| 无相劫指 | Lv1: A both hits +40% damage / B stamina 12 → 8. Lv2: A i-frames through the 1st hit's wind-up / B 2nd hit pushes 3x as far | Lv3 (drain HP / petrify) |
+| 罗汉拳 | **Lv1-3.** Lv1: A 1st hit has hyper armor / B 1st hit is unblockable. Lv2: A hits 2 and 3 deal double damage / B hits 2 and 3 give double Qi. Lv3: A 4th hit knocks down / B 4th hit pushes 50% further | - |
+| 虎形拳 | **Lv1-3.** Lv1: A i-frames all through the 1st hit's wind-up / B 1st hit lunges 20% further. Lv2: A 2nd hit drains 15 stamina / B 2nd hit drains 10 Qi. Lv3: A 3rd hit staggers 1 s (no escape) / B 3rd hit double damage | - |
+| 铁砂掌 | **Lv1-3.** Lv1: A drains 25 stamina / B drains 15 Qi. Lv2: A take 50% less damage while doing it / B costs 50% less stamina. Lv3 (with 30 Qi, empowered): A heals 10 on hit / B double reach | - |
+| 少林柔掌 | **Lv1-3.** Lv1: A stamina 10 → 5 / B heavy and energy hits let 50% less through. Lv2: A a block or parry drains 15 stamina / B a perfect parry staggers 1 s longer. Lv3: A a block or parry heals 5 / B deals 10 back | - |
+| 小擒拿手 | Lv1-2. Lv1: A reach +25% / B damage +30%. Lv2: A a grab drains 20 stamina as it catches / B i-frames all through the wind-up | Lv3 A (no-grab debuff) |
+| 龙爪手 | Lv1-2. Lv1: A reach +25% / B each strike +30%. Lv2: A drains 20 stamina as it catches / B a grab that holds to the 3rd strike costs no stamina | Lv3 A (attack down) |
+| 打穴冲指 | Lv1-2. Lv1: A lunges 30% further / B double damage. Lv2: A a quick step or 轻功 can cut its recovery short / B unblockable | Lv3 B (seals 内功 too) |
+| 无相劫指 | Lv1-2. Lv1: A both hits +40% damage / B stamina 12 → 8. Lv2: A i-frames through the 1st hit's wind-up / B 2nd hit pushes 3x as far | Lv3 B (petrify) |
+| 纵云梯 | Lv1-2. Lv1: A stamina 15 → 10 / B i-frames 50% longer. Lv2: A landing gives a 1 s +50% attack buff / B a well-timed jump is a just dodge | Lv3 (double jump / dive kick) |
+| 瞬身术 | Lv1: A stamina 15 → 10 / B dashes 30% further | Lv2 A (dash twice) |
+| 硬气功 | Lv1: A each block costs 50% less stamina / B heavy and energy hits let 50% less through | Lv2 B (walk while guarding) |
 | 佛心法 | Lv1: A channel 20% shorter / B heals 20% more | Lv2 (cancel the channel / clear debuffs) |
-| 易筋经 | Lv1: A buff +10% damage / B buff 1 s longer | Lv2 (hyper armor / stagger wave) |
-| 罗汉拳, 铁砂掌, 狮吼功 | nothing yet | Lv1 needs hyper armor, unblockable, drains or debuffs |
+| 易筋经 | Lv1: A buff +10% damage / B buff 1 s longer | Lv2 B (stagger wave) |
+| 狮吼功 | nothing yet | Lv1 (attack down / defense down) |
 
-Only a dash (瞬身术) earns a just dodge now: i-frames a level gives a strike slip the hit but give no Qi. The levels are in `game/data/upgrades.csv` (one row per option: move, level, A/B, the text you see, and its effects, such as `damage_pct=200` or `invincible_startup@huxing_quan_1=1`); `tools/DataCheck` checks it. Enemies never level.
+Already built for later levels: 瞬身术 Lv2 B (just dodge gives 10 Qi) and Lv3 (a just dodge staggers 1 s / heals 5), 硬气功 Lv2 A (3 Qi a block) and Lv3 A (2 chip damage), 小擒拿手 Lv3 B (+5 Qi on a throw), 龙爪手 Lv3 B (3rd strike knocks down), 打穴冲指 Lv3 A (double seal), 无相劫指 Lv3 A (2nd hit drains 5 HP), 狮吼功 Lv2 (hyper armor / 10 Qi) and Lv3 (unblockable / 50% more reach), 易筋经 Lv2 A (hyper armor).
+
+**Unblockable (Chan):** it goes through a 硬气功 guard and a 少林柔掌 plain block; only a 少林柔掌 **perfect parry** still deflects it. **Hyper armor:** hits still deal damage but don't stop the move. **Stagger** is like hitstun but a 轻功 escape can't get you out of it. Only a dash (瞬身术), or a jump with 纵云梯 Lv2 B, earns a just dodge: i-frames a level gives a strike slip the hit without the Qi. The levels are in `game/data/upgrades.csv` (one row per option: move, level, A/B, the text you see, and its effects, such as `damage_pct=200` or `drain_stamina@huxing_quan_2=15`; the file's top lists every effect); `tools/DataCheck` checks it. Enemies never level.
 
 The run sheet's keys: `fights`, `miniboss_room`, `player_hp`, `player_stamina`, `player_qi`, `hp_up`, `stamina_up`, `qi_up`, `rarity_common`/`rarity_uncommon`/`rarity_rare` (must add up to 100), `three_door_windows` (pairs of chambers) and `three_doors_pct`, `moves_before_miniboss` (the hidden cap), `trial_choices`, Chan's enemy table (`band_rooms`, `enemy_moves_common`/`_uncommon`/`_rare`/`_miniboss` with one number per band, `boss_moves`, `brain_common`/`brain_uncommon`/`brain_rare`/`miniboss_brain`/`boss_brain`), `enemy_hp`, `enemy_hp_step`, `miniboss_hp_bonus`, `boss_hp`, `enemy_stamina`, `enemy_qi`, `enemy_qi_start`, `enemy_tiger_from`, `miniboss_opening`/`boss_opening`, `miniboss_step_escape`/`boss_step_escape`, the door lists `first_doors_a`/`first_doors_b`, and the lists `starters`, `enemy_first` and `enemy_waigong`.
 ## 1. Get the new version on your PC

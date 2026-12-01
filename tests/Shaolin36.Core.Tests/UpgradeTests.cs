@@ -62,7 +62,8 @@ public class UpgradeTests
         var s = Sheet.Sheet!;
         Assert.True(s.IsReady("qinggong_dash", 1));
         Assert.False(s.IsReady("qinggong_dash", 2)); // dash twice / just dodge Qi: later phases
-        Assert.False(s.IsReady("luohan_quan_1", 1)); // hyper armor / ignore block: later phases
+        Assert.False(s.IsReady("shihou_gong", 1)); // attack down / defense down: the debuffs come later
+        Assert.True(s.IsReady("luohan_quan_1", 3));
         Assert.False(s.IsReady("qinggong_dash", 4)); // no such level
         Assert.True(s.IsReady("wuxiang_zhi_1", 2));
     }
@@ -131,8 +132,8 @@ public class UpgradeTests
         var buff = TechniqueUpgrades.Apply(T("yijinjing"), new[] { E("buff_damage_add=10"), E("buff_frames_add=60") });
         Assert.Equal((160, 660), (buff.BuffDamagePct, buff.BuffFrames));
         var guard = TechniqueUpgrades.Apply(T("yingqi_gong"), new[] { E("block_through_pct=50"), E("block_stamina_pct=50") });
-        Assert.Equal((50, 50), (guard.BlockThroughPct, guard.BlockStaminaPct));
-        Assert.Equal((100, 100), (T("yingqi_gong").BlockThroughPct, T("yingqi_gong").BlockStaminaPct));
+        Assert.Equal((50, 50), (guard.Level.BlockThroughPct, guard.Level.BlockStaminaPct));
+        Assert.Same(LevelEffects.None, T("yingqi_gong").Level);
         Assert.Equal(338, TechniqueUpgrades.Apply(T("qinggong_dash"), new[] { E("dash_pct=130") }).DashCm);
         Assert.Equal(48, TechniqueUpgrades.Apply(T("xianliao_shu"), new[] { E("active_pct=80") }).ActiveFrames);
         Assert.Equal(24, TechniqueUpgrades.Apply(T("xianliao_shu"), new[] { E("heal_pct=120") }).Heal);

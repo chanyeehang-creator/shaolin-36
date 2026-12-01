@@ -58,8 +58,11 @@ public class RunTests
 
     private static int DoorOf(Run run, DoorKind kind) => run.Doors.ToList().FindIndex(d => d.Kind == kind);
 
-    /// <summary>Try seeds until the doors into some chamber include <paramref name="kind"/>; returns the run roaming in front of them.</summary>
-    private static (Run run, int door) FindDoor(DoorKind kind, int fromSeed = 1)
+    /// <summary>
+    /// Try seeds until the doors into some chamber include <paramref name="kind"/> (and <paramref name="when"/> holds there);
+    /// returns the run roaming in front of them.
+    /// </summary>
+    private static (Run run, int door) FindDoor(DoorKind kind, int fromSeed = 1, Func<Run, bool>? when = null)
     {
         for (int seed = fromSeed; seed < fromSeed + 400; seed++)
         {
@@ -67,7 +70,7 @@ public class RunTests
             while (run.Phase == RunPhase.Roam && run.Chamber + 1 < Sheet.Fights)
             {
                 int i = DoorOf(run, kind);
-                if (i >= 0) return (run, i);
+                if (i >= 0 && (when == null || when(run))) return (run, i);
                 Win(run);
                 TakeRewards(run);
             }
@@ -511,7 +514,7 @@ public class RunTests
     [Fact]
     public void The_secret_scroll_teaches_a_new_move_or_levels_up_a_move_of_your_choice()
     {
-        var (run, i) = FindDoor(DoorKind.SecretScroll);
+        var (run, i) = FindDoor(DoorKind.SecretScroll, when: r => r.NewMoveOpen(r.Chamber + 1));
         run.EnterDoor(i);
         Assert.Equal(EnemyTier.Rare, run.Enemy!.Tier);
         Assert.Equal("monk", run.Enemy.BrainId); // Chan: a normal enemy with a better brain
@@ -540,6 +543,15 @@ public class RunTests
         run.Choose(0);
         Assert.Equal(before + 1, run.Player.LevelOf(move));
         Assert.Equal(RunPhase.Roam, run.Phase);
+    }
+
+    [Fact]
+    public void A_secret_scroll_with_no_move_to_learn_only_offers_a_level()
+    {
+        var (run, i) = FindDoor(DoorKind.SecretScroll, when: r => !r.NewMoveOpen(r.Chamber + 1));
+        Assert.Contains(run.Learnt, run.CanUpgrade);
+        Win(run, i);
+        Assert.Equal(OfferKind.ChooseUpgrade, Assert.Single(run.Offers).Kind);
     }
 
     [Fact]
@@ -636,10 +648,12 @@ public class RunTests
     public void A_move_levels_up_one_level_at_a_time_and_only_when_both_options_are_built()
     {
         var run = Started(); // 罗汉拳 on □
-        var luohan = T("luohan_quan_1");
-        // 罗汉拳's Lv1 (hyper armor / ignore block) waits for a later phase, so it can't level at all yet.
-        Assert.False(Upgrades.IsReady(luohan.Id, 1));
-        Assert.False(run.CanUpgrade(luohan));
+        Assert.True(run.CanUpgrade(T("luohan_quan_1")));
+        var roar = T("shihou_gong");
+        run.Player.Assign(Slot.Triangle, roar);
+        // 狮吼功's Lv1 (attack down / defense down) waits for the debuffs, so it can't level at all yet.
+        Assert.False(Upgrades.IsReady(roar.Id, 1));
+        Assert.False(run.CanUpgrade(roar));
 
         var dash = T("qinggong_dash");
         run.Player.Assign(Slot.Cross, dash);
@@ -676,16 +690,16 @@ public class RunTests
     public void With_no_move_able_to_level_and_every_button_full_only_medicine_and_elixirs_come_up()
     {
         var run = Started();
-        Assert.False(run.CanUpgrade(T("luohan_quan_1")));
-        // Fill the other buttons with moves that can't level (Lv1 not built yet), or that took their Lv1 and whose Lv2 isn't built.
+        // Fill the other buttons, then take every level each move can take (to Lv3, or up to a level that isn't built yet).
         foreach (var (slot, id) in new[] { (Slot.Triangle, "tiesha_zhang"), (Slot.Circle, "fengxue"), (Slot.Cross, "qinggong_dash"),
                      (Slot.L1, "timed_parry"), (Slot.L2, "shihou_gong"), (Slot.R1, "xianliao_shu"), (Slot.R2, "qinna_shou") })
+            run.Player.Assign(slot, T(id));
+        foreach (var t in run.Learnt.ToList())
         {
-            var t = T(id);
-            run.Player.Assign(slot, t);
-            if (Upgrades.IsReady(id, 1)) run.Player.AddPick(t, Upgrades.At(id, 1)[0]);
+            while (run.CanUpgrade(t)) run.Player.AddPick(t, Upgrades.At(t.Id, run.Player.LevelOf(t) + 1)[0]);
             Assert.False(run.CanUpgrade(t));
         }
+        Assert.Equal(3, run.Player.LevelOf(T("luohan_quan_1")));
         Win(run);
         Assert.Equal(RunPhase.Roam, run.Phase);
         PlayThrough(run, r =>

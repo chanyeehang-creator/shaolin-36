@@ -9,86 +9,95 @@
 #   qi_cost=N (the Qi it costs), buff_damage_add=N (易筋经's buff, in % points), buff_frames_add=N (frames, 60 = 1 s)
 #   invincible_startup=1 (i-frames all through the wind-up, until the hit comes out), knockdown=1/0, evade_cancel=1 (a quick
 #   step or 轻功 can cut its recovery short)
-# An option with no effects isn't built yet (it needs Phase 3-5: drains, unblockable, hyper armor, debuffs, new actions). A level
-# is only offered when both its options are built, and levels go in order, so a move whose Lv1 isn't built can't level yet.
+# The move itself: armor=1 (hyper armor in startup and active), unblockable=1 (beats a 硬气功 guard and a 少林柔掌 plain block;
+#   a perfect parry still deflects it), damage_taken_pct (while doing it), empowered_reach_pct (reach when empowered)
+# When it lands: qi_gain_pct (of qi_per_hit), hit_qi=N, drain_stamina=N, drain_qi=N (a grab drains as it catches),
+#   drain_hp=N (on top of the damage, and given to you), stagger_frames=N (a stagger instead of hitstun, no escape),
+#   empowered_heal=N, grab_refund=1 (a grab that holds to the end gives its stamina back)
+# Blocking or parrying with it: block_drain_stamina=N, block_heal=N, block_qi=N, block_damage=N (back to the striker),
+#   parry_stagger_add=N (frames on a perfect parry's stagger)
+# Dodging with it: just_dodge=1 (a jump's i-frames earn a just dodge), just_dodge_qi=N (instead of rules just_dodge_qi),
+#   just_dodge_stagger=N, just_dodge_heal=N. Landing a jump: land_buff_frames=N land_buff_pct=N (a 易筋经-style buff)
+# An option with no effects isn't built yet (it needs Phase 4-5: debuffs and status effects, new actions). A level is only
+# offered when both its options are built, and levels go in order, so a move whose Lv1 isn't built can't level yet.
 move,level,option,text,effects
 # ---- 外功
-luohan_quan_1,1,A,First hit gains hyper armor,
-luohan_quan_1,1,B,First hit ignores the enemy's block,
+luohan_quan_1,1,A,First hit gains hyper armor,armor@luohan_quan_1=1
+luohan_quan_1,1,B,First hit ignores the enemy's block,unblockable@luohan_quan_1=1
 luohan_quan_1,2,A,2nd and 3rd hits deal double damage,damage_pct@luohan_quan_2=200 damage_pct@luohan_quan_3=200
-luohan_quan_1,2,B,2nd and 3rd hits gain double Qi,
+luohan_quan_1,2,B,2nd and 3rd hits gain double Qi,qi_gain_pct@luohan_quan_2=200 qi_gain_pct@luohan_quan_3=200
 luohan_quan_1,3,A,4th hit knocks the enemy down,knockdown@luohan_quan_4=1
 luohan_quan_1,3,B,4th hit pushes the enemy further back,knockback_pct@luohan_quan_4=150
 huxing_quan_1,1,A,First hit is invincible all through its wind-up,invincible_startup@huxing_quan_1=1
 huxing_quan_1,1,B,First hit lunges 20% further,lunge_pct@huxing_quan_1=120
-huxing_quan_1,2,A,2nd hit drains the opponent's stamina,
-huxing_quan_1,2,B,2nd hit drains the opponent's Qi,
-huxing_quan_1,3,A,3rd hit staggers on hit (not when blocked),
+huxing_quan_1,2,A,2nd hit drains 15 of the opponent's stamina,drain_stamina@huxing_quan_2=15
+huxing_quan_1,2,B,2nd hit drains 10 of the opponent's Qi,drain_qi@huxing_quan_2=10
+huxing_quan_1,3,A,3rd hit staggers for 1 s on hit (not when blocked),stagger_frames@huxing_quan_3=60
 huxing_quan_1,3,B,3rd hit deals double damage,damage_pct@huxing_quan_3=200
 # ---- 内功
-tiesha_zhang,1,A,Drains the opponent's stamina on hit,
-tiesha_zhang,1,B,Drains the opponent's Qi on hit,
-tiesha_zhang,2,A,Take 50% less damage while doing it,
+tiesha_zhang,1,A,Drains 25 of the opponent's stamina on hit,drain_stamina=25
+tiesha_zhang,1,B,Drains 15 of the opponent's Qi on hit,drain_qi=15
+tiesha_zhang,2,A,Take 50% less damage while doing it,damage_taken_pct=50
 tiesha_zhang,2,B,Costs 50% less stamina,stamina_pct=50
-tiesha_zhang,3,A,With 30 Qi: heals 10 HP on hit,
-tiesha_zhang,3,B,With 30 Qi: double the reach,
+tiesha_zhang,3,A,With 30 Qi: heals 10 HP on hit,empowered_heal=10
+tiesha_zhang,3,B,With 30 Qi: double the reach,empowered_reach_pct=200
 shihou_gong,1,A,Hit: attack down for 5 s (deals 30% less),
 shihou_gong,1,B,Hit: defense down for 5 s (takes 30% more),
-shihou_gong,2,A,Hyper armor while roaring,
+shihou_gong,2,A,Hyper armor while roaring,armor=1
 shihou_gong,2,B,Costs only 10 Qi,qi_cost=10
-shihou_gong,3,A,The blast can't be blocked,
+shihou_gong,3,A,The blast can't be blocked,unblockable=1
 shihou_gong,3,B,The blast reaches 50% further,reach_pct=150
 # ---- 轻功
 qinggong_dash,1,A,Costs less stamina (15 -> 10),stamina_pct=67
 qinggong_dash,1,B,Dashes 30% further,dash_pct=130
 qinggong_dash,2,A,Dash twice without stopping,
-qinggong_dash,2,B,Just dodge gives 10 Qi,
-qinggong_dash,3,A,Just dodge staggers the opponent,
-qinggong_dash,3,B,Just dodge heals 5 HP,
+qinggong_dash,2,B,Just dodge gives 10 Qi,just_dodge_qi=10
+qinggong_dash,3,A,Just dodge staggers the opponent for 1 s,just_dodge_stagger=60
+qinggong_dash,3,B,Just dodge heals 5 HP,just_dodge_heal=5
 zongyun_ti,1,A,Costs less stamina (15 -> 10),stamina_pct=67
 zongyun_ti,1,B,Invincible 50% longer,invincible_pct=150
-zongyun_ti,2,A,Landing gives a 1 s attack buff,
-zongyun_ti,2,B,A well-timed jump is a just dodge (Qi),
+zongyun_ti,2,A,Landing gives a 1 s attack buff,land_buff_frames=60 land_buff_pct=150
+zongyun_ti,2,B,A well-timed jump is a just dodge (Qi),just_dodge=1
 zongyun_ti,3,A,Double jump,
 zongyun_ti,3,B,Tap again in the air: dive kick (5 Qi),
 # ---- 防身
 timed_parry,1,A,Costs 50% less stamina,stamina_pct=50
 timed_parry,1,B,Heavy and energy hits let 50% less damage through,block_through_pct=50
-timed_parry,2,A,Blocking drains the opponent's stamina,
-timed_parry,2,B,A parry staggers the opponent 1 s longer,
-timed_parry,3,A,A parry heals 5 HP,
-timed_parry,3,B,A parry deals 10 damage,
+timed_parry,2,A,A block or parry drains 15 of the opponent's stamina,block_drain_stamina=15
+timed_parry,2,B,A perfect parry staggers the opponent 1 s longer,parry_stagger_add=60
+timed_parry,3,A,A block or parry heals 5 HP,block_heal=5
+timed_parry,3,B,A block or parry deals 10 damage back,block_damage=10
 yingqi_gong,1,A,Each block costs 50% less stamina,block_stamina_pct=50
 yingqi_gong,1,B,Heavy and energy hits let 50% less damage through,block_through_pct=50
-yingqi_gong,2,A,Blocking gives a little Qi,
+yingqi_gong,2,A,Each block gives 3 Qi,block_qi=3
 yingqi_gong,2,B,Walk while guarding,
-yingqi_gong,3,A,Each block deals 2 chip damage,
+yingqi_gong,3,A,Each block deals 2 chip damage,block_damage=2
 yingqi_gong,3,B,Guarding at parry timing parries,
 # ---- 擒拿
 qinna_shou,1,A,Grabs from 25% further,reach_pct=125
 qinna_shou,1,B,The throw deals 30% more damage,damage_pct=130
-qinna_shou,2,A,A grab drains stamina even if they escape,
+qinna_shou,2,A,A grab drains 20 stamina even if they escape,drain_stamina=20
 qinna_shou,2,B,Invincible all through the wind-up,invincible_startup=1
 qinna_shou,3,A,A hit stops their grabs for 3 s,
-qinna_shou,3,B,A hit gives 5 Qi,
+qinna_shou,3,B,A hit gives 5 Qi,hit_qi=5
 longzhua_shou,1,A,Grabs from 25% further,reach_pct=125
 longzhua_shou,1,B,Each strike deals 30% more damage,damage_pct=130
-longzhua_shou,2,A,A grab drains stamina even if they escape,
-longzhua_shou,2,B,A grab that holds costs no stamina,
+longzhua_shou,2,A,A grab drains 20 stamina even if they escape,drain_stamina=20
+longzhua_shou,2,B,A grab that holds costs no stamina,grab_refund=1
 longzhua_shou,3,A,3rd strike: attack down for 3 s,
 longzhua_shou,3,B,3rd strike knocks them down,knockdown=1
 # ---- 点穴
 fengxue,1,A,Lunges 30% further,lunge_pct=130
 fengxue,1,B,Deals double damage,damage_pct=200
 fengxue,2,A,A quick step or 轻功 can cut its recovery short,evade_cancel=1
-fengxue,2,B,Can't be blocked,
+fengxue,2,B,Can't be blocked,unblockable=1
 fengxue,3,A,The seal lasts twice as long,seal_pct=200
 fengxue,3,B,Also seals 内功 for 5 s,
 wuxiang_zhi_1,1,A,Both hits deal 40% more damage,damage_pct=140
 wuxiang_zhi_1,1,B,Costs less stamina (12 -> 8),stamina_pct=67
 wuxiang_zhi_1,2,A,First hit is invincible all through its wind-up,invincible_startup@wuxiang_zhi_1=1
 wuxiang_zhi_1,2,B,2nd hit pushes them much further away,knockback_pct@wuxiang_zhi_2=300
-wuxiang_zhi_1,3,A,2nd hit drains 5 HP,
+wuxiang_zhi_1,3,A,2nd hit drains 5 HP,drain_hp@wuxiang_zhi_2=5
 wuxiang_zhi_1,3,B,Petrify: they can't move for 5 s,
 # ---- 炼气
 xianliao_shu,1,A,Channel 20% shorter,active_pct=80
@@ -99,7 +108,7 @@ xianliao_shu,3,A,A finished heal gives 5 s hyper armor,
 xianliao_shu,3,B,A finished heal gives 5 s double speed,
 yijinjing,1,A,The buff adds 10% more damage,buff_damage_add=10
 yijinjing,1,B,The buff lasts 1 s longer,buff_frames_add=60
-yijinjing,2,A,Hyper armor while channelling,
+yijinjing,2,A,Hyper armor while channelling,armor=1
 yijinjing,2,B,A finished buff staggers them if close (no damage),
 yijinjing,3,A,A finished buff gives back 50% stamina,
 yijinjing,3,B,Usable while exhausted,
