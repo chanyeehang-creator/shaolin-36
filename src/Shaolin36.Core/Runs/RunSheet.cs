@@ -8,28 +8,32 @@ using Shaolin36.Core.Data;
 namespace Shaolin36.Core.Runs
 {
     /// <summary>
-    /// The run sheet (game/data/run.csv): the numbers behind the demo roguelike run (Chan's test run). How many fights,
-    /// the player's starting and capped stats, what each reward gives, how the enemies grow and which brain each fight uses.
+    /// The run sheet (game/data/run.csv): the numbers behind the demo roguelike run (Chan's room-and-door design). How many
+    /// fights and where the mini boss is, the player's starting stats, what each reward gives, the door odds, and Chan's enemy
+    /// table: how many moves and which brain each kind of door's enemy has on each floor band.
     /// </summary>
     public sealed class RunSheet
     {
         /// <summary>Every whole-number key the sheet must have, in sheet order.</summary>
         public static readonly string[] NumberKeys =
         {
-            "fights", "player_hp", "player_stamina", "player_qi",
-            "hp_up", "hp_cap", "stamina_up", "stamina_cap", "qi_up", "qi_cap",
+            "fights", "miniboss_room", "player_hp", "player_stamina", "player_qi",
+            "hp_up", "stamina_up", "qi_up",
             "upgrade_max", "upgrade_damage_pct", "upgrade_stamina_pct",
-            "win_heal_pct",
-            "rarity_common", "rarity_uncommon", "rarity_rare", "super_rare_from", "super_rare_to", "super_rare_pct",
-            "skill_choices", "scroll_picks", "miniboss_hp_bonus",
-            "enemy_hp", "enemy_hp_step", "boss_hp", "enemy_stamina", "enemy_qi", "enemy_qi_start", "enemy_moves_max", "enemy_tiger_from",
+            "rarity_common", "rarity_uncommon", "rarity_rare", "three_doors_pct",
+            "moves_before_miniboss", "trial_choices",
+            "band_rooms", "boss_moves",
+            "enemy_hp", "enemy_hp_step", "miniboss_hp_bonus", "boss_hp", "enemy_stamina", "enemy_qi", "enemy_qi_start", "enemy_tiger_from",
             "miniboss_opening", "boss_opening", "miniboss_step_escape", "boss_step_escape",
         };
 
-        /// <summary>Every text key the sheet must have: technique and brain ids, separated by spaces.</summary>
+        /// <summary>Every text key the sheet must have: ids, categories or numbers, separated by spaces.</summary>
         public static readonly string[] TextKeys =
         {
-            "starters", "enemy_first", "enemy_waigong", "brains", "first_doors_a", "first_doors_b", "three_doors", "miniboss_brain",
+            "three_door_windows",
+            "enemy_moves_common", "enemy_moves_uncommon", "enemy_moves_rare", "enemy_moves_miniboss",
+            "brain_common", "brain_uncommon", "brain_rare", "miniboss_brain", "boss_brain",
+            "starters", "enemy_first", "enemy_waigong", "first_doors_a", "first_doors_b",
         };
 
         private readonly Dictionary<string, int> _numbers;
@@ -58,52 +62,51 @@ namespace Shaolin36.Core.Runs
 
         /// <summary>Fights in a run; the last is the boss.</summary>
         public int Fights => N("fights");
+        /// <summary>This chamber is always a 试炼之房 mini boss, behind the one door out of the chamber before it.</summary>
+        public int MinibossRoom => N("miniboss_room");
         public int PlayerHp => N("player_hp");
         public int PlayerStamina => N("player_stamina");
+        /// <summary>The starting max Qi. The run starts with the rules' qi_start (0), so Qi is built in fights.</summary>
         public int PlayerQi => N("player_qi");
+        /// <summary>药之房 Medicine's max HP reward (Elixirs give the same in a pair). No cap.</summary>
         public int HpUp => N("hp_up");
-        public int HpCap => N("hp_cap");
         public int StaminaUp => N("stamina_up");
-        public int StaminaCap => N("stamina_cap");
         public int QiUp => N("qi_up");
-        public int QiCap => N("qi_cap");
         /// <summary>Power-ups one move can have in all (damage and stamina together).</summary>
         public int UpgradeMax => N("upgrade_max");
         /// <summary>Damage each "deal more damage" power-up adds, in percent of the move's base damage.</summary>
         public int UpgradeDamagePct => N("upgrade_damage_pct");
         /// <summary>Stamina each "reduce stamina cost" power-up takes off, in percent of the move's base cost.</summary>
         public int UpgradeStaminaPct => N("upgrade_stamina_pct");
-        /// <summary>HP healed after each win, in percent of max HP.</summary>
-        public int WinHealPct => N("win_heal_pct");
-        /// <summary>Chance out of 100 that a door is common (Medicine or Skill Enhance).</summary>
+        /// <summary>Chance out of 100 that a door is common (Medicine, Strength, Skill, Mental, Spirit).</summary>
         public int RarityCommon => N("rarity_common");
-        /// <summary>Chance out of 100 that a door is uncommon (a new category).</summary>
+        /// <summary>Chance out of 100 that a door is uncommon (试炼之房 Trial).</summary>
         public int RarityUncommon => N("rarity_uncommon");
-        /// <summary>Chance out of 100 that a door is rare (another move from a category you know).</summary>
+        /// <summary>Chance out of 100 that a door is rare (秘卷之房 Secret Scroll, 秘药之房 Elixirs).</summary>
         public int RarityRare => N("rarity_rare");
-        /// <summary>The first chamber a super rare door (Elixirs or Ancient Scroll, a mini boss) can lead to.</summary>
-        public int SuperRareFrom => N("super_rare_from");
-        /// <summary>The last chamber it can lead to: if it hasn't shown up before, it always does here.</summary>
-        public int SuperRareTo => N("super_rare_to");
-        /// <summary>Chance out of 100 it shows up among the doors to each chamber before <see cref="SuperRareTo"/>.</summary>
-        public int SuperRarePct => N("super_rare_pct");
-        /// <summary>New moves offered after a category door (the player learns one).</summary>
-        public int SkillChoices => N("skill_choices");
-        /// <summary>Moves the Ancient Scroll powers up (each a different one).</summary>
-        public int ScrollPicks => N("scroll_picks");
-        /// <summary>A mini boss has this much more HP than that chamber's enemy.</summary>
-        public int MinibossHpBonus => N("miniboss_hp_bonus");
+        /// <summary>Chance out of 100 that the 3 doors come up in each chamber of a window before its last.</summary>
+        public int ThreeDoorsPct => N("three_doors_pct");
+        /// <summary>Hidden (Chan): the most moves you can know before <see cref="MinibossRoom"/>. New-move doors stay away until then.</summary>
+        public int MovesBeforeMiniboss => N("moves_before_miniboss");
+        /// <summary>New moves offered after a 试炼之房 mini boss (the player learns one).</summary>
+        public int TrialChoices => N("trial_choices");
+        /// <summary>Chambers in each floor band of the enemy table (5: chambers 1-5, 6-10 ...).</summary>
+        public int BandRooms => N("band_rooms");
+        /// <summary>Moves the boss knows.</summary>
+        public int BossMoves => N("boss_moves");
         /// <summary>The first enemy's HP.</summary>
         public int EnemyHp => N("enemy_hp");
-        /// <summary>HP each later enemy adds.</summary>
+        /// <summary>HP each later chamber's enemy adds.</summary>
         public int EnemyHpStep => N("enemy_hp_step");
+        /// <summary>A mini boss has this much more HP than that chamber's enemy.</summary>
+        public int MinibossHpBonus => N("miniboss_hp_bonus");
         /// <summary>The last fight's enemy (the boss) has this HP instead.</summary>
         public int BossHp => N("boss_hp");
 
         /// <summary>Frames after each of its attacks in which a mini boss's brain won't parry, clash, guard or dodge: your opening (Chan).</summary>
         public int MinibossOpening => N("miniboss_opening");
 
-        /// <summary>The same opening for the boss (chamber 10). 0 = none.</summary>
+        /// <summary>The same opening for the boss. 0 = none.</summary>
         public int BossOpening => N("boss_opening");
 
         /// <summary>
@@ -117,43 +120,87 @@ namespace Shaolin36.Core.Runs
         public int EnemyStamina => N("enemy_stamina");
         public int EnemyQi => N("enemy_qi");
         public int EnemyQiStart => N("enemy_qi_start");
-        /// <summary>Enemy N knows N moves, up to this many (8 = every button).</summary>
-        public int EnemyMovesMax => N("enemy_moves_max");
         /// <summary>From this fight on, the enemy's 外功 is any of <see cref="EnemyWaigong"/>; before it, <see cref="EnemyFirst"/>.</summary>
         public int EnemyTigerFrom => N("enemy_tiger_from");
+
+        /// <summary>
+        /// The 3-door windows as (from, to) pairs of the chamber you stand in: once in each you choose from 3 doors, at the latest
+        /// in its last chamber.
+        /// </summary>
+        public IReadOnlyList<(int From, int To)> ThreeDoorWindows
+        {
+            get
+            {
+                var n = Ints("three_door_windows");
+                var pairs = new List<(int, int)>();
+                for (int i = 0; i + 1 < n.Count; i += 2) pairs.Add((n[i], n[i + 1]));
+                return pairs;
+            }
+        }
+
+        /// <summary>The number of floor bands the enemy table needs: <see cref="Fights"/> / <see cref="BandRooms"/>, rounded up.</summary>
+        public int Bands => BandRooms < 1 ? 0 : (Fights + BandRooms - 1) / BandRooms;
+
+        /// <summary>Moves an enemy of <paramref name="tier"/> knows in chamber <paramref name="chamber"/>.</summary>
+        public int EnemyMoves(EnemyTier tier, int chamber)
+        {
+            if (tier == EnemyTier.Boss) return BossMoves;
+            var list = Ints(MovesKey(tier));
+            int band = Math.Min(Math.Max(0, (chamber - 1) / Math.Max(1, BandRooms)), list.Count - 1);
+            return list[band];
+        }
+
+        /// <summary>The brain id of an enemy of <paramref name="tier"/>.</summary>
+        public string BrainOf(EnemyTier tier) => Text(tier switch
+        {
+            EnemyTier.Common => "brain_common",
+            EnemyTier.Uncommon => "brain_uncommon",
+            EnemyTier.Rare => "brain_rare",
+            EnemyTier.Miniboss => "miniboss_brain",
+            _ => "boss_brain",
+        });
+
+        /// <summary>The mini boss's brain id.</summary>
+        public string MinibossBrain => BrainOf(EnemyTier.Miniboss);
 
         /// <summary>The 外功 moves the player chooses between at the start.</summary>
         public IReadOnlyList<string> Starters => _texts["starters"];
         /// <summary>The 外功 the early enemies know.</summary>
-        public string EnemyFirst => _texts["enemy_first"].FirstOrDefault() ?? "";
+        public string EnemyFirst => Text("enemy_first");
         /// <summary>The 外功 moves later enemies pick from.</summary>
         public IReadOnlyList<string> EnemyWaigong => _texts["enemy_waigong"];
-        /// <summary>The brain id for each fight, in order.</summary>
-        public IReadOnlyList<string> Brains => _texts["brains"];
-        /// <summary>The mini boss's brain id.</summary>
-        public string MinibossBrain => _texts["miniboss_brain"].FirstOrDefault() ?? "";
 
-        /// <summary>The categories the first door to chamber 1 is rolled from (the defensive one).</summary>
+        /// <summary>The categories the first door into chamber 1 teaches from (the defensive one).</summary>
         public IReadOnlyList<Category> FirstDoorsA => Categories("first_doors_a");
-        /// <summary>The categories the second door to chamber 1 is rolled from.</summary>
+        /// <summary>The categories the second door into chamber 1 teaches from.</summary>
         public IReadOnlyList<Category> FirstDoorsB => Categories("first_doors_b");
 
-        /// <summary>The chambers you choose from 3 doors to get into (2 elsewhere; 1, the boss's, into the last).</summary>
-        public IReadOnlyList<int> ThreeDoors =>
-            _texts["three_doors"].Select(t => int.TryParse(t, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : -1).ToList();
+        private static string MovesKey(EnemyTier tier) => tier switch
+        {
+            EnemyTier.Common => "enemy_moves_common",
+            EnemyTier.Uncommon => "enemy_moves_uncommon",
+            EnemyTier.Rare => "enemy_moves_rare",
+            _ => "enemy_moves_miniboss",
+        };
+
+        private string Text(string key) => _texts[key].FirstOrDefault() ?? "";
+
+        private IReadOnlyList<int> Ints(string key) =>
+            _texts[key].Select(t => int.TryParse(t, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : -1).ToList();
 
         private IReadOnlyList<Category> Categories(string key) =>
             _texts[key].Select(t => Enum.TryParse<Category>(t, true, out var c) ? (Category?)c : null).Where(c => c != null).Select(c => c!.Value).ToList();
 
         /// <summary>
-        /// Problems with this sheet against the techniques and brains it names: unknown ids, a brain list that doesn't match the
-        /// number of fights, caps below the starting stats. Empty when it's fine.
+        /// Problems with this sheet against the techniques and brains it names: unknown ids, an enemy table that doesn't cover
+        /// every floor band, a 3-door window on a chamber with one door. Empty when it's fine.
         /// </summary>
         public List<string> Check(TechniqueBook book, BrainSheet brains)
         {
             if (book == null) throw new ArgumentNullException(nameof(book));
             if (brains == null) throw new ArgumentNullException(nameof(brains));
             var errors = new List<string>();
+            int slots = Fighters.Slots.Count;
             void Ids(string key, IEnumerable<string> ids)
             {
                 foreach (var id in ids)
@@ -164,37 +211,46 @@ namespace Shaolin36.Core.Runs
             Ids("enemy_waigong", EnemyWaigong);
             if (Starters.Count == 0) errors.Add("starters: name at least one technique");
             if (EnemyWaigong.Count == 0) errors.Add("enemy_waigong: name at least one technique");
-            foreach (var id in Brains)
-                if (brains.Find(id) == null) errors.Add($"brains: no brain '{id}' in brains.csv");
-            if (brains.Find(MinibossBrain) == null) errors.Add($"miniboss_brain: no brain '{MinibossBrain}' in brains.csv");
+            foreach (var key in new[] { "brain_common", "brain_uncommon", "brain_rare", "miniboss_brain", "boss_brain" })
+                if (brains.Find(Text(key)) == null) errors.Add($"{key}: no brain '{Text(key)}' in brains.csv");
             foreach (var key in new[] { "first_doors_a", "first_doors_b" })
             {
                 foreach (var t in _texts[key])
                     if (!Enum.TryParse<Category>(t, true, out _)) errors.Add($"{key}: '{t}' is not a category (waigong neigong qinggong dianxue fangshen qinna lianqi)");
                 if (_texts[key].Length == 0) errors.Add($"{key}: name at least one category");
             }
-            foreach (var n in ThreeDoors)
-                if (n < 1 || n > Fights) errors.Add($"three_doors: chambers are 1 to {Fights}");
+
+            if (Fights < 3) errors.Add("fights: at least 3");
+            if (MinibossRoom < 2 || MinibossRoom >= Fights) errors.Add($"miniboss_room: a chamber from 2 to {Fights - 1}");
+            if (Ints("three_door_windows").Count % 2 != 0) errors.Add("three_door_windows: pairs of chambers, from and to");
+            foreach (var (from, to) in ThreeDoorWindows)
+            {
+                if (from < 1 || to < from || to > Fights - 2)
+                    errors.Add($"three_door_windows: {from} {to} must be chambers from 1 to {Fights - 2}, from no later than to");
+                else if (from <= MinibossRoom - 1 && MinibossRoom - 1 <= to)
+                    errors.Add($"three_door_windows: {from} {to} takes in chamber {MinibossRoom - 1}, whose one door leads to the mini boss");
+            }
             if (RarityCommon + RarityUncommon + RarityRare != 100) errors.Add("rarity_common + rarity_uncommon + rarity_rare: must add up to 100");
-            if (SuperRarePct > 100) errors.Add("super_rare_pct: at most 100");
-            if (SuperRareFrom < 2 || SuperRareTo < SuperRareFrom || SuperRareTo >= Fights) errors.Add($"super_rare_from / super_rare_to: between 2 and {Fights - 1}, from no later than to");
-            if (SkillChoices < 1) errors.Add("skill_choices: at least 1");
-            if (ScrollPicks < 1) errors.Add("scroll_picks: at least 1");
-            if (Fights < 1) errors.Add("fights: at least 1");
-            if (Brains.Count != Fights) errors.Add($"brains: name one brain per fight ({Fights}), got {Brains.Count}");
+            if (ThreeDoorsPct > 100) errors.Add("three_doors_pct: at most 100");
+            if (MovesBeforeMiniboss < 2 || MovesBeforeMiniboss > slots) errors.Add($"moves_before_miniboss: 2 to {slots} (the starting 外功 and chamber 1's move come first)");
+            if (TrialChoices < 1) errors.Add("trial_choices: at least 1");
+            if (BandRooms < 1) errors.Add("band_rooms: at least 1");
+            foreach (var tier in new[] { EnemyTier.Common, EnemyTier.Uncommon, EnemyTier.Rare, EnemyTier.Miniboss })
+            {
+                var key = MovesKey(tier);
+                var list = Ints(key);
+                if (list.Count != Bands) errors.Add($"{key}: one number per floor band ({Bands}: fights / band_rooms), got {list.Count}");
+                if (list.Any(m => m < 1 || m > slots)) errors.Add($"{key}: each 1 to {slots}");
+            }
+            if (BossMoves < 1 || BossMoves > slots) errors.Add($"boss_moves: 1 to {slots}");
             if (PlayerHp < 1) errors.Add("player_hp: at least 1");
             if (PlayerStamina < 1) errors.Add("player_stamina: at least 1");
-            if (HpCap < PlayerHp) errors.Add("hp_cap: below player_hp");
-            if (StaminaCap < PlayerStamina) errors.Add("stamina_cap: below player_stamina");
-            if (QiCap < PlayerQi) errors.Add("qi_cap: below player_qi");
-            if (WinHealPct > 100) errors.Add("win_heal_pct: at most 100");
             if (UpgradeStaminaPct * UpgradeMax > 100) errors.Add("upgrade_stamina_pct x upgrade_max: more than 100% off");
             if (EnemyHp < 1 || BossHp < 1) errors.Add("enemy_hp and boss_hp: at least 1");
             if (MinibossOpening > 300 || BossOpening > 300) errors.Add("miniboss_opening and boss_opening: 300 frames (5 s) or fewer");
             if (MinibossStepEscape > 100 || BossStepEscape > 100) errors.Add("miniboss_step_escape and boss_step_escape: a chance, 0 to 100");
             if (EnemyStamina < 1) errors.Add("enemy_stamina: at least 1");
             if (EnemyQiStart > EnemyQi) errors.Add("enemy_qi_start: above enemy_qi");
-            if (EnemyMovesMax < 1 || EnemyMovesMax > Fighters.Slots.Count) errors.Add($"enemy_moves_max: 1 to {Fighters.Slots.Count}");
             return errors;
         }
     }
