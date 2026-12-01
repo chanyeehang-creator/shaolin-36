@@ -16,7 +16,7 @@ namespace Shaolin36.Core.Tests;
 public class StepEscapeTests
 {
     private static readonly Rules Rules = RulesCsv.Parse(string.Join("\n",
-        File.ReadAllLines(GameDataTests.SheetPath("rules.csv")).Select(l => l.StartsWith("opponent_ready,") ? "opponent_ready,0,test" : l))).Rules!;
+        GameDataTests.SteadyWalkRuleLines().Select(l => l.StartsWith("opponent_ready,") ? "opponent_ready,0,test" : l))).Rules!;
     private static readonly TechniqueBook Book =
         new(TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques);
 
@@ -98,13 +98,14 @@ public class StepEscapeTests
     [Fact]
     public void Out_of_breath_you_still_walk_at_full_speed_but_the_opponent_slows()
     {
-        var d = new Duel(Rules, Set(), Set(), 0, 400);
+        // 550 apart, so a second's walk each way leaves them clear of each other and on the floor.
+        var d = new Duel(Rules, Set(), Set(), -150, 400);
         d.FavourOne(false);
         d.One.LoseStamina(d.One.Stamina);
         d.Two.LoseStamina(d.Two.Stamina);
         for (int i = 0; i < 60; i++) d.Step(SlotInput.None, SlotInput.None, MoveInput.WalkForward, MoveInput.WalkForward);
         Assert.True(d.One.IsExhausted && d.Two.IsExhausted, "both still out of breath");
-        Assert.InRange(d.One.XCm, Rules.WalkSpeed - 1, Rules.WalkSpeed + 1);
+        Assert.InRange(d.One.XCm + 150, Rules.WalkSpeed - 1, Rules.WalkSpeed + 1);
         int slow = Rules.WalkSpeed * Rules.ExhaustedWalkPct / 100;
         Assert.True(slow < Rules.WalkSpeed);
         Assert.InRange(400 - d.Two.XCm, slow - 1, slow + 1);

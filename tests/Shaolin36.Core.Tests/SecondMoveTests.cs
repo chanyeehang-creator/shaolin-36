@@ -14,7 +14,7 @@ namespace Shaolin36.Core.Tests;
 public class SecondMoveTests
 {
     private static readonly Rules Rules = RulesCsv.Parse(string.Join("\n",
-        File.ReadAllLines(GameDataTests.SheetPath("rules.csv")).Select(l => l.StartsWith("opponent_ready,") ? "opponent_ready,0,test" : l))).Rules!;
+        GameDataTests.SteadyWalkRuleLines().Select(l => l.StartsWith("opponent_ready,") ? "opponent_ready,0,test" : l))).Rules!;
     private static readonly TechniqueBook Book =
         new(TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques);
 
@@ -23,7 +23,7 @@ public class SecondMoveTests
     private static readonly SlotInput None = SlotInput.None;
     private static SlotInput P(Slot s) => SlotInput.Press(s);
 
-    /// <summary>The playtest's first set: 罗汉拳 □, 铁砂掌 △, 打穴冲指 ○, dash ✕, 少林柔掌 L1, 仙辽术 R1, 小擒拿手 R2.</summary>
+    /// <summary>The playtest's first set: 罗汉拳 □, 铁砂掌 △, 打穴冲指 ○, dash ✕, 少林柔掌 L1, 佛心法 R1, 小擒拿手 R2.</summary>
     private static Loadout First()
     {
         var l = new Loadout(Book);
@@ -137,7 +137,10 @@ public class SecondMoveTests
         Assert.Equal(10, qi.QiCost);
         Assert.Equal(600, qi.BuffFrames); // Chan: 10 s
         Assert.Equal(150, qi.BuffDamagePct);
-        Assert.Equal(heal.TotalFrames, qi.TotalFrames);
+        // Chan: powers up 40% quicker than the heal's channel (wind-up and channel), the same finish.
+        Assert.Equal((heal.StartupFrames + heal.ActiveFrames) * 60 / 100, qi.StartupFrames + qi.ActiveFrames);
+        Assert.Equal(heal.StartupFrames * 60 / 100, qi.StartupFrames);
+        Assert.Equal(heal.RecoveryFrames, qi.RecoveryFrames);
     }
 
     // ---------- 虎形拳 ----------
@@ -366,8 +369,10 @@ public class SecondMoveTests
     public void Zongyun_ti_jumps_over_the_opponent_and_lands_behind_them()
     {
         var d = DuelOf(Second(), First(), 150);
-        RunTo(d, 0, one: At(0, Slot.Cross));
+        // Held forward with the button held: the whole jump, over them.
+        d.Step(P(Slot.Cross), None, MoveInput.WalkForward, MoveInput.None);
         Assert.Equal(Rules.StaminaMax - T("zongyun_ti").StaminaCost, d.One.Stamina);
+        while (d.One.IsAirborne) d.Step(SlotInput.Hold(Slot.Cross), None, MoveInput.WalkForward, MoveInput.None);
         RunTo(d, T("zongyun_ti").TotalFrames + 2);
         Assert.True(d.One.XCm > d.Two.XCm, $"One at {d.One.XCm} should be past Two at {d.Two.XCm}");
         Assert.True(d.DistanceCm >= Rules.MinDistance);

@@ -2,7 +2,7 @@
 
 Positions are in cm: fwd = toward the opponent, up = above the floor, side = + to the fighter's right.
 It copies Mannequin.Apply: Godot Euler order YXZ, the same lengths, the knee levelling that keeps both feet on the
-floor, FootLift for kicks and knee raises, and the lowest body point resting on the floor while turned over.
+floor (a knee's roll keeps its foot that many cm up: a walking step), FootLift for kicks and knee raises, and the lowest body point resting on the floor while turned over.
 If Mannequin.cs changes its lengths or levelling, change this to match.
 
   python pose_fk.py marks game/data/poses.csv tiesha_zhang.strike stance
@@ -29,6 +29,7 @@ CHEST_Y, HEAD_Y = 0.08, 0.50
 HAND = FOREARM + 0.02  # the hand sphere's centre below the elbow
 MAX_KNEE = 150
 LIFT_START, LIFT_FULL = 75, 85  # FootLift.StartDegrees / FullDegrees
+MAX_STEP_LIFT = 40  # Pose.MaxStepLift: a knee's roll lifts its foot this many cm at most
 D = math.radians
 
 
@@ -163,23 +164,30 @@ def _lowest_point(sk):
     return low
 
 
+def step_lift(p, s):
+    """A knee's roll: how far (metres) that foot stays off the floor while the other stands, a walking step (0-40 cm)."""
+    return max(0, min(MAX_STEP_LIFT, _g(p, "knee_" + s)[2])) / 100
+
+
 def solve(p, plant=True):
     """(skeleton, floor height in metres, the knee bends used) after the game's levelling."""
     knees = {"r": _g(p, "knee_r")[0], "l": _g(p, "knee_l")[0]}
     if turned_over(p):
         sk = _skeleton(p, knees)
         return sk, _lowest_point(sk), knees
-    right, left = _foot_y(p, knees, "r"), _foot_y(p, knees, "l")
+    # A stepping foot (knee roll) counts as level with the floor that far above it.
+    up = {"r": step_lift(p, "r"), "l": step_lift(p, "l")}
+    right, left = _foot_y(p, knees, "r") - up["r"], _foot_y(p, knees, "l") - up["l"]
     lift = foot_lift(p) if plant else 1000
     if lift < 1000 and abs(right - left) > 0.005:
         hi, lo = ("r", "l") if right > left else ("l", "r")
         hi_bend, lo_bend = knees[hi], knees[lo]
-        high, hi_fit = _fit(p, knees, hi, hi_bend, min(right, left), 0)
-        _, lo_fit = _fit(p, knees, lo, lo_bend, high, lo_bend)
+        high, hi_fit = _fit(p, knees, hi, hi_bend, min(right, left) + up[hi], 0)
+        _, lo_fit = _fit(p, knees, lo, lo_bend, high - up[hi] + up[lo], lo_bend)
         if lift > 0:
             knees[hi] = hi_fit + (hi_bend - hi_fit) * lift / 1000
             knees[lo] = lo_fit + (lo_bend - lo_fit) * lift / 1000
-    floor = min(_foot_y(p, knees, "r"), _foot_y(p, knees, "l"))
+    floor = min(_foot_y(p, knees, "r") - up["r"], _foot_y(p, knees, "l") - up["l"])
     return _skeleton(p, knees), floor, knees
 
 

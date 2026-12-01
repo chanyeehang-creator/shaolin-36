@@ -17,7 +17,7 @@ namespace Shaolin36.Core.Data
             "hp_max", "stamina_max", "stamina_regen", "stamina_regen_still", "stamina_regen_delay",
             "exhausted_until", "exhausted_damage_pct", "exhausted_walk_pct", "qi_max", "qi_start", "qi_per_hit",
             "clash_recoil_frames", "clash_recoil_stamina", "clash_lose_stagger", "clash_lose_stamina",
-            "clash_perfect_stagger", "clash_perfect_recovery", "clash_perfect_qi", "clash_recoil_push",
+            "clash_perfect_stagger", "clash_perfect_qi", "clash_recoil_push",
             "parry_recovery", "parry_perfect_recovery", "parry_perfect_stagger", "parry_perfect_drain", "parry_perfect_qi",
             "input_buffer", "knockback_frames",
             "walk_speed", "min_distance", "start_distance", "arena_width",
@@ -28,7 +28,8 @@ namespace Shaolin36.Core.Data
             "block_stamina_light", "block_stamina_medium", "block_stamina_heavy", "block_heavy_damage_pct",
             "cripple_walk_pct", "grab_strike_gap", "grab_break_recoil", "grab_break_push", "relock_turn_frames", "quick_step_invincible",
             "side_step_lose_frames", "cpu_walk_back_pct", "jump_height", "strike_top", "dash_float_height", "dash_ease_frames",
-            "brain_press_beyond", "down_fall_frames", "down_fall_height", "parry_guard_hold",
+            "brain_press_beyond", "down_fall_frames", "down_fall_height", "parry_guard_hold", "jump_cut_gravity_pct", "boss_arena_width",
+            "walk_step_distance", "walk_step_frames", "walk_step_pause", "jog_stride",
         };
 
         private readonly Dictionary<string, int> _values;
@@ -60,7 +61,6 @@ namespace Shaolin36.Core.Data
         public int ClashLoseStagger => V("clash_lose_stagger");
         public int ClashLoseStamina => V("clash_lose_stamina");
         public int ClashPerfectStagger => V("clash_perfect_stagger");
-        public int ClashPerfectRecovery => V("clash_perfect_recovery");
         public int ClashPerfectQi => V("clash_perfect_qi");
         /// <summary>Same-weight clash: each fighter is pushed back this many centimetres.</summary>
         public int ClashRecoilPush => V("clash_recoil_push");
@@ -95,8 +95,14 @@ namespace Shaolin36.Core.Data
         /// <summary>How far apart the two fighters start a duel, in centimetres.</summary>
         public int StartDistance => V("start_distance");
 
-        /// <summary>Width of the fight line, in centimetres, centred on 0. Fighters can't walk past its ends.</summary>
+        /// <summary>
+        /// The fight floor: a square this many centimetres each way, centred on 0, for every fight but a mini boss's or the
+        /// boss's (and the practice arena). Fighters can't walk past its edges.
+        /// </summary>
         public int ArenaWidth => V("arena_width");
+
+        /// <summary>The bigger floor a mini boss or the boss fights on, in centimetres each way (Chan).</summary>
+        public int BossArenaWidth => V("boss_arena_width");
 
         /// <summary>Playtest dummy: idle frames it waits between strings.</summary>
         public int DummyPause => V("dummy_pause");
@@ -185,6 +191,12 @@ namespace Shaolin36.Core.Data
         /// <summary>纵云梯: how high the feet rise at the top of the jump, in centimetres.</summary>
         public int JumpHeight => V("jump_height");
 
+        /// <summary>
+        /// 纵云梯 (Chan: hold for the full height): let go of the button on the way up and the rest of the rise is slowed this
+        /// many percent as hard as the jump's own fall, so it tops out lower and lands sooner. 100 = letting go changes nothing.
+        /// </summary>
+        public int JumpCutGravityPct => V("jump_cut_gravity_pct");
+
         /// <summary>Strikes reach up to this height in centimetres: a jumper whose feet are this high or higher can't be hit or grabbed.</summary>
         public int StrikeTop => V("strike_top");
 
@@ -193,6 +205,25 @@ namespace Shaolin36.Core.Data
         /// Hits ignore it.
         /// </summary>
         public int DashFloatHeight => V("dash_float_height");
+
+        /// <summary>
+        /// Walking in a fight steps (Chan): a step and its follow carry the body this many cm, then it stands still
+        /// <see cref="WalkStepPause"/> frames, so the feet move just as the body does. 0 = a steady walk at walk_speed. The pose
+        /// sheet's walk keys are made for it (locomotion_keys.py), so the planted foot stays put.
+        /// </summary>
+        public int WalkStepDistance => V("walk_step_distance");
+
+        /// <summary>Frames a step takes, and its follow the same (see <see cref="WalkStepDistance"/>).</summary>
+        public int WalkStepFrames => V("walk_step_frames");
+
+        /// <summary>Frames it stands still between one step and follow and the next (see <see cref="WalkStepDistance"/>).</summary>
+        public int WalkStepPause => V("walk_step_pause");
+
+        /// <summary>
+        /// Jogging (look only): with no enemy about, the fighter jogs; how far in cm one jog cycle (a stride of each foot)
+        /// carries it. The jog keys are made for it.
+        /// </summary>
+        public int JogStride => V("jog_stride");
 
         /// <summary>
         /// 瞬身术: the last this-many frames of a 轻功 dash's slide slow down evenly to a gentle touchdown, the frames before
@@ -310,6 +341,9 @@ namespace Shaolin36.Core.Data
                     $"({values["start_distance"]}) cannot be less than 'min_distance' ({values["min_distance"]})");
                 Check(values["start_distance"] <= values["arena_width"], "start_distance",
                     $"({values["start_distance"]}) cannot be more than 'arena_width' ({values["arena_width"]})");
+                Check(values["boss_arena_width"] >= values["arena_width"], "boss_arena_width",
+                    $"({values["boss_arena_width"]}) cannot be less than 'arena_width' ({values["arena_width"]})");
+                Check(values["arena_width"] <= 10000 && values["boss_arena_width"] <= 10000, "arena_width", "floors must be 10000 cm (100 m) or less");
                 Check(values["exhausted_walk_pct"] <= 100, "exhausted_walk_pct", "must be 100 or less (100 = normal speed)");
                 Check(values["exhausted_damage_pct"] >= 100, "exhausted_damage_pct", "must be 100 or more (100 = normal damage)");
                 Check(values["quick_step_distance"] <= 300, "quick_step_distance", "must be 300 cm or less: it's a step, not a dash");
@@ -330,8 +364,14 @@ namespace Shaolin36.Core.Data
                 Check(values["side_step_lose_frames"] <= 300, "side_step_lose_frames", "must be 300 frames (5 s) or fewer");
                 Check(values["cpu_walk_back_pct"] >= 1 && values["cpu_walk_back_pct"] <= 100, "cpu_walk_back_pct", "must be between 1 and 100 (100 = as fast as walking forward)");
                 Check(values["jump_height"] <= 600, "jump_height", "must be 600 cm or less");
+                Check(values["jump_cut_gravity_pct"] >= 100 && values["jump_cut_gravity_pct"] <= 1000, "jump_cut_gravity_pct",
+                    "must be between 100 (letting go changes nothing) and 1000");
                 Check(values["strike_top"] >= 1, "strike_top", "must be at least 1 cm");
                 Check(values["dash_float_height"] <= 300, "dash_float_height", "must be 300 cm or less");
+                Check(values["walk_step_distance"] <= 150, "walk_step_distance", "must be 150 cm or less (0 = a steady walk)");
+                Check(values["walk_step_frames"] >= 2 && values["walk_step_frames"] <= 60, "walk_step_frames", "must be between 2 and 60 frames");
+                Check(values["walk_step_pause"] <= 60, "walk_step_pause", "must be 60 frames or fewer");
+                Check(values["jog_stride"] >= 20 && values["jog_stride"] <= 300, "jog_stride", "must be between 20 and 300 cm");
                 Check(values["dash_ease_frames"] <= 60, "dash_ease_frames", "must be 60 frames (1 s) or fewer");
                 Check(values["brain_press_beyond"] <= 100, "brain_press_beyond", "must be 100 cm or less");
                 Check(values["down_fall_frames"] <= values["down_min"], "down_fall_frames",

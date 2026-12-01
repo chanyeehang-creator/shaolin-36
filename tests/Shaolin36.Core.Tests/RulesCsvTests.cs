@@ -29,7 +29,8 @@ public class RulesCsvTests
             ("dash_ease_frames", "5"), // at most 60, and 0 by default in tests
             ("brain_press_beyond", "11"), // at most 100, and 0 by default in tests
             ("down_fall_frames", "13"), ("down_fall_height", "14"), // at most down_min and 200, and 0 by default in tests
-            ("quick_step_invincible", "7"))).Rules!; // at most quick_step_frames, so not its distinct default
+            ("quick_step_invincible", "7"), // at most quick_step_frames, so not its distinct default
+            ("walk_step_distance", "16"))).Rules!; // 0 by default in tests
         var values = typeof(Rules).GetProperties()
             .Where(p => p.PropertyType == typeof(int))
             .Select(p => (int)p.GetValue(rules)!)
@@ -68,6 +69,10 @@ public class RulesCsvTests
     [InlineData("exhausted_damage_pct", "80", "must be 100 or more")]
     [InlineData("input_buffer", "31", "must be 30 frames or fewer")]
     [InlineData("walk_speed", "2001", "2000 cm per second or less")]
+    [InlineData("walk_step_distance", "151", "150 cm or less")]
+    [InlineData("walk_step_frames", "1", "between 2 and 60 frames")]
+    [InlineData("walk_step_pause", "61", "60 frames or fewer")]
+    [InlineData("jog_stride", "19", "between 20 and 300 cm")]
     [InlineData("min_distance", "0", "must be at least 1")]
     [InlineData("start_distance", "10", "cannot be less than 'min_distance'")]
     [InlineData("start_distance", "100000", "cannot be more than 'arena_width'")]

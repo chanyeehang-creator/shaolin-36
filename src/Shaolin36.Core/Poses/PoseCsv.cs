@@ -86,6 +86,11 @@ namespace Shaolin36.Core.Poses
                     return 0;
                 }
                 int pitch = Angle("pitch"), yaw = Angle("yaw"), roll = Angle("roll");
+                bool knee = joint == Joint.KneeR || joint == Joint.KneeL;
+                if (rowErrors.Count == 0 && knee && (roll < 0 || roll > Pose.MaxStepLift))
+                    rowErrors.Add($"a knee's roll is how far its foot is lifted off the floor in a step, 0 to {Pose.MaxStepLift} cm, got {roll}");
+                if (rowErrors.Count == 0 && PoseSheet.IsLegsOnlyKey(poseName) && Array.IndexOf(Pose.LegJoints, joint) < 0)
+                    rowErrors.Add($"'{poseName}': walk and quick step keys pose the legs only (leg_r, knee_r, leg_l, knee_l); the rest of the body keeps the stance");
                 if (rowErrors.Count == 0 && !seen.Add(poseName + "|" + Joints.Name(joint)))
                     rowErrors.Add($"pose '{poseName}' sets '{Joints.Name(joint)}' twice");
 

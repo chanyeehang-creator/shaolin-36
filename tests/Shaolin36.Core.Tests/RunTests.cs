@@ -383,6 +383,9 @@ public class RunTests
         Assert.Equal(15, Sheet.BossOpening); // the boss gets a shorter one (Chan)
         // Chan: caught doing nothing, it sometimes gets out of your combo; the boss more often.
         Assert.Equal(30, run.Enemy.StepEscapePct);
+        // Chan: no step-in pause, and the big floor.
+        Assert.False(run.Enemy.PausesOnStepIn);
+        Assert.Equal(Rules.BossArenaWidth, run.StartFight().ArenaWidthCm);
         Assert.Equal(30, Sheet.MinibossStepEscape);
         Assert.Equal(60, Sheet.BossStepEscape);
     }
@@ -469,8 +472,11 @@ public class RunTests
             Assert.Equal(n == 10 ? 200 : 80 + 10 * (n - 1), e.Stats.MaxHp);
             Assert.Equal(n == 10, e.IsBoss);
             Assert.Equal(n == 10 ? Sheet.BossStepEscape : 0, e.StepEscapePct);
+            // Chan: every chamber's enemy pauses when you step in, on the smaller floor; the boss doesn't, on the big one.
+            Assert.Equal(n != 10, e.PausesOnStepIn);
             brains.Add(e.BrainId);
             var duel = run.StartFight();
+            Assert.Equal(n == 10 ? Rules.BossArenaWidth : Rules.ArenaWidth, duel.ArenaWidthCm);
             duel.Two.TakeHit(duel.Two.Hp, 0);
             run.EndFight(duel);
             if (n < Sheet.Fights) TakeRewards(run);

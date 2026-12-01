@@ -130,6 +130,26 @@ namespace Shaolin36.Core.Poses
             }
         }
 
+        /// <summary>Most a knee's roll can lift its foot, in cm (<see cref="StepLift"/>).</summary>
+        public const int MaxStepLift = 40;
+
+        /// <summary>
+        /// How far (cm) the foot below <paramref name="knee"/> stays off the floor while the other foot stands: a walking or stepping
+        /// foot. It is the knee's roll (a knee only bends, so its roll is free for this); 0, the usual, is on the floor.
+        /// </summary>
+        public int StepLift(Joint knee) => Math.Max(0, Math.Min(MaxStepLift, Roll(knee)));
+
+        /// <summary>The joints of the legs: what a walk or quick step key poses.</summary>
+        public static readonly Joint[] LegJoints = { Joint.LegR, Joint.KneeR, Joint.LegL, Joint.KneeL };
+
+        /// <summary>This pose with the legs (<see cref="LegJoints"/>) of <paramref name="legs"/> and its name, the rest as they are.</summary>
+        public Pose WithLegsOf(Pose legs)
+        {
+            var p = new Pose(legs.Name, (int[])_angles.Clone());
+            foreach (var j in LegJoints) p.Set(j, legs.Pitch(j), legs.Yaw(j), legs.Roll(j));
+            return p;
+        }
+
         /// <summary>This pose with the whole body (<see cref="Joint.Body"/>) set to these angles, the rest as they are.</summary>
         public Pose WithBody(int pitch, int yaw, int roll) => With(Joint.Body, pitch, yaw, roll);
 

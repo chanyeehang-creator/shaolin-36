@@ -163,7 +163,7 @@ public partial class Arena : Node3D
         _playerLoadout.Assign(Slot.R1, Find("xianliao_shu"));
         _playerLoadout.Assign(Slot.R2, Find("qinna_shou"));
 
-        // The opponent gets the same starting techniques as you: 罗汉拳 on □, 铁砂掌 on △, 点穴 on ○, 轻功 dash on ✕, 少林柔掌 on L1, 仙辽术 on R1,
+        // The opponent gets the same starting techniques as you: 罗汉拳 on □, 铁砂掌 on △, 点穴 on ○, 轻功 dash on ✕, 少林柔掌 on L1, 佛心法 on R1,
         // 擒拿手 on R2.
         // (The training dummy only ever presses □.)
         _dummyLoadout = new Loadout(_book);
@@ -196,15 +196,22 @@ public partial class Arena : Node3D
         _doubleTap?.Reset();
         _overFrames = 0;
         _duel = RunFighting ? _run.StartFight() : RunRoaming ? RoamDuel() : Duel.Start(_rules, _playerLoadout, _dummyLoadout);
+        // A cleared chamber keeps the floor its fight was on (a mini boss's is bigger); chamber 0 has a normal one.
+        if (RunRoaming) _duel.ArenaWidthCm = _run.Chamber > 0 && _floorWidthCm > 0 ? _floorWidthCm : _rules.ArenaWidth;
+        if (IsInsideTree()) BuildFloor(_duel.ArenaWidthCm);
         _healSeenTick[0] = _healSeenTick[1] = -1;
         if (_healVoices[0] != null) { StopHealChannel(Side.One); StopHealChannel(Side.Two); }
         // A new seed each duel, counted up from 1: the brain's choices change from duel to duel but every run is repeatable.
         _duelNumber++;
-        _brain = RunFighting ? new Brain(RunBrainStyle, _run.Enemy!.BrainSeed) { OpeningFrames = _run.Enemy.OpeningFrames, StepEscapePct = _run.Enemy.StepEscapePct }
+        _brain = RunFighting ? new Brain(RunBrainStyle, _run.Enemy!.BrainSeed)
+            {
+                OpeningFrames = _run.Enemy.OpeningFrames, StepEscapePct = _run.Enemy.StepEscapePct, PausesOnStepIn = _run.Enemy.PausesOnStepIn,
+            }
             : RunRoaming || UsingDummy ? null : new Brain(_brains.Styles[_opponentMode], _duelNumber) { Active = _opponentActive };
-        // A brain opponent loses you when you jump over it (纵云梯) and finds you again after standing still its relock time.
+        // A brain opponent loses you when you jump over it (纵云梯): it notices after its reaction time, then turns round over its
+        // relock frames, backing away from you.
         _duel.Two.CanLoseLock = _brain != null;
-        _duel.Two.RelockFrames = _brain?.Style.Relock ?? 0;
+        _brain?.SetUpLockOn(_duel.Two);
         // Single player, never PvP (Chan): you get the edge. Only the boss may block out of hitstun too.
         _duel.FavourOne(RunFighting && _run.Enemy!.IsBoss);
         // A cleared chamber (or chamber 0): nobody to fight, walk free with the camera.
@@ -293,7 +300,7 @@ public partial class Arena : Node3D
         AddChild(_camera);
         BuildSounds();
         BuildHealSounds();
-        BuildFloor();
+        BuildFloor(_duel.ArenaWidthCm);
 
         _player = Body("Player");
         _opponent = Body("Opponent");
@@ -340,17 +347,29 @@ public partial class Arena : Node3D
         RefreshMenu();
     }
 
-    /// <summary>The square floor (arena_width each way), with a 1 m grid and a darker rim so movement reads at a glance.</summary>
-    private void BuildFloor()
+    /// <summary>The floor that is built, and how wide it is each way in cm (0 before the first).</summary>
+    private Node3D? _floor;
+    private int _floorWidthCm;
+
+    /// <summary>
+    /// The square floor (<paramref name="widthCm"/> each way: arena_width, or boss_arena_width for a mini boss or the boss), with a
+    /// grid line every metre out from the middle and a darker rim so movement reads at a glance. Rebuilt only when the width changes.
+    /// </summary>
+    private void BuildFloor(int widthCm)
     {
-        float size = _rules.ArenaWidth / 100f;
-        AddChild(new MeshInstance3D
+        if (_floor != null && widthCm == _floorWidthCm) return;
+        _floor?.QueueFree();
+        _floor = new Node3D { Name = "Floor" };
+        AddChild(_floor);
+        _floorWidthCm = widthCm;
+        float size = widthCm / 100f;
+        _floor.AddChild(new MeshInstance3D
         {
             Mesh = new PlaneMesh { Size = new Vector2(size + 2, size + 2) },
             Position = new Vector3(0, -0.01f, 0),
             MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.22f, 0.19f, 0.16f) },
         });
-        AddChild(new MeshInstance3D
+        _floor.AddChild(new MeshInstance3D
         {
             Mesh = new PlaneMesh { Size = new Vector2(size, size) },
             MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.45f, 0.38f, 0.30f) },
@@ -360,20 +379,23 @@ public partial class Arena : Node3D
             AlbedoColor = new Color(0.36f, 0.30f, 0.24f),
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
         };
-        int lines = (int)size;
-        for (int i = 0; i <= lines; i++)
+        // A line every whole metre out from the middle (the middle ones thicker), and one along each edge.
+        var spots = new List<float>();
+        for (int m = -(int)(size / 2); m <= (int)(size / 2); m++) spots.Add(m);
+        if (size / 2 - (int)(size / 2) > 0.05f) { spots.Add(-size / 2); spots.Add(size / 2); }
+        foreach (float at in spots)
         {
-            float at = -size / 2 + i * size / lines;
             bool centre = System.Math.Abs(at) < 0.01f;
             var w = centre ? 0.05f : 0.02f;
-            AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(size, 0.004f, w) }, Position = new Vector3(0, 0.002f, at), MaterialOverride = lineMaterial });
-            AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(w, 0.004f, size) }, Position = new Vector3(at, 0.002f, 0), MaterialOverride = lineMaterial });
+            _floor.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(size, 0.004f, w) }, Position = new Vector3(0, 0.002f, at), MaterialOverride = lineMaterial });
+            _floor.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(w, 0.004f, size) }, Position = new Vector3(at, 0.002f, 0), MaterialOverride = lineMaterial });
         }
     }
 
     private Mannequin Body(string name)
     {
-        var m = new Mannequin { Name = name };
+        // Jogging at ease plays the pose sheet's jog cycle, moved on by the distance covered (jog_stride per cycle; look only).
+        var m = new Mannequin { Name = name, JogStrideCm = _rules.JogStride };
         AddChild(m);
         return m;
     }
@@ -555,7 +577,7 @@ public partial class Arena : Node3D
         }
     }
 
-    /// <summary>The starting set on each button: 罗汉拳 □, 铁砂掌 △, 打穴冲指 ○, dash ✕, 少林柔掌 L1, 仙辽术 R1, 小擒拿手 R2.</summary>
+    /// <summary>The starting set on each button: 罗汉拳 □, 铁砂掌 △, 打穴冲指 ○, dash ✕, 少林柔掌 L1, 佛心法 R1, 小擒拿手 R2.</summary>
     private Technique? StartingSet(Slot s) => s switch
     {
         Slot.Square => Find("luohan_quan_1"),
@@ -901,6 +923,10 @@ public partial class Arena : Node3D
                 : $"[color=#ff6666][b]Thrown![/b] {name}: {hit.Damage} damage, sent {hit.KnockbackCm} cm.[/color]" +
                   (hit.KnockedDown ? $"\n[b]You're down.[/b] In {Seconds(_rules.DownMin)}: press any button to rise, or hold a direction to roll away (both invincible)." : "");
 
+        if (hit.JustDodged && hit.EarlyDodge)
+            return mine
+                ? $"[color=#ccffff][b]Just dodged.[/b][/color] Your opponent read your {name} and dashed clear before it came out (+{hit.DefenderQiGained} Qi to it)."
+                : $"[color=#ccffff][b]JUST DODGE![/b][/color] You read {name} and dashed clear before it came out. +{hit.DefenderQiGained} Qi.";
         if (hit.JustDodged)
             return mine
                 ? $"[color=#ccffff][b]Just dodged.[/b][/color] Your opponent's 轻功 dash slipped your {name} (+{hit.DefenderQiGained} Qi to it)."
@@ -929,8 +955,8 @@ public partial class Arena : Node3D
                 return "[color=#ffd640][b]ENERGY MEETS ENERGY![/b][/color] The two pure energy moves cancel out.";
             case ClashOutcome.PerfectClash:
                 return mine
-                    ? "[color=#33ff59][b]PERFECT CLASH![/b][/color] You broke your opponent's wind-up. It's wide open!"
-                    : "[color=#ff6666][b]PERFECT CLASH[/b][/color] by your opponent: your wind-up was broken.";
+                    ? $"[color=#33ff59][b]PERFECT CLASH![/b][/color] You broke your opponent's wind-up and your {name} carries on. It's wide open: keep your string going!"
+                    : $"[color=#ff6666][b]PERFECT CLASH[/b][/color] by your opponent: your wind-up was broken and its {name} carries on.";
             case ClashOutcome.TargetWins:
                 return mine
                     ? $"[color=#ff6666][b]Clash lost.[/b][/color] Your {name} was lighter and got knocked aside."
@@ -984,7 +1010,7 @@ public partial class Arena : Node3D
     private static readonly Color QiColor = new(1.00f, 0.84f, 0.25f);
     /// <summary>The 点穴 seal: its icon by the HP bar and its floating text.</summary>
     private static readonly Color SealColor = new(0.77f, 0.55f, 1.00f);
-    /// <summary>A 炼气 heal: its channel colour and its "+10 HP".</summary>
+    /// <summary>A 炼气 heal: its channel colour and its "+N HP".</summary>
     private static readonly Color HealColor = new(0.49f, 1.00f, 0.69f);
     /// <summary>Wind-up of a Qi-empowered move with hyper armor: deep gold instead of yellow.</summary>
     private static readonly Color ArmorColor = new(0.85f, 0.55f, 0.05f);
@@ -1268,7 +1294,7 @@ public partial class Arena : Node3D
     private static string BuffIcon(Fighter f) =>
         f.IsBuffed ? $" [bgcolor=#4a3a10][color=#ffd640][b]【气 x{f.BuffDamagePct / 100.0:0.0#}】[/b][/color][/bgcolor][color=#ffd640]{Seconds(f.BuffFramesLeft)}[/color]" : "";
 
-    /// <summary>Qi in gold, spent by 铁砂掌's empowered version and by 仙辽术.</summary>
+    /// <summary>Qi in gold, spent by 铁砂掌's empowered version and by 佛心法.</summary>
     private static string QiBar(Fighter f)
     {
         const int width = 10;
@@ -1296,15 +1322,17 @@ public partial class Arena : Node3D
             case BrainIntent.Resting: return "[color=#ff8c1a]backing off to breathe[/color]";
             case BrainIntent.Escaping: return "[color=#ccffff]dashed out of your combo[/color]";
             case BrainIntent.SteppingOut: return "[color=#ccffff]stepped out of your combo[/color]";
-            case BrainIntent.Healing: return "[color=#7dffb0]healing with 仙辽术: hit it to break it![/color]";
+            case BrainIntent.Healing: return "[color=#7dffb0]healing with 佛心法: hit it to break it![/color]";
             case BrainIntent.GettingUp: return "getting up off the floor";
             case BrainIntent.Grabbing: return "[color=#e67333]going for a grab: strike it or step back[/color]";
             case BrainIntent.Guarding: return "[color=#33bfff]holding its 硬气功 guard: grab it or get behind it[/color]";
             case BrainIntent.BreakingOut: return "[color=#ccffff]breaking out of your grab[/color]";
             case BrainIntent.Clawing: return "[color=#e67333]holding you in 龙爪手: press your grab to break out![/color]";
             case BrainIntent.Searching: return "[color=#ccffff]lost you after your jump: hit it from behind![/color]";
-            case BrainIntent.Turning: return "[color=#ccffff]found you, turning round[/color]";
+            case BrainIntent.Turning: return "[color=#ccffff]turning round to find you: hit it before it faces you![/color]";
             case BrainIntent.Buffing: return "[color=#ffd640]channelling 易筋经: hit it to break it![/color]";
+            case BrainIntent.Pausing: return "[color=#99ff99]you stepped in: it waits a moment, strike first![/color]";
+            case BrainIntent.Jumping: return "leaping (纵云梯)";
             default: return "still";
         }
     }

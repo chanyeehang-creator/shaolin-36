@@ -16,9 +16,11 @@ namespace Shaolin36.Core.Brains
 
         public BrainStyle(string id, string name, int reaction, int thinkEvery, int aggression, int punish, int chain,
             int parry, int perfect, int step, int circle, int restBelow, int heavy, int guess = 0, int heal = 0, int grab = 0, int clash = 0, int breakOut = 0, int relock = 0,
-            int getUpMin = 0, int getUpMax = 0)
+            int getUpMin = 0, int getUpMax = 0, int stepInPause = 0)
         {
             if (getUpMin < 0 || getUpMax < getUpMin) throw new ArgumentOutOfRangeException(nameof(getUpMax), getUpMax, "from get_up_min up");
+            if (stepInPause < 0 || stepInPause > MaxStepInPause) throw new ArgumentOutOfRangeException(nameof(stepInPause), stepInPause, $"from 0 to {MaxStepInPause} frames");
+            StepInPause = stepInPause;
             GetUpMin = getUpMin;
             GetUpMax = getUpMax;
             Relock = relock;
@@ -87,7 +89,7 @@ namespace Shaolin36.Core.Brains
 
         /// <summary>
         /// Chance, rolled every think_every frames while it is hurt by at least a heal's worth and well out of your reach,
-        /// that it channels its 炼气 heal (仙辽术). Hit it during the wind-up or channel to cancel the heal.
+        /// that it channels its 炼气 heal (佛心法). Hit it during the wind-up or channel to cancel the heal.
         /// </summary>
         public int Heal { get; }
 
@@ -110,12 +112,13 @@ namespace Shaolin36.Core.Brains
         /// </summary>
         public int BreakOut { get; }
 
-        /// <summary>Longest relock time the sheet allows: 10 s.</summary>
-        public const int MaxRelock = 600;
+        /// <summary>Slowest relock turn the sheet allows: 2 s per half turn.</summary>
+        public const int MaxRelock = 120;
 
         /// <summary>
-        /// After you jump over it (纵云梯) it loses track of you and keeps moving the way it was going. Once it stands still this many
-        /// frames it locks back on and turns round (rules.csv relock_turn_frames per half turn). Getting hit or knocked down relocks it at once.
+        /// After you jump over it (纵云梯) it loses track of you and keeps going the way it was for its reaction time; then it notices
+        /// and turns back round to you over this many frames per half turn, backing away from you as it turns (Chan: 0.5-1 s, no
+        /// standing still). 0 = the rules' relock_turn_frames. Getting hit turns it the rest of the way at once (relock_turn_frames).
         /// </summary>
         public int Relock { get; }
 
@@ -132,6 +135,17 @@ namespace Shaolin36.Core.Brains
         /// <inheritdoc cref="GetUpMin"/>
         public int GetUpMax { get; }
 
+        /// <summary>Longest step-in pause the sheet allows: 1 s.</summary>
+        public const int MaxStepInPause = 60;
+
+        /// <summary>
+        /// Chan: walk or quick-step in to the reach of one of its attacks and it holds its attacks this many frames, so your quick
+        /// step in and 罗汉拳 lands first; after that it is free to attack or move away. It still parries, guards, clashes and dodges,
+        /// and punishes an opening. Only your own move in counts (not it walking in to you). 0 = no pause. A mini boss or the boss
+        /// never pauses (<see cref="Brain.PausesOnStepIn"/>).
+        /// </summary>
+        public int StepInPause { get; }
+
         public override string ToString() => $"{Id} ({Name})";
     }
 
@@ -145,7 +159,7 @@ namespace Shaolin36.Core.Brains
         };
 
         /// <summary>Columns a sheet may leave out (an empty or missing cell is 0).</summary>
-        public static readonly string[] OptionalColumns = { "heal", "grab", "clash", "break", "relock", "get_up_min", "get_up_max" };
+        public static readonly string[] OptionalColumns = { "heal", "grab", "clash", "break", "relock", "get_up_min", "get_up_max", "step_in_pause" };
 
         private readonly List<BrainStyle> _styles;
 
@@ -251,6 +265,7 @@ namespace Shaolin36.Core.Brains
                 int relock = Cell("relock").Length == 0 ? 0 : Number("relock", 0, BrainStyle.MaxRelock, " frames");
                 int getUpMin = Cell("get_up_min").Length == 0 ? 0 : Number("get_up_min", 0, BrainStyle.MaxGetUp, " frames");
                 int getUpMax = Cell("get_up_max").Length == 0 ? getUpMin : Number("get_up_max", 0, BrainStyle.MaxGetUp, " frames");
+                int stepInPause = Cell("step_in_pause").Length == 0 ? 0 : Number("step_in_pause", 0, BrainStyle.MaxStepInPause, " frames");
                 if (ok && getUpMax < getUpMin)
                 {
                     errors.Add($"line {lineNo} ({id}, get_up_max): can't be less than get_up_min ({getUpMin}), got {getUpMax}");
@@ -260,7 +275,7 @@ namespace Shaolin36.Core.Brains
 
                 if (ok)
                     styles.Add(new BrainStyle(id, name.Length > 0 ? name : id, reaction, thinkEvery, aggression, punish, chain,
-                        parry, perfect, step, circle, restBelow, heavy, guess, heal, grab, clash, breakOut, relock, getUpMin, getUpMax));
+                        parry, perfect, step, circle, restBelow, heavy, guess, heal, grab, clash, breakOut, relock, getUpMin, getUpMax, stepInPause));
             }
 
             if (errors.Count == 0 && styles.Count == 0) errors.Add($"line {lines.Count}: no brain rows, expected at least one");

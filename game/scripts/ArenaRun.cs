@@ -42,8 +42,10 @@ public partial class Arena
 
     /// <summary>Frames after a KO before a press goes on (0.75 s).</summary>
     private const int KoPause = 45;
-    /// <summary>The wall the doors stand along: this far along X from the centre, in cm.</summary>
-    private const int DoorWallCm = 600;
+    /// <summary>How far in from the floor's edge the doors stand, in cm.</summary>
+    private const int DoorInsetCm = 100;
+    /// <summary>The wall the doors stand along: this far along X from the centre, in cm (just inside the chamber's floor).</summary>
+    private int DoorWallCm => _duel.ArenaWidthCm / 2 - DoorInsetCm;
     /// <summary>Space between doors along the wall, in cm.</summary>
     private const int DoorGapCm = 260;
     /// <summary>Come within this many cm of a door and its □ prompt shows: □ then goes through it.</summary>

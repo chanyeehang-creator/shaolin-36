@@ -160,6 +160,12 @@ namespace Shaolin36.Core.Runs
 
         /// <summary>Its brain's <see cref="Brains.Brain.StepEscapePct"/>: miniboss_step_escape for a mini boss, boss_step_escape for the boss, else 0.</summary>
         public int StepEscapePct { get; }
+
+        /// <summary>Its brain's <see cref="Brains.Brain.PausesOnStepIn"/> (Chan): every chamber's enemy but a mini boss and the boss.</summary>
+        public bool PausesOnStepIn => !IsBoss && !IsMiniboss;
+
+        /// <summary>A mini boss or the boss fights on the bigger floor (rules boss_arena_width); everyone else on arena_width (Chan).</summary>
+        public bool FightsOnBigFloor => IsBoss || IsMiniboss;
     }
 
     /// <summary>
@@ -323,7 +329,9 @@ namespace Shaolin36.Core.Runs
         public Duel StartFight()
         {
             Expect(RunPhase.Fight);
-            return Duel.Start(_rules, Player, Enemy!.Loadout, PlayerStats, Enemy.Stats);
+            var duel = Duel.Start(_rules, Player, Enemy!.Loadout, PlayerStats, Enemy.Stats);
+            if (Enemy.FightsOnBigFloor) duel.ArenaWidthCm = _rules.BossArenaWidth;
+            return duel;
         }
 
         /// <summary>

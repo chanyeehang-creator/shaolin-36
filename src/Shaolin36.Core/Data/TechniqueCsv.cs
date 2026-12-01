@@ -19,7 +19,7 @@ namespace Shaolin36.Core.Data
         };
 
         /// <summary>Columns a sheet may leave out; an empty cell means the default (no empowered version).</summary>
-        public static readonly string[] OptionalColumns = { "empower_qi", "empower_damage_pct", "empower_armor", "knockback", "hit_angle", "advance", "dash", "invincible", "escape", "seal", "heal", "lunge", "hold", "knockdown", "hits_down", "early_block", "hit_recovery", "jump", "cripple", "auto_chain", "guard", "grab_hits", "buff", "buff_damage_pct", "lunge_stops", "recovery_advance", "evade_cancel", "hold_distance", "break_frames", "hold_drag", "drag_from" };
+        public static readonly string[] OptionalColumns = { "empower_qi", "empower_damage_pct", "empower_armor", "knockback", "hit_angle", "advance", "dash", "invincible", "escape", "seal", "heal", "lunge", "hold", "knockdown", "hits_down", "early_block", "hit_recovery", "jump", "cripple", "auto_chain", "guard", "grab_hits", "buff", "buff_damage_pct", "lunge_stops", "recovery_advance", "evade_cancel", "hold_distance", "break_frames", "hold_drag", "drag_from", "dodge_window_pct" };
 
         /// <summary>Most a hit can push the defender back, in centimetres.</summary>
         public const int MaxKnockback = 500;
@@ -191,6 +191,7 @@ namespace Shaolin36.Core.Data
                 int breakFrames = Cell("break_frames").Length == 0 ? 0 : Int("break_frames");
                 int holdDrag = Cell("hold_drag").Length == 0 ? 0 : Int("hold_drag");
                 int dragFrom = Cell("drag_from").Length == 0 ? 0 : Int("drag_from");
+                int dodgeWindowPct = Cell("dodge_window_pct").Length == 0 ? 100 : Int("dodge_window_pct");
                 bool knockdown = Cell("knockdown").Length != 0 && Bool("knockdown");
                 bool hitsDown = Cell("hits_down").Length != 0 && Bool("hits_down");
                 int earlyBlock = Cell("early_block").Length == 0 ? 0 : Int("early_block");
@@ -280,6 +281,9 @@ namespace Shaolin36.Core.Data
                 if (holdDrag > 0 && (hold == 0 || grabHits > 0 || dragFrom < 1 || dragFrom >= hold))
                     rowErrors.Add("'hold_drag' needs a single grab with 'drag_from' set during its 'hold' (1 to hold - 1): the drag starts once the lock is set");
                 if (dragFrom != 0 && holdDrag == 0) rowErrors.Add("'drag_from' is set but 'hold_drag' isn't: there's no drag to start");
+                if (dodgeWindowPct < 0 || dodgeWindowPct > 100) rowErrors.Add($"'dodge_window_pct' ({dodgeWindowPct}) must be between 0 and 100 (% of the wind-up)");
+                if (dodgeWindowPct != 100 && (reach == 0 || hold > 0))
+                    rowErrors.Add("'dodge_window_pct' is set but the move is no strike (a grab or 'reach' 0), so nothing can just-dodge it early");
                 if (holdDrag > MaxKnockback) rowErrors.Add($"'hold_drag' ({holdDrag}) must be {MaxKnockback} cm or less");
                 if (buff > MaxSeal) rowErrors.Add($"'buff' ({buff}) must be {MaxSeal} frames or less");
                 if (buff > 0 && category != Category.Lianqi) rowErrors.Add("only 炼气 (lianqi) techniques can have 'buff'");
@@ -299,7 +303,7 @@ namespace Shaolin36.Core.Data
                 techniques.Add(new Technique(id, displayName, category, weight, weapon,
                     startup, active, recovery, window, perfect, stamina, qi, damage, clashable,
                     hitstun, reach, next, chain, perfectParry, empowerQi, empowerPct, empowerArmor, knockback, hitAngle, advance, dash, invincible, escape, seal, heal, lunge, hold, knockdown, hitsDown, earlyBlock, hitRecovery,
-                    jump, cripple, autoChain, guard, grabHits, buff, buffPct, lungeStops, recoveryAdvance, evadeCancel, holdDistance, breakFrames, holdDrag, dragFrom));
+                    jump, cripple, autoChain, guard, grabHits, buff, buffPct, lungeStops, recoveryAdvance, evadeCancel, holdDistance, breakFrames, holdDrag, dragFrom, dodgeWindowPct));
             }
 
             foreach (var (line, id, next) in chains)

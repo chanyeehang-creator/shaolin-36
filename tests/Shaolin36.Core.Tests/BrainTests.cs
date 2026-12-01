@@ -13,11 +13,11 @@ namespace Shaolin36.Core.Tests;
 public class BrainTests
 {
     /// <summary>The real rules sheet, with the start-of-duel wait (opponent_ready) as in the game.</summary>
-    private static readonly Rules SheetRules = RulesCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("rules.csv"))).Rules!;
+    private static readonly Rules SheetRules = RulesCsv.Parse(GameDataTests.SteadyWalkRulesText()).Rules!;
 
     /// <summary>The real rules sheet with no start-of-duel wait, so a test's brain acts from tick 0.</summary>
     private static readonly Rules Rules = RulesCsv.Parse(string.Join("\n",
-        File.ReadAllLines(GameDataTests.SheetPath("rules.csv")).Select(l => l.StartsWith("opponent_ready,") ? "opponent_ready,0,test" : l))).Rules!;
+        GameDataTests.SteadyWalkRuleLines().Select(l => l.StartsWith("opponent_ready,") ? "opponent_ready,0,test" : l))).Rules!;
     private static readonly TechniqueBook Book =
         new(TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques);
 

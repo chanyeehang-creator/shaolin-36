@@ -24,7 +24,7 @@ public class GrabTests
     private static readonly SlotInput None = SlotInput.None;
     private static SlotInput P(Slot s) => SlotInput.Press(s);
 
-    /// <summary>The playtest loadout: 罗汉拳 □, 铁砂掌 △, 打穴冲指 ○, dash ✕, 少林柔掌 L1, 仙辽术 R1, 擒拿手 R2.</summary>
+    /// <summary>The playtest loadout: 罗汉拳 □, 铁砂掌 △, 打穴冲指 ○, dash ✕, 少林柔掌 L1, 佛心法 R1, 擒拿手 R2.</summary>
     private static Loadout Full()
     {
         var l = new Loadout(Book);
@@ -228,14 +228,16 @@ public class GrabTests
     }
 
     [Fact]
-    public void A_dash_through_the_grab_is_a_just_dodge()
+    public void A_dash_through_the_grab_slips_it_but_is_no_just_dodge()
     {
+        // Chan: a grab never gives a just dodge, neither in its reach-in nor on its catch frames.
         var d = DuelAt(100);
-        var hits = RunTo(d, 10, one: At(0, Slot.R2), two: At(5, Slot.Cross));
-        var dodge = Assert.Single(hits);
-        Assert.True(dodge.JustDodged);
-        Assert.Equal(GrabPhase.None, dodge.Grab);
+        int qi = d.Two.Qi;
+        var hits = RunTo(d, Grab.StartupFrames + Grab.ActiveFrames + 2, one: At(0, Slot.R2), two: At(5, Slot.Cross));
+        Assert.Empty(hits);
+        Assert.True(d.One.HitLanded || !d.One.State.IsInMove()); // spent: it can't catch later in its frames
         Assert.NotEqual(FighterState.Grabbed, d.Two.State);
+        Assert.Equal(qi, d.Two.Qi);
     }
 
     // ---------- Feel ----------

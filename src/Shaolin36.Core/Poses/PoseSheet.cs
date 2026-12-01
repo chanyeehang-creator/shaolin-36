@@ -27,15 +27,42 @@ namespace Shaolin36.Core.Poses
     /// A 化劲 parry (少林柔掌) adds the guard it holds after a block, "&lt;id&gt;.guard" with the hands as posed and
     /// "&lt;id&gt;.guard_swapped" with them swapped (each block swaps them, see <see cref="PoseTracker"/>), and a perfect parry's
     /// follow-through, "&lt;id&gt;.parry" (snapped into on the parry) and ".parry@p", timed over the attacker's stagger.
+    ///
+    /// Walking in a fight (<see cref="WalkPose"/>) plays leg keys, "walk.&lt;way&gt;@p" for each of the eight <see cref="WalkWays"/>,
+    /// p the share (0-99%) of one step and its follow (@0 the stance, the foot on the side it walks to stepping out over 0-50 and
+    /// the other following over 50-100), timed by the duel's steps (rules walk_step_*). A quick step plays
+    /// "step.&lt;forward|back|left|right&gt;@p" (1-99%) through its slide and recovery into the stance (without keys for its way,
+    /// the base "step" pose). Walk and step keys pose the legs only: the rest of the body keeps the stance. With no enemy about,
+    /// the fighter stands at ease ("rest") and jogs ("jog@p", the whole body, p the share of a jog cycle: a stride of each foot).
     /// Pose only: none of this changes the rules (the hitboxes stay where the technique sheet puts them).
     /// </summary>
     public sealed class PoseSheet
     {
+        /// <summary>The eight ways a walk cycle goes, clockwise from forward seen from above (the fighter's right is 90 degrees on).</summary>
+        public static readonly string[] WalkWays = { "forward", "forwardright", "right", "backright", "back", "backleft", "left", "forwardleft" };
+
+        /// <summary>The four ways a quick step goes, in <see cref="StepDirection"/> order (Forward, Back, Left, Right).</summary>
+        public static readonly string[] StepWays = { "forward", "back", "left", "right" };
+
+        public const string WalkPrefix = "walk.";
+        public const string StepPrefix = "step.";
+
+        /// <summary>True for a walk or quick step key's name ("walk.forward@25", "step.left@40"): it poses the legs only.</summary>
+        public static bool IsLegsOnlyKey(string name) =>
+            name.StartsWith(WalkPrefix, StringComparison.OrdinalIgnoreCase) || name.StartsWith(StepPrefix, StringComparison.OrdinalIgnoreCase);
+
+        // Walk keys by way (WalkWays order) and quick step keys by way (StepWays order), the legs on the stance, in order of percent.
+        private readonly List<MoveKey>[] _walk = new List<MoveKey>[8];
+        private readonly List<MoveKey>[] _step = new List<MoveKey>[4];
+
         /// <summary>Poses every sheet must have, for the states that aren't moves.</summary>
         public static readonly string[] BasePoses = { "stance", "hitstun", "stagger", "grabbed", "down", "step" };
 
         /// <summary>Poses a sheet may add for the states: "fall", the body flying back at the top of a knockdown's fall.</summary>
-        public static readonly string[] OptionalBasePoses = { "fall" };
+        public static readonly string[] OptionalBasePoses = { "fall", "rest" };
+
+        /// <summary>A jog key's name starts with this: "jog@p", the jog cycle p% round (the whole body; at ease, no enemy about).</summary>
+        public const string JogPrefix = "jog@";
 
         /// <summary>The parts of a 擒拿 grab after it catches, each with its own keys.</summary>
         public enum GrabPart
@@ -84,8 +111,20 @@ namespace Shaolin36.Core.Poses
             _poses = new Dictionary<string, Pose>(StringComparer.OrdinalIgnoreCase);
             foreach (var p in poses) _poses[p.Name] = p;
             Stance = Find("stance") ?? new Pose("stance");
+            for (int i = 0; i < _walk.Length; i++) _walk[i] = new List<MoveKey>();
+            for (int i = 0; i < _step.Length; i++) _step[i] = new List<MoveKey>();
             foreach (var p in _poses.Values)
             {
+                if (TryParseJogKey(p.Name, out int jogAt) == KeyName.Ok)
+                {
+                    _jog.Add(new MoveKey(p, MovePhase.Strike, jogAt));
+                    continue;
+                }
+                if (TryParseLegsKey(p.Name, out bool walk, out int way, out int legsAt, out _) == KeyName.Ok)
+                {
+                    (walk ? _walk : _step)[way].Add(new MoveKey(Stance.WithLegsOf(p), MovePhase.Strike, legsAt));
+                    continue;
+                }
                 if (TryParseParryKey(p.Name, out var parryOwner, out var kind, out int parryAt, out _) == KeyName.Ok)
                 {
                     if (kind != ParryKey.Parry) continue; // the guards are looked up by name
@@ -128,6 +167,109 @@ namespace Shaolin36.Core.Poses
                     list.Sort((x, y) => x.Percent != y.Percent ? x.Percent.CompareTo(y.Percent) : string.CompareOrdinal(x.Pose.Name, y.Pose.Name));
             foreach (var list in _parryKeys.Values)
                 list.Sort((x, y) => x.Percent != y.Percent ? x.Percent.CompareTo(y.Percent) : string.CompareOrdinal(x.Pose.Name, y.Pose.Name));
+            foreach (var list in _walk) list.Sort((x, y) => x.Percent.CompareTo(y.Percent));
+            foreach (var list in _step) list.Sort((x, y) => x.Percent.CompareTo(y.Percent));
+            _jog.Sort((x, y) => x.Percent.CompareTo(y.Percent));
+        }
+
+        private readonly List<MoveKey> _jog = new List<MoveKey>();
+
+        /// <summary>Reads a jog key's name, "jog@p" (p 0-99, the share of the cycle).</summary>
+        private static KeyName TryParseJogKey(string name, out int percent)
+        {
+            percent = 0;
+            if (!name.StartsWith(JogPrefix, StringComparison.OrdinalIgnoreCase)) return KeyName.NotAMoveKey;
+            return int.TryParse(name.Substring(JogPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out percent)
+                && percent <= 99 ? KeyName.Ok : KeyName.BadPercent;
+        }
+
+        /// <summary>True if the sheet has jog keys: then moving at ease plays the jog cycle (see <see cref="JogPose"/>).</summary>
+        public bool HasJog => _jog.Count > 0;
+
+        /// <summary>The jog <paramref name="permille"/>/1000 of the way round its cycle (the whole body); the stance with no jog keys.</summary>
+        public Pose JogPose(int permille) => Cycle(_jog, (permille % 1000 + 1000) % 1000) ?? Stance;
+
+        /// <summary>Standing at ease (no enemy about): the "rest" pose, or null if the sheet has none (then the stance).</summary>
+        public Pose? Rest => Find("rest");
+
+        /// <summary>
+        /// Reads a walk or quick step key's name: "walk.&lt;way&gt;@p" (one of the <see cref="WalkWays"/>, p 0-99, the share of the
+        /// cycle) or "step.&lt;way&gt;@p" (one of the <see cref="StepWays"/>, p 1-99 through the step: the stance is always @100).
+        /// </summary>
+        private static KeyName TryParseLegsKey(string name, out bool walk, out int way, out int percent, out string why)
+        {
+            walk = name.StartsWith(WalkPrefix, StringComparison.OrdinalIgnoreCase);
+            way = -1;
+            percent = 0;
+            why = "";
+            if (!walk && !name.StartsWith(StepPrefix, StringComparison.OrdinalIgnoreCase)) return KeyName.NotAMoveKey;
+            var ways = walk ? WalkWays : StepWays;
+            var rest = name.Substring(walk ? WalkPrefix.Length : StepPrefix.Length);
+            int sign = rest.IndexOf('@');
+            var wayName = (sign >= 0 ? rest.Substring(0, sign) : rest).ToLowerInvariant();
+            way = Array.IndexOf(ways, wayName);
+            string example = walk ? "'walk.forward@25'" : "'step.left@40'";
+            if (way < 0)
+            {
+                why = $"a {(walk ? "walk" : "quick step")} key goes {string.Join(", ", ways)}, like {example}";
+                return KeyName.BadPercent;
+            }
+            int low = walk ? 0 : 1;
+            if (sign < 0 || !int.TryParse(rest.Substring(sign + 1), NumberStyles.None, CultureInfo.InvariantCulture, out percent)
+                || percent < low || percent > 99)
+            {
+                why = walk ? $"a walk key needs its share of the cycle, @0 to @99, like {example}"
+                    : $"a quick step key needs its percent, @1 to @99, like {example} (the stance is always @100)";
+                return KeyName.BadPercent;
+            }
+            return KeyName.Ok;
+        }
+
+        /// <summary>True if the sheet has walk keys: then walking plays the cycle (see <see cref="WalkPose"/>).</summary>
+        public bool HasWalk => _walk[0].Count > 0;
+
+        /// <summary>
+        /// The walking pose: the walk cycle <paramref name="permille"/>/1000 of the way round, walking <paramref name="degrees"/>
+        /// clockwise from forward (90 = to the fighter's right), blending the two nearest of the eight ways. The stance if the
+        /// sheet has no walk keys.
+        /// </summary>
+        public Pose WalkPose(int degrees, int permille)
+        {
+            if (!HasWalk) return Stance;
+            degrees = (degrees % 360 + 360) % 360;
+            permille = (permille % 1000 + 1000) % 1000;
+            int a = degrees / 45, b = (a + 1) % 8;
+            var from = Cycle(_walk[a], permille) ?? Stance;
+            var to = Cycle(_walk[b], permille) ?? Stance;
+            return Pose.Blend(from, to, degrees % 45 * 1000 / 45);
+        }
+
+        /// <summary>A looping cycle's pose <paramref name="permille"/>/1000 round, straight between its keys; null with no keys.</summary>
+        private static Pose? Cycle(List<MoveKey> keys, int permille)
+        {
+            if (keys.Count == 0) return null;
+            int i = keys.Count - 1;
+            while (i >= 0 && keys[i].Percent * 10 > permille) i--;
+            var from = i < 0 ? keys[keys.Count - 1] : keys[i];
+            int fromAt = i < 0 ? from.Percent * 10 - 1000 : from.Percent * 10;
+            var to = i + 1 < keys.Count ? keys[i + 1] : keys[0];
+            int toAt = i + 1 < keys.Count ? to.Percent * 10 : to.Percent * 10 + 1000;
+            return toAt <= fromAt ? from.Pose : Pose.Blend(from.Pose, to.Pose, (permille - fromAt) * 1000 / (toAt - fromAt));
+        }
+
+        /// <summary>The quick step keys (the legs on the stance) for <paramref name="way"/>, in order; empty with none.</summary>
+        public IReadOnlyList<MoveKey> StepKeysOf(StepDirection way) =>
+            way == StepDirection.None ? NoKeys : _step[(int)way - 1];
+
+        /// <summary>
+        /// A quick step: its way's keys through the slide and the recovery into the stance, from the pose it started in; the
+        /// base "step" pose if the sheet has no keys for that way.
+        /// </summary>
+        private Pose QuickStep(Fighter f, Pose? entry)
+        {
+            var keys = StepKeysOf(f.QuickStepDirection);
+            if (keys.Count == 0 || f.QuickStepRules == null) return Base("step");
+            return MoveTimeline.Segment(f.QuickStepRules.TotalFrames, keys, Stance).At(f.QuickStepFrame, entry ?? Stance);
         }
 
         public int Count => _poses.Count;
@@ -414,6 +556,12 @@ namespace Shaolin36.Core.Poses
             foreach (var t in techniques) if (t.PerfectParryFrames > 0) parries.Add(t.Id);
             foreach (var name in _poses.Keys)
             {
+                var jogKey = TryParseJogKey(name, out _);
+                if (jogKey == KeyName.BadPercent) errors.Add($"pose '{name}': a jog key needs its share of the cycle, @0 to @99, like 'jog@25'");
+                if (jogKey != KeyName.NotAMoveKey) continue;
+                var legsKey = TryParseLegsKey(name, out _, out _, out _, out var legsWhy);
+                if (legsKey == KeyName.BadPercent) errors.Add($"pose '{name}': {legsWhy}");
+                if (legsKey != KeyName.NotAMoveKey) continue;
                 var parryKey = TryParseParryKey(name, out var parryOwner, out _, out _, out var parryWhy);
                 if (parryKey == KeyName.BadPercent)
                 {
@@ -476,6 +624,11 @@ namespace Shaolin36.Core.Poses
                 for (int i = 1; i < list.Count; i++)
                     if (list[i].Percent == list[i - 1].Percent)
                         errors.Add($"poses '{list[i - 1].Pose.Name}' and '{list[i].Pose.Name}' are both {list[i].Percent}% through the parry");
+            if (HasWalk || Array.Exists(_walk, l => l.Count > 0))
+                for (int w = 0; w < _walk.Length; w++)
+                    if (_walk[w].Count < 2)
+                        errors.Add($"the walk cycle needs at least 2 keys each way: 'walk.{WalkWays[w]}@p' has {_walk[w].Count}");
+            if (_jog.Count == 1) errors.Add($"the jog cycle needs at least 2 keys: 'jog@p' has 1");
             return errors;
         }
 
@@ -517,7 +670,7 @@ namespace Shaolin36.Core.Poses
                 }
                 case FighterState.Rising:
                     return Pose.Blend(Lying, Stance, Pose.Ease((f.GetUpFrame + 1) * 1000 / Math.Max(1, f.GetUpTotalFrames)));
-                case FighterState.QuickStep: return Base("step");
+                case FighterState.QuickStep: return QuickStep(f, entry);
                 default: return Stance;
             }
         }

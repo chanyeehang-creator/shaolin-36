@@ -852,7 +852,8 @@ public class PoseTimelineTests
         Assert.True(walked[b + 7].Me.SameAngles(sheet2.Find("timed_parry.guard_swapped")!));
         Assert.False(walked[b + 9].Me.SameAngles(sheet2.Find("timed_parry.guard_swapped")!), "walking ends the hold");
         Assert.True(b + 9 < b + rules.ParryGuardHold);
-        Assert.True(walked[b + 9 + parry.RecoveryFrames].Me.SameAngles(sheet2.Stance));
+        // The upper body is back in the stance (the legs step as it walks off).
+        Assert.True(walked[b + 9 + parry.RecoveryFrames].Me.WithLegsOf(sheet2.Stance).SameAngles(sheet2.Stance));
     }
 
     [Fact]
@@ -881,6 +882,77 @@ public class PoseTimelineTests
         for (int i = 0; i < Held; i++) Assert.True(poses[i].SameAngles(brace), $"braced on frame {i}");
         Assert.False(poses[Held + 1].SameAngles(brace), "let go, it eases back");
         Assert.True(poses[Held + guard.RecoveryFrames].SameAngles(sheet.Stance));
+    }
+
+    private static PoseSheet RealSheet() => PoseCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("poses.csv"))).Sheet!;
+
+    private static readonly Joint[] AllJoints = (Joint[])Enum.GetValues(typeof(Joint));
+
+    private static bool SameJoint(Pose a, Pose b, Joint j) => a.Pitch(j) == b.Pitch(j) && a.Yaw(j) == b.Yaw(j) && a.Roll(j) == b.Roll(j);
+
+    /// <summary>The most any joint angle differs between two poses, in degrees.</summary>
+    private static int Change(Pose a, Pose b) =>
+        AllJoints.Max(j => Math.Max(Math.Abs(a.Pitch(j) - b.Pitch(j)), Math.Max(Math.Abs(a.Yaw(j) - b.Yaw(j)), Math.Abs(a.Roll(j) - b.Roll(j)))));
+
+    [Fact]
+    public void Foxin_fa_flows_into_the_prayer_hands_together_halfway_then_only_the_head_bows_until_the_heal()
+    {
+        var heal = TechniquesFind("xianliao_shu");
+        var sheet = RealSheet();
+        int total = heal.TotalFrames, healAt = heal.StartupFrames + heal.ActiveFrames;
+        var poses = Enumerable.Range(0, total).Select(f => sheet.MovePose(heal, f)).ToList();
+
+        // Chan: calm, like water: no snap anywhere, from the stance into the prayer and back to the stance. (10 degrees a frame at
+        // most: the 起式 stance's raised left hand rises 110 degrees over the 20 recovery frames, eased.)
+        var before = sheet.Stance;
+        for (int f = 0; f < total; f++)
+        {
+            Assert.True(Change(before, poses[f]) <= 10, $"frame {f} jumps {Change(before, poses[f])} degrees");
+            before = poses[f];
+        }
+        Assert.True(poses[total - 1].SameAngles(sheet.Stance));
+
+        // The hands are fully together (合十) halfway through, well before the heal.
+        var joined = sheet.Find("xianliao_shu.strike@40")!;
+        int together = poses.FindIndex(p => p.SameAngles(joined));
+        Assert.InRange(together, total / 2 - 5, total / 2);
+        Assert.True(Change(poses[together - 1], joined) > 0, "still closing until then");
+
+        // From there the body stays still and only the head bows, a little more each frame, until the heal lands.
+        for (int f = together + 1; f <= healAt; f++)
+        {
+            foreach (var j in AllJoints)
+                if (j != Joint.Head) Assert.True(SameJoint(poses[f], joined, j), $"{j} moved on frame {f}");
+            Assert.True(poses[f].Pitch(Joint.Head) >= poses[f - 1].Pitch(Joint.Head), $"the head lifted on frame {f}");
+        }
+        Assert.True(poses[healAt - 1].Pitch(Joint.Head) - joined.Pitch(Joint.Head) >= 8, "bowed further by the heal");
+    }
+
+    [Fact]
+    public void Yijinjing_plays_tu2_then_tu3_held_a_moment_then_snaps_into_tu1_as_the_buff_goes_up()
+    {
+        var buff = TechniquesFind("yijinjing");
+        var sheet = RealSheet();
+        int s = buff.StartupFrames, a = buff.ActiveFrames;
+        var tu2 = sheet.Find("yijinjing.windup@100")!;
+        var tu3 = sheet.Find("yijinjing.strike@70")!;
+        var tu1 = sheet.Find("yijinjing.recovery@5")!;
+
+        // 图2 (arms out to the sides) on the last wind-up frame, flowing on into 图3 (the ring overhead) without stopping.
+        Assert.True(sheet.MovePose(buff, s - 1).SameAngles(tu2));
+        int reached = Enumerable.Range(s, a).First(f => sheet.MovePose(buff, f).SameAngles(tu3));
+        for (int f = s; f <= reached; f++)
+            Assert.False(sheet.MovePose(buff, f).SameAngles(sheet.MovePose(buff, f - 1)), $"stopped on frame {f}");
+
+        // 图3 held a moment, to the end of the channel.
+        Assert.InRange(s + a - reached, 6, 15);
+        for (int f = reached; f < s + a; f++) Assert.True(sheet.MovePose(buff, f).SameAngles(tu3), $"held on frame {f}");
+
+        // Then 图1 snaps in on the first recovery frame, the frame the buff lands, and holds a moment before the stance.
+        Assert.True(sheet.MovePose(buff, s + a).SameAngles(tu1));
+        Assert.True(Change(tu3, tu1) > 45, "a snap, not a blend");
+        Assert.True(sheet.MovePose(buff, s + a + 5).SameAngles(tu1));
+        Assert.True(sheet.MovePose(buff, buff.TotalFrames - 1).SameAngles(sheet.Stance));
     }
 
     [Fact]

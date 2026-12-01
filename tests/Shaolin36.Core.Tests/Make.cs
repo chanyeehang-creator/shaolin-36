@@ -58,6 +58,10 @@ internal static class Make
                 : key == "brain_press_beyond" ? "0"
                 // No fall: a knockdown slides over knockback_frames and lies down at once, as the tests were written for.
                 : key == "down_fall_frames" ? "0" : key == "down_fall_height" ? "0"
+                // The big floor must be at least arena_width, which tests set as they like (up to the cap).
+                : key == "boss_arena_width" ? "10000"
+                // A steady walk at walk_speed, as the tests were written for (stepping is asked for by the tests that test it).
+                : key == "walk_step_distance" ? "0" : key == "walk_step_frames" ? "15" : key == "walk_step_pause" ? "9"
                 : (101 + i).ToString();
             foreach (var (k, v) in overrides) if (k == key) value = v;
             sb.Append(key).Append(',').Append(value).Append(",test\n");

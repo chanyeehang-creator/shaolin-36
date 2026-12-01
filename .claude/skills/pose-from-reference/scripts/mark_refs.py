@@ -25,7 +25,8 @@ Coordinates are in the picture's own pixels (read them off the grid). A third it
 drawn hollow. The figure's right side is red, its left side blue, head to hips white; a second figure in the same picture
 uses magenta (right) and cyan (left). Each joint gets a short label (R elb, L knee...). Arrows (optional) show the way a
 part moves: "via" bends them. Pictures are scaled up so the smallest side is at least 600 px. "sheet": "<path>" also puts
-them all on one sheet ("per_row", default 5; "sheet_height", default 900). Needs Pillow.
+them all on one sheet ("per_row", default 5; "sheet_height", default 900). "spine": [r, g, b] recolours head to hips (white by
+default; dark for a line drawing). Needs Pillow.
 """
 import json
 import math
@@ -128,7 +129,7 @@ def draw(spec_path):
                 outlined(d, (mx + 4, my - 6), arr["label"], ARROW, f)
         for n, fig in enumerate(pic["figures"]):
             right, left = SIDES[n % len(SIDES)]
-            colour = {"r": right, "l": left, "c": SPINE}
+            colour = {"r": right, "l": left, "c": tuple(spec.get("spine", SPINE))}
             j = {name: (p[0] * k, p[1] * k, len(p) > 2) for name, p in fig["joints"].items()}
             for a, b, side in BONES:
                 if a in j and b in j:

@@ -69,8 +69,10 @@ namespace Shaolin36.Core.Data
             int holdDistanceCm = 0,
             int breakFrames = 0,
             int holdDragCm = 0,
-            int dragFrom = 0)
+            int dragFrom = 0,
+            int dodgeWindowPct = 100)
         {
+            DodgeWindowPct = dodgeWindowPct;
             HoldDragCm = holdDragCm;
             DragFrom = dragFrom;
             EvadeCancel = evadeCancel;
@@ -237,6 +239,24 @@ namespace Shaolin36.Core.Data
         public bool LungeStops { get; }
 
         /// <summary>
+        /// Early just dodge: how much of the wind-up, counted back from the hit, a 瞬身术 dash started inside this strike's reach
+        /// wedge counts as a just dodge, in percent (100 = the whole wind-up, 50 = its last half, 0 = only the hit frames). The
+        /// hit frames always count. Grabs never give a just dodge, whatever this says. See <see cref="InDodgeWindow"/>.
+        /// </summary>
+        public int DodgeWindowPct { get; }
+
+        /// <summary>Frames at the end of the wind-up in the early just dodge window (<see cref="DodgeWindowPct"/>, rounded).</summary>
+        public int DodgeWindowFrames => (StartupFrames * DodgeWindowPct + 50) / 100;
+
+        /// <summary>
+        /// True if a 瞬身术 dash started on frame <paramref name="moveFrame"/> of this move, inside its reach wedge, is a just
+        /// dodge at once (Chan): the last <see cref="DodgeWindowFrames"/> of the wind-up and the hit frames. Never for a grab or
+        /// for a move that doesn't hit.
+        /// </summary>
+        public bool InDodgeWindow(int moveFrame) =>
+            !IsGrab && ReachCm > 0 && moveFrame >= StartupFrames - DodgeWindowFrames && moveFrame < StartupFrames + ActiveFrames;
+
+        /// <summary>
         /// True: a quick step or a 轻功 move (a dash or a 纵云梯 jump) can cut its recovery short, so you can get away while it
         /// holds its finish (Chan: 无相劫指 hit 1). Another attack still has to wait for the recovery to end; the string's
         /// next hit chains in its chain window as usual.
@@ -303,8 +323,11 @@ namespace Shaolin36.Core.Data
 
         /// <summary>
         /// 轻功 jump (纵云梯): a dash that leaps. While it slides (its startup and active frames) the fighter is in the air:
-        /// it passes over the other fighter (no min_distance) and so can land behind them. Its way is fixed on the floor
-        /// when it starts (it doesn't curve round the lock-on). Its invincible frames never give a just dodge.
+        /// it passes over the other fighter (no min_distance) and so can land behind them. Steered (Chan): it only travels
+        /// on frames the stick is held, its <see cref="DashCm"/> for a whole jump with the stick held all the way, the way the
+        /// stick was first held, fixed on the floor from then on (it doesn't curve round the lock-on); no direction is straight
+        /// up. The button held to the top gives the full height; let go sooner for a lower jump that lands sooner (rules
+        /// jump_cut_gravity_pct). Its invincible frames never give a just dodge.
         /// </summary>
         public bool Jump { get; }
 

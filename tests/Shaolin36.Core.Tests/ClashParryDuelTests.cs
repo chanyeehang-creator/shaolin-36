@@ -35,8 +35,7 @@ public class ClashParryDuelTests
     {
         var r = RulesCsv.Parse(Make.RulesText(("exhausted_until", "50"), ("qi_start", "0"), ("input_buffer", "6"),
             ("hp_max", "1000"), ("parry_recovery", "8"), ("parry_perfect_recovery", "4"), ("parry_perfect_stagger", "30"),
-            ("clash_recoil_frames", "14"), ("clash_lose_stagger", "24"), ("clash_perfect_stagger", "40"),
-            ("clash_perfect_recovery", "6")));
+            ("clash_recoil_frames", "14"), ("clash_lose_stagger", "24"), ("clash_perfect_stagger", "40")));
         Assert.True(r.Ok, string.Join("\n", r.Errors));
         return r.Rules!;
     }
@@ -286,12 +285,61 @@ public class ClashParryDuelTests
         var hit = Assert.Single(d.Hits);
         Assert.Equal(ClashOutcome.PerfectClash, hit.Clash);
         Assert.Equal(0, hit.Damage);
-        Assert.Equal(FighterState.Recoil, d.One.State);
-        Assert.Equal(6, d.One.StunFramesLeft);
         Assert.Equal(FighterState.Stagger, d.Two.State);
         Assert.Equal(40, d.Two.StunFramesLeft);
         Assert.Null(d.Two.Technique);
         Assert.Equal(R.ClashPerfectQi, hit.ClashEffect!.Striker.QiGain);
+        Assert.Equal(Math.Min(R.ClashPerfectQi, R.QiMax), d.One.Qi);
+    }
+
+    [Fact]
+    public void After_a_perfect_clash_the_striker_doesnt_flinch_its_move_carries_on()
+    {
+        var d = Run(Light, Heavy, twoPressTick: 3); // tick 10: the perfect clash on Light's first hit frame
+        Assert.Equal(ClashOutcome.PerfectClash, Assert.Single(d.Hits).Clash);
+        Assert.Equal(FighterState.Active, d.One.State); // still in its strike, no recoil
+        Assert.Same(Light, d.One.Technique);
+        Assert.Equal(0, d.One.StunFramesLeft);
+        // It plays its hit frames and recovery as usual, deals nothing more (the strike is spent), then is free.
+        StepTo(d, Light.TotalFrames);
+        Assert.Equal(FighterState.Idle, d.One.State);
+        Assert.Single(d.Hits);
+        Assert.Equal(R.HpMax, d.Two.Hp);
+        Assert.Equal(FighterState.Stagger, d.Two.State); // still staggered: free long after the striker
+    }
+
+    [Fact]
+    public void After_a_perfect_clash_the_striker_chains_its_next_hit_onto_the_staggered_target()
+    {
+        var d = Run(Punch, Heavy, twoPressTick: 3); // the perfect clash on tick 10, Punch's first hit frame
+        Assert.Equal(ClashOutcome.PerfectClash, Assert.Single(d.Hits).Clash);
+        StepTo(d, Punch.StartupFrames + Punch.ActiveFrames); // Punch's first recovery frame: its chain window
+        Assert.True(d.One.InChainWindow);
+        d.Step(Square, None);
+        Assert.Same(Punch2, d.One.Technique);
+        Assert.Equal(2, d.One.StringHit);
+        StepTo(d, d.Tick + Punch2.StartupFrames);
+        var follow = d.Hits.Last();
+        Assert.Same(Punch2, follow.Technique);
+        Assert.True(follow.Landed); // still staggered from the clash: it lands
+        Assert.Equal(R.HpMax - Punch2.Damage, d.Two.Hp);
+    }
+
+    [Fact]
+    public void A_perfect_clash_cuts_a_hit_recovery_move_short_like_a_landed_hit()
+    {
+        // 打穴冲指-like: a long recovery on a miss, a short one once its hit lands. A perfect clash isn't left with the long one.
+        var thrust = new Technique("thrust", "thrust", Category.Dianxue, Weight.Light, false, 10, 3, 60, 4, 2, 5, 0, 4, true,
+            hitstunFrames: 18, reachCm: 120, hitRecoveryFrames: 12);
+        var l = new Loadout(new TechniqueBook(new[] { thrust, Heavy }));
+        l.Assign(Slot.Square, thrust);
+        var d = new Duel(R, l, Holding(Heavy), 0, 100);
+        for (int t = 0; t <= 10; t++) d.Step(t == 0 ? Square : None, t == 3 ? Square : None);
+        Assert.Equal(ClashOutcome.PerfectClash, Assert.Single(d.Hits).Clash);
+        StepTo(d, 10 + 12 - 1);
+        Assert.True(d.One.State.IsInMove());
+        d.Step(None, None);
+        Assert.Equal(FighterState.Idle, d.One.State); // free 12 frames after the clash, not 3 + 60
     }
 
     [Fact]

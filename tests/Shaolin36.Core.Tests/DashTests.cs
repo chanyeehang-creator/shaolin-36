@@ -22,6 +22,7 @@ public class DashTests
     private static readonly SlotInput None = SlotInput.None;
     private static readonly SlotInput Cross = SlotInput.Press(Slot.Cross);
     private static readonly SlotInput Square = SlotInput.Press(Slot.Square);
+    private static readonly SlotInput Triangle = SlotInput.Press(Slot.Triangle);
 
     /// <summary>The playtest loadout: 罗汉拳 on □, 铁砂掌 on △, 轻功 dash on ✕, 少林柔掌 on L1.</summary>
     private static Loadout Starter()
@@ -119,13 +120,15 @@ public class DashTests
     }
 
     /// <summary>How far <paramref name="d"/>'s fighter One moves along X on each of the next <paramref name="ticks"/> ticks.</summary>
-    private static List<int> StepsCm(Duel d, int ticks, SlotInput first, MoveInput stick)
+    private static List<int> StepsCm(Duel d, int ticks, SlotInput first, MoveInput stick, bool holdJump = false)
     {
         var steps = new List<int>();
         int at = d.One.XCm;
         for (int t = 0; t < ticks; t++)
         {
             if (t == 0) d.Step(first, None, stick, MoveInput.None);
+            // A 纵云梯 is steered: the button and the stick held all the way for the whole jump.
+            else if (holdJump) d.Step(SlotInput.Hold(Slot.Cross), None, stick, MoveInput.None);
             else d.Step(None, None);
             steps.Add(Math.Abs(d.One.XCm - at));
             at = d.One.XCm;
@@ -154,7 +157,7 @@ public class DashTests
         var jump = Book.Find("zongyun_ti")!;
         var l = new Loadout(Book);
         l.Assign(Slot.Cross, jump);
-        var steps = StepsCm(new Duel(Rules, l, Starter(), 0, 600), jump.DashFrames, Cross, MoveInput.None);
+        var steps = StepsCm(new Duel(Rules, l, Starter(), 0, 600), jump.DashFrames, Cross, MoveInput.WalkForward, holdJump: true);
         Assert.Equal(jump.DashCm, steps.Sum());
         Assert.True(steps.Max() - steps.Min() <= 1, string.Join(" ", steps));
     }
@@ -294,14 +297,111 @@ public class DashTests
     [Fact]
     public void Dashing_too_early_gets_caught_once_the_invincible_frames_end()
     {
+        // 铁砂掌's first half of the wind-up is no early just dodge (dodge_window_pct 50), so only the invincible frames count.
         var d = DuelAt(Rules.MinDistance);
-        var jab = Book.Find("luohan_quan_1")!;
-        int press = jab.StartupFrames - Dash.InvincibleFrames - 1; // invincible frames over a tick before the hit
-        for (int t = 0; t < 40; t++) d.Step(t == press ? Cross : None, t == 0 ? Square : None);
+        var palm = Book.Find("tiesha_zhang")!;
+        int press = palm.StartupFrames - palm.DodgeWindowFrames - Dash.InvincibleFrames; // first half, over well before the hit
+        Assert.True(press >= 0);
+        for (int t = 0; t < 50; t++) d.Step(t == press ? Cross : None, t == 0 ? Triangle : None);
         var hit = Assert.Single(d.Hits);
         Assert.True(hit.Landed);
-        Assert.Equal(jab.StartupFrames, hit.Tick);
+        Assert.Equal(palm.StartupFrames, hit.Tick);
         Assert.Equal("qinggong_dash", hit.DefenderTechnique?.Id);
+    }
+
+    // ---------- Early just dodge (Chan) ----------
+
+    [Fact]
+    public void The_sheet_counts_the_whole_wind_up_but_only_the_iron_palms_last_half_and_never_a_grab()
+    {
+        var sheet = TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques;
+        foreach (var t in sheet.Where(t => t.ReachCm > 0 && !t.IsGrab && t.Id != "tiesha_zhang"))
+            Assert.Equal(100, t.DodgeWindowPct);
+        var palm = Book.Find("tiesha_zhang")!;
+        Assert.Equal(50, palm.DodgeWindowPct);
+        Assert.Equal(palm.StartupFrames / 2, palm.DodgeWindowFrames);
+        Assert.False(palm.InDodgeWindow(palm.StartupFrames / 2 - 1));
+        Assert.True(palm.InDodgeWindow(palm.StartupFrames / 2));
+        Assert.True(palm.InDodgeWindow(palm.StartupFrames + palm.ActiveFrames - 1)); // the hit frames count too
+        Assert.False(palm.InDodgeWindow(palm.StartupFrames + palm.ActiveFrames));    // not the recovery
+        var grab = Book.Find("qinna_shou")!;
+        Assert.All(Enumerable.Range(0, grab.TotalFrames), f => Assert.False(grab.InDodgeWindow(f)));
+        Assert.False(Book.Find("timed_parry")!.InDodgeWindow(0)); // no reach: nothing to dodge
+    }
+
+    [Fact]
+    public void A_dash_started_inside_the_wedge_during_the_wind_up_is_a_just_dodge_at_once_and_spends_the_strike()
+    {
+        // Touching range, no direction: the dash can't carry you anywhere, and its invincible frames are over before the hit.
+        var d = DuelAt(Rules.MinDistance);
+        var jab = Book.Find("luohan_quan_1")!;
+        const int press = 2;
+        Assert.True(press + Dash.InvincibleFrames < jab.StartupFrames);
+        for (int t = 0; t < 40; t++) d.Step(t == press ? Cross : None, t == 0 ? Square : None);
+        var dodge = Assert.Single(d.Hits); // the just dodge on the press; the punch never lands afterwards
+        Assert.Equal(press, dodge.Tick);
+        Assert.True(dodge.JustDodged);
+        Assert.True(dodge.EarlyDodge);
+        Assert.False(dodge.Landed);
+        Assert.Equal(Side.One, dodge.Defender);
+        Assert.Equal("luohan_quan_1", dodge.Technique.Id);
+        Assert.Equal(Rules.JustDodgeQi, dodge.DefenderQiGained);
+        Assert.Equal(Rules.QiStart + Rules.JustDodgeQi, d.One.Qi);
+        Assert.Equal(Rules.HpMax, d.One.Hp);
+    }
+
+    [Fact]
+    public void A_dash_started_outside_the_wedge_is_no_early_just_dodge()
+    {
+        // Out of 罗汉拳 1's reach: the dash in carries you into it after the invincible frames, and the punch lands.
+        var jab = Book.Find("luohan_quan_1")!;
+        var d = DuelAt(jab.ReachCm + 60);
+        const int press = 2;
+        for (int t = 0; t < 40; t++) d.Step(t == press ? Cross : None, t == 0 ? Square : None);
+        Assert.DoesNotContain(d.Hits, h => h.JustDodged);
+        Assert.Contains(d.Hits, h => h.Landed && h.Defender == Side.One);
+    }
+
+    [Fact]
+    public void A_dash_started_beside_the_wedge_is_no_early_just_dodge()
+    {
+        // In reach but outside the hit angle: the punch was aimed along X, so standing well off to the side is clear of it.
+        var jab = Book.Find("luohan_quan_1")!;
+        var d = DuelAt(300);
+        d.Step(None, Square); // Two's punch aims along -X, at One
+        d.One.Position = new FloorPoint(d.Two.Position.X, d.Two.Position.Z + 100 * FloorPoint.UnitsPerCm); // beside Two
+        Assert.False(Duel.InWedge(d.Two, d.One.Position));
+        d.Step(Cross, None, MoveInput.WalkBack, MoveInput.None);
+        Assert.DoesNotContain(d.Hits, h => h.JustDodged);
+        Assert.False(d.Two.HitLanded);
+    }
+
+    [Theory]
+    [InlineData(17, false)] // the first half of 铁砂掌's 36-frame wind-up: too early
+    [InlineData(18, true)]  // its last half
+    [InlineData(35, true)]  // its last wind-up frame
+    [InlineData(36, true)]  // its first hit frame
+    public void The_iron_palm_only_gives_an_early_just_dodge_in_the_last_half_of_its_wind_up(int press, bool early)
+    {
+        var palm = Book.Find("tiesha_zhang")!;
+        Assert.Equal(36, palm.StartupFrames);
+        var d = DuelAt(Rules.MinDistance);
+        for (int t = 0; t <= press; t++) d.Step(t == press ? Cross : None, t == 0 ? Triangle : None);
+        Assert.Equal(early, d.Hits.Any(h => h.JustDodged && h.Tick == press));
+    }
+
+    [Fact]
+    public void A_dash_in_a_grabs_reach_in_is_no_just_dodge_but_still_slips_it()
+    {
+        var l = Starter();
+        l.Assign(Slot.R2, Book.Find("qinna_shou")!);
+        var d = new Duel(Rules, Starter(), l, 0, Rules.MinDistance);
+        var grab = Book.Find("qinna_shou")!;
+        for (int t = 0; t < grab.StartupFrames + grab.ActiveFrames + 2; t++)
+            d.Step(t == 5 ? Cross : None, t == 0 ? SlotInput.Press(Slot.R2) : None);
+        Assert.Empty(d.Hits); // no just dodge, early or late, and no catch: the invincible frames slipped the grab
+        Assert.NotEqual(FighterState.Grabbed, d.One.State);
+        Assert.Equal(Rules.QiStart, d.One.Qi);
     }
 
     [Fact]
@@ -423,6 +523,7 @@ public class DashTests
         d.Step(Cross, None);
         while (d.One.State.IsInMove())
         {
+            var held = d.One.IsAirborne ? SlotInput.Hold(Slot.Cross) : None;
             var pose = sheet.PoseAt(d.One);
             if (d.HeightCm(d.One) > 0)
             {
@@ -436,7 +537,7 @@ public class DashTests
                 landed = true;
                 Assert.False(pose.SameAngles(flying), "still flying on the floor");
             }
-            d.Step(None, None);
+            d.Step(held, None);
         }
         Assert.True(landed);
         Assert.Equal(Book.Find("zongyun_ti")!.DashFrames - 1, inAir); // off the floor from its first frame

@@ -115,6 +115,13 @@ public partial class Mannequin : Node3D
     /// <summary>The pose <see cref="Show"/> last put the mannequin in.</summary>
     public Pose? LastPose => _tracker.Last;
 
+    /// <summary>Jogging at ease: how far the body goes per jog cycle (rules.csv jog_stride; 0 = no jog).</summary>
+    public int JogStrideCm
+    {
+        get => _tracker.JogStrideCm;
+        set => _tracker.JogStrideCm = value;
+    }
+
     /// <summary>Poses the mannequin for this tick: what <paramref name="f"/> is doing, from the pose sheet.</summary>
     public void Show(Fighter f, PoseSheet sheet)
     {
@@ -133,7 +140,8 @@ public partial class Mannequin : Node3D
     /// <summary>
     /// Sets every joint to <paramref name="p"/> (a pose gallery or tool can call this directly). With
     /// <paramref name="plantFeet"/>, the lower foot rests on the floor and the other knee straightens until that foot
-    /// reaches it too, so stances stand on both feet; a leg raised to about hip level (<see cref="FootLift"/>: a kick, a
+    /// reaches it too, so stances stand on both feet (a knee's roll keeps its foot that many cm up instead: a walking step,
+    /// <see cref="Pose.StepLift"/>); a leg raised to about hip level (<see cref="FootLift"/>: a kick, a
     /// knee raise) keeps its foot in the air instead. Leave it off in the air or lying down. Turned over (a roll, a flip), the
     /// lowest part of the body rests on the floor; without <paramref name="restOnFloor"/> (瞬身术's flight) it turns over around
     /// its hips at their standing height instead, never dipping below the floor.
@@ -165,7 +173,9 @@ public partial class Mannequin : Node3D
             _hips.Position = new Vector3(0, restOnFloor ? HipHeight - low : Mathf.Max(HipHeight, HipHeight - low), 0);
             return;
         }
-        float right = FootY(_legR, _kneeR), left = FootY(_legL, _kneeL);
+        // A stepping foot (the knee's roll, in cm) counts as level with the floor that far above it.
+        float upR = p.StepLift(PoseJoint.KneeR) / 100f, upL = p.StepLift(PoseJoint.KneeL) / 100f;
+        float right = FootY(_legR, _kneeR) - upR, left = FootY(_legL, _kneeL) - upL;
         // A kick or a knee raise keeps its foot up (fully from FootLift.FullDegrees); every other pose stands on both.
         int lift = plantFeet ? FootLift.Of(p, out _) : 1000;
         if (lift < 1000 && Mathf.Abs(right - left) > 0.005f)
@@ -173,10 +183,10 @@ public partial class Mannequin : Node3D
             // Both feet on the floor: change the higher leg's knee (as little as it can) until its foot is level with
             // the other; if it can't reach, bend the lower leg's knee to meet it.
             bool rightHigher = right > left;
-            var (hiHip, hiKnee, hiBend) = rightHigher ? (_legR, _kneeR, kneeR) : (_legL, _kneeL, kneeL);
-            var (loHip, loKnee, loBend) = rightHigher ? (_legL, _kneeL, kneeL) : (_legR, _kneeR, kneeR);
-            float high = Fit(hiHip, hiKnee, hiBend, Mathf.Min(right, left), 0, out int hiFit);
-            Fit(loHip, loKnee, loBend, high, loBend, out int loFit);
+            var (hiHip, hiKnee, hiBend, hiUp) = rightHigher ? (_legR, _kneeR, kneeR, upR) : (_legL, _kneeL, kneeL, upL);
+            var (loHip, loKnee, loBend, loUp) = rightHigher ? (_legL, _kneeL, kneeL, upL) : (_legR, _kneeR, kneeR, upR);
+            float high = Fit(hiHip, hiKnee, hiBend, Mathf.Min(right, left) + hiUp, 0, out int hiFit) - hiUp;
+            Fit(loHip, loKnee, loBend, high + loUp, loBend, out int loFit);
             // A leg on its way up (a blend into a kick) lets its foot leave the floor gradually.
             if (lift > 0)
             {
@@ -185,7 +195,7 @@ public partial class Mannequin : Node3D
             }
         }
         // The lower foot on the floor: bent knees crouch the body instead of floating the feet.
-        float lowest = Mathf.Min(FootY(_legR, _kneeR), FootY(_legL, _kneeL));
+        float lowest = Mathf.Min(FootY(_legR, _kneeR) - upR, FootY(_legL, _kneeL) - upL);
         _hips.Position = new Vector3(0, HipHeight - lowest, 0);
     }
 

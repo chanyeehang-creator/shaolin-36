@@ -254,7 +254,7 @@ public class FighterTests
         {
             foreach (var slot in Slots.All)
             {
-                // Enough Qi for moves that cost it (仙辽术).
+                // Enough Qi for moves that cost it (佛心法).
                 var f = new Fighter(maxQi: 100, qi: 100);
                 f.Loadout.Assign(slot, t);
                 f.Tick(SlotInput.Press(slot));

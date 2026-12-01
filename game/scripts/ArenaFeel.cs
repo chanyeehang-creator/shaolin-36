@@ -145,7 +145,7 @@ public partial class Arena
         }
     }
 
-    // ---------------------------------------------------------------- 仙辽术 sounds (Chan's ask: placeholders to feel the heal)
+    // ---------------------------------------------------------------- 佛心法 sounds (Chan's ask: placeholders to feel the heal)
 
     private AudioStreamWav _healChannel = null!, _healDone = null!;
     /// <summary>One channel voice per fighter, so a broken heal can cut its own hum short.</summary>

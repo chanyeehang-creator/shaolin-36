@@ -71,6 +71,10 @@ namespace Shaolin36.Core.Brains
         Turning,
         /// <summary>Its attack over: backing off out of its reach before it watches again.</summary>
         BackingOff,
+        /// <summary>You just stepped in to its reach: holding its attacks a moment so you can strike first (Chan).</summary>
+        Pausing,
+        /// <summary>In the air in its own 纵云梯: holding the button and the stick so it flies the whole jump.</summary>
+        Jumping,
     }
 
     /// <summary>
@@ -99,6 +103,9 @@ namespace Shaolin36.Core.Brains
     /// per choice it dashes in from far off, or quick-steps in) and presses the move the moment you are in its <see cref="PressReach"/>.
     /// Watching, it never walks in; step in to the reach of one of its attacks and it attacks at once. After each attack of its own it
     /// first backs off to its <see cref="WatchDistance"/>, so it is never left face to face doing nothing.</item>
+    /// <item>Walk or quick-step in to the reach of one of its attacks yourself and, first, it pauses its <see cref="BrainStyle.StepInPause"/>
+    /// frames (Chan): no attack and no walking, so your quick step in and 罗汉拳 lands first. It still defends and punishes. Not a mini
+    /// boss or the boss (<see cref="PausesOnStepIn"/>).</item>
     /// </list>
     /// It does nothing for the first opponent_ready ticks of a duel (rules.csv), so a new duel never opens with a hit.
     /// Every chance is rolled on a seeded <see cref="Dice"/>, so the same seed and the same fight give the same
@@ -156,6 +163,11 @@ namespace Shaolin36.Core.Brains
         private int _grabPressTick = -1;           // tick to press the grab button in that window, or -1
         private Slot? _planned;                    // the attack (or grab) it decided to go in with, or null while it watches
         private bool _resetting;                   // its own attack is over: backing off to its watch distance before it watches
+        private FloorPoint? _foeLastPosition;      // where the other fighter stood on the tick before
+        private bool _pauseArmed = true;           // the next time you come in on it in its reach, it pauses
+        private int _notComingInTicks;             // ticks in a row, in its reach, you haven't come any closer
+        private int _pauseUntil = -1;              // you stepped in to its reach: it holds its attacks until this tick
+        private MoveInput _jumpStick;              // the stick it pressed its last dash or 纵云梯 with, held through a jump
 
         public Brain(BrainStyle style, int seed)
         {
@@ -186,6 +198,15 @@ namespace Shaolin36.Core.Brains
         /// <summary>True while it is open after an attack of its own (see <see cref="OpeningFrames"/>).</summary>
         public bool IsOpen(int tick) => tick < _openUntil;
 
+        /// <summary>
+        /// Chan: when you walk or quick-step in to the reach of one of its attacks, it pauses its <see cref="BrainStyle.StepInPause"/>
+        /// before it attacks. True for every opponent but a mini boss and the boss (the run turns it off for them).
+        /// </summary>
+        public bool PausesOnStepIn { get; set; } = true;
+
+        /// <summary>True while it holds its attacks because you just stepped in to its reach (see <see cref="PausesOnStepIn"/>).</summary>
+        public bool IsPausing(int tick) => tick < _pauseUntil;
+
         private int _openUntil = -1;
 
         /// <summary>False makes it stand still and press nothing, for practising on it.</summary>
@@ -213,6 +234,7 @@ namespace Shaolin36.Core.Brains
 
             var next = me.NextState();
             int distance = duel.DistanceCm;
+            WatchStepIn(duel, me, foe, distance);
 
             // Its own attack under way: afterwards it backs off to watch (Chan: never left face to face doing nothing).
             if (me.State.IsInMove() && me.Technique!.ReachCm > 0) _resetting = true;
@@ -332,8 +354,10 @@ namespace Shaolin36.Core.Brains
             }
             _guarding = false;
 
-            // 0f. Lost you after a jump over it: for its reaction time it carries on as if you were still in front,
-            // then it notices, stops and stands still until it locks back on. Turning round, it presses nothing.
+            // 0f. Lost you after a jump over it: for its reaction time it carries on as if you were still in front, then it notices
+            // (SetUpLockOn: the duel finds you for it then) and turns round, pressing nothing. After a jump it turns slowly and backs
+            // away from you as it turns, to keep its distance (Chan: not standing still doing nothing). Lost longer than its reaction
+            // (a side quick step), it stands still till it finds you.
             if (!me.IsLockedOn)
             {
                 _unlockedTicks++;
@@ -349,13 +373,19 @@ namespace Shaolin36.Core.Brains
                 if (me.IsTurning)
                 {
                     Intent = BrainIntent.Turning;
-                    return BrainInput.None;
+                    return me.IsTurningFromJump ? Walk(MoveInput.WalkBack) : BrainInput.None;
                 }
             }
 
             // 1. In its own string: carry on when the chain window opens.
             if (next.IsInMove())
             {
+                // In the air in its own 纵云梯: the button and the stick stay held, so it flies the whole jump.
+                if (me.IsAirborne && me.Slot != null)
+                {
+                    Intent = BrainIntent.Jumping;
+                    return new BrainInput(SlotInput.Hold(me.Slot.Value), _jumpStick);
+                }
                 var t = me.Technique!;
                 if (next == FighterState.Recovery && t.HasNext && !t.AutoChain && me.Slot != null && me.Loadout.Book != null)
                 {
@@ -555,6 +585,14 @@ namespace Shaolin36.Core.Brains
                 _circle = 0;
                 return BrainInput.None;
             }
+            // You just stepped in to its reach (Chan): a moment's pause, no attack and no walking, so you can strike first.
+            // What it decided keeps: once the pause is over it may press it at once.
+            if (IsPausing(duel.Tick))
+            {
+                Intent = BrainIntent.Pausing;
+                _circle = 0;
+                return BrainInput.None;
+            }
             if (_planned != null) return GoIn(duel, me, foe, distance);
 
             // Watching, it sees you step in to the reach of one of its attacks (its PressReach): it attacks at once (Chan). Not
@@ -715,7 +753,55 @@ namespace Shaolin36.Core.Brains
         {
             Intent = intent;
             _circle = 0;
+            _jumpStick = way;
             return new BrainInput(SlotInput.Press(slot), way);
+        }
+
+        /// <summary>
+        /// Starts its step-in pause on the first tick the other fighter comes in on it (a walk, a quick step, a dash or a lunge of
+        /// their own toward it, at least a centimetre closer; not it walking in to them) while in the reach of one of its attacks
+        /// (<see cref="ThreatReach"/>). Once a pause is given there is no other until they have been out of its reach, or haven't
+        /// come any closer for a pause's length: so a quick step in after standing at the edge of its reach gets one, and a steady
+        /// walk in gets one, not one every frame.
+        /// </summary>
+        private void WatchStepIn(Duel duel, Fighter me, Fighter foe, int distance)
+        {
+            var last = _foeLastPosition;
+            _foeLastPosition = foe.Position;
+            if (!PausesOnStepIn || Style.StepInPause <= 0 || !last.HasValue) return;
+            if (distance > ThreatReach(me, duel.Rules.BrainPressBeyond))
+            {
+                _pauseArmed = true;
+                _notComingInTicks = 0;
+                return;
+            }
+            var toMe = me.Position - foe.Position;
+            double length = toMe.Length;
+            // Walking in steps (rules walk_step_*), the body barely moves at the start and end of each step and stands still
+            // between them: still coming in, so a steady walk in gets one pause, not one every step.
+            bool steppingIn = foe.WalkStepPermille >= 0 && foe.WalkStepForward > 0;
+            bool comingIn = steppingIn || (length > 0 && FloorPoint.Dot(foe.Position - last.Value, toMe) / length >= FloorPoint.UnitsPerCm);
+            if (!comingIn)
+            {
+                if (++_notComingInTicks >= Style.StepInPause) _pauseArmed = true;
+                return;
+            }
+            _notComingInTicks = 0;
+            if (!_pauseArmed) return;
+            _pauseArmed = false;
+            _pauseUntil = duel.Tick + Style.StepInPause;
+        }
+
+        /// <summary>The farthest it presses any of its attacks or grabs from (their <see cref="PressReach"/>). 0 with none.</summary>
+        public static int ThreatReach(Fighter me, int beyond)
+        {
+            int best = 0;
+            foreach (var s in Slots.All)
+            {
+                var t = me.Loadout[s];
+                if (IsAttack(t)) best = Math.Max(best, PressReach(t!, me.Loadout.Book, beyond));
+            }
+            return best;
         }
 
         /// <summary>The first slot holding a move that can break out of hitstun, or null.</summary>
@@ -809,6 +895,19 @@ namespace Shaolin36.Core.Brains
         }
 
         private static BrainInput Walk(MoveInput move) => new BrainInput(SlotInput.None, move);
+
+        /// <summary>
+        /// Lets <paramref name="me"/> (this brain's fighter) lose you to a 纵云梯 over its head the way this brain plays it: it carries
+        /// on for its reaction time, then notices and turns round over its <see cref="BrainStyle.Relock"/> frames per half turn,
+        /// backing away from you as it turns.
+        /// </summary>
+        public void SetUpLockOn(Fighter me)
+        {
+            if (me == null) throw new ArgumentNullException(nameof(me));
+            me.CanLoseLock = true;
+            me.RelockFrames = Style.Reaction;
+            me.JumpTurnFrames = Style.Relock;
+        }
 
         /// <summary>
         /// In hitstun, for a fighter that <see cref="Fighter.DefendsInHitstun"/> (the boss): the next strike of the combo, once it sees

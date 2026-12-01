@@ -20,6 +20,15 @@ namespace Shaolin36.Core.Poses
     /// attacker's stagger) and holds its end while the attacker is staggered. Any move, step or walk ends it early.</item>
     /// <item>Then it eases back into the stance over the parry's recovery frames.</item>
     /// </list>
+    ///
+    /// Walking in a fight (Chan's stance walk, pose only): the duel moves the body in steps (<see cref="Fighter.WalkStepPermille"/>),
+    /// and the legs play the sheet's walk keys (<see cref="PoseSheet.WalkPose"/>) right with them: the foot on the side it walks to
+    /// steps out, the other closes in, the stance through the pause. Let go mid-step, the legs settle back into the stance over
+    /// <see cref="WalkEaseFrames"/> frames.
+    ///
+    /// At ease (no enemy about, <see cref="Fighter.AtEase"/>): standing, the fighter eases into the sheet's "rest" pose over
+    /// <see cref="RestEaseFrames"/> frames; moving, it jogs (<see cref="PoseSheet.JogPose"/>, the whole body, moved on by the
+    /// distance covered, <see cref="JogStrideCm"/> per cycle). With an enemy back, it eases into its stance as long.
     /// </summary>
     public sealed class PoseTracker
     {
@@ -41,6 +50,59 @@ namespace Shaolin36.Core.Poses
         private Pose? _easeFrom;       // easing back into the stance from this, after a hold
         private int _easeFrame;
 
+        private FloorPoint _lastAt;    // where the fighter was last frame
+        private bool _seen;
+        private int _walkPermille;     // how far through the step and follow the legs show (0-999)
+        private int _lastStep = -1;    // the fighter's WalkStepPermille last frame
+        private bool _rightLeads;      // this step: the right foot steps out first
+        private int _walkIn;           // 0 (standing) to WalkEaseFrames (walking)
+        private int _walkWay;          // the way it walks, degrees clockwise from forward
+        private int _easeIn;           // 0 (in its stance) to RestEaseFrames (at ease)
+        private int _jogIn;            // 0 (standing at ease) to JogEaseFrames (jogging)
+        private long _jogUnits;        // floor units jogged since the jog started
+
+        /// <summary>
+        /// Jogging at ease: the body travels this many cm per jog cycle (rules.csv jog_stride, look only; the game sets it).
+        /// 0 = no jog: moving at ease shows the rest pose.
+        /// </summary>
+        public int JogStrideCm { get; set; }
+
+        /// <summary>Frames the legs take to settle back into the stance when it stops mid-step.</summary>
+        public const int WalkEaseFrames = 6;
+
+        /// <summary>Frames it takes to ease from its stance into standing at ease (no enemy about), and back.</summary>
+        public const int RestEaseFrames = 15;
+
+        /// <summary>Frames it takes to break into a jog from standing at ease, and to stop.</summary>
+        public const int JogEaseFrames = 8;
+
+        /// <summary>Degrees the walk's way turns at most per frame, so a change of way flows instead of snapping.</summary>
+        public const int WalkTurnPerFrame = 30;
+
+        // A move of more than this in a frame isn't a jog (a new round's start places).
+        private const int MaxJogStepCm = 30;
+
+        /// <summary>How far into the walk the legs are: 0 standing, <see cref="WalkEaseFrames"/> stepping (settling in between).</summary>
+        public int WalkIn => _walkIn;
+
+        /// <summary>How far through the step and its follow the legs show (0-999; 0 is the stance).</summary>
+        public int WalkPermille => _walkPermille;
+
+        /// <summary>True if the current (or last) step leads with the right foot.</summary>
+        public bool RightLeads => _rightLeads;
+
+        /// <summary>How far into standing at ease the fighter is: 0 in its stance, <see cref="RestEaseFrames"/> at ease.</summary>
+        public int EaseIn => _easeIn;
+
+        /// <summary>How far into a jog: 0 standing, <see cref="JogEaseFrames"/> jogging.</summary>
+        public int JogIn => _jogIn;
+
+        /// <summary>The jog cycle's share (0-999) shown.</summary>
+        public int JogPermille => JogStrideCm <= 0 ? 0 : (int)(_jogUnits * 1000 / ((long)JogStrideCm * FloorPoint.UnitsPerCm) % 1000);
+
+        /// <summary>The way the legs walk, degrees clockwise from forward (90 = to the fighter's right).</summary>
+        public int WalkWay => _walkWay;
+
         /// <summary>The pose <see cref="Next"/> gave last, or null before the first.</summary>
         public Pose? Last { get; private set; }
 
@@ -56,8 +118,114 @@ namespace Shaolin36.Core.Poses
             _move = inMove ? f.Technique : null;
             _frame = inMove ? f.MoveFrame : -1;
             _state = f.State;
-            Last = guard ?? sheet.PoseAt(f, _entry);
+            var shown = Walk(f, sheet, guard ?? sheet.PoseAt(f, _entry));
+            Last = AtEase(f, sheet, shown);
             return Last;
+        }
+
+        /// <summary>
+        /// <paramref name="pose"/> with the walk keys blended into the legs while the fighter steps (or settles after a step
+        /// it let go of).
+        /// </summary>
+        private Pose Walk(Fighter f, PoseSheet sheet, Pose pose)
+        {
+            int step = f.WalkStepPermille;
+            if (!sheet.HasWalk || f.State != FighterState.Idle || f.IsAirborne)
+            {
+                _walkIn = 0;
+                _lastStep = -1;
+                return pose;
+            }
+            if (step >= 0)
+            {
+                double fwd = f.WalkStepForward, right = f.WalkStepRight;
+                int way = ((int)Math.Round(Math.Atan2(right, fwd) * 180 / Math.PI) + 360) % 360;
+                // A fresh step (the last one ended, or it starts walking): the foot on the side it walks to steps out first,
+                // the left walking forward or left, the right walking back or right (and on the right-hand diagonals).
+                if (_lastStep < 0 || step < _lastStep)
+                {
+                    _rightLeads = 2 * right > fwd;
+                    _walkWay = way;
+                }
+                else _walkWay = TurnToward(_walkWay, way, WalkTurnPerFrame);
+                _lastStep = step;
+                _walkIn = WalkEaseFrames;
+                // Between steps it stands in its stance.
+                if (step >= 1000) return pose;
+                _walkPermille = step;
+            }
+            else
+            {
+                _lastStep = -1;
+                if (_walkIn > 0) _walkIn--;
+            }
+            if (_walkIn == 0) return pose;
+            // Only the legs walk: the upper body keeps whatever it shows (the stance, or a parry still held).
+            var legs = sheet.WalkPose(LeadWay(_walkWay, _rightLeads), _walkPermille);
+            return pose.WithLegsOf(Pose.Blend(pose, legs, Pose.Ease(_walkIn * 1000 / WalkEaseFrames)));
+        }
+
+        /// <summary>
+        /// The way to blend the walk keys at: <paramref name="degrees"/>, unless it falls between two of the sheet's ways that
+        /// step out with different feet (forward and forward-right, back and back-left), when it's the one of the two that leads
+        /// with the foot this step does, so one foot steps and the other follows.
+        /// </summary>
+        private static int LeadWay(int degrees, bool rightLeads)
+        {
+            int a = degrees / 45 % 8, b = (a + 1) % 8;
+            bool ra = RightLeadsWay(a), rb = RightLeadsWay(b);
+            if (ra == rb) return degrees;
+            return ra == rightLeads ? a * 45 : b * 45;
+        }
+
+        private static bool RightLeadsWay(int way)
+        {
+            double r = way * Math.PI / 4;
+            return 2 * Math.Sin(r) > Math.Cos(r) + 1e-9;
+        }
+
+        /// <summary>
+        /// With no enemy about, <paramref name="pose"/> eased into standing at ease (the sheet's "rest") or, moving, a jog;
+        /// with one, eased back out of it into the stance.
+        /// </summary>
+        private Pose AtEase(Fighter f, PoseSheet sheet, Pose pose)
+        {
+            var moved = _seen ? f.Position - _lastAt : FloorPoint.Zero;
+            _lastAt = f.Position;
+            _seen = true;
+            var rest = sheet.Rest;
+            bool idle = f.State == FighterState.Idle && !f.IsAirborne;
+            if (!idle || (rest == null && !sheet.HasJog))
+            {
+                // A move plays from the pose it started in: it needs no easing out.
+                _easeIn = 0;
+                _jogIn = 0;
+                return pose;
+            }
+            if (f.AtEase) { if (_easeIn < RestEaseFrames) _easeIn++; }
+            else if (_easeIn > 0) _easeIn--;
+            long most = (long)MaxJogStepCm * FloorPoint.UnitsPerCm;
+            bool jogging = f.AtEase && JogStrideCm > 0 && sheet.HasJog && !moved.IsZero && moved.LengthSquared <= most * most;
+            if (jogging)
+            {
+                if (_jogIn == 0) _jogUnits = 0;
+                _jogUnits += (long)Math.Round(moved.Length);
+                if (_jogIn < JogEaseFrames) _jogIn++;
+            }
+            else if (_jogIn > 0) _jogIn--;
+            if (_easeIn == 0) return pose;
+            var easy = rest ?? sheet.Stance;
+            if (_jogIn > 0) easy = Pose.Blend(easy, sheet.JogPose(JogPermille), Pose.Ease(_jogIn * 1000 / JogEaseFrames));
+            return Pose.Blend(pose, easy, Pose.Ease(_easeIn * 1000 / RestEaseFrames));
+        }
+
+        /// <summary><paramref name="from"/> turned toward <paramref name="to"/> (degrees) the short way, at most <paramref name="most"/>.</summary>
+        private static int TurnToward(int from, int to, int most)
+        {
+            int d = ((to - from) % 360 + 540) % 360 - 180;
+            if (d > most) d = most;
+            else if (d < -most) d = -most;
+            return ((from + d) % 360 + 360) % 360;
         }
 
         /// <summary>The 化劲 parry's guard or follow-through, if it's showing; null for the usual pose.</summary>

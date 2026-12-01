@@ -13,7 +13,10 @@ namespace Shaolin36.Core.Combat
         StrikerWins,
         /// <summary>Striker is lighter: the striker is interrupted.</summary>
         TargetWins,
-        /// <summary>Hit in the first frames of the target's window: target breaks whatever the weights, is open, striker gains Qi.</summary>
+        /// <summary>
+        /// Hit in the first frames of the target's window: target breaks whatever the weights and staggers, striker gains Qi. The
+        /// striker doesn't flinch (Chan): its move carries on (no damage), so it holds its strike and can chain its string's next hit.
+        /// </summary>
         PerfectClash,
         /// <summary>
         /// Two pure energy moves meet (狮吼功 into 狮吼功): both cancel out whatever their Qi cost or damage. No damage,
@@ -72,8 +75,9 @@ namespace Shaolin36.Core.Combat
                     return new ClashEffect(false,
                         new ClashSide(true, rules.ClashLoseStagger, rules.ClashLoseStamina, 0), ClashSide.Unaffected);
                 case ClashOutcome.PerfectClash:
+                    // The striker's move isn't stopped (Chan): it holds its strike, plays its recovery and can chain on.
                     return new ClashEffect(false,
-                        new ClashSide(true, rules.ClashPerfectRecovery, 0, rules.ClashPerfectQi),
+                        new ClashSide(false, 0, 0, rules.ClashPerfectQi),
                         new ClashSide(true, rules.ClashPerfectStagger, 0, 0));
                 default:
                     return new ClashEffect(true, ClashSide.Unaffected, ClashSide.Unaffected);

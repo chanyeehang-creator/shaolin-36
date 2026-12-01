@@ -59,7 +59,9 @@ namespace Shaolin36.Core.Fighters
     /// 轻功 dash (a technique with <see cref="Data.Technique.DashCm"/>, on a slot like any other): it starts like any
     /// move and pays its stamina. The way it goes is fixed on the tick it starts from the stick held then
     /// (<see cref="DashForward"/>, <see cref="DashRight"/>), or straight at the other fighter when no direction is
-    /// held. Its first <see cref="Data.Technique.InvincibleFrames"/> frames are invincible (<see cref="IsInvincible"/>):
+    /// held. A 纵云梯 jump is steered instead (Chan): with no direction held it goes straight up, its way is fixed the first
+    /// frame a direction is held (on take-off or in the air), and the <see cref="Combat.Duel"/> only carries it on while the stick
+    /// is held. Hold the button to the top for the full height; let go sooner and it lands sooner (<see cref="JumpRiseFrames"/>). Its first <see cref="Data.Technique.InvincibleFrames"/> frames are invincible (<see cref="IsInvincible"/>):
     /// strikes pass through. The <see cref="Combat.Duel"/> does the sliding.
     ///
     /// Combo escape: a technique that <see cref="Data.Technique.CanEscape"/> (the default 轻功 dash) can be started
@@ -212,34 +214,54 @@ namespace Shaolin36.Core.Fighters
 
         /// <summary>
         /// True while this fighter has the other one locked on (the usual case). A fighter that <see cref="CanLoseLock"/> loses
-        /// it when the other lands a 纵云梯 behind them: they keep facing, walking and attacking the way they were until they
-        /// stand still for <see cref="RelockFrames"/>, or are hit, grabbed or knocked down; then they turn back round
-        /// (<see cref="IsTurning"/>) over relock_turn_frames per half turn.
+        /// it when the other lands a 纵云梯 behind them: they keep facing, walking and attacking the way they were for
+        /// <see cref="RelockFrames"/> (they haven't noticed yet), whatever they do, or until they are hit, grabbed or knocked down.
+        /// Then they turn back round (<see cref="IsTurning"/>): having noticed by themselves, slowly, <see cref="JumpTurnFrames"/>
+        /// per half turn (<see cref="IsTurningFromJump"/>; Chan: 0.5-1 s, not a snap); hit, or after a side quick step, over the
+        /// rules' relock_turn_frames per half turn.
         /// </summary>
         public bool IsLockedOn { get; private set; } = true;
 
         /// <summary>True while turning back round after finding the other fighter again.</summary>
         public bool IsTurning { get; private set; }
 
+        /// <summary>
+        /// True while it turns back round after noticing by itself that it lost you to a 纵云梯: the slow turn, at <see cref="JumpTurnFrames"/>
+        /// per half turn (its brain backs away from you meanwhile). Getting hit then turns it the rest of the way at the usual speed.
+        /// </summary>
+        public bool IsTurningFromJump { get; private set; }
+
+        /// <summary>Frames per half turn of the turn under way: <see cref="JumpTurnFrames"/> for the slow turn, else 0 (the rules' relock_turn_frames).</summary>
+        public int TurnFramesNow => IsTurningFromJump ? JumpTurnFrames : 0;
+
         /// <summary>True if a 纵云梯 over this fighter's head can make them lose the lock-on (the opponent brains; set by the game).</summary>
         public bool CanLoseLock { get; set; }
 
-        /// <summary>Frames of standing still it takes to find the other fighter again after losing them (0 = at once when they stop).</summary>
+        /// <summary>
+        /// Frames after losing the other fighter to a 纵云梯 before it notices and starts turning round, whatever it is doing meanwhile
+        /// (the game gives a brain opponent its reaction time; 0 = the next frame).
+        /// </summary>
         public int RelockFrames { get; set; }
 
-        /// <summary>Frames in a row stood still since losing the lock-on.</summary>
-        public int StillFrames { get; private set; }
+        /// <summary>
+        /// Frames per half turn it takes to turn back round once it notices it lost you to a 纵云梯 (the game gives a brain opponent its
+        /// brains.csv relock; 0 = the rules' relock_turn_frames, like any other turn).
+        /// </summary>
+        public int JumpTurnFrames { get; set; }
 
-        /// <summary>Frames left of a timed lock-on loss (a side quick step): it finds you when they run out. 0 for the 纵云梯 kind.</summary>
+        /// <summary>Frames left before it finds the other fighter again, while it has lost them.</summary>
         public int LostFramesLeft { get; private set; }
 
-        /// <summary>Lost the other fighter: keep facing this way until found again.</summary>
+        private bool _lostToJump; // lost to a 纵云梯 (not a side quick step): it turns round slowly when it notices
+
+        /// <summary>Lost the other fighter to a 纵云梯: keep facing this way for <see cref="RelockFrames"/>, then turn round slowly.</summary>
         public void LoseLock()
         {
             IsLockedOn = false;
             IsTurning = false;
-            StillFrames = 0;
-            LostFramesLeft = 0;
+            IsTurningFromJump = false;
+            _lostToJump = true;
+            LostFramesLeft = RelockFrames;
         }
 
         /// <summary>
@@ -250,6 +272,7 @@ namespace Shaolin36.Core.Fighters
         {
             if (!IsLockedOn || frames <= 0) return;
             LoseLock();
+            _lostToJump = false;
             LostFramesLeft = frames;
         }
 
@@ -277,6 +300,64 @@ namespace Shaolin36.Core.Fighters
         /// <summary>Walking backwards at this % of walk_speed (100 = as fast as forward). The opponents walk back slower (set by the game).</summary>
         public int WalkBackPct { get; set; } = 100;
 
+        /// <summary>
+        /// Stepping (walking in a fight, rules walk_step_*): how far through the current step and its follow, 0 to 1000 (1000
+        /// while it stands still between steps), or -1 when it isn't stepping. The pose follows it, so the feet move just as the
+        /// body does.
+        /// </summary>
+        public int WalkStepPermille { get; private set; } = -1;
+
+        /// <summary>While stepping: the stick's way forward (toward the other fighter) and to the right, which way the steps go.</summary>
+        public int WalkStepForward { get; private set; }
+
+        /// <summary>While stepping: the stick's way to the right (see <see cref="WalkStepForward"/>).</summary>
+        public int WalkStepRight { get; private set; }
+
+        /// <summary>No enemy here (roaming): the fighter stands and moves at ease, not in its stance (look only; set by the duel).</summary>
+        public bool AtEase { get; set; }
+
+        private int _walkRhythm = -1; // hundredths of a frame through the current step, follow and pause
+
+        /// <summary>
+        /// One tick of stepping at <paramref name="ratePct"/>% of the full pace, the stick held (<paramref name="forward"/>,
+        /// <paramref name="right"/>): the share (0 to 1) of walk_step_distance the body moves this tick. A step and its follow
+        /// (<paramref name="stepFrames"/> each) move it smoothly, slow, fast, slow; then it stands still
+        /// <paramref name="pauseFrames"/>; then the next step. Turning more than a right angle starts a fresh step.
+        /// </summary>
+        internal double StepWalk(int forward, int right, int ratePct, int stepFrames, int pauseFrames)
+        {
+            int moving = 2 * stepFrames * 100, cycle = moving + pauseFrames * 100;
+            if (_walkRhythm < 0 || (long)forward * WalkStepForward + (long)right * WalkStepRight < 0) _walkRhythm = 0;
+            WalkStepForward = forward;
+            WalkStepRight = right;
+            int from = _walkRhythm, to = from + Math.Max(1, ratePct);
+            double moved;
+            if (to >= cycle)
+            {
+                to -= cycle;
+                moved = 1 - StepShare(from, moving) + StepShare(to, moving);
+            }
+            else moved = StepShare(to, moving) - StepShare(from, moving);
+            _walkRhythm = to;
+            WalkStepPermille = to >= moving ? 1000 : (int)(to * 1000L / moving);
+            return moved;
+        }
+
+        /// <summary>Not stepping (let go, busy, or walking at ease): the next walk starts with a fresh step.</summary>
+        internal void StopStepping()
+        {
+            _walkRhythm = -1;
+            WalkStepPermille = -1;
+        }
+
+        /// <summary>The share of a step and follow's distance covered <paramref name="at"/> hundredths of a frame in: smooth in and out.</summary>
+        private static double StepShare(int at, int moving)
+        {
+            if (at >= moving) return 1;
+            double x = (double)at / moving;
+            return x * x * (3 - 2 * x);
+        }
+
         /// <summary>True once a 外功 or 点穴 hit of the current string has connected with the other fighter (even blocked).</summary>
         public bool StringConnected { get; private set; }
 
@@ -286,30 +367,42 @@ namespace Shaolin36.Core.Fighters
             if (State.IsInMove() && (Technique!.Category == Category.Waigong || Technique.Category == Category.Dianxue)) StringConnected = true;
         }
 
-        /// <summary>Found the other fighter again: turn back round to them.</summary>
-        public void Relock()
+        /// <summary>
+        /// Found the other fighter again (hit, grabbed or knocked down): turn back round to them at the usual speed, also if it was
+        /// already turning round slowly after a 纵云梯.
+        /// </summary>
+        public void Relock() => Relock(false);
+
+        private void Relock(bool slow)
         {
-            if (IsLockedOn) return;
+            if (IsLockedOn)
+            {
+                if (!slow) IsTurningFromJump = false;
+                return;
+            }
             IsLockedOn = true;
             IsTurning = true;
-            StillFrames = 0;
+            IsTurningFromJump = slow;
             LostFramesLeft = 0;
+            _lostToJump = false;
         }
 
         /// <summary>Facing the other fighter again: normal tracking resumes.</summary>
-        public void FinishTurning() => IsTurning = false;
+        public void FinishTurning()
+        {
+            IsTurning = false;
+            IsTurningFromJump = false;
+        }
 
-        /// <summary>The Duel calls this each tick while the lock-on is lost: standing still long enough finds the other fighter.</summary>
-        public void CountStill(bool still)
+        /// <summary>
+        /// The Duel calls this each tick while the lock-on is lost: when its time runs out it finds the other fighter again and turns
+        /// round (slowly after a 纵云梯), whether it stood still or not.
+        /// </summary>
+        public void CountLost()
         {
             if (IsLockedOn) return;
-            if (LostFramesLeft > 0)
-            {
-                if (--LostFramesLeft == 0) Relock();
-                return;
-            }
-            StillFrames = still ? StillFrames + 1 : 0;
-            if (still && StillFrames > RelockFrames) Relock();
+            if (LostFramesLeft > 0 && --LostFramesLeft > 0) return;
+            Relock(_lostToJump);
         }
 
         /// <summary>Frames left of 无相劫指's movement lock: no quick step, no 轻功, slower walking. 0 when free.</summary>
@@ -507,6 +600,23 @@ namespace Shaolin36.Core.Fighters
         /// <summary>The sideways part of the current dash's way (negative is left).</summary>
         public int DashRight { get; private set; }
 
+        /// <summary>
+        /// 纵云梯: how many frames the jump button was held from take-off before it was let go (the <see cref="Combat.Duel"/> cuts
+        /// the rise short from there), or -1 while it is still held (or not jumping). Pressing it again in the air changes nothing.
+        /// </summary>
+        public int JumpRiseFrames { get; private set; } = -1;
+
+        /// <summary>
+        /// 纵云梯 let go early: its lower arc is back on the floor, so it skips on to the jump's landing frame (its last frame in the
+        /// air, which the landing pose is keyed to) and lands. Called by the <see cref="Combat.Duel"/>.
+        /// </summary>
+        public void SkipToJumpLanding()
+        {
+            if (!IsAirborne) return;
+            MoveFrame = Technique!.DashFrames - 1;
+            State = PhaseAt(Technique, MoveFrame);
+        }
+
         /// <summary>True while strikes pass through this fighter: the invincible frames at the start of a move such as a 轻功 dash.</summary>
         public bool IsInvincible =>
             State.IsInMove() && Technique!.IsInvincible(MoveFrame) || State == FighterState.Rising || State == FighterState.Rolling
@@ -523,6 +633,13 @@ namespace Shaolin36.Core.Fighters
         /// air. Look only: the slide and its hits are the same as on the floor.
         /// </summary>
         public bool IsInDashFlight => IsDashing && !Technique!.IsJump && MoveFrame < Technique.DashFrames;
+
+        /// <summary>
+        /// True on the tick a 瞬身术 dash (a 轻功 dash, not a 纵云梯 jump) starts, invincible and not out of hitstun: started inside
+        /// a strike's wedge late in its wind-up, it's an early just dodge (see <see cref="Combat.Duel"/>).
+        /// </summary>
+        public bool DashStartedThisTick =>
+            IsDashing && !Technique!.IsJump && MoveFrame == 0 && IsInvincible && !EscapedHitstun;
 
         /// <summary>True while the current move was started out of hitstun (a combo escape). Such a dash never earns a just dodge.</summary>
         public bool EscapedHitstun { get; private set; }
@@ -1055,11 +1172,12 @@ namespace Shaolin36.Core.Fighters
             GrabHitsDone = 0;
             _grabStrikeCooldown = 0;
             State = PhaseAt(technique, 0);
+            JumpRiseFrames = -1;
             if (technique.IsDash)
             {
-                // No direction held: straight at the other fighter.
+                // No direction held: a dash goes straight at the other fighter, a 纵云梯 straight up (steered once the stick is held).
                 bool held = _stick.IsWalking;
-                DashForward = held ? _stick.Forward : MoveInput.Full;
+                DashForward = held ? _stick.Forward : technique.IsJump ? 0 : MoveInput.Full;
                 DashRight = held ? _stick.Right : 0;
             }
         }
@@ -1119,6 +1237,17 @@ namespace Shaolin36.Core.Fighters
                 {
                     var t = Technique!;
                     State = PhaseAt(t, MoveFrame);
+                    if (t.IsJump && MoveFrame < t.DashFrames)
+                    {
+                        // 纵云梯 (Chan): the rise is cut short from the frame the button is let go, and the jump flies the way
+                        // the stick is first held (straight up until then).
+                        if (!_held && JumpRiseFrames < 0) JumpRiseFrames = MoveFrame;
+                        if (DashForward == 0 && DashRight == 0 && _stick.IsWalking)
+                        {
+                            DashForward = _stick.Forward;
+                            DashRight = _stick.Right;
+                        }
+                    }
                     // A 炼气 heal lands as its channel (the active frames) ends.
                     if (t.IsHeal && MoveFrame == t.StartupFrames + t.ActiveFrames && !IsDown)
                     {
@@ -1165,6 +1294,7 @@ namespace Shaolin36.Core.Fighters
             EscapedHitstun = false;
             DashForward = 0;
             DashRight = 0;
+            JumpRiseFrames = -1;
             HoldFramesLeft = 0;
             StringHitsLanded = 0;
             StringConnected = false;

@@ -174,6 +174,29 @@ public class TechniqueCsvTests
         Assert.False(TechniqueCsv.Parse(Header + "\n" + finger + "\n").Techniques[0].EvadeCancel);
     }
 
+    [Theory]
+    [InlineData("", 100, 18)]
+    [InlineData("50", 50, 9)]
+    [InlineData("0", 0, 0)]
+    public void Dodge_window_pct_is_an_optional_column_defaulting_to_the_whole_wind_up(string value, int pct, int frames)
+    {
+        const string palm = "palm,掌,neigong,heavy,false,18,3,20,0,0,20,0,15,false,40,130,,0,0";
+        var r = TechniqueCsv.Parse(Header + ",dodge_window_pct\n" + palm + "," + value + "\n");
+        Assert.True(r.Ok, string.Join("\n", r.Errors));
+        Assert.Equal(pct, r.Techniques[0].DodgeWindowPct);
+        Assert.Equal(frames, r.Techniques[0].DodgeWindowFrames);
+    }
+
+    [Theory]
+    [InlineData("palm,掌,neigong,heavy,false,18,3,20,0,0,20,0,15,false,40,130,,0,0,101", "must be between 0 and 100")]
+    [InlineData("palm,掌,neigong,heavy,false,18,3,20,0,0,20,0,15,false,40,130,,0,0,-1", "'dodge_window_pct' must be a whole")]
+    [InlineData("heal,气,lianqi,light,false,18,3,20,0,0,20,0,0,false,0,0,,0,0,50", "the move is no strike")]
+    public void A_bad_dodge_window_pct_is_reported(string row, string expected)
+    {
+        var r = TechniqueCsv.Parse(Header + ",dodge_window_pct\n" + row + "\n");
+        Assert.Contains(r.Errors, e => e.Contains(expected));
+    }
+
     private const string GrabHeader = Header + ",hold,break_frames,hold_drag,drag_from";
     private const string GrabRow = "g,擒,qinna,light,false,10,4,32,0,0,15,0,14,false,20,100,,0,0,";
 

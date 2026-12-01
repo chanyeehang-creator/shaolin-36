@@ -145,6 +145,16 @@ public partial class PoseShots : Node3D
             int colon = bare.IndexOf(':');
             int hits = colon > 0 && int.TryParse(bare[(colon + 1)..], out int n) && n > 0 ? n : int.MaxValue;
             var id = colon > 0 ? bare[..colon] : bare;
+            // "walk+forward", "step+left/front", "jog+forward": walking, a quick step or jogging at ease that way (see MoveStrip).
+            if (pose == null && plus > 0 && (id == "walk" || id == "step" || id == "jog") && view >= 0)
+            {
+                var moving = await MoveStrip(id, stick, view);
+                if (moving == null) continue;
+                var at = System.IO.Path.Combine(_folder, name.Replace('/', '.').Replace('+', '_') + ".strip.png");
+                if (moving.SavePng(at) == Error.Ok) saved++;
+                else GD.PushError($"pose shots: couldn't save {at}");
+                continue;
+            }
             var technique = _techniques.FirstOrDefault(t => t.Id == id);
             Image? picture = pose != null ? await Picture(name, pose) : technique != null && view >= 0
                 ? defend != Defend.None ? await DefenceStrip(technique, defend, view) : await Strip(technique, hits, view, stick, breakOut)
@@ -225,8 +235,10 @@ public partial class PoseShots : Node3D
             bool press = tick == 0 || me.InChainWindow && me.StringHit < hits
                 || me.IsHolding && first.IsMultiGrab && me.HoldFrame == TapAfter - 1;
             bool foeBreaks = breakOut && me.IsHolding && me.GrabHitsDone == 0 && me.HoldFrame == 9;
-            duel.Step(press ? SlotInput.Press(Slot.Square) : SlotInput.None, foeBreaks ? SlotInput.Press(Slot.R2) : SlotInput.None,
-                tick == 0 ? stick : MoveInput.None, MoveInput.None);
+            // A 纵云梯 is held to the top for its full height, with its stick (if any) held all the way for its whole distance.
+            bool jump = first.IsJump && tick > 0 && me.IsAirborne;
+            var slots = press ? SlotInput.Press(Slot.Square) : jump ? SlotInput.Hold(Slot.Square) : SlotInput.None;
+            duel.Step(slots, foeBreaks ? SlotInput.Press(Slot.R2) : SlotInput.None, tick == 0 || jump ? stick : MoveInput.None, MoveInput.None);
             bool foeFalling = grab && foe.DownRules != null && foe.DownRules.IsFalling(foe);
             if (tick > 0 && !me.State.IsInMove() && !foeFalling && !foe.State.IsInMove() && !foe.SteppingBack) break;
             shown.Show(me, _sheet);
@@ -266,6 +278,93 @@ public partial class PoseShots : Node3D
         }
         _body.Position = Vector3.Zero;
         _foe.Visible = false;
+        _label.Position = new Vector3(0, 2.0f, 0);
+        return strip;
+    }
+
+    /// <summary>
+    /// Walking, a quick step or jogging, frame by frame, the way <paramref name="stick"/> points, filmed from
+    /// <see cref="Views"/>[<paramref name="view"/>]. A walk ("walk") holds the stick for two steps and their pauses (rules.csv
+    /// walk_step_*), then lets go; a quick step ("step": forward, back, left or right only) taps it once; a jog ("jog") roams
+    /// (no enemy about: standing at ease first, unfilmed), holds the stick for one and a half jog cycles (jog_stride), then lets
+    /// go. The camera follows the body over a floor marked every 10 cm (the line through the start darker), so a planted foot
+    /// shows standing still on its mark.
+    /// </summary>
+    private async System.Threading.Tasks.Task<Image?> MoveStrip(string kind, MoveInput stick, int view)
+    {
+        bool walk = kind != "step", jog = kind == "jog";
+        var step = stick.Forward > 0 && stick.Right == 0 ? StepDirection.Forward : stick.Forward < 0 && stick.Right == 0 ? StepDirection.Back
+            : stick.Right < 0 && stick.Forward == 0 ? StepDirection.Left : stick.Right > 0 && stick.Forward == 0 ? StepDirection.Right : StepDirection.None;
+        if (!walk && step == StepDirection.None)
+        {
+            GD.PushError("pose shots: a quick step goes forward, back, left or right");
+            return null;
+        }
+        var book = new TechniqueBook(_techniques);
+        var duel = new Duel(_rules, new Loadout(book), new Loadout(book), 0, 400);
+        var me = duel.One;
+        var shown = new Mannequin { JogStrideCm = _rules.JogStride, Visible = false };
+        AddChild(shown);
+        if (jog)
+        {
+            // Roaming: nobody to fight, facing the way it goes. Stand at ease first.
+            duel.Roaming = true;
+            me.Facing = new FloorPoint(1, 0);
+            for (int i = 0; i < PoseTracker.RestEaseFrames; i++)
+            {
+                duel.Step(SlotInput.None, SlotInput.None);
+                shown.Show(me, _sheet);
+            }
+        }
+        int cycle = 2 * _rules.WalkStepFrames + _rules.WalkStepPause;
+        int walkTicks = jog ? _rules.JogStride * 3 * Shaolin36.Core.Sim.TicksPerSecond / (2 * _rules.WalkSpeed) : walk ? 2 * cycle : 0;
+        int settle = jog ? PoseTracker.JogEaseFrames + 3 : PoseTracker.WalkEaseFrames + 3;
+        var frames = new List<(Pose pose, string label, (bool plant, bool rest) footing, Vector3 at)>();
+        int still = 0;
+        for (int tick = 0; tick < 200 && still < settle; tick++)
+        {
+            var move = walk ? tick < walkTicks ? stick : MoveInput.None : tick == 0 ? MoveInput.Step(step) : MoveInput.None;
+            duel.Step(SlotInput.None, SlotInput.None, move, MoveInput.None);
+            shown.Show(me, _sheet);
+            bool moving = walk ? tick < walkTicks : me.State == FighterState.QuickStep;
+            if (!moving) still++;
+            // Frames into this step, its follow and the pause (1 to cycle).
+            int r = tick % cycle + 1, n = _rules.WalkStepFrames;
+            string doing = jog ? $"jog {tick + 1}" : r <= n ? $"step {r}" : r <= 2 * n ? $"follow {r - n}" : $"pause {r - 2 * n}";
+            string label = walk ? (moving ? doing : $"stop {still}") : moving ? $"step {me.QuickStepFrame + 1}/{me.QuickStepRules!.TotalFrames}" : $"stance {still}";
+            frames.Add((shown.LastPose!, $"{label}\n{me.XCm},{me.ZCm} cm", shown.LastFooting, new Vector3(me.ZCm / 100f, 0, -me.XCm / 100f)));
+        }
+        shown.QueueFree();
+
+        // The floor's marks, round where it goes.
+        var marks = new Node3D();
+        AddChild(marks);
+        var faint = new StandardMaterial3D { AlbedoColor = new Color(0.50f, 0.50f, 0.48f) };
+        var dark = new StandardMaterial3D { AlbedoColor = new Color(0.25f, 0.25f, 0.25f) };
+        for (int i = -25; i <= 25; i++)
+        {
+            float at = i / 10f;
+            marks.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.006f, 0.002f, 5f) }, Position = new Vector3(at, 0.001f, 0), MaterialOverride = i == 0 ? dark : faint });
+            marks.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(5f, 0.002f, 0.006f) }, Position = new Vector3(0, 0.001f, at), MaterialOverride = i == 0 ? dark : faint });
+        }
+
+        int rows = (frames.Count + StripColumns - 1) / StripColumns;
+        var strip = Image.CreateEmpty(StripSize * StripColumns, StripSize * rows, false, Image.Format.Rgb8);
+        strip.Fill(Colors.White);
+        _label.Visible = true;
+        for (int i = 0; i < frames.Count; i++)
+        {
+            var (pose, label, footing, at) = frames[i];
+            _body.Apply(pose, footing.plant, footing.rest);
+            _body.Position = at;
+            _label.Position = at + new Vector3(0, 2.0f, 0);
+            _label.Text = label;
+            _label.Modulate = Colors.Black;
+            var shot = await Shot(Views[view] + at, StripSize, 0, Aim + at);
+            strip.BlitRect(shot, new Rect2I(0, 0, StripSize, StripSize), new Vector2I(i % StripColumns * StripSize, i / StripColumns * StripSize));
+        }
+        marks.QueueFree();
+        _body.Position = Vector3.Zero;
         _label.Position = new Vector3(0, 2.0f, 0);
         return strip;
     }

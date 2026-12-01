@@ -28,11 +28,18 @@
 # dash (轻功 only) = cm the move carries you, slid over its startup + active frames (a 瞬身术 slows down over the last
 #           dash_ease_frames of them, rules.csv, to touch down gently; a 纵云梯 keeps one speed). It goes the way the stick is held when you press it
 #           (relative to your opponent), or straight at your opponent with no direction held; it stops at min_distance (touching range).
+#           A 纵云梯 is steered instead: see its row.
 # invincible = first N frames of the move where strikes pass through you (counted from the press). 0 = none.
 # 瞬身术, the 轻功 dash (Stage 3, Chan's brief; named 瞬身术 by Chan, was 冲步): longer than the quick step (260 cm vs 70 / 90), invincible on startup (frames 0-9, 0.17 s),
 #           costs more (15 stamina vs 6). 0.28 s slide + 0.25 s recovery = 0.53 s in all. On ✕ by default.
 #           Chan made its spin half as long again (12 -> 15 active frames) to give the roll time, and the slide 30% longer
 #           (200 -> 260 cm) to match, and its recovery half as long again (10 -> 15 frames), to land low and stand up.
+# dodge_window_pct = the early just dodge (Chan): press 瞬身术 while you stand inside a strike's floor wedge (its reach and hit angle,
+#           as drawn) late in its wind-up and it's a just dodge at once, before the hit comes out: just_dodge_qi Qi, the slow-down, and
+#           the strike is spent (it can't hit you later). This is how much of the wind-up counts, counted back from the hit, in %:
+#           empty = 100 (the whole wind-up), 50 = its last half, 0 = only the hit frames. The hit frames always count, as before.
+#           铁砂掌 is 50 (Chan): its 0.6 s wind-up only counts from 0.3 s in. Grabs never give a just dodge (a dash still slips them),
+#           nor does a dash out of hitstun.
 # escape (轻功 only) = true: the move can be started while in hitstun, to break out of a combo. Only the default dash can, for now.
 #           A dash out of hitstun still has its invincible frames but never earns a just dodge (just_dodge_qi in rules.csv).
 # seal (点穴 only) = frames a landed hit stops the defender starting 外功 moves (罗汉拳; 铁砂掌 is 内功, so it isn't sealed). Blocked, parried or dodged: no seal.
@@ -60,7 +67,8 @@
 #           so you can still get away while it holds its finish. Another attack still waits for the recovery to end (the
 #           string's next hit chains in its chain window as usual). Empty = false. 无相劫指 hit 1 uses it (Chan).
 # 铁砂掌 is 内功 (Chan: a heavy strike), so 打穴冲指's seal doesn't stop it.
-# 仙辽术 (Chan's brief, Chan's spelling): spend 10 Qi to heal 10 HP. 0.5 s wind-up, 1 s channel, then the heal lands, then 0.33 s to finish.
+# 佛心法 (was 佛心法; Chan): a monk's 双手合十 prayer. Spend 20 Qi to heal 20 HP (was 10 for 10). 0.5 s wind-up, 1 s channel, then the heal
+#           lands, then 0.33 s to finish.
 #           1.8 s in all with no armor: any hit in the first 1.5 s cancels it and the 10 Qi is lost.
 # hold (擒拿 only) = frames a grab holds the defender once it catches, before the throw lands its damage, hitstun and knockback.
 #           Every 擒拿 technique is a grab and needs it. The grabber's move pauses on the frame it caught, so the hold adds to its length.
@@ -91,16 +99,16 @@
 #           kicked fighter can rise 20 + 20 = 40 frames after it at the earliest, so the grabber is a little ahead but too far
 #           for a free hit.
 #           Whiffed: 32 frames (0.53 s) of recovery, a sure punish. 15 stamina. Strike beats grab, grab beats parry, parry beats strike.
-id,name,category,weight,weapon,startup,active,recovery,clash_window,perfect_clash,stamina,qi,damage,clashable,hitstun,reach,next,chain_window,perfect_parry,empower_qi,empower_damage_pct,empower_armor,knockback,hit_angle,advance,dash,invincible,escape,seal,heal,lunge,hold,knockdown,hits_down,early_block,hit_recovery,jump,cripple,auto_chain,guard,grab_hits,buff,buff_damage_pct,lunge_stops,recovery_advance,evade_cancel,hold_distance,break_frames,hold_drag,drag_from
+id,name,category,weight,weapon,startup,active,recovery,clash_window,perfect_clash,stamina,qi,damage,clashable,hitstun,reach,next,chain_window,perfect_parry,empower_qi,empower_damage_pct,empower_armor,knockback,hit_angle,advance,dash,invincible,escape,seal,heal,lunge,hold,knockdown,hits_down,early_block,hit_recovery,jump,cripple,auto_chain,guard,grab_hits,buff,buff_damage_pct,lunge_stops,recovery_advance,evade_cancel,hold_distance,break_frames,hold_drag,drag_from,dodge_window_pct
 luohan_quan_1,罗汉拳 1 冲拳,waigong,medium,false,13,3,21,5,2,6,0,6,true,27,125,luohan_quan_2,6,0,0,100,false,4,60,0,,,,,,10
 luohan_quan_2,罗汉拳 2 连拳,waigong,light,false,19,3,11,4,2,6,0,6,true,14,120,luohan_quan_3,6,0,0,100,false,4,60,0,,,,,,15
 luohan_quan_3,罗汉拳 3 挑掌,waigong,light,false,6,3,21,4,2,6,0,7,true,27,125,luohan_quan_4,6,0,0,100,false,4,70,0,,,,,,15
 luohan_quan_4,罗汉拳 4 收势重拳,waigong,medium,false,19,4,20,6,2,10,0,12,true,24,140,,0,0,0,100,false,70,90,0,,,,,,15
 timed_parry,少林柔掌 (timed parry),fangshen,light,false,2,17,10,0,0,10,0,0,false,0,0,,0,4,0,100,false,0,,0,,,,,,,,,,3,
-tiesha_zhang,铁砂掌 (iron palm),neigong,heavy,false,36,3,32,8,2,20,0,15,true,40,130,,0,0,30,200,true,50,60,,,,,,,20
+tiesha_zhang,铁砂掌 (iron palm),neigong,heavy,false,36,3,32,8,2,20,0,15,true,40,130,,0,0,30,200,true,50,60,,,,,,,20,,,,,,,,,,,,,,,,,,,,50
 qinggong_dash,瞬身术 (flash step dash),qinggong,light,false,2,15,15,0,0,15,0,0,false,0,0,,0,0,0,100,false,0,,0,260,10,true
 fengxue,打穴冲指 (acupoint thrust),dianxue,light,false,30,8,60,6,2,25,0,4,true,30,115,,0,0,0,100,false,10,50,0,0,0,false,300,0,140,,,,,24
-xianliao_shu,仙辽术 (healing 炼气),lianqi,light,false,30,60,20,0,0,5,10,0,false,0,0,,0,0,0,100,false,0,,0,0,0,false,0,10
+xianliao_shu,佛心法 (healing 炼气),lianqi,light,false,30,60,20,0,0,5,20,0,false,0,0,,0,0,0,100,false,0,,0,0,0,false,0,20
 qinna_shou,小擒拿手 (grab),qinna,light,false,10,4,32,0,0,15,0,14,false,0,100,,0,0,0,100,false,130,60,15,0,0,false,0,0,0,40,true,false,,,,,,,,,,,,,110,,30,21
 # ---- Second move in each category (Chan's brief). Pick between the two in the pause menu.
 # 虎形拳 (外功): 3 medium hits, each a leap, 26 damage (罗汉拳 31). Hit 1 leaps 125 cm (打穴冲指's lunge is 140), hit 2 rolls 95 cm,
@@ -125,8 +133,10 @@ huxing_quan_3,虎形拳 3 虎扑,waigong,medium,false,14,4,22,4,2,8,0,10,true,26
 #           20 damage and knocks down. No light/medium/heavy move can clash it; two energy moves that meet (clash window or going off) cancel out.
 #           Blocked by 少林柔掌 (its perfect frames only block it: energy can't be parried) and by 硬气功 (half damage). 0.6 s recovery: punish a miss.
 shihou_gong,狮吼功 (lion roar),neigong,energy,false,24,12,36,8,0,15,5,20,true,30,220,,0,0,,,,80,,,,,,,,,,true,,,,,,,,,,
-# 纵云梯 (轻功): a high jump. 300 cm the way the stick is held (none = straight at your opponent), fixed on the floor, passing over them, so from
-#           150 cm away you land 150 cm behind. 6 invincible frames on take-off but never a just dodge. In the air it rises to jump_height (rules.csv);
+# 纵云梯 (轻功): a high jump you steer (Chan). It travels only while the stick is held: 300 cm with it held all the way, the way it was first
+#           held (on take-off or in the air), fixed on the floor, passing over them, so from 150 cm away you land 150 cm behind; no direction
+#           goes straight up. Hold the button to the top for the full height; let go sooner for a lower jump that lands sooner (rules.csv
+#           jump_cut_gravity_pct: a tap is a hop about 1 m high), skipping on to its landing frame. 6 invincible frames on take-off but never a just dodge. In the air it rises to jump_height (rules.csv);
 #           while your feet are above strike_top nothing can touch you, so only the rise and the fall can be hit. 15 stamina, like the dash.
 #           You (not the opponents) can jump out of hitstun with it, like the dash escape (Chan).
 zongyun_ti,纵云梯 (cloud ladder jump),qinggong,light,false,4,26,12,0,0,15,0,0,false,0,0,,0,0,,,,,,,300,6,false,,,,,,,,,true,,,,,,
@@ -151,5 +161,6 @@ yingqi_gong,硬气功 (iron shirt guard),fangshen,light,false,1,1,8,0,0,0,0,0,fa
 #           no tap in time and they slip free while you play the 0.5 s recovery. Held by any grab, press a grab of your own to break out (both recoil):
 #           any time in 小擒拿手's hold, but only before 龙爪手's 1st and 2nd strikes (the 3rd window is too late).
 longzhua_shou,龙爪手 (dragon claw),qinna,light,false,12,4,30,0,0,18,0,7,false,0,100,,0,0,,,,100,60,15,,,,,,,45,true,false,,,,,,,3,,,,,,85
-# 易筋经 (炼气): same channel as 仙辽术 (0.5 s wind-up, 1 s channel, 0.33 s finish) for 10 Qi; when it finishes, all your damage is 1.5x for 10 s (Chan: was 1.2x for 5 s). Hit before then: lost.
-yijinjing,易筋经 (sinew-changing classic),lianqi,light,false,30,60,20,0,0,5,10,0,false,0,0,,0,0,,,,,,,,,,,,,,,,,,,,,,,600,150
+# 易筋经 (炼气): 0.3 s wind-up and 0.6 s channel (Chan: 40% quicker to power up than 佛心法's 0.5 s + 1 s), 0.33 s finish, for 10 Qi;
+#           when the channel ends, all your damage is 1.5x for 10 s (Chan: was 1.2x for 5 s). Hit before then: lost.
+yijinjing,易筋经 (sinew-changing classic),lianqi,light,false,18,36,20,0,0,5,10,0,false,0,0,,0,0,,,,,,,,,,,,,,,,,,,,,,,600,150

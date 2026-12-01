@@ -9,6 +9,16 @@ public class GameDataTests
     /// <summary>Path to a sheet in game/data.</summary>
     internal static string SheetPath(string file) => Path.Combine(RepoRoot(), "game", "data", file);
 
+    /// <summary>
+    /// The game's rules.csv lines with a steady walk at walk_speed (walk_step_distance 0), for tests that walk only to get
+    /// somewhere or that measure walking speeds per tick: the fight's stepping rhythm has tests of its own (WalkStepTests).
+    /// </summary>
+    internal static string[] SteadyWalkRuleLines() =>
+        File.ReadAllLines(SheetPath("rules.csv")).Select(l => l.StartsWith("walk_step_distance,") ? "walk_step_distance,0,test" : l).ToArray();
+
+    /// <summary>The game's rules.csv text with a steady walk (see <see cref="SteadyWalkRuleLines"/>).</summary>
+    internal static string SteadyWalkRulesText() => string.Join("\n", SteadyWalkRuleLines());
+
     private static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

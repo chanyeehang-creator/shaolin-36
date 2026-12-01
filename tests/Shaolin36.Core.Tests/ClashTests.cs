@@ -120,12 +120,12 @@ public class ClashTests
     }
 
     [Fact]
-    public void Perfect_clash_effect_breaks_the_target_and_gives_the_striker_qi()
+    public void Perfect_clash_effect_breaks_the_target_and_gives_the_striker_qi_without_stopping_its_move()
     {
         var e = Clash.Effect(ClashOutcome.PerfectClash, R);
         Assert.False(e.StrikerHitLands);
-        Assert.True(e.Striker.MoveCancelled);
-        Assert.Equal(R.ClashPerfectRecovery, e.Striker.StunFrames);
+        Assert.False(e.Striker.MoveCancelled); // Chan: the striker doesn't flinch
+        Assert.Equal(0, e.Striker.StunFrames);
         Assert.Equal(R.ClashPerfectQi, e.Striker.QiGain);
         Assert.True(e.Target.MoveCancelled);
         Assert.Equal(R.ClashPerfectStagger, e.Target.StunFrames);
