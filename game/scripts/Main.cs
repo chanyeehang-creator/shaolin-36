@@ -22,6 +22,7 @@ public partial class Main : Node3D
     private const string RunPath = "res://data/run.csv";
     private const string PosesPath = "res://data/poses.csv";
     private const string UpgradesPath = "res://data/upgrades.csv";
+    private const string KnacksPath = "res://data/knacks.csv";
 
     public override void _Ready()
     {
@@ -51,13 +52,17 @@ public partial class Main : Node3D
             ? upgrades.Sheet!.Check(new TechniqueBook(result.Techniques))
             : new System.Collections.Generic.List<string>();
         foreach (var error in upgradeErrors) GD.PushError($"{UpgradesPath}: {error}");
+        var knacks = KnackCsv.Parse(FileAccess.GetFileAsString(KnacksPath) ?? string.Empty);
+        foreach (var error in knacks.Errors) GD.PushError($"{KnacksPath}: {error}");
+        var knackErrors = knacks.Ok ? knacks.Sheet!.Check() : new System.Collections.Generic.List<string>();
+        foreach (var error in knackErrors) GD.PushError($"{KnacksPath}: {error}");
 
         bool ok = result.Ok && rules.Ok && feel.Ok && brains.Ok && run.Ok && runErrors.Count == 0 && poses.Ok && poseErrors.Count == 0
-            && upgrades.Ok && upgradeErrors.Count == 0;
+            && upgrades.Ok && upgradeErrors.Count == 0 && knacks.Ok && knackErrors.Count == 0;
         int problems = result.Errors.Count + rules.Errors.Count + feel.Errors.Count + brains.Errors.Count + run.Errors.Count + runErrors.Count + poses.Errors.Count + poseErrors.Count
-            + upgrades.Errors.Count + upgradeErrors.Count;
+            + upgrades.Errors.Count + upgradeErrors.Count + knacks.Errors.Count + knackErrors.Count;
         var summary = ok
-            ? $"Shaolin 36 · {result.Techniques.Count} techniques, {Rules.Keys.Length} rules, {FeelSheet.EventNames.Count} feel events, {brains.Sheet?.Styles.Count} opponent brains and a {run.Sheet?.Fights}-fight run, {upgrades.Sheet?.Options.Count} skill options and {poses.Sheet?.Count} poses loaded · sim {Sim.TicksPerSecond} Hz"
+            ? $"Shaolin 36 · {result.Techniques.Count} techniques, {Rules.Keys.Length} rules, {FeelSheet.EventNames.Count} feel events, {brains.Sheet?.Styles.Count} opponent brains and a {run.Sheet?.Fights}-fight run, {upgrades.Sheet?.Options.Count} skill options, {knacks.Sheet?.All.Count} 窍门 and {poses.Sheet?.Count} poses loaded · sim {Sim.TicksPerSecond} Hz"
             : $"Data check failed: {problems} problem(s), see the Output panel";
         GD.Print(summary);
 
@@ -85,7 +90,7 @@ public partial class Main : Node3D
         }
 
         // A fresh run each launch: the seed is rolled here, and every choice in the run follows from it.
-        var arena = new Arena(rules.Rules!, result.Techniques, feel.Sheet!, brains.Sheet!, run.Sheet!, poses.Sheet!, upgrades.Sheet!, (int)(GD.Randi() & 0x7fffffff));
+        var arena = new Arena(rules.Rules!, result.Techniques, feel.Sheet!, brains.Sheet!, run.Sheet!, poses.Sheet!, upgrades.Sheet!, knacks.Sheet!, (int)(GD.Randi() & 0x7fffffff));
         if (smoke)
         {
             // Run a short fight with no screen: a training dummy's presses against the opponent brain.

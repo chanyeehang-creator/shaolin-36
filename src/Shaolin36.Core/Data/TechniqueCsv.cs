@@ -53,6 +53,9 @@ namespace Shaolin36.Core.Data
                 ["qigong"] = Category.Lianqi, ["气功"] = Category.Lianqi,
             };
 
+        /// <summary>A category as the sheets write it (waigong or 外功 ...; 防身 also as huajin / 化劲), any case.</summary>
+        public static bool TryParseCategory(string name, out Category category) => CategoryNames.TryGetValue(name ?? "", out category);
+
         private static readonly Dictionary<string, Weight> WeightNames =
             new Dictionary<string, Weight>(StringComparer.OrdinalIgnoreCase)
             {

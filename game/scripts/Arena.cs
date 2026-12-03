@@ -142,9 +142,10 @@ public partial class Arena : Node3D
     /// <param name="runSheet">The run sheet: the demo roguelike run the arena opens with (F4 switches to practice and back).</param>
     /// <param name="poses">The pose sheet: the mannequin's key poses for each move and state.</param>
     /// <param name="upgrades">The skill-level sheet: what each move's Lv1-3 options do in the run.</param>
+    /// <param name="knacks">The 窍门 sheet: the passive knacks a run's Awakening doors offer.</param>
     /// <param name="runSeed">The run's seed (the game rolls one; the core's choices all follow from it).</param>
     public Arena(Rules rules, IReadOnlyList<Technique> techniques, FeelSheet feel, BrainSheet brains, RunSheet runSheet, PoseSheet poses, UpgradeSheet upgrades,
-        int runSeed)
+        KnackSheet knacks, int runSeed)
     {
         _rules = rules;
         _poses = poses;
@@ -179,7 +180,7 @@ public partial class Arena : Node3D
         _doubleTap = new DoubleTap(rules.QuickStepTapWindow);
         foreach (var (_, first, second) in MoveSets) { Find(first); Find(second); }
 
-        _run = new Run(runSheet, rules, _book, _starters, runSeed, upgrades);
+        _run = new Run(runSheet, rules, _book, _starters, runSeed, upgrades, knacks);
         NewDuel();
     }
 
@@ -703,6 +704,7 @@ public partial class Arena : Node3D
         bool oneWasExhausted = _duel.One.IsExhausted, twoWasExhausted = _duel.Two.IsExhausted;
         var oneMoveBefore = _duel.One.Technique;
         var twoMoveBefore = _duel.Two.Technique;
+        int oneChainBefore = _duel.One.ChainVersion;
         // Presses since the last tick, and what's held down now (for the 硬气功 guard).
         var input = new SlotInput(_pending, Controls.SlotsHeld());
         _pending = 0;
@@ -747,6 +749,7 @@ public partial class Arena : Node3D
         HealsThisTick(Side.Two, twoMoveBefore, hits);
         EmpoweredStarted(Side.One, oneMoveBefore);
         EmpoweredStarted(Side.Two, twoMoveBefore);
+        QiChainStarted(oneChainBefore);
         ExhaustionChanged(Side.One, oneWasExhausted);
         ExhaustionChanged(Side.Two, twoWasExhausted);
 
@@ -869,6 +872,16 @@ public partial class Arena : Node3D
             Float(side, $"Qi {t.Name}!", QiColor);
             Float(side, $"-{t.EmpowerQi} Qi", QiColor);
         }
+    }
+
+    /// <summary>Say so when 无招如意 (窍门) paid Qi to chain your last press.</summary>
+    private void QiChainStarted(int chainBefore)
+    {
+        var f = _duel.One;
+        if (f.ChainVersion == chainBefore || f.Chain.Count == 0 || !f.Chain[f.Chain.Count - 1].QiChain) return;
+        int cost = f.Loadout.KnackOf(KnackIds.WuzhaoRuyi)?.Value("qi_cost") ?? 0;
+        _event.Text = $"[color=#ffd640][b]Qi chain![/b][/color] 无招如意 spent {cost} Qi to chain {f.Technique!.Name} from its first hit.";
+        if (_floatingText) Float(Side.One, $"Qi chain! -{cost} Qi", QiColor);
     }
 
     /// <summary>Say so when a fighter runs out of stamina or gets their breath back.</summary>

@@ -20,7 +20,7 @@ namespace Shaolin36.Core.Runs
             "fights", "miniboss_room", "player_hp", "player_stamina", "player_qi",
             "hp_up", "stamina_up", "qi_up",
             "rarity_common", "rarity_uncommon", "rarity_rare", "three_doors_pct",
-            "moves_before_miniboss", "trial_choices",
+            "moves_before_miniboss", "trial_choices", "awakening_choices",
             "band_rooms", "boss_moves",
             "enemy_hp", "enemy_hp_step", "miniboss_hp_bonus", "boss_hp", "enemy_stamina", "enemy_qi", "enemy_qi_start", "enemy_tiger_from",
             "miniboss_opening", "boss_opening", "miniboss_step_escape", "boss_step_escape",
@@ -84,6 +84,8 @@ namespace Shaolin36.Core.Runs
         public int MovesBeforeMiniboss => N("moves_before_miniboss");
         /// <summary>New moves offered after a 试炼之房 mini boss (the player learns one).</summary>
         public int TrialChoices => N("trial_choices");
+        /// <summary>窍门 knacks offered after a 顿悟之房 Awakening fight (the player takes one).</summary>
+        public int AwakeningChoices => N("awakening_choices");
         /// <summary>Chambers in each floor band of the enemy table (5: chambers 1-5, 6-10 ...).</summary>
         public int BandRooms => N("band_rooms");
         /// <summary>Moves the boss knows.</summary>
@@ -238,6 +240,7 @@ namespace Shaolin36.Core.Runs
             if (ThreeDoorsPct > 100) errors.Add("three_doors_pct: at most 100");
             if (MovesBeforeMiniboss < 2 || MovesBeforeMiniboss > slots) errors.Add($"moves_before_miniboss: 2 to {slots} (the starting 外功 and chamber 1's move come first)");
             if (TrialChoices < 1) errors.Add("trial_choices: at least 1");
+            if (AwakeningChoices < 1) errors.Add("awakening_choices: at least 1");
             if (BandRooms < 1) errors.Add("band_rooms: at least 1");
             foreach (var tier in new[] { EnemyTier.Common, EnemyTier.Uncommon, EnemyTier.Rare, EnemyTier.Miniboss })
             {

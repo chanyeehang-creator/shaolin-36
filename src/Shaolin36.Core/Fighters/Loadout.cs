@@ -20,6 +20,8 @@ namespace Shaolin36.Core.Fighters
         private readonly Dictionary<string, List<SkillOption>> _picks = new Dictionary<string, List<SkillOption>>(StringComparer.Ordinal);
         /// <summary>The upgraded copy of each hit a level changes, by hit id.</summary>
         private readonly Dictionary<string, Technique> _upgraded = new Dictionary<string, Technique>(StringComparer.Ordinal);
+        /// <summary>The 窍门 knacks found this run, in the order found.</summary>
+        private readonly List<Knack> _knacks = new List<Knack>();
 
         /// <param name="book">Where string follow-ups are looked up. Needed as soon as a technique with a next hit is chained; chaining without it throws.</param>
         public Loadout(TechniqueBook? book = null) => Book = book;
@@ -103,6 +105,22 @@ namespace Shaolin36.Core.Fighters
         /// </summary>
         public Technique Effective(Technique hit) =>
             _upgraded.TryGetValue((hit ?? throw new ArgumentNullException(nameof(hit))).Id, out var t) ? t : hit;
+
+        /// <summary>The 窍门 knacks this loadout's fighter has (a run's, found at Awakening doors; a new run starts with none).</summary>
+        public IReadOnlyList<Knack> Knacks => _knacks;
+
+        /// <summary>The knack <paramref name="id"/> (<see cref="KnackIds"/>) if this loadout's fighter has it, else null.</summary>
+        public Knack? KnackOf(string id) => _knacks.FirstOrDefault(k => k.Id == id);
+
+        public bool HasKnack(string id) => KnackOf(id) != null;
+
+        /// <summary>Take <paramref name="knack"/> for good (this run). Each knack once.</summary>
+        public void AddKnack(Knack knack)
+        {
+            if (knack == null) throw new ArgumentNullException(nameof(knack));
+            if (HasKnack(knack.Id)) throw new ArgumentException($"already has {knack.Id}", nameof(knack));
+            _knacks.Add(knack);
+        }
 
         private static int Index(Slot slot)
         {

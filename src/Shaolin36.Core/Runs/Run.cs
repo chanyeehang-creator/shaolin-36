@@ -69,6 +69,8 @@ namespace Shaolin36.Core.Runs
         Spirit,
         /// <summary>试炼之房 (uncommon): a mini boss, then learn one of trial_choices new moves. Always the one door into miniboss_room.</summary>
         Trial,
+        /// <summary>顿悟之房 (uncommon): an uncommon enemy, then pick 1 of awakening_choices 窍门 knacks you don't have.</summary>
+        Awakening,
         /// <summary>秘卷之房 (rare): power up a move of your choice, or learn a new move.</summary>
         SecretScroll,
         /// <summary>秘药之房 (rare): raise two of max HP, stamina and Qi, and heal fully.</summary>
@@ -110,7 +112,7 @@ namespace Shaolin36.Core.Runs
 
         public static Rarity RarityOf(DoorKind kind) => kind switch
         {
-            DoorKind.Trial => Rarity.Uncommon,
+            DoorKind.Trial or DoorKind.Awakening => Rarity.Uncommon,
             DoorKind.SecretScroll or DoorKind.Elixirs => Rarity.Rare,
             DoorKind.Boss => Rarity.Boss,
             _ => Rarity.Common,
@@ -119,6 +121,7 @@ namespace Shaolin36.Core.Runs
         public static EnemyTier TierOf(DoorKind kind) => kind switch
         {
             DoorKind.Trial => EnemyTier.Miniboss,
+            DoorKind.Awakening => EnemyTier.Uncommon,
             DoorKind.SecretScroll or DoorKind.Elixirs => EnemyTier.Rare,
             DoorKind.Boss => EnemyTier.Boss,
             _ => EnemyTier.Common,
@@ -147,14 +150,17 @@ namespace Shaolin36.Core.Runs
         ChooseUpgrade,
         /// <summary>Level up <see cref="Offer.Move"/>: taking it lists the two options of its next level.</summary>
         PickMove,
+        /// <summary>顿悟之房: take <see cref="Offer.Knack"/>, a 窍门, for the rest of the run.</summary>
+        Knack,
     }
 
     /// <summary>One reward on offer after a win.</summary>
     public sealed class Offer
     {
-        public Offer(OfferKind kind, Technique? move = null, SkillOption? option = null, int hp = 0, int stamina = 0, int qi = 0)
+        public Offer(OfferKind kind, Technique? move = null, SkillOption? option = null, int hp = 0, int stamina = 0, int qi = 0, Knack? knack = null)
         {
             Kind = kind;
+            Knack = knack;
             Move = move;
             Option = option;
             Hp = hp;
@@ -176,6 +182,9 @@ namespace Shaolin36.Core.Runs
         public int Stamina { get; }
         /// <summary>For <see cref="OfferKind.Stats"/>: how much max Qi goes up.</summary>
         public int Qi { get; }
+
+        /// <summary>For <see cref="OfferKind.Knack"/>: the 窍门 it gives.</summary>
+        public Knack? Knack { get; }
     }
 
     /// <summary>Who a chamber's fight is against: its moves on its buttons, its stats and the brain that plays it.</summary>
@@ -238,7 +247,8 @@ namespace Shaolin36.Core.Runs
     /// button, then roam chamber 0 (no enemy) and pick one of its two doors: each names a move it teaches, one defensive
     /// (轻功 防身 炼气) and one not (内功 擒拿 点穴), against the same first enemy. After that each cleared chamber has 2 doors (3 once
     /// in each three_door_windows window) rolled by rarity: common 药 Medicine, 力 Strength, 技 Skill, 心 Mental and 气 Spirit,
-    /// uncommon 试炼 Trial (a mini boss who teaches a new move), rare 秘卷 Secret Scroll and 秘药 Elixirs; never the same set twice
+    /// uncommon 试炼 Trial (a mini boss who teaches a new move) and 顿悟 Awakening (a 窍门 knack), rare 秘卷 Secret Scroll and 秘药
+    /// Elixirs; never the same set twice
     /// running. Chamber miniboss_room is always a Trial and the last is the boss, each behind one door. No heal after a win:
     /// Medicine and Elixirs heal fully. Qi carries over. Lose once and the run starts again from scratch.
     ///
@@ -261,10 +271,13 @@ namespace Shaolin36.Core.Runs
 
         /// <param name="learnable">Every move a run can teach or give an enemy (moves that sit on a button, not later hits of a string).</param>
         /// <param name="upgrades">The skill levels (upgrades.csv); null: no move can level up.</param>
-        public Run(RunSheet sheet, Rules rules, TechniqueBook book, IEnumerable<Technique> learnable, int seed, UpgradeSheet? upgrades = null)
+        /// <param name="knacks">The 窍门 (knacks.csv); null: the Awakening door never comes up.</param>
+        public Run(RunSheet sheet, Rules rules, TechniqueBook book, IEnumerable<Technique> learnable, int seed, UpgradeSheet? upgrades = null,
+            KnackSheet? knacks = null)
         {
             Sheet = sheet ?? throw new ArgumentNullException(nameof(sheet));
             Upgrades = upgrades ?? UpgradeSheet.Empty;
+            Knacks = knacks ?? KnackSheet.Empty;
             _rules = rules ?? throw new ArgumentNullException(nameof(rules));
             _book = book ?? throw new ArgumentNullException(nameof(book));
             if (learnable == null) throw new ArgumentNullException(nameof(learnable));
@@ -280,6 +293,9 @@ namespace Shaolin36.Core.Runs
 
         /// <summary>The skill levels moves can take (upgrades.csv).</summary>
         public UpgradeSheet Upgrades { get; }
+
+        /// <summary>The 窍门 knacks a run can find (knacks.csv).</summary>
+        public KnackSheet Knacks { get; }
 
         /// <summary>The seed the current attempt rolls on (it changes on each <see cref="Restart"/>).</summary>
         public int Seed { get; private set; }
@@ -331,6 +347,9 @@ namespace Shaolin36.Core.Runs
 
         /// <summary>True if the player knows <paramref name="t"/>.</summary>
         public bool Knows(Technique t) => Learnt.Contains(t);
+
+        /// <summary>The 窍门 an Awakening door could still offer: built, and not had yet this run.</summary>
+        public IEnumerable<Knack> KnacksLeft => Knacks.All.Where(k => k.IsBuilt && !Player.HasKnack(k.Id));
 
         /// <summary>True if the player knows a move of category <paramref name="c"/>.</summary>
         public bool KnowsCategory(Category c) => Learnt.Any(t => t.Category == c);
@@ -471,6 +490,9 @@ namespace Shaolin36.Core.Runs
                     _offers = UpgradesFor(o.Move!).ToList();
                     if (_offers.Count == 0) StartRoam();
                     return;
+                case OfferKind.Knack:
+                    Player.AddKnack(o.Knack!);
+                    break;
             }
             StartRoam();
         }
@@ -578,13 +600,13 @@ namespace Shaolin36.Core.Runs
         private static readonly DoorKind[] RolledKinds =
         {
             DoorKind.Medicine, DoorKind.Strength, DoorKind.Skill, DoorKind.Mental, DoorKind.Spirit, DoorKind.Trial,
-            DoorKind.SecretScroll, DoorKind.Elixirs,
+            DoorKind.Awakening, DoorKind.SecretScroll, DoorKind.Elixirs,
         };
 
         private static IEnumerable<DoorKind> KindsOf(Rarity rarity) => rarity switch
         {
             Rarity.Common => new[] { DoorKind.Medicine, DoorKind.Strength, DoorKind.Skill, DoorKind.Mental, DoorKind.Spirit },
-            Rarity.Uncommon => new[] { DoorKind.Trial },
+            Rarity.Uncommon => new[] { DoorKind.Trial, DoorKind.Awakening },
             Rarity.Rare => new[] { DoorKind.SecretScroll, DoorKind.Elixirs },
             _ => Array.Empty<DoorKind>(),
         };
@@ -592,7 +614,8 @@ namespace Shaolin36.Core.Runs
         /// <summary>
         /// Can a rolled door of <paramref name="kind"/> lead into chamber <paramref name="next"/>? Medicine and Elixirs always (no
         /// caps); an upgrade room when you know a move of its categories that can level up; the Trial when there's a new move to
-        /// learn (<see cref="NewMoveOpen"/>); the Secret Scroll when there's a new move to learn or a move that can level up.
+        /// learn (<see cref="NewMoveOpen"/>); the Awakening while there's a 窍门 left to find (<see cref="KnacksLeft"/>); the Secret
+        /// Scroll when there's a new move to learn or a move that can level up.
         /// </summary>
         public bool IsOpen(DoorKind kind, int next)
         {
@@ -603,6 +626,8 @@ namespace Shaolin36.Core.Runs
                     return true;
                 case DoorKind.Trial:
                     return NewMoveOpen(next);
+                case DoorKind.Awakening:
+                    return KnacksLeft.Any();
                 case DoorKind.SecretScroll:
                     return NewMoveOpen(next) || Learnt.Any(CanUpgrade);
                 default:
@@ -642,6 +667,17 @@ namespace Shaolin36.Core.Runs
                     var moves = _pool.Where(t => !Knows(t)).ToList();
                     Shuffle(moves);
                     offers.AddRange(moves.Take(Sheet.TrialChoices).Select(m => new Offer(OfferKind.NewMove, m)));
+                    break;
+                }
+                case DoorKind.Awakening:
+                {
+                    // Chan: 2 random 窍门 you don't have, pick 1. Those that work with your moves come first (Claude's default).
+                    var known = Learnt.Select(t => t.Category).Distinct().ToList();
+                    var fits = KnacksLeft.Where(k => k.WorksWith(known)).ToList();
+                    var others = KnacksLeft.Where(k => !k.WorksWith(known)).ToList();
+                    Shuffle(fits);
+                    Shuffle(others);
+                    offers.AddRange(fits.Concat(others).Take(Sheet.AwakeningChoices).Select(k => new Offer(OfferKind.Knack, knack: k)));
                     break;
                 }
                 case DoorKind.SecretScroll:

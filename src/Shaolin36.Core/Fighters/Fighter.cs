@@ -965,6 +965,38 @@ namespace Shaolin36.Core.Fighters
             return into != null && CanUse(into) ? into : null;
         }
 
+        /// <summary>
+        /// 无招如意 (窍门, Chan): the move pressing <paramref name="slot"/> would qi-chain into on this tick, or null. In the chain
+        /// window of a numbered hit (never a grab's, nor a hit whose string goes on by itself) where <see cref="ChainInto"/> has
+        /// nothing, an attack (a move with a chain number) starts again from its first hit, for the knack's qi_cost Qi on top
+        /// of what the move costs: after a finisher (5), a lower or equal number, or the same string over again.
+        /// </summary>
+        public Technique? QiChainInto(Slot slot)
+        {
+            var knack = Loadout.KnackOf(KnackIds.WuzhaoRuyi);
+            if (knack == null || !InChainWindow || ChainInto(slot) != null) return null;
+            var t = Technique!;
+            if (!t.Chains || t.IsGrab || t.AutoChain) return null;
+            var move = Loadout[slot];
+            if (move == null || !move.Chains) return null;
+            int cost = knack.Value("qi_cost");
+            if (Qi < cost + Loadout.Effective(move).QiCost) return null;
+            return CanUse(move) ? move : null;
+        }
+
+        /// <summary>Pay 无招如意's Qi and start <paramref name="move"/> from its first hit as the next link of the chain, marked 气.</summary>
+        private void StartQiChain(Slot slot, Technique move)
+        {
+            int hit = StringHit + 1;
+            int landed = StringHitsLanded;
+            bool connected = StringConnected;
+            Qi -= Loadout.KnackOf(KnackIds.WuzhaoRuyi)!.Value("qi_cost");
+            Start(slot, move, chained: true, qiChain: true);
+            StringHit = hit;
+            StringHitsLanded = landed;
+            StringConnected = connected;
+        }
+
         /// <summary>Start <paramref name="into"/> as the next link of the current chain (from <paramref name="slot"/>).</summary>
         private void StartChained(Slot slot, Technique into)
         {
@@ -1198,20 +1230,33 @@ namespace Shaolin36.Core.Fighters
                     if (Technique!.HasNext && Loadout.Book == null)
                         throw new InvalidOperationException($"{Technique.Id} chains into '{Technique.Next}', but the loadout has no technique book to find it in");
                     var next = ChainInto(Slot.Value);
-                    if (next == null) return false;
-                    StartChained(Slot.Value, next);
-                    return true;
+                    if (next != null)
+                    {
+                        StartChained(Slot.Value, next);
+                        return true;
+                    }
                 }
                 // Chan: another attack's button goes into that move's next hit in line with a higher chain number. Nothing to
                 // chain into: the press falls through (a 轻功 can still cut an evade_cancel recovery) or waits in the buffer.
                 foreach (var slot in Slots.All)
                 {
-                    if (!input.IsPressed(slot)) continue;
+                    if (!input.IsPressed(slot) || slot == Slot) continue;
                     var into = ChainInto(slot);
                     if (into == null) continue;
                     StartChained(slot, into);
                     return true;
                 }
+                // 无招如意 (窍门): no chain by the numbers, so a pressed attack chains anyway from its first hit, for Qi.
+                foreach (var slot in Slots.All)
+                {
+                    if (!input.IsPressed(slot)) continue;
+                    var move = QiChainInto(slot);
+                    if (move == null) continue;
+                    StartQiChain(slot, move);
+                    return true;
+                }
+                // The string's own button with nothing to chain into waits (its next hit can't be paid for, or it chains by itself).
+                if (input.IsPressed(Slot.Value)) return false;
             }
 
             // 纵云梯 Lv3: a fresh tap of the jump's button in the air starts its double jump (A) or its dive kick (B), once a jump.

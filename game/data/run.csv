@@ -12,12 +12,13 @@ hp_up,20,药之房 Medicine: max HP +this
 stamina_up,20,药之房 Medicine: max stamina +this (Chan: 20 / was 10)
 qi_up,10,药之房 Medicine: max Qi +this (Chan: 10 / was 20). 秘药之房 Elixirs raise two of the three by these same amounts
 rarity_common,50,Chance out of 100 a door is common: 药 Medicine / 力 Strength (外功 内功) / 技 Skill (点穴 擒拿) / 心 Mental (轻功 防身) / 气 Spirit (炼气). The last three only if you know a move of theirs (Chan: 50)
-rarity_uncommon,30,Chance out of 100 a door is uncommon: 试炼之房 Trial / a mini boss who teaches a new move (Chan: 30)
+rarity_uncommon,30,Chance out of 100 a door is uncommon: 试炼之房 Trial (a mini boss who teaches a new move) or 顿悟之房 Awakening (a 窍门) / half each when both are open (Chan: 30)
 rarity_rare,20,Chance out of 100 a door is rare: 秘卷之房 Secret Scroll or 秘药之房 Elixirs / a stronger brain. The three must add up to 100 (Chan: 20)
 three_door_windows,1 8 11 18,Pairs of chambers (from to): once in each window you choose from 3 doors instead of 2. If it hasn't happened by the window's last chamber it happens there (Chan)
 three_doors_pct,20,Chance out of 100 the 3 doors come up in each chamber of a window before its last
 moves_before_miniboss,4,Hidden: you can know at most this many moves before chamber miniboss_room / so its mini boss teaches at most your 5th (Chan). New-move doors stay away until then
 trial_choices,2,试炼之房 Trial: new moves offered after the mini boss (you learn one)
+awakening_choices,2,顿悟之房 Awakening: 窍门 knacks offered after its fight (you take one; Chan: 2). Those that work with your moves come first
 band_rooms,5,Chambers in each floor band of the enemy table: 1-5 / 6-10 / 11-15 / 16-20
 enemy_moves_common,2 3 4 5,Moves a common door's enemy knows: one number per floor band (Chan's table). Always one 外功 and the rest from the other categories
 enemy_moves_uncommon,4 5 6 7,Moves an uncommon enemy knows per band: the 顿悟之房 Awakening (comes with 窍门)

@@ -396,6 +396,7 @@ public partial class Arena
         DoorKind.Mental => "心之房 Mental",
         DoorKind.Spirit => "气之房 Spirit",
         DoorKind.Trial => "试炼之房 Trial · mini boss",
+        DoorKind.Awakening => "顿悟之房 Awakening",
         DoorKind.SecretScroll => "秘卷之房 Secret Scroll",
         DoorKind.Elixirs => "秘药之房 Elixirs",
         _ => "the Boss",
@@ -411,6 +412,7 @@ public partial class Arena
         DoorKind.Mental => "Win: level up one of your 轻功 or 防身 moves (picked at random): take option A or B.",
         DoorKind.Spirit => "Win: level up one of your 炼气 moves (picked at random): take option A or B.",
         DoorKind.Trial => $"A mini boss. Win: learn one of {_run.Sheet.TrialChoices} new moves.",
+        DoorKind.Awakening => $"Win: take one of {_run.Sheet.AwakeningChoices} 窍门, a passive knack for the rest of this run.",
         DoorKind.SecretScroll => "A stronger opponent. Win: learn a new move, or level up a move of your choice.",
         DoorKind.Elixirs => "A stronger opponent. Win: raise two of max HP, stamina and Qi, and heal fully.",
         _ => $"The last fight: {_run.Sheet.BossHp} HP.",
@@ -559,6 +561,8 @@ public partial class Arena
             var ups = picks.Count == 0 ? "" : $"   [color=#ffd640]Lv{picks.Count}: {string.Join(" · ", picks.Select(p => $"{p.Option} {p.Text}"))}[/color]";
             sb.Append($"   {Slots.Label(s),-3} {t.Name}{ups}\n");
         }
+        if (_run.Player.Knacks.Count > 0)
+            sb.Append("   [color=#ffd640]窍门: ").Append(string.Join(" · ", _run.Player.Knacks.Select(k => k.Name))).Append("[/color]\n");
     }
 
     /// <summary>A reward in words.</summary>
@@ -579,6 +583,7 @@ public partial class Arena
                 return text.Length > 0 ? char.ToUpperInvariant(text[0]) + text.Substring(1) : text;
             case OfferKind.NewMove: return $"Learn {CategoryName(o.Move!.Category)} · {o.Move!.Name} (goes on an empty button)";
             case OfferKind.ChooseUpgrade: return "Level up a move of your choice (choose which next)";
+            case OfferKind.Knack: return $"窍门 · {o.Knack!.Name}: {o.Knack.Text}";
             default: return o.Kind.ToString();
         }
     }
