@@ -52,8 +52,8 @@ namespace Shaolin36.Core.Data
             [RuiyanKanpo] = new[] { "window_pct" },
         };
 
-        /// <summary>The knacks whose effect the game plays so far: only these are offered.</summary>
-        private static readonly HashSet<string> Built = new HashSet<string>(StringComparer.Ordinal) { WuzhaoRuyi };
+        /// <summary>The knacks whose effect the game plays so far: only these are offered. All 12 (phase 6c).</summary>
+        private static readonly HashSet<string> Built = new HashSet<string>(Keys.Keys, StringComparer.Ordinal);
 
         /// <summary>Every knack id, in the doc's order.</summary>
         public static IReadOnlyCollection<string> All => Keys.Keys;

@@ -750,6 +750,7 @@ public partial class Arena : Node3D
         EmpoweredStarted(Side.One, oneMoveBefore);
         EmpoweredStarted(Side.Two, twoMoveBefore);
         QiChainStarted(oneChainBefore);
+        KnacksThisTick(Side.One);
         ExhaustionChanged(Side.One, oneWasExhausted);
         ExhaustionChanged(Side.Two, twoWasExhausted);
 
@@ -774,7 +775,7 @@ public partial class Arena : Node3D
         if (wasStunned && f.EscapedHitstun && f.State == FighterState.QuickStep && f.QuickStepFrame == 0)
         {
             _event.Text = side == Side.One
-                ? $"[color=#ccffff][b]Escaped![/b][/color] You quick-stepped out of the combo ({f.QuickStepRules!.Stamina} stamina). No just dodge from an escape."
+                ? $"[color=#ccffff][b]Escaped![/b][/color] You quick-stepped out of the combo ({f.QuickStepStamina} stamina). No just dodge from an escape."
                 : "[color=#ccffff][b]Your opponent stepped out[/b][/color] of your combo.";
             if (_floatingText) Float(side, "Escape!", InvincibleColor);
             return;
@@ -871,6 +872,22 @@ public partial class Arena : Node3D
         {
             Float(side, $"Qi {t.Name}!", QiColor);
             Float(side, $"-{t.EmpowerQi} Qi", QiColor);
+        }
+    }
+
+    /// <summary>Say so when a 窍门 kicks in: 山穷仙境 turning Qi into stamina, 濒死逢生 standing you back up.</summary>
+    private void KnacksThisTick(Side side)
+    {
+        var f = _duel[side];
+        if (f.SecondWindThisTick > 0)
+        {
+            _event.Text += $"\n[color=#ffd640][b]山穷仙境![/b][/color] {f.SecondWindThisTick} Qi became stamina: you're not exhausted.";
+            if (_floatingText) Float(side, $"山穷仙境 +{f.SecondWindThisTick} stamina", StaminaColor);
+        }
+        if (f.LastStandThisTick > 0)
+        {
+            _event.Text = $"[color=#ffd640][b]濒死逢生![/b][/color] Knocked out, but all your Qi turned into {f.LastStandThisTick} HP (once a chamber).";
+            if (_floatingText) Float(side, $"濒死逢生 +{f.LastStandThisTick} HP", HealColor);
         }
     }
 

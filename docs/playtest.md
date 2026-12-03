@@ -1,6 +1,6 @@
 # First playable test: how to play it
 
-**New in this build: 窍门 knacks and the 顿悟之房 Awakening door (无招如意 first), combo chain numbers and the dodge cancel; and the 20-chamber run (Chan's new roguelike design, `docs/action list.docx`).** The game opens on a 20-fight run with a mini boss in chamber 10 and the boss in chamber 20 (section "The demo run" below). Press **F4** at any time between fights to switch to the old practice arena (you against an opponent brain or the training dummy, with the loadout menu), and F4 again to go back to the run.
+**New in this build: all 12 窍门 knacks and the 顿悟之房 Awakening door, combo chain numbers and the dodge cancel; and the 20-chamber run (Chan's new roguelike design, `docs/action list.docx`).** The game opens on a 20-fight run with a mini boss in chamber 10 and the boss in chamber 20 (section "The demo run" below). Press **F4** at any time between fights to switch to the old practice arena (you against an opponent brain or the training dummy, with the loadout menu), and F4 again to go back to the run.
 
 You (the jade-green stick figure, with the camera behind you) against an opponent (the slate-grey stick figure) on a square floor in full 3D. The opponent has a brain: it watches you, comes in to attack, parries strikes it sees coming, steps aside, punishes your mistakes and backs off when it's out of breath (section 5, "The opponent brain").
 
@@ -20,8 +20,19 @@ A quick test of the roguelike loop. Every number below is in `game\data\run.csv`
 6. **The enemies follow Chan's table:** the door's rarity sets the brain and how many moves the enemy knows on each floor band (chambers 1-5 / 6-10 / 11-15 / 16-20). A common enemy knows 2 / 3 / 4 / 5 moves with the 弟子 (novice) brain; a rare enemy 4 / 5 / 6 / 7 with the 武僧 (monk) brain; a mini boss 4 / 5 / 6 / 7 with the 方丈 (master) brain. **The boss knows 8 moves, has the master brain and 300 HP.** Always one 外功 and the rest a random set from the other categories; from chamber 3 on the 外功 can be 虎形拳. HP is 80 in chamber 1 and 6 more each chamber (188 by chamber 19); a mini boss has 40 more. Every enemy has 100 stamina and 100 max Qi, and starts each fight with 0 Qi.
 7. **Lose any fight and the run is over:** press any button to start again from the scroll.
 
-**窍门 knacks (new, Chan):** passive effects for the rest of the run, found only at Awakening doors, and gone when a new run starts. Enemies never have them. Yours are listed in gold under your buttons on the run screens. The Awakening offers ones that work with the moves you know first. All 12 are on `game/data/knacks.csv` with their numbers, but **only 无招如意 is built so far** (the other 11 come next), so for now the Awakening offers just that one:
+**窍门 knacks (new, Chan):** passive effects for the rest of the run, found only at Awakening doors, and gone when a new run starts. Enemies never have them. Yours are listed in gold under your buttons on the run screens. The Awakening offers ones that work with the moves you know first. **All 12 are in** (numbers on `game/data/knacks.csv`):
 - **无招如意:** in a chain window, an attack that the chain numbers don't allow **chains anyway, from its first hit, for 10 Qi** (on top of what the move costs: 狮吼功 after 铁砂掌 needs 25). That means after a finisher (罗汉拳 1-4, 狮吼功 5, then 罗汉拳 1 again ...), a lower or equal number (罗汉拳 1-3, then 打穴冲指), or the same string over. It fires by itself whenever such a press would otherwise fail and you have the Qi ("Qi chain! -10 Qi"), so mashing past a finisher spends Qi. A chain by the numbers always comes first and stays free. **Never after a grab.** The counter shows a Qi link in gold with 气 (1 › 2 › 3 › 4 › 5 › 气1 ›...).
+- **山穷仙境:** when your stamina runs out, half your Qi (rounded up) turns into stamina and you're **not exhausted** ("山穷仙境 +N stamina"). With no Qi you're exhausted as usual. A move that costs Qi pays it first, so only the Qi left over turns.
+- **身轻如燕:** the quick step (6 → 3) and 轻功 (瞬身术 and 纵云梯 15 → 8) cost half the stamina.
+- **破功厉拳:** each of your 外功 hits that lands, or is blocked (a guard or a 少林柔掌 plain block; not a perfect parry), takes 2% of your opponent's max stamina (2 of 100).
+- **擒王气崩:** each of your grab hits that deals damage (a throw, each 龙爪手 strike) takes 30% of your opponent's Qi.
+- **阳气神功:** each win heals 10% of your max HP (the win screen says so).
+- **濒死逢生:** once a chamber, when a hit would knock you out, all your Qi drains and you're left on half of it in HP, rounded down ("濒死逢生 +N HP"). Under 2 Qi it can't, and you lose.
+- **内劲惊天:** with your Qi at half your max or more (before the move pays its own Qi), 内功 (铁砂掌, 狮吼功) costs no stamina. Exhausted, you still can't use it.
+- **解穴奇才:** 点穴 effects on you (a 外功 seal, a 内功 seal, 无相劫指's lock or petrify) last half as long.
+- **绝境坚金:** at 30% of your max HP or less, 防身 costs 30% less stamina: starting 少林柔掌, and each block a 硬气功 guard takes.
+- **气若泰山:** hits during a 炼气's wind-up and channel (佛心法, 易筋经) deal 30% less damage. A hit still cuts 佛心法 short.
+- **睿眼看破:** the perfect parry (少林柔掌, and 硬气功 Lv3 B's), perfect clash and early just dodge windows are 50% longer. Most strikes' early just dodge window already covers their whole wind-up, so that part only helps against 铁砂掌.
 
 During a fight or while roaming, Tab / Esc / pad Start pauses (your stats and each move's levels and picks are on the pause screen). Paused, **Enter gives the run up** and starts over. There is no restart key or "opponent stands still" in the run. The HUD's button line shows `Lv N` after a move with N levels.
 
@@ -415,7 +426,7 @@ Switch them in the pause menu (Tab, Esc or pad Start). The numbers are in `techn
 3. **Guessing:** can you spot its guessed parries and punish them? Does it guess too often or too rarely?
 4. **What should it learn next?** For example: clashing on purpose, keeping its distance with quick steps, or holding back its string when you block.
 
-5. **The Awakening and 无招如意:** does the Awakening come up about as often as you'd like next to the Trial? With 无招如意, is 10 Qi a chain the right price: does stamina stop the loops, or do they go on too long? Does firing by itself when you mash feel right, or should it need a deliberate press?
+5. **The Awakening and 窍门:** does the Awakening come up about as often as you'd like next to the Trial? With 无招如意, is 10 Qi a chain the right price: does stamina stop the loops, or do they go on too long (and with 山穷仙境 too)? Does firing by itself when you mash feel right, or should it need a deliberate press? Which 窍门 feel too strong or too weak to pick?
 
 6. **Combo chains and dodge cancels:** which chains did you find that really combo? Do the instant pose switches between moves look too sudden, and which ones worst? Is half the recovery right for the dodge cancel? Do the escape counts (novice 12 / 9 down to the boss 6 / 4) stop long combos at about the right time?
 

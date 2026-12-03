@@ -318,7 +318,7 @@ namespace Shaolin36.Core.Runs
         public int MaxQi { get; private set; }
         public int Qi { get; private set; }
 
-        /// <summary>HP healed after the last win (Medicine and Elixirs heal fully; nothing else heals). For the screen.</summary>
+        /// <summary>HP healed after the last win (Medicine and Elixirs heal fully, 阳气神功 heals some; nothing else heals). For the screen.</summary>
         public int LastHeal { get; private set; }
 
         /// <summary>The 外功 scrolls to choose from at the start.</summary>
@@ -441,6 +441,13 @@ namespace Shaolin36.Core.Runs
             Qi = Math.Min(duel.One.Qi, MaxQi);
             Hp = Math.Min(MaxHp, duel.One.Hp);
             LastHeal = 0;
+            // 阳气神功 (窍门): a win heals heal_pct of max HP (rounded half up).
+            var yang = Player.KnackOf(KnackIds.YangqiShengong);
+            if (yang != null)
+            {
+                LastHeal = Math.Min(MaxHp - Hp, (MaxHp * yang.Value("heal_pct") + 50) / 100);
+                Hp += LastHeal;
+            }
             if (Chamber >= Sheet.Fights)
             {
                 Phase = RunPhase.Victory;
@@ -448,7 +455,7 @@ namespace Shaolin36.Core.Runs
             }
             if (Door!.HealsFully)
             {
-                LastHeal = MaxHp - Hp;
+                LastHeal += MaxHp - Hp;
                 Hp = MaxHp;
             }
             _offers = RewardsFor(Door);

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Shaolin36.Core.Data
@@ -263,10 +264,15 @@ namespace Shaolin36.Core.Data
         /// <summary>
         /// True if a 瞬身术 dash started on frame <paramref name="moveFrame"/> of this move, inside its reach wedge, is a just
         /// dodge at once (Chan): the last <see cref="DodgeWindowFrames"/> of the wind-up and the hit frames. Never for a grab or
-        /// for a move that doesn't hit.
+        /// for a move that doesn't hit. <paramref name="windowPct"/>: the dodger's 睿眼看破 (窍门) stretches the wind-up part, at
+        /// most to the whole wind-up.
         /// </summary>
-        public bool InDodgeWindow(int moveFrame) =>
-            !IsGrab && ReachCm > 0 && moveFrame >= StartupFrames - DodgeWindowFrames && moveFrame < StartupFrames + ActiveFrames;
+        public bool InDodgeWindow(int moveFrame, int windowPct = 100) =>
+            !IsGrab && ReachCm > 0 && moveFrame >= StartupFrames - Math.Min(StartupFrames, Stretch(DodgeWindowFrames, windowPct))
+            && moveFrame < StartupFrames + ActiveFrames;
+
+        /// <summary><paramref name="frames"/> times <paramref name="pct"/> / 100, rounded half up (睿眼看破's longer windows).</summary>
+        public static int Stretch(int frames, int pct) => pct == 100 ? frames : (frames * pct + 50) / 100;
 
         /// <summary>
         /// True: a quick step or a 轻功 move (a dash or a 纵云梯 jump) can cut its recovery short, so you can get away while it
@@ -505,8 +511,12 @@ namespace Shaolin36.Core.Data
         public bool IsInClashWindow(int frame) =>
             Clashable && ClashWindowFrames > 0 && frame >= ClashWindowStart && frame < StartupFrames;
 
-        public bool IsInPerfectClash(int frame) =>
-            IsInClashWindow(frame) && frame < ClashWindowStart + PerfectClashFrames;
+        /// <summary>
+        /// The first <see cref="PerfectClashFrames"/> of the clash window: a strike landing here is a perfect clash.
+        /// <paramref name="windowPct"/>: the striker's 睿眼看破 (窍门) stretches it, inside the clash window.
+        /// </summary>
+        public bool IsInPerfectClash(int frame, int windowPct = 100) =>
+            IsInClashWindow(frame) && frame < ClashWindowStart + Stretch(PerfectClashFrames, windowPct);
 
         public bool IsActive(int frame) => frame >= StartupFrames && frame < StartupFrames + ActiveFrames;
 
@@ -516,8 +526,12 @@ namespace Shaolin36.Core.Data
         /// <summary>First frame of the perfect parry (inclusive).</summary>
         public int PerfectParryStart => StartupFrames + EarlyBlockFrames;
 
-        public bool IsInPerfectParry(int frame) =>
-            IsParrying(frame) && frame >= PerfectParryStart && frame < PerfectParryStart + PerfectParryFrames;
+        /// <summary>
+        /// The parry's perfect frames. <paramref name="windowPct"/>: the parrier's 睿眼看破 (窍门) stretches them, inside its active
+        /// frames.
+        /// </summary>
+        public bool IsInPerfectParry(int frame, int windowPct = 100) =>
+            IsParrying(frame) && frame >= PerfectParryStart && frame < PerfectParryStart + Stretch(PerfectParryFrames, windowPct);
 
         /// <summary>
         /// How many of the chain window's frames give a true combo into <paramref name="next"/>:

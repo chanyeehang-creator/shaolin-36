@@ -35,7 +35,8 @@ namespace Shaolin36.Core.Combat
         /// <param name="striker">The move whose hit is landing this frame.</param>
         /// <param name="target">The move the other fighter is performing.</param>
         /// <param name="targetFrame">The target's current frame within its move (0-based).</param>
-        public static ClashOutcome Resolve(Technique striker, Technique target, int targetFrame)
+        /// <param name="windowPct">The striker's 睿眼看破 (窍门): its perfect clash frames are this % as long.</param>
+        public static ClashOutcome Resolve(Technique striker, Technique target, int targetFrame, int windowPct = 100)
         {
             // Pure energy is its own class: a physical move can't clash it, it clashes nothing physical, and two energy
             // moves cancel out when the strike meets the other in its clash window or while it is going off.
@@ -45,7 +46,7 @@ namespace Shaolin36.Core.Combat
                 return striker.IsEnergy && target.IsEnergy && meets ? ClashOutcome.EnergyCancel : ClashOutcome.NoClash;
             }
             if (!striker.Clashable || !target.IsInClashWindow(targetFrame)) return ClashOutcome.NoClash;
-            if (target.IsInPerfectClash(targetFrame)) return ClashOutcome.PerfectClash;
+            if (target.IsInPerfectClash(targetFrame, windowPct)) return ClashOutcome.PerfectClash;
 
             int s = EffectiveWeight(striker, target);
             int t = EffectiveWeight(target, striker);

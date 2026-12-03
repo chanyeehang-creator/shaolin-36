@@ -434,8 +434,22 @@ namespace Shaolin36.Core.Fighters
         public void Cripple(int frames)
         {
             if (frames < 0) throw new ArgumentOutOfRangeException(nameof(frames), frames, "a lock cannot be negative");
+            frames = PointDuration(frames);
             if (frames > CrippledFrames) CrippledFrames = frames;
         }
+
+        /// <summary>
+        /// How long a 点穴 effect of <paramref name="frames"/> (a seal, a 内功 seal, a movement lock, a petrify) lasts on this
+        /// fighter: 解穴奇才 (窍门) shortens it to duration_pct, at least 1 frame.
+        /// </summary>
+        public int PointDuration(int frames)
+        {
+            var knack = Loadout.KnackOf(KnackIds.JiexueQicai);
+            return knack == null || frames <= 0 ? frames : Math.Max(1, Pct(frames, knack.Value("duration_pct")));
+        }
+
+        /// <summary><paramref name="amount"/> times <paramref name="pct"/> / 100, rounded half up.</summary>
+        private static int Pct(int amount, int pct) => (amount * pct + 50) / 100;
 
         // ---- the debuffs and buffs skill levels give (each refreshes to the longer time, never stacks)
 
@@ -448,7 +462,7 @@ namespace Shaolin36.Core.Fighters
         public bool IsRooted => IsCrippled || IsPetrified;
 
         /// <summary>Petrify this fighter for <paramref name="frames"/> frames from this tick.</summary>
-        public void Petrify(int frames) => PetrifiedFrames = Longer(PetrifiedFrames, frames);
+        public void Petrify(int frames) => PetrifiedFrames = Longer(PetrifiedFrames, PointDuration(frames));
 
         /// <summary>Frames left in which this fighter can't start 内功 techniques (打穴冲指 Lv3 B). 0 when free.</summary>
         public int NeigongSealedFrames { get; private set; }
@@ -456,7 +470,7 @@ namespace Shaolin36.Core.Fighters
         public bool IsNeigongSealed => NeigongSealedFrames > 0;
 
         /// <summary>Seal this fighter's 内功 for <paramref name="frames"/> frames from this tick.</summary>
-        public void SealNeigong(int frames) => NeigongSealedFrames = Longer(NeigongSealedFrames, frames);
+        public void SealNeigong(int frames) => NeigongSealedFrames = Longer(NeigongSealedFrames, PointDuration(frames));
 
         /// <summary>Frames left in which this fighter can't start a 擒拿 grab or break out with one (小擒拿手 Lv3 A). 0 when free.</summary>
         public int NoGrabFrames { get; private set; }
@@ -704,6 +718,7 @@ namespace Shaolin36.Core.Fighters
         public void Seal(int frames)
         {
             if (frames < 0) throw new ArgumentOutOfRangeException(nameof(frames), frames, "a seal cannot be negative");
+            frames = PointDuration(frames);
             if (frames > SealedFrames) SealedFrames = frames;
         }
 
@@ -1049,6 +1064,8 @@ namespace Shaolin36.Core.Fighters
             GrabBreakWith = null;
             CleansedThisTick = false;
             AirMoveStartedThisTick = false;
+            SecondWindThisTick = 0;
+            LastStandThisTick = 0;
             if (SealedFrames > 0) SealedFrames--;
             if (CrippledFrames > 0) CrippledFrames--;
             if (PetrifiedFrames > 0) PetrifiedFrames--;
@@ -1163,6 +1180,54 @@ namespace Shaolin36.Core.Fighters
         public bool CanQuickStepOutOfHitstun =>
             State == FighterState.Hitstun && StepsInHitstun && QuickStepRules != null && (!IsExhausted || QuickStepRules.Stamina == 0) && !IsRooted;
 
+        /// <summary>What a quick step costs this fighter: the rules' quick-step stamina, or less with 身轻如燕 (窍门).</summary>
+        public int QuickStepStamina => QuickStepRules == null ? 0 : Lighter(QuickStepRules.Stamina);
+
+        /// <summary>
+        /// The stamina <paramref name="technique"/> (as this fighter's skill levels made it) costs to start now, after its 窍门:
+        /// 身轻如燕 (轻功 at stamina_pct), 内劲惊天 (内功 free while Qi, before the move pays its own, is at qi_pct of max or more),
+        /// 绝境坚金 (防身 at stamina_pct while HP is at hp_pct of max or less). A cheaper move that cost stamina costs at least 1.
+        /// Being exhausted still stops a move that costs stamina on the sheet.
+        /// </summary>
+        public int StaminaCostOf(Technique technique)
+        {
+            int cost = (technique ?? throw new ArgumentNullException(nameof(technique))).StaminaCost;
+            if (cost == 0) return 0;
+            switch (technique.Category)
+            {
+                case Category.Qinggong:
+                    return Lighter(cost);
+                case Category.Neigong:
+                    var neijin = Loadout.KnackOf(KnackIds.NeijinJingtian);
+                    return neijin != null && MaxQi > 0 && Qi * 100 >= MaxQi * neijin.Value("qi_pct") ? 0 : cost;
+                case Category.Fangshen:
+                    return GuardStamina(cost);
+                default:
+                    return cost;
+            }
+        }
+
+        /// <summary>身轻如燕 (窍门): the quick step's and 轻功's stamina at stamina_pct, at least 1.</summary>
+        private int Lighter(int cost)
+        {
+            var knack = Loadout.KnackOf(KnackIds.ShenqingRuyan);
+            return knack == null || cost == 0 ? cost : Math.Max(1, Pct(cost, knack.Value("stamina_pct")));
+        }
+
+        /// <summary>
+        /// 绝境坚金 (窍门): stamina a 防身 move costs (to start it, or each block a guard takes) at stamina_pct while HP is at hp_pct
+        /// of max or less, at least 1.
+        /// </summary>
+        public int GuardStamina(int cost)
+        {
+            var knack = Loadout.KnackOf(KnackIds.JuejingJianjin);
+            if (knack == null || cost == 0 || Hp * 100 > MaxHp * knack.Value("hp_pct")) return cost;
+            return Math.Max(1, Pct(cost, knack.Value("stamina_pct")));
+        }
+
+        /// <summary>睿眼看破 (窍门): this fighter's just dodge, perfect parry and perfect clash windows are this % as long (100 without it).</summary>
+        public int WindowPct => Loadout.KnackOf(KnackIds.RuiyanKanpo)?.Value("window_pct") ?? 100;
+
         private bool TryQuickStep(StepDirection direction)
         {
             if (direction == StepDirection.None) return false;
@@ -1170,7 +1235,7 @@ namespace Shaolin36.Core.Fighters
             if (!escape && !CanQuickStep) return false;
             if (escape) StunFramesLeft = 0;
             if (State.IsInMove()) EndMove(); // cutting an evade_cancel recovery short
-            LoseStamina(QuickStepRules!.Stamina);
+            LoseStamina(QuickStepStamina);
             State = FighterState.QuickStep;
             QuickStepDirection = direction;
             QuickStepFrame = 0;
@@ -1403,9 +1468,30 @@ namespace Shaolin36.Core.Fighters
             if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount), amount, "use GainStamina to add stamina");
             if (!UsesStamina || amount == 0) return;
             Stamina = amount >= Stamina ? 0 : Stamina - amount;
-            if (Stamina == 0) IsExhausted = true;
             _restTicks = 0;
             _regenSixtieths = 0;
+            if (Stamina > 0 || IsExhausted) return;
+            IsExhausted = true;
+            SecondWind();
+        }
+
+        /// <summary>Stamina 山穷仙境 (窍门) turned Qi into this tick (0 if none), for the screen.</summary>
+        public int SecondWindThisTick { get; private set; }
+
+        /// <summary>
+        /// 山穷仙境 (窍门): running out of stamina turns qi_pct of the Qi left into stamina, and the fighter isn't exhausted.
+        /// Nothing with no Qi to spend.
+        /// </summary>
+        private void SecondWind()
+        {
+            var knack = Loadout.KnackOf(KnackIds.ShanqiongXianjing);
+            if (knack == null) return;
+            int qi = Pct(Qi, knack.Value("qi_pct"));
+            if (qi <= 0) return;
+            Qi -= qi;
+            Stamina = Math.Min(MaxStamina, qi);
+            IsExhausted = false;
+            SecondWindThisTick += qi;
         }
 
         /// <summary>
@@ -1427,6 +1513,10 @@ namespace Shaolin36.Core.Fighters
         public int DamageTaken(int damage)
         {
             if (State.IsInMove() && Technique!.Level.DamageTakenPct != 100) damage = (damage * Technique.Level.DamageTakenPct + 50) / 100;
+            // 气若泰山 (窍门): less through a 炼气's wind-up and channel (its startup and active frames).
+            var calm = Loadout.KnackOf(KnackIds.QiruoTaishan);
+            if (calm != null && State.IsInMove() && State != FighterState.Recovery && Technique!.Category == Category.Lianqi)
+                damage = Pct(damage, calm.Value("damage_taken_pct"));
             // Defense down (a skill level's debuff on this fighter): it takes more.
             if (IsDefenseDown) damage = (damage * DefenseDownPct + 50) / 100;
             return IsExhausted ? (damage * StaminaRules!.ExhaustedDamagePct + 50) / 100 : damage;
@@ -1490,7 +1580,29 @@ namespace Shaolin36.Core.Fighters
             if (damage < 0) throw new ArgumentOutOfRangeException(nameof(damage), damage, "damage cannot be negative");
             if (hitstunFrames < 0) throw new ArgumentOutOfRangeException(nameof(hitstunFrames), hitstunFrames, "hitstun cannot be negative");
             Hp = damage >= Hp ? 0 : Hp - damage;
+            if (Hp == 0) LastStand();
             if (hitstunFrames > 0) Stun(FighterState.Hitstun, hitstunFrames);
+        }
+
+        private bool _stoodLast;
+
+        /// <summary>HP 濒死逢生 (窍门) gave back this tick (0 if none), for the screen.</summary>
+        public int LastStandThisTick { get; private set; }
+
+        /// <summary>
+        /// 濒死逢生 (窍门): once a fight (a chamber), knocked to 0 HP, all the Qi drains and heals heal_pct of it, rounded down.
+        /// With too little Qi for 1 HP, it does nothing (and isn't used up).
+        /// </summary>
+        private void LastStand()
+        {
+            var knack = Loadout.KnackOf(KnackIds.BinsiFengsheng);
+            if (knack == null || _stoodLast) return;
+            int heal = Math.Min(MaxHp, Qi * knack.Value("heal_pct") / 100);
+            if (heal <= 0) return;
+            _stoodLast = true;
+            Qi = 0;
+            Hp = heal;
+            LastStandThisTick = heal;
         }
 
         /// <summary>Record that the current move's hit connected, so its later active frames don't hit again.</summary>
@@ -1527,10 +1639,13 @@ namespace Shaolin36.Core.Fighters
             MoveTicks = 0;
             // The hit as this fighter's skill levels made it (cheaper, harder, longer reach ...).
             technique = Loadout.Effective(technique);
-            LoseStamina(technique.StaminaCost);
+            // The stamina is worked out first (内劲惊天 looks at the Qi before the move pays its own) and paid last (山穷仙境 then
+            // turns only the Qi left over into stamina).
+            int stamina = StaminaCostOf(technique);
             Qi -= technique.QiCost;
             Empowered = technique.CanEmpower && Qi >= technique.EmpowerQi;
             if (Empowered) Qi -= technique.EmpowerQi;
+            LoseStamina(stamina);
             Technique = technique;
             Slot = slot;
             MoveFrame = 0;

@@ -7,11 +7,11 @@
 # favours = the move categories it works with (waigong neigong qinggong dianxue fangshen qinna lianqi); empty = it helps anyone.
 # text    = what the player reads on the Awakening card.
 #
-# The ones not built yet (everything but 无招如意 for now) stay on the sheet but aren't offered.
+# All 12 are built. A knack the game plays must have its row here (DataCheck says if one is missing).
 id,name,values,favours,text
 wuzhao_ruyi,无招如意,qi_cost=10,waigong neigong dianxue qinna,"In a chain window, an attack the chain numbers don't allow chains anyway, from its first hit, for 10 Qi: after a finisher (5), or to start a new chain. Not after a grab."
 shanqiong_xianjing,山穷仙境,qi_pct=50,,"When your stamina runs out, half your Qi turns into stamina and you're not exhausted."
-shenqing_ruyan,身轻如燕,stamina_pct=50,qinggong,"The quick step and 轻功 cost half the stamina."
+shenqing_ruyan,身轻如燕,stamina_pct=50,,"The quick step and 轻功 cost half the stamina."
 pogong_liquan,破功厉拳,drain_stamina_pct=2,waigong,"Every 外功 hit, landed or blocked, drains 2% of your opponent's max stamina."
 qinwang_qibeng,擒王气崩,drain_qi_pct=30,qinna,"Every damaging 擒拿 hit drains 30% of your opponent's Qi."
 yangqi_shengong,阳气神功,heal_pct=10,,"Winning a fight heals 10% of your max HP."

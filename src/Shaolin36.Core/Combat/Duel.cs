@@ -751,6 +751,7 @@ namespace Shaolin36.Core.Combat
             bool down = last && move.Knockdown && dealt < defender.Hp;
             defender.TakeComboHit();
             defender.TakeHit(dealt, 0);
+            BreakQi(grabber, dealt, defender);
             int hitstun = 0;
             if (!defender.IsDown)
             {
@@ -789,6 +790,7 @@ namespace Shaolin36.Core.Combat
             int hitstun = down ? 0 : move.HitstunFrames;
             defender.TakeComboHit();
             defender.TakeHit(dealt, hitstun);
+            BreakQi(grabber, dealt, defender);
             if (down) defender.KnockDown();
             int qi = grabber.GainQi(HitQi(move));
             if (move.Level.GrabRefund) grabber.GainStamina(move.StaminaCost);
@@ -833,7 +835,7 @@ namespace Shaolin36.Core.Combat
             var dodger = this[OtherSide(attacker)];
             if (Roaming || !dodger.DashStartedThisTick || !striker.State.IsInMove() || striker.HitLanded || striker.IsHolding) return;
             var move = striker.Technique!;
-            if (!move.InDodgeWindow(striker.MoveFrame) || !InWedge(striker, dodger.Position)) return;
+            if (!move.InDodgeWindow(striker.MoveFrame, dodger.WindowPct) || !InWedge(striker, dodger.Position)) return;
             striker.MarkHitLanded();
             JustDodge(attacker, move, striker.Empowered, dodger, into, early: true);
         }
@@ -858,7 +860,8 @@ namespace Shaolin36.Core.Combat
             // 少林柔掌's (an unblockable one too; a pure energy one is only blocked). The guard stays up.
             bool inGuard = defenderMove != null && defenderMove.IsGuarding(defenderFrame)
                 && defenderMove.Covers(defender.Facing, striker.Position - defender.Position);
-            if (inGuard && defenderMove!.Level.GuardParry && !move.IsEnergy && defender.MoveTicks >= 0 && defender.MoveTicks < Rules.GuardParryFrames)
+            if (inGuard && defenderMove!.Level.GuardParry && !move.IsEnergy && defender.MoveTicks >= 0
+                && defender.MoveTicks < Technique.Stretch(Rules.GuardParryFrames, defender.WindowPct))
             {
                 var e = Combat.Parry.Effect(ParryOutcome.PerfectParry, defenderMove, Rules);
                 striker.Stun(FighterState.Stagger, e.AttackerStaggerFrames);
@@ -874,16 +877,17 @@ namespace Shaolin36.Core.Combat
             {
                 int blocked = defender.DamageTaken(BlockedDamage(striker, move, empowered, defenderMove!));
                 defender.TakeHit(blocked, 0);
-                // A skill level on the guard can make holding it cheaper.
-                defender.LoseStamina((Rules.BlockStamina(move.Weight) * defenderMove!.Level.BlockStaminaPct + 50) / 100);
+                // A skill level on the guard can make holding it cheaper, and so can 绝境坚金 (窍门) when low on HP.
+                defender.LoseStamina(defender.GuardStamina((Rules.BlockStamina(move.Weight) * defenderMove!.Level.BlockStaminaPct + 50) / 100));
                 BlockEffects(striker, defender, defenderMove);
+                BreakStamina(striker, move, defender);
                 return new HitEvent(Tick, attacker, move, blocked, 0, defender.Hp, defenderMove, defenderFrame,
                     empowered: empowered, guarded: true);
             }
 
             if (defenderMove != null)
             {
-                var parry = Combat.Parry.Resolve(defenderMove, defenderFrame, move);
+                var parry = Combat.Parry.Resolve(defenderMove, defenderFrame, move, defender.WindowPct);
                 // Unblockable (Chan): a 少林柔掌 plain block lets it through like a 硬气功 guard; only a perfect parry deflects it.
                 if (parry == ParryOutcome.Parried && move.Level.Unblockable) parry = ParryOutcome.NotParried;
                 if (parry != ParryOutcome.NotParried)
@@ -902,11 +906,12 @@ namespace Shaolin36.Core.Combat
                     int blockedDealt = defender.DamageTaken(through);
                     defender.TakeHit(blockedDealt, 0);
                     BlockEffects(striker, defender, defenderMove);
+                    if (parry == ParryOutcome.Parried) BreakStamina(striker, move, defender);
                     return new HitEvent(Tick, attacker, move, blockedDealt, 0, defender.Hp, defenderMove, defenderFrame, parry, e,
                         defenderQiGained: parryQi, empowered: empowered);
                 }
 
-                var clash = Combat.Clash.Resolve(move, defenderMove, defenderFrame);
+                var clash = Combat.Clash.Resolve(move, defenderMove, defenderFrame, striker.WindowPct);
                 if (clash != ClashOutcome.NoClash)
                 {
                     var e = Combat.Clash.Effect(clash, Rules);
@@ -923,14 +928,16 @@ namespace Shaolin36.Core.Combat
                         if (frames > 0 && !defender.IsDown) defender.Stun(FighterState.Stagger, frames);
                         int breakQi = striker.GainQi(HitQi(move));
                         Drain(move, defender);
+                        BreakStamina(striker, move, defender);
                         if (empowered && move.Level.EmpoweredHeal > 0) striker.RestoreHp(move.Level.EmpoweredHeal);
                         StartPush(OtherSide(attacker), move.KnockbackCm);
                         defender.Seal(move.SealFrames);
+                        int sealedFor = defender.PointDuration(move.SealFrames);
                         int locked = Cripple(striker, move, defender, out int stone);
                         var broke = Afflict(move, defender, stone);
                         return new HitEvent(Tick, attacker, move, damage, frames, defender.Hp, defenderMove, defenderFrame,
                             clash: clash, clashEffect: e, defenderExhausted: tired, attackerQiGained: breakQi, empowered: empowered,
-                            knockbackCm: move.KnockbackCm, sealFrames: move.SealFrames, crippleFrames: locked, afflictions: broke);
+                            knockbackCm: move.KnockbackCm, sealFrames: sealedFor, crippleFrames: locked, afflictions: broke);
                     }
                     defender.LoseStamina(e.Target.StaminaLoss);
                     ApplyClashSide(striker, e.Striker, clash == ClashOutcome.TargetWins ? FighterState.Stagger : FighterState.Recoil);
@@ -964,6 +971,7 @@ namespace Shaolin36.Core.Combat
             if (down) defender.KnockDown();
             int hitQi = striker.GainQi(HitQi(move));
             Drain(move, defender);
+            BreakStamina(striker, move, defender);
             if (move.Level.DrainHp > 0) striker.RestoreHp(move.Level.DrainHp);
             if (empowered && move.Level.EmpoweredHeal > 0) striker.RestoreHp(move.Level.EmpoweredHeal);
             // Hyper armor holds its ground.
@@ -971,12 +979,13 @@ namespace Shaolin36.Core.Combat
             StartPush(OtherSide(attacker), knockback, down ? Rules.DownFallFrames : 0);
             // 点穴: the defender's 外功 is sealed, hyper armor or not.
             defender.Seal(move.SealFrames);
+            int sealFrames = defender.PointDuration(move.SealFrames);
             int crippled = Cripple(striker, move, defender, out int petrified);
             // Skill levels' debuffs (attack or defense down, no grabs, 内功 sealed), hyper armor or not.
             var afflictions = Afflict(move, defender, petrified);
             return new HitEvent(Tick, attacker, move, dealt, hitstun, defender.Hp, defenderMove, defenderFrame,
                 defenderExhausted: exhausted, attackerQiGained: hitQi, empowered: empowered, defenderArmored: defenderArmored,
-                knockbackCm: knockback, sealFrames: move.SealFrames, knockedDown: down, crippleFrames: crippled, afflictions: afflictions);
+                knockbackCm: knockback, sealFrames: sealFrames, knockedDown: down, crippleFrames: crippled, afflictions: afflictions);
         }
 
         /// <summary>
@@ -998,6 +1007,28 @@ namespace Shaolin36.Core.Combat
             var level = move.Level;
             int qi = level.QiGainPct == 100 ? Rules.QiPerHit : (Rules.QiPerHit * level.QiGainPct + 50) / 100;
             return qi + level.HitQi;
+        }
+
+        /// <summary>
+        /// 破功厉拳 (窍门): a 外功 hit of <paramref name="striker"/>'s that landed or was blocked (not parried perfectly) drains
+        /// drain_stamina_pct of <paramref name="defender"/>'s max stamina, rounded half up, at least 1.
+        /// </summary>
+        private static void BreakStamina(Fighter striker, Technique move, Fighter defender)
+        {
+            var knack = striker.Loadout.KnackOf(KnackIds.PogongLiquan);
+            if (knack == null || move.Category != Category.Waigong || defender.MaxStamina <= 0) return;
+            defender.LoseStamina(Math.Max(1, (defender.MaxStamina * knack.Value("drain_stamina_pct") + 50) / 100));
+        }
+
+        /// <summary>
+        /// 擒王气崩 (窍门): a grab hit of <paramref name="grabber"/>'s that dealt damage (a throw, a 龙爪手 strike) drains drain_qi_pct of
+        /// <paramref name="defender"/>'s Qi, rounded half up.
+        /// </summary>
+        private static void BreakQi(Fighter grabber, int dealt, Fighter defender)
+        {
+            var knack = grabber.Loadout.KnackOf(KnackIds.QinwangQibeng);
+            if (knack == null || dealt <= 0) return;
+            defender.LoseQi((defender.Qi * knack.Value("drain_qi_pct") + 50) / 100);
         }
 
         /// <summary>A skill level's drain: a landed hit (a grab: its catch) of <paramref name="move"/> takes stamina and Qi from <paramref name="defender"/>.</summary>
@@ -1030,13 +1061,15 @@ namespace Shaolin36.Core.Combat
             petrified = 0;
             if (striker.Technique == move) striker.CountHitLanded();
             if (move.CrippleFrames <= 0 || striker.Technique != move || !striker.WholeStringLanded || defender.IsDown) return 0;
+            // 解穴奇才 (窍门) on the defender shortens it: report what they got.
             if (move.Level.Petrify)
             {
-                defender.Petrify(petrified = move.CrippleFrames);
+                defender.Petrify(move.CrippleFrames);
+                petrified = defender.PointDuration(move.CrippleFrames);
                 return 0;
             }
             defender.Cripple(move.CrippleFrames);
-            return move.CrippleFrames;
+            return defender.PointDuration(move.CrippleFrames);
         }
 
         /// <summary>
@@ -1052,7 +1085,7 @@ namespace Shaolin36.Core.Combat
             defender.WeakenDefense(level.DefenseDownFrames, Rules.DefenseDownPct);
             defender.BanGrabs(level.NoGrabFrames);
             defender.SealNeigong(level.SealNeigongFrames);
-            return new Afflictions(level.AttackDownFrames, level.DefenseDownFrames, level.NoGrabFrames, level.SealNeigongFrames, petrified);
+            return new Afflictions(level.AttackDownFrames, level.DefenseDownFrames, level.NoGrabFrames, defender.PointDuration(level.SealNeigongFrames), petrified);
         }
 
         /// <summary>

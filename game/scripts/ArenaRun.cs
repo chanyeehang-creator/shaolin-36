@@ -439,7 +439,7 @@ public partial class Arena
         _runFighting = false;
         _runRow = 0;
         _runNote = won && _run.Phase != RunPhase.Victory
-            ? $"You won chamber {chamber}! {(_run.LastHeal > 0 ? $"Healed fully (+{_run.LastHeal} HP): " : "No heal: ")}HP {_run.Hp}/{_run.MaxHp}. Your {_run.Qi} Qi carries over."
+            ? $"You won chamber {chamber}! {(_run.LastHeal == 0 ? "No heal: " : _run.Door!.HealsFully ? $"Healed fully (+{_run.LastHeal} HP): " : $"阳气神功 healed you (+{_run.LastHeal} HP): ")}HP {_run.Hp}/{_run.MaxHp}. Your {_run.Qi} Qi carries over."
             : "";
         if (_run.Phase == RunPhase.Roam) StartRoam();
         else RefreshMenu();

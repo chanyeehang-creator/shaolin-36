@@ -292,6 +292,27 @@ public class KnackTests
     }
 
     [Fact]
+    public void Every_knack_is_built_and_the_offers_favour_your_moves()
+    {
+        Assert.All(Knacks.All, k => Assert.True(k.IsBuilt, k.Id));
+        // A 外功 player can always be offered knacks that work with it (8 do), so those are the ones offered.
+        for (int seed = 1; seed <= 5; seed++)
+        {
+            var run = Started(seed, Knacks);
+            var known = run.Learnt.Select(t => t.Category).ToList();
+            Assert.True(run.IsOpen(DoorKind.Awakening, 1));
+            var fits = Knacks.All.Where(k => k.WorksWith(known)).ToList();
+            Assert.Contains(fits, k => k.Id == KnackIds.PogongLiquan);
+            Assert.DoesNotContain(fits, k => k.Id == KnackIds.QinwangQibeng); // 擒拿: you know none
+        }
+        var (r, door) = FindAwakening();
+        var knownThere = r.Learnt.Select(t => t.Category).ToList();
+        Win(r, door);
+        Assert.Equal(Sheet.AwakeningChoices, r.Offers.Count);
+        Assert.All(r.Offers, o => Assert.True(o.Knack!.WorksWith(knownThere), o.Knack.Id));
+    }
+
+    [Fact]
     public void It_stops_coming_up_once_you_have_every_knack_it_can_give()
     {
         var (run, _) = FindAwakening();
