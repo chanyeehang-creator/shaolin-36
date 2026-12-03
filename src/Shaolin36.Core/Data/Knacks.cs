@@ -13,7 +13,7 @@ namespace Shaolin36.Core.Data
     {
         /// <summary>无招如意: in a chain window, an attack the chain numbers don't allow chains anyway, from its first hit, for qi_cost Qi.</summary>
         public const string WuzhaoRuyi = "wuzhao_ruyi";
-        /// <summary>山穷仙境: running out of stamina turns qi_pct of your Qi into stamina.</summary>
+        /// <summary>山穷仙境: running out of stamina with min_qi Qi or more turns all of it into stamina_pct as much stamina.</summary>
         public const string ShanqiongXianjing = "shanqiong_xianjing";
         /// <summary>身轻如燕: the quick step and 轻功 cost stamina_pct of their stamina.</summary>
         public const string ShenqingRuyan = "shenqing_ruyan";
@@ -39,7 +39,7 @@ namespace Shaolin36.Core.Data
         private static readonly Dictionary<string, string[]> Keys = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
             [WuzhaoRuyi] = new[] { "qi_cost" },
-            [ShanqiongXianjing] = new[] { "qi_pct" },
+            [ShanqiongXianjing] = new[] { "min_qi", "stamina_pct" },
             [ShenqingRuyan] = new[] { "stamina_pct" },
             [PogongLiquan] = new[] { "drain_stamina_pct" },
             [QinwangQibeng] = new[] { "drain_qi_pct" },

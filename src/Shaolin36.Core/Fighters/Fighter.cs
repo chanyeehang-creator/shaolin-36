@@ -1475,23 +1475,23 @@ namespace Shaolin36.Core.Fighters
             SecondWind();
         }
 
-        /// <summary>Stamina 山穷仙境 (窍门) turned Qi into this tick (0 if none), for the screen.</summary>
+        /// <summary>Stamina 山穷仙境 (窍门) gave this tick (0 if none), for the screen.</summary>
         public int SecondWindThisTick { get; private set; }
 
         /// <summary>
-        /// 山穷仙境 (窍门): running out of stamina turns qi_pct of the Qi left into stamina, and the fighter isn't exhausted.
-        /// Nothing with no Qi to spend.
+        /// 山穷仙境 (窍门, Chan's fix: it was too strong on a little Qi): running out of stamina with min_qi Qi or more drains all of
+        /// it into stamina_pct as much stamina (rounded down), and the fighter isn't exhausted. With less Qi, nothing happens.
         /// </summary>
         private void SecondWind()
         {
             var knack = Loadout.KnackOf(KnackIds.ShanqiongXianjing);
-            if (knack == null) return;
-            int qi = Pct(Qi, knack.Value("qi_pct"));
-            if (qi <= 0) return;
-            Qi -= qi;
-            Stamina = Math.Min(MaxStamina, qi);
+            if (knack == null || Qi <= 0 || Qi < knack.Value("min_qi")) return;
+            int stamina = Math.Min(MaxStamina, Qi * knack.Value("stamina_pct") / 100);
+            if (stamina <= 0) return;
+            Qi = 0;
+            Stamina = stamina;
             IsExhausted = false;
-            SecondWindThisTick += qi;
+            SecondWindThisTick += stamina;
         }
 
         /// <summary>

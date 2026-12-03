@@ -881,7 +881,7 @@ public partial class Arena : Node3D
         var f = _duel[side];
         if (f.SecondWindThisTick > 0)
         {
-            _event.Text += $"\n[color=#ffd640][b]山穷仙境![/b][/color] {f.SecondWindThisTick} Qi became stamina: you're not exhausted.";
+            _event.Text += $"\n[color=#ffd640][b]山穷仙境![/b][/color] All your Qi became {f.SecondWindThisTick} stamina: you're not exhausted.";
             if (_floatingText) Float(side, $"山穷仙境 +{f.SecondWindThisTick} stamina", StaminaColor);
         }
         if (f.LastStandThisTick > 0)

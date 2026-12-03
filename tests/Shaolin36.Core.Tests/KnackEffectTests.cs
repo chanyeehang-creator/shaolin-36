@@ -52,20 +52,30 @@ public class KnackEffectTests
     // ---------------------------------------------------------------- 山穷仙境
 
     [Fact]
-    public void Shanqiong_xianjing_turns_half_the_Qi_into_stamina_instead_of_exhaustion()
+    public void Shanqiong_xianjing_turns_all_the_Qi_into_half_as_much_stamina_from_30_Qi()
     {
         var f = You(KnackIds.ShanqiongXianjing);
-        f.GainQi(40);
+        f.GainQi(41);
         f.LoseStamina(f.Stamina);
         Assert.False(f.IsExhausted);
-        Assert.Equal(20, f.Stamina);
-        Assert.Equal(20, f.Qi);
+        Assert.Equal(20, f.Stamina); // half of 41, rounded down
+        Assert.Equal(0, f.Qi);
         Assert.Equal(20, f.SecondWindThisTick);
 
-        // No Qi: exhausted as usual.
-        var broke = You(KnackIds.ShanqiongXianjing);
-        broke.LoseStamina(broke.Stamina);
-        Assert.True(broke.IsExhausted);
+        // Exactly 30 is enough.
+        var thirty = You(KnackIds.ShanqiongXianjing);
+        thirty.GainQi(30);
+        thirty.LoseStamina(thirty.Stamina);
+        Assert.False(thirty.IsExhausted);
+        Assert.Equal(15, thirty.Stamina);
+
+        // Under 30 Qi (Chan: a few Qi from a hit mustn't refill you forever): exhausted as usual, and the Qi stays.
+        var short29 = You(KnackIds.ShanqiongXianjing);
+        short29.GainQi(29);
+        short29.LoseStamina(short29.Stamina);
+        Assert.True(short29.IsExhausted);
+        Assert.Equal(29, short29.Qi);
+        Assert.Equal(0, short29.SecondWindThisTick);
         var plain = You();
         plain.GainQi(40);
         plain.LoseStamina(plain.Stamina);
@@ -74,17 +84,24 @@ public class KnackEffectTests
     }
 
     [Fact]
-    public void Shanqiong_xianjing_only_spends_the_Qi_a_move_left()
+    public void Shanqiong_xianjing_looks_at_the_Qi_a_move_left()
     {
-        // 狮吼功 costs 15 stamina and 15 Qi: with 10 stamina and 20 Qi it pays its Qi first, then the last 5 Qi turn into stamina.
+        // 狮吼功 costs 15 stamina and 15 Qi, and pays its Qi first. With 10 stamina: 50 Qi leaves 35, all of it to 17 stamina.
         var d = At(450, KnackIds.ShanqiongXianjing);
-        d.One.GainQi(20);
+        d.One.GainQi(50);
         d.One.LoseStamina(d.One.Stamina - 10);
         d.Step(P(Slot.L2), None);
         Assert.Equal("shihou_gong", d.One.Technique!.Id);
-        Assert.Equal(2, d.One.Qi);      // 20 - 15 = 5, half (rounded up, 3) to stamina
-        Assert.Equal(3, d.One.Stamina);
+        Assert.Equal(0, d.One.Qi);
+        Assert.Equal(17, d.One.Stamina);
         Assert.False(d.One.IsExhausted);
+        // 40 Qi leaves 25: under 30, so exhausted.
+        var low = At(450, KnackIds.ShanqiongXianjing);
+        low.One.GainQi(40);
+        low.One.LoseStamina(low.One.Stamina - 10);
+        low.Step(P(Slot.L2), None);
+        Assert.Equal(25, low.One.Qi);
+        Assert.True(low.One.IsExhausted);
     }
 
     // ---------------------------------------------------------------- 身轻如燕
