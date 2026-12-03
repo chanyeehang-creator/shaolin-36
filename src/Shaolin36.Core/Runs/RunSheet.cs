@@ -24,6 +24,7 @@ namespace Shaolin36.Core.Runs
             "band_rooms", "boss_moves",
             "enemy_hp", "enemy_hp_step", "miniboss_hp_bonus", "boss_hp", "enemy_stamina", "enemy_qi", "enemy_qi_start", "enemy_tiger_from",
             "miniboss_opening", "boss_opening", "miniboss_step_escape", "boss_step_escape",
+            "boss_escape_hits", "boss_escape_hits_free",
         };
 
         /// <summary>Every text key the sheet must have: ids, categories or numbers, separated by spaces.</summary>
@@ -110,6 +111,15 @@ namespace Shaolin36.Core.Runs
 
         /// <summary>The same chance for the boss: higher than the mini boss's (Chan).</summary>
         public int BossStepEscape => N("boss_step_escape");
+
+        /// <summary>
+        /// Chan: the boss gets out of a combo after this many hits in a row when it caught it attacking (<see cref="Brains.Brain.EscapeHits"/>),
+        /// sooner than any brain row. 0 = never.
+        /// </summary>
+        public int BossEscapeHits => N("boss_escape_hits");
+
+        /// <summary>The same when the combo caught the boss doing nothing (<see cref="Brains.Brain.EscapeHitsFree"/>).</summary>
+        public int BossEscapeHitsFree => N("boss_escape_hits_free");
         public int EnemyStamina => N("enemy_stamina");
         public int EnemyQi => N("enemy_qi");
         public int EnemyQiStart => N("enemy_qi_start");
@@ -242,6 +252,8 @@ namespace Shaolin36.Core.Runs
             if (EnemyHp < 1 || BossHp < 1) errors.Add("enemy_hp and boss_hp: at least 1");
             if (MinibossOpening > 300 || BossOpening > 300) errors.Add("miniboss_opening and boss_opening: 300 frames (5 s) or fewer");
             if (MinibossStepEscape > 100 || BossStepEscape > 100) errors.Add("miniboss_step_escape and boss_step_escape: a chance, 0 to 100");
+            if (BossEscapeHits > Brains.BrainStyle.MaxEscapeHits || BossEscapeHitsFree > Brains.BrainStyle.MaxEscapeHits)
+                errors.Add($"boss_escape_hits and boss_escape_hits_free: 0 (never) to {Brains.BrainStyle.MaxEscapeHits} hits");
             if (EnemyStamina < 1) errors.Add("enemy_stamina: at least 1");
             if (EnemyQiStart > EnemyQi) errors.Add("enemy_qi_start: above enemy_qi");
             return errors;

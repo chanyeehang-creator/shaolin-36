@@ -19,7 +19,7 @@ namespace Shaolin36.Core.Data
         };
 
         /// <summary>Columns a sheet may leave out; an empty cell means the default (no empowered version).</summary>
-        public static readonly string[] OptionalColumns = { "empower_qi", "empower_damage_pct", "empower_armor", "knockback", "hit_angle", "advance", "dash", "invincible", "escape", "seal", "heal", "lunge", "hold", "knockdown", "hits_down", "early_block", "hit_recovery", "jump", "cripple", "auto_chain", "guard", "grab_hits", "buff", "buff_damage_pct", "lunge_stops", "recovery_advance", "evade_cancel", "hold_distance", "break_frames", "hold_drag", "drag_from", "dodge_window_pct", "double_jump", "dive_kick", "air" };
+        public static readonly string[] OptionalColumns = { "empower_qi", "empower_damage_pct", "empower_armor", "knockback", "hit_angle", "advance", "dash", "invincible", "escape", "seal", "heal", "lunge", "hold", "knockdown", "hits_down", "early_block", "hit_recovery", "jump", "cripple", "auto_chain", "guard", "grab_hits", "buff", "buff_damage_pct", "lunge_stops", "recovery_advance", "evade_cancel", "hold_distance", "break_frames", "hold_drag", "drag_from", "dodge_window_pct", "double_jump", "dive_kick", "air", "chain", "dodge_cancel" };
 
         /// <summary>Most a hit can push the defender back, in centimetres.</summary>
         public const int MaxKnockback = 500;
@@ -195,6 +195,10 @@ namespace Shaolin36.Core.Data
                 var doubleJump = Cell("double_jump");
                 var diveKick = Cell("dive_kick");
                 bool air = Cell("air").Length != 0 && Bool("air");
+                int chainNumber = Cell("chain").Length == 0 ? 0 : Int("chain");
+                // Dodge cancel (Chan): every attack and 防身 by default; 轻功 and 炼气 never.
+                bool cancelCategory = category != Category.Qinggong && category != Category.Lianqi;
+                bool dodgeCancel = Cell("dodge_cancel").Length == 0 ? cancelCategory : Bool("dodge_cancel");
                 bool knockdown = Cell("knockdown").Length != 0 && Bool("knockdown");
                 bool hitsDown = Cell("hits_down").Length != 0 && Bool("hits_down");
                 int earlyBlock = Cell("early_block").Length == 0 ? 0 : Int("early_block");
@@ -214,7 +218,8 @@ namespace Shaolin36.Core.Data
                 if (!clashable && window > 0) rowErrors.Add("an unclashable technique must have 'clash_window' 0");
                 if (chain > recovery) rowErrors.Add($"'chain_window' ({chain}) cannot be longer than 'recovery' ({recovery})");
                 if (next.Length > 0 && chain == 0) rowErrors.Add($"'next' is '{next}' but 'chain_window' is 0, so the string can never continue");
-                if (next.Length == 0 && chain > 0) rowErrors.Add("'chain_window' is set but 'next' is empty");
+                if (next.Length == 0 && chain > 0 && chainNumber == 0)
+                    rowErrors.Add("'chain_window' is set but 'next' and 'chain' are empty, so nothing can chain from it");
                 if (next.Length > 0 && next == id) rowErrors.Add("'next' cannot be the technique itself");
                 if ((doubleJump.Length > 0 || diveKick.Length > 0) && !(jump && dash > 0))
                     rowErrors.Add("only a jump ('jump' true, with a 'dash') can have a 'double_jump' or 'dive_kick'");
@@ -299,6 +304,11 @@ namespace Shaolin36.Core.Data
                 if (buff == 0 && buffPct != 100) rowErrors.Add("'buff_damage_pct' is set but 'buff' is 0, so the buff never happens");
                 if (buff > 0 && (buffPct == 0 || buffPct > 1000)) rowErrors.Add("'buff_damage_pct' must be between 1 and 1000");
                 if (weight == Weight.Energy && weapon) rowErrors.Add("a pure energy move can't be a weapon");
+                if (chainNumber < 0 || chainNumber > Technique.MaxChainNumber)
+                    rowErrors.Add($"'chain' ({chainNumber}) must be from 1 (a starter) to {Technique.MaxChainNumber} (a finisher), or empty");
+                if (chainNumber > 0 && (reach == 0 || air || category == Category.Qinggong || category == Category.Fangshen || category == Category.Lianqi))
+                    rowErrors.Add("only an attack (外功, 内功, 点穴 or 擒拿 with a 'reach') can have a 'chain' number");
+                if (dodgeCancel && !cancelCategory) rowErrors.Add("a 轻功 or 炼气 move can't be dodge-cancelled (Chan): leave 'dodge_cancel' empty or false");
 
                 if (rowErrors.Count > 0)
                 {
@@ -311,12 +321,24 @@ namespace Shaolin36.Core.Data
                     startup, active, recovery, window, perfect, stamina, qi, damage, clashable,
                     hitstun, reach, next, chain, perfectParry, empowerQi, empowerPct, empowerArmor, knockback, hitAngle, advance, dash, invincible, escape, seal, heal, lunge, hold, knockdown, hitsDown, earlyBlock, hitRecovery,
                     jump, cripple, autoChain, guard, grabHits, buff, buffPct, lungeStops, recoveryAdvance, evadeCancel, holdDistance, breakFrames, holdDrag, dragFrom, dodgeWindowPct,
-                    doubleJump, diveKick, air));
+                    doubleJump, diveKick, air, chainNumber, dodgeCancel));
             }
 
             foreach (var (line, id, next) in chains)
             {
                 if (!seenIds.Contains(next)) errors.Add($"line {line} ({id}): 'next' is '{next}', but no technique has that id");
+            }
+
+            // Chain numbers climb along a string: each next hit of a numbered hit has a higher number (Chan: 罗汉拳 1, 2, 3, 4).
+            var hitsById = new Dictionary<string, Technique>(StringComparer.Ordinal);
+            foreach (var t in techniques) hitsById[t.Id] = t;
+            foreach (var t in techniques)
+            {
+                if (!t.HasNext || !hitsById.TryGetValue(t.Next, out var n)) continue;
+                if (t.Chains != n.Chains)
+                    errors.Add($"{t.Id}: 'chain' is {(t.Chains ? t.ChainNumber.ToString(CultureInfo.InvariantCulture) : "empty")} but its next hit {n.Id} has {(n.Chains ? n.ChainNumber.ToString(CultureInfo.InvariantCulture) : "none")}: number every hit of a string, or none");
+                else if (t.Chains && n.ChainNumber <= t.ChainNumber)
+                    errors.Add($"{t.Id}: its next hit {n.Id} has 'chain' {n.ChainNumber}, which must be higher than {t.ChainNumber}");
             }
 
             // A jump's air moves: each names an 'air' row of the right kind, and every 'air' row is some jump's.

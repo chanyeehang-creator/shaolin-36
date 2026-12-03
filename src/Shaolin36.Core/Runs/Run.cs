@@ -182,8 +182,10 @@ namespace Shaolin36.Core.Runs
     public sealed class EnemyPlan
     {
         public EnemyPlan(int number, bool isBoss, bool isMiniboss, Loadout loadout, FighterStats stats, string brainId, int brainSeed,
-            int openingFrames = 0, int stepEscapePct = 0, EnemyTier tier = EnemyTier.Common)
+            int openingFrames = 0, int stepEscapePct = 0, EnemyTier tier = EnemyTier.Common, int? escapeHits = null, int? escapeHitsFree = null)
         {
+            EscapeHits = escapeHits;
+            EscapeHitsFree = escapeHitsFree;
             OpeningFrames = openingFrames;
             StepEscapePct = stepEscapePct;
             Number = number;
@@ -214,6 +216,15 @@ namespace Shaolin36.Core.Runs
 
         /// <summary>Its brain's <see cref="Brains.Brain.StepEscapePct"/>: miniboss_step_escape for a mini boss, boss_step_escape for the boss, else 0.</summary>
         public int StepEscapePct { get; }
+
+        /// <summary>
+        /// Its brain's <see cref="Brains.Brain.EscapeHits"/> when it isn't the brain row's own: the boss's boss_escape_hits (Chan:
+        /// it gets out of a long combo sooner). Null = the brain row's escape_hits.
+        /// </summary>
+        public int? EscapeHits { get; }
+
+        /// <summary>The same for <see cref="Brains.Brain.EscapeHitsFree"/> (boss_escape_hits_free). Null = the brain row's.</summary>
+        public int? EscapeHitsFree { get; }
 
         /// <summary>Its brain's <see cref="Brains.Brain.PausesOnStepIn"/> (Chan): every chamber's enemy but a mini boss and the boss.</summary>
         public bool PausesOnStepIn => !IsBoss && !IsMiniboss;
@@ -691,7 +702,8 @@ namespace Shaolin36.Core.Runs
             var stats = new FighterStats(hp, hp, Sheet.EnemyStamina, Sheet.EnemyQi, Sheet.EnemyQiStart);
             int opening = miniboss ? Sheet.MinibossOpening : boss ? Sheet.BossOpening : 0;
             int stepEscape = miniboss ? Sheet.MinibossStepEscape : boss ? Sheet.BossStepEscape : 0;
-            return new EnemyPlan(n, boss, miniboss, loadout, stats, Sheet.BrainOf(tier), unchecked(Seed * 100 + n), opening, stepEscape, tier);
+            return new EnemyPlan(n, boss, miniboss, loadout, stats, Sheet.BrainOf(tier), unchecked(Seed * 100 + n), opening, stepEscape, tier,
+                boss ? Sheet.BossEscapeHits : (int?)null, boss ? Sheet.BossEscapeHitsFree : (int?)null);
         }
 
         // ------------------------------------------------------------ helpers

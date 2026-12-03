@@ -216,15 +216,16 @@ public class GrabTests
     }
 
     [Fact]
-    public void A_grab_cant_catch_a_fighter_in_hitstun()
+    public void A_grab_catches_a_fighter_in_hitstun()
     {
+        // Chan: a grab chained in a combo (罗汉拳 1, 2, 3, then 小擒拿手 4) catches the fighter still reeling from the hits.
         var d = DuelAt(100);
         RunTo(d, 9, one: At(0, Slot.R2));
         d.Two.TakeHit(0, 60);
         var hits = RunTo(d, Grab.StartupFrames + Grab.ActiveFrames + 2);
-        Assert.Empty(hits);
-        Assert.Equal(FighterState.Hitstun, d.Two.State);
-        Assert.False(d.One.IsHolding);
+        Assert.Equal(GrabPhase.Caught, Assert.Single(hits).Grab);
+        Assert.Equal(FighterState.Grabbed, d.Two.State);
+        Assert.True(d.One.IsHolding);
     }
 
     [Fact]

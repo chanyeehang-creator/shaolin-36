@@ -79,3 +79,4 @@ guard_parry_frames,6,硬气功 Lv3 B: a strike that meets your guard within this
 wave_reach,150,The energy wave of 易筋经 Lv2 B (when the buff lands) and of 纵云梯's dive kick (when it lands): it catches anyone within this many cm all round (Chan: a small radius)
 wave_stagger,60,The energy wave: whoever it catches is staggered this many frames (1 s). No damage; a 硬气功 guard or a 少林柔掌 parry in its window blocks it, and a dodge's invincible frames slip it
 double_jump_pct,50,纵云梯 Lv3 A: the double jump rises this % of jump_height above where you tap, and goes this % of the jump's distance (Chan: 50% of the first jump)
+dodge_cancel_pct,50,Dodge cancel (Chan): once a move's hit is done and this % of its recovery has passed, a quick step or a 轻功 move (瞬身术 or 纵云梯) can cut the rest short. Yours only; never 铁砂掌 or 狮吼功 (techniques.csv dodge_cancel), 轻功 or 炼气. 50 = from the middle of the recovery; 100 = never

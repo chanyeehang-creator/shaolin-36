@@ -520,7 +520,7 @@ public class SecondMoveTests
     }
 
     [Fact]
-    public void Hit_1s_held_finish_can_be_cut_short_by_a_quick_step_or_qinggong_but_not_by_another_attack()
+    public void Hit_1s_held_finish_can_be_cut_short_by_a_quick_step_or_qinggong_and_another_attack_only_chains_by_number()
     {
         // A quick step away.
         var stepped = IntoHit1Recovery(Second(), 6);
@@ -538,16 +538,17 @@ public class SecondMoveTests
         dashed.Step(P(Slot.Cross), None);
         Assert.True(dashed.One.IsDashing);
 
-        // Another attack (虎形拳 on □) never cuts it short: hit 1 finishes its recovery first.
+        // Another attack (虎形拳 on □) never starts afresh out of it. Its chain window is the whole recovery, so it chains by
+        // number instead (Chan): 无相劫指 hit 1 is a 2, so 虎形拳 comes in at its hit 3.
         var d = IntoHit1Recovery(Second(), 6);
-        bool cut = false;
+        bool fresh = false;
         for (int i = 0; i < 10; i++)
         {
             d.Step(i == 0 ? P(Slot.Square) : None, None);
-            cut |= d.One.Technique?.Id == "huxing_quan_1";
+            fresh |= d.One.Technique?.Id == "huxing_quan_1";
         }
-        Assert.False(cut);
-        Assert.Equal("wuxiang_zhi_1", d.One.Technique!.Id);
+        Assert.False(fresh);
+        Assert.Equal("huxing_quan_3", d.One.Technique!.Id);
 
         // A move without evade_cancel can't be stepped out of: 罗汉拳 hit 1's recovery.
         var fist = DuelOf(First(), First(), 300);

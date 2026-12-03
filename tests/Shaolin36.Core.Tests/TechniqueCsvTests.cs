@@ -98,7 +98,7 @@ public class TechniqueCsvTests
     [Theory]
     [InlineData("a,A,waigong,light,false,5,2,8,2,1,3,0,2,true,12,100,b,9,0", "'chain_window' (9) cannot be longer than 'recovery' (8)")]
     [InlineData("a,A,waigong,light,false,5,2,8,2,1,3,0,2,true,12,100,b,0,0", "'chain_window' is 0")]
-    [InlineData("a,A,waigong,light,false,5,2,8,2,1,3,0,2,true,12,100,,4,0", "'next' is empty")]
+    [InlineData("a,A,waigong,light,false,5,2,8,2,1,3,0,2,true,12,100,,4,0", "'next' and 'chain' are empty")]
     [InlineData("a,A,waigong,light,false,5,2,8,2,1,3,0,2,true,12,100,a,4,0", "cannot be the technique itself")]
     [InlineData("a,A,waigong,light,false,5,2,8,2,1,3,0,2,true,12,100,,0,1", "only 防身 (fangshen) techniques")]
     [InlineData("a,A,huajin,light,false,3,4,8,0,0,3,0,0,false,0,0,,0,5", "'perfect_parry' (5) cannot be longer than 'active' (4)")]

@@ -85,14 +85,16 @@ namespace Shaolin36.Core.Brains
     /// It only sees the other fighter's moves <see cref="BrainStyle.Reaction"/> frames late, like a person
     /// reacting. Each tick it:
     /// <list type="number">
-    /// <item>carries on its own string when a chain window opens (<see cref="BrainStyle.Chain"/>);</item>
+    /// <item>carries on its own string when a chain window opens (<see cref="BrainStyle.Chain"/>), and at the end of its string
+    /// may chain on into another attack with a higher chain number that reaches (<see cref="BrainStyle.CrossChain"/>);</item>
     /// <item>answers a strike it sees coming: first, if the strike can be clashed, with <see cref="BrainStyle.Clash"/> chance it times one of its own
     /// clashable strikes to land in the strike's clash window (拼招; the perfect frames with <see cref="BrainStyle.Perfect"/> chance, otherwise the
     /// plain frames with a move at least as heavy), when one is quick enough and reaches. Otherwise (never with a parry against a 擒拿 grab, which a parry can't stop) a 化劲 parry timed for the strike's hit frame (<see cref="BrainStyle.Parry"/>,
     /// aiming at the perfect part with <see cref="BrainStyle.Perfect"/>), or else a step aside (<see cref="BrainStyle.Step"/>): with a 轻功 dash
     /// on a slot it dashes to the side timed so the strike's hit frame falls in its invincible frames, otherwise it quick-steps;</item>
     /// <item>caught in a combo, once it has been in hitstun for its reaction time, dashes back out of it with its 轻功 dash
-    /// (<see cref="BrainStyle.Step"/> chance, once per combo);</item>
+    /// (<see cref="BrainStyle.Step"/> chance, once per combo); and (Chan) once a combo has hit it <see cref="EscapeHits"/> times in a
+    /// row (<see cref="EscapeHitsFree"/> if it caught it doing nothing), it quick-steps out for sure;</item>
     /// <item>hurt by at least a heal's worth, with a 炼气 heal it can pay for, and at least <see cref="HealMarginCm"/> beyond the other
     /// fighter's longest reach while they aren't in a move, heals (<see cref="BrainStyle.Heal"/> chance, rolled every think_every frames);</item>
     /// <item>backs off to breathe when (and, hurt with a heal it can pay for, far enough to heal: <see cref="HealMarginCm"/> past your longest reach) its stamina is under <see cref="BrainStyle.RestBelow"/>;</item>
@@ -174,6 +176,26 @@ namespace Shaolin36.Core.Brains
             Style = style ?? throw new ArgumentNullException(nameof(style));
             Seed = seed;
             _dice = new Dice(seed);
+            EscapeHits = style.EscapeHits;
+            EscapeHitsFree = style.EscapeHitsFree;
+        }
+
+        /// <summary>
+        /// Chan: after this many hits in a row of one combo that caught it attacking (punished or interrupted), it quick-steps out
+        /// of the hitstun (a dash if it can't step; not while exhausted or locked). From its style's escape_hits; the boss's comes
+        /// from run.csv boss_escape_hits. 0 = never.
+        /// </summary>
+        public int EscapeHits { get; set; }
+
+        /// <summary>The same for a combo that caught it doing nothing: sooner (Chan). From escape_hits_free, or boss_escape_hits_free.</summary>
+        public int EscapeHitsFree { get; set; }
+
+        /// <summary>Set <see cref="EscapeHits"/> and <see cref="EscapeHitsFree"/> where given (a run's boss); null keeps the style's. Returns this brain.</summary>
+        public Brain WithEscapeHits(int? escapeHits, int? escapeHitsFree)
+        {
+            if (escapeHits != null) EscapeHits = escapeHits.Value;
+            if (escapeHitsFree != null) EscapeHitsFree = escapeHitsFree.Value;
+            return this;
         }
 
         public BrainStyle Style { get; }
@@ -268,6 +290,19 @@ namespace Shaolin36.Core.Brains
                 {
                     var defend = DefendInHitstun(duel, me, foe, distance);
                     if (defend != null) return defend.Value;
+                }
+                // Chan: a combo that runs too long, it gets out of for sure, sooner if it caught it doing nothing (even in its opening).
+                int escapeAfter = _hitWhileFree ? EscapeHitsFree : EscapeHits;
+                if (escapeAfter > 0 && me.ComboHitsTaken >= escapeAfter && next == FighterState.Hitstun)
+                {
+                    // Straight back, out of reach: your string's next hits turn to follow a step to the side.
+                    if (me.CanQuickStepOutOfHitstun)
+                    {
+                        Intent = BrainIntent.SteppingOut;
+                        return new BrainInput(SlotInput.None, MoveInput.Step(StepDirection.Back));
+                    }
+                    var dashOut = EscapeSlot(me);
+                    if (dashOut != null && me.CanUse(me.Loadout[dashOut.Value]!)) return Dash(dashOut.Value, MoveInput.WalkBack, BrainIntent.Escaping);
                 }
                 if (_hitWhileFree && !selfOpen && !_escapeDecided && _hitstunTicks >= Math.Max(1, Style.Reaction) && next == FighterState.Hitstun)
                 {
@@ -397,6 +432,17 @@ namespace Shaolin36.Core.Brains
                         var following = me.Loadout.Book.NextOf(t);
                         if (following != null && me.CanUse(following) && _dice.Chance(Style.Chain))
                             return Press(me.Slot.Value, BrainIntent.Attacking);
+                    }
+                }
+                // Chan's combo chains: at the end of its own string, maybe on into another attack with a higher chain number.
+                if (next == FighterState.Recovery && !t.HasNext && t.Chains && !t.IsGrab && Style.CrossChain > 0 && me.Loadout.Book != null)
+                {
+                    int recoveryFrame = me.MoveFrame + 1 - t.StartupFrames - t.ActiveFrames;
+                    if (recoveryFrame == 0 && t.ChainWindowFrames > 0 && _decidedLink != duel.Tick)
+                    {
+                        _decidedLink = duel.Tick;
+                        var onto = CrossChainSlot(me, foe, t, distance + (me.HitLanded ? t.KnockbackCm : 0));
+                        if (onto != null && _dice.Chance(Style.CrossChain)) return Press(onto.Value, BrainIntent.Attacking);
                     }
                 }
                 return BrainInput.None;
@@ -673,7 +719,7 @@ namespace Shaolin36.Core.Brains
         {
             var slot = _planned!.Value;
             var t = me.Loadout[slot];
-            if (t == null || !me.CanUse(t) || t.SealFrames > 0 && foe.IsSealed || t.IsGrab && !Duel.CanBeGrabbed(foe)
+            if (t == null || !me.CanUse(t) || t.SealFrames > 0 && foe.IsSealed || t.IsGrab && !CanGrabNow(foe)
                 || t.HasNext && me.Loadout.Book?.Find(t.Next)?.CrippleFrames > 0 && foe.IsCrippled)
             {
                 _planned = null;
@@ -804,6 +850,36 @@ namespace Shaolin36.Core.Brains
             return best;
         }
 
+        /// <summary>
+        /// True if it goes for a fresh grab on <paramref name="foe"/> now: one a grab can catch, and not in hitstun (a grab only
+        /// catches someone reeling as part of a chain; on its own it waits).
+        /// </summary>
+        private static bool CanGrabNow(Fighter foe) => Duel.CanBeGrabbed(foe) && foe.State != FighterState.Hitstun;
+
+        /// <summary>
+        /// Chan's combo chains: at the end of its string <paramref name="ending"/>, the slot of another attack whose next hit in line
+        /// has a higher chain number, that it can use and that reaches <paramref name="distance"/> (the lowest number first; on a
+        /// tie, the first slot). Null if none.
+        /// </summary>
+        private static Slot? CrossChainSlot(Fighter me, Fighter foe, Technique ending, int distance)
+        {
+            Slot? best = null;
+            int bestNumber = int.MaxValue;
+            foreach (var s in Slots.All)
+            {
+                if (s == me.Slot) continue;
+                var entry = me.Loadout[s]?.ChainEntryAfter(ending.ChainNumber, me.Loadout.Book!.Find);
+                if (entry == null || !me.CanUse(entry) || entry.FullReachCm < distance) continue;
+                if (entry.SealFrames > 0 && foe.IsSealed || foe.IsKnockedDown && !entry.HitsDown) continue;
+                if (entry.ChainNumber < bestNumber)
+                {
+                    best = s;
+                    bestNumber = entry.ChainNumber;
+                }
+            }
+            return best;
+        }
+
         /// <summary>The first slot holding a move that can break out of hitstun, or null.</summary>
         private static Slot? EscapeSlot(Fighter me)
         {
@@ -818,7 +894,7 @@ namespace Shaolin36.Core.Brains
         /// <summary>The first slot holding a 擒拿 grab that reaches from <paramref name="distance"/> (0: from anywhere), can be paid for and can catch <paramref name="foe"/> now; or null.</summary>
         private static Slot? GrabSlot(Fighter me, Fighter foe, int distance)
         {
-            if (!Duel.CanBeGrabbed(foe)) return null;
+            if (!CanGrabNow(foe)) return null;
             foreach (var s in Slots.All)
             {
                 var t = me.Loadout[s];

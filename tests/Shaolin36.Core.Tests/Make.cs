@@ -66,6 +66,8 @@ internal static class Make
                 : key == "attack_down_pct" ? "70"
                 // Capped percentages and frames of the new actions.
                 : key == "guard_walk_pct" ? "60" : key == "guard_parry_frames" ? "8" : key == "double_jump_pct" ? "40"
+                // No dodge cancel (100 = never), as the tests were written for; the chain tests set it.
+                : key == "dodge_cancel_pct" ? "100"
                 : (101 + i).ToString();
             foreach (var (k, v) in overrides) if (k == key) value = v;
             sb.Append(key).Append(',').Append(value).Append(",test\n");

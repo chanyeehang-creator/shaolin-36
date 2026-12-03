@@ -75,8 +75,12 @@ namespace Shaolin36.Core.Data
             int dodgeWindowPct = 100,
             string doubleJump = "",
             string diveKick = "",
-            bool air = false)
+            bool air = false,
+            int chainNumber = 0,
+            bool dodgeCancel = false)
         {
+            ChainNumber = chainNumber;
+            DodgeCancel = dodgeCancel;
             DoubleJump = doubleJump ?? "";
             DiveKick = diveKick ?? "";
             Air = air;
@@ -283,7 +287,7 @@ namespace Shaolin36.Core.Data
         /// <summary>
         /// 擒拿 grab: how long the attacker holds the defender once the grab catches them, in frames, before the throw
         /// lands its damage, hitstun and knockback. 0 = not a grab. A grab can't be parried or clashed, goes through
-        /// hyper armor, and can't catch a fighter in hitstun (no grabbing out of a combo). While holding, the attacker's
+        /// hyper armor, and catches a fighter in hitstun too (Chan: a grab chained in a combo), but ends the chain. While holding, the attacker's
         /// move is paused on the frame it caught, so the hold adds to the move's length.
         /// </summary>
         public int HoldFrames { get; }
@@ -458,6 +462,40 @@ namespace Shaolin36.Core.Data
         public bool CanEmpower => EmpowerQi > 0;
 
         public bool HasNext => Next.Length > 0;
+
+        /// <summary>The highest chain number: a finisher (Chan: 1 starts a chain, 5 finishes it).</summary>
+        public const int MaxChainNumber = 5;
+
+        /// <summary>
+        /// Combo chain (Chan): this hit's place in a chain, 1 (a starter) to <see cref="MaxChainNumber"/> (a finisher); 0 = not an
+        /// attack that chains (轻功, 防身, 炼气). In this hit's chain window a fighter may press any attack whose next hit in line
+        /// has a higher number, and goes straight into that hit (罗汉拳 1 then 虎形拳 enters 虎形拳 at its hit 2). A lower or equal
+        /// number doesn't chain. A 擒拿 grab's number says where in a chain it may come; a grab ends the chain.
+        /// </summary>
+        public int ChainNumber { get; }
+
+        /// <summary>True for a hit that takes part in combo chains (<see cref="ChainNumber"/> above 0).</summary>
+        public bool Chains => ChainNumber > 0;
+
+        /// <summary>
+        /// Dodge cancel (Chan): true if a quick step or a 轻功 move can cut this move's recovery short once its hit is done and
+        /// rules dodge_cancel_pct of the recovery has passed, for a fighter allowed to (the player). Every attack and 防身 but
+        /// 铁砂掌 and 狮吼功; never 轻功 or 炼气. <see cref="EvadeCancel"/> opens the whole recovery instead.
+        /// </summary>
+        public bool DodgeCancel { get; }
+
+        /// <summary>
+        /// The hit a chain from a hit numbered <paramref name="after"/> goes into when this move's button is pressed: the first
+        /// hit of this move's string (this hit, then its next hits) with a higher <see cref="ChainNumber"/>. Null if none has.
+        /// <paramref name="find"/> looks up the next hits by id.
+        /// </summary>
+        public Technique? ChainEntryAfter(int after, System.Func<string, Technique?> find)
+        {
+            int guard = 0;
+            for (Technique? t = this; t != null && guard < 32; t = t.HasNext ? find(t.Next) : null, guard++)
+                if (t.Chains && t.ChainNumber > after) return t;
+            return null;
+        }
 
         public int TotalFrames => StartupFrames + ActiveFrames + RecoveryFrames;
 

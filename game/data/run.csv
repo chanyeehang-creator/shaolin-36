@@ -46,3 +46,5 @@ miniboss_opening,30,After each of its own attacks a mini boss won't parry clash 
 boss_opening,15,The same opening for the boss in the last chamber: shorter (0.25 s) so the boss stays the hardest fight (Chan)
 miniboss_step_escape,30,Caught in your combo while doing nothing (not attacking and not in its opening) a mini boss gets out of the way this % of the time once it notices: a dash if it has one or else a quick step. Other opponents never quick-step out (Chan)
 boss_step_escape,60,The same chance for the boss: higher than the mini boss's (Chan)
+boss_escape_hits,6,Chan: caught in a long combo the boss quick-steps out after this many hits in a row when the combo caught it attacking (you punished or interrupted it): sooner than brains.csv escape_hits (master 8). 0 = never
+boss_escape_hits_free,4,The same when the combo caught the boss doing nothing (brains.csv escape_hits_free; master 6)

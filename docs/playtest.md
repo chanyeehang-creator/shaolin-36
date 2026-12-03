@@ -22,6 +22,19 @@ A quick test of the roguelike loop. Every number below is in `game\data\run.csv`
 
 During a fight or while roaming, Tab / Esc / pad Start pauses (your stats and each move's levels and picks are on the pause screen). Paused, **Enter gives the run up** and starts over. There is no restart key or "opponent stands still" in the run. The HUD's button line shows `Lv N` after a move with N levels.
 
+**Combo chains (new, Chan).** Every attack hit has a **chain number** from 1 (a starter) to 5 (a finisher): 罗汉拳 1, 2, 3, 4 · 虎形拳 1, 2, 3 · 打穴冲指 1 · 无相劫指 2, 3 · 龙爪手 2 · 小擒拿手 4 · 铁砂掌 5 · 狮吼功 5. Right after a hit (its chain window, the first 0.1 s of its recovery, as before), **press any attack whose next hit in line has a higher number** and you go straight into that hit, from its starting pose (it may look sudden for now: tell me where it looks wrong):
+- 罗汉拳 1, 2, 3, 4, then 铁砂掌 5; or 罗汉拳 1, 2, 3 then straight to 铁砂掌 (skipping 4).
+- 虎形拳 1, 罗汉拳 2, 虎形拳 3, 罗汉拳 4, 狮吼功 5: each move comes in at its next number in line.
+- 打穴冲指 1, 无相劫指 2 and 3, 小擒拿手 4.
+- **Lower or equal doesn't chain:** after 罗汉拳 4 only a 5 follows; 无相劫指, 虎形拳 or 小擒拿手 then does nothing and you stay in the recovery (start a new chain afterwards).
+- **A grab ends the chain** (nothing chains after it), and **a chained grab now catches someone still reeling from your hits** (Chan): 罗汉拳 1, 2, 3 then 小擒拿手 4 throws them.
+- Chaining doesn't check that a hit landed or that the next one reaches or combos: **a chain isn't always a true combo** (Chan: find the ones that work). 罗汉拳 4 into 铁砂掌 gives them about 0.27 s to escape, and 罗汉拳 4's knockback usually leaves 铁砂掌 out of reach; 狮吼功 (220 cm) after it usually lands.
+- **On screen:** the chain's numbers show at the right (1 › 2 › 3 ..., the hit under way in white), with **"N hits"** under them once 2 or more of your hits land in a row.
+
+**Dodge cancel (new, Chan):** once a move's hit is done and **half its recovery** has passed (`dodge_cancel_pct` 50 in rules.csv), a **quick step or a 轻功 (瞬身术, 纵云梯)** cuts the rest short. That halves a missed 打穴冲指's long recovery, at a dodge's stamina. Every attack and 防身 can; **铁砂掌 and 狮吼功 never** (techniques.csv `dodge_cancel` false), nor 轻功 (no dash out of a dash: that's 瞬身术 Lv2 A) or 炼气. 无相劫指 hit 1 still cuts its whole recovery short, and so do 打穴冲指 Lv2 A and 佛心法 Lv2 A. A dodge cancel ends the chain. Opponents never dodge-cancel.
+
+**Opponents get out of long combos (new, Chan):** once your combo has hit them a number of times in a row, they quick-step straight back out of the hitstun (a dash if they can't step; not while out of breath or locked by 无相劫指). Sooner if your combo caught them doing nothing than if you punished or interrupted their own attack (brains.csv `escape_hits` / `escape_hits_free`): novice 12 / 9, monk 10 / 7, master (and the mini boss) 8 / 6, **the boss 6 / 4** (run.csv `boss_escape_hits` / `boss_escape_hits_free`). A plain 1-5 chain always lands; it's the longer ones that get escaped. **They chain too:** at the end of their own string the monk (35%) and the master (60%) may go on into a higher number they know that reaches (brains.csv `cross_chain`; the novice never): mostly 罗汉拳 1-4 into 狮吼功.
+
 **Skill levels in this build.** All 14 moves have their Lv1-3 A and B on the sheet, and **every option now works** (new: the new actions, below: dash twice, double jump, dive kick, walk while guarding, a guard raised just in time parries, cutting a channel short, 易筋经's stagger wave). Hit, block, parry, dodge and grab effects, the debuffs and the buffs were already in. Levels go in order:
 
 | Move | Levels |
@@ -399,6 +412,8 @@ Switch them in the pause menu (Tab, Esc or pad Start). The numbers are in `techn
 3. **Guessing:** can you spot its guessed parries and punish them? Does it guess too often or too rarely?
 4. **What should it learn next?** For example: clashing on purpose, keeping its distance with quick steps, or holding back its string when you block.
 
-5. **The new actions (skill levels):** take them in a run (or a 秘卷 Secret Scroll). Does the second dash, the double jump or the dive kick feel worth a level? Is half-speed guard walking useful, and is 0.1 s for a guard parry too strict or too easy? Is the wave's 150 cm and 1 s stagger right?
+5. **Combo chains and dodge cancels:** which chains did you find that really combo? Do the instant pose switches between moves look too sudden, and which ones worst? Is half the recovery right for the dodge cancel? Do the escape counts (novice 12 / 9 down to the boss 6 / 4) stop long combos at about the right time?
+
+6. **The new actions (skill levels):** take them in a run (or a 秘卷 Secret Scroll). Does the second dash, the double jump or the dive kick feel worth a level? Is half-speed guard walking useful, and is 0.1 s for a guard parry too strict or too easy? Is the wave's 150 cm and 1 s stagger right?
 
 Anything else that feels off is useful too, with roughly which move and what you expected.

@@ -32,6 +32,7 @@ namespace Shaolin36.Core.Data
             "walk_step_distance", "walk_step_frames", "walk_step_pause", "jog_stride",
             "attack_down_pct", "defense_down_pct", "haste_walk_pct",
             "guard_walk_pct", "guard_parry_frames", "wave_reach", "wave_stagger", "double_jump_pct",
+            "dodge_cancel_pct",
         };
 
         private readonly Dictionary<string, int> _values;
@@ -248,6 +249,12 @@ namespace Shaolin36.Core.Data
         /// <summary>The energy wave: frames it staggers whoever it catches (no damage; a guard or parry blocks it).</summary>
         public int WaveStagger => V("wave_stagger");
 
+        /// <summary>
+        /// Dodge cancel (Chan): how much of a move's recovery must pass, in %, before a quick step or a 轻功 move can cut the rest
+        /// short (the player only; never 铁砂掌, 狮吼功, 轻功 or 炼气). 50 = from the middle of the recovery.
+        /// </summary>
+        public int DodgeCancelPct => V("dodge_cancel_pct");
+
         /// <summary>纵云梯 Lv3 A: the double jump rises this % of jump_height above where it starts, and goes this % of the jump's distance.</summary>
         public int DoubleJumpPct => V("double_jump_pct");
 
@@ -406,6 +413,7 @@ namespace Shaolin36.Core.Data
                 Check(values["wave_reach"] >= 1 && values["wave_reach"] <= 500, "wave_reach", "must be between 1 and 500 cm");
                 Check(values["wave_stagger"] >= 1 && values["wave_stagger"] <= 300, "wave_stagger", "must be between 1 and 300 frames (5 s)");
                 Check(values["double_jump_pct"] >= 1 && values["double_jump_pct"] <= 100, "double_jump_pct", "must be between 1 and 100");
+                Check(values["dodge_cancel_pct"] <= 100, "dodge_cancel_pct", "must be between 0 (the whole recovery) and 100 (never)");
                 Check(values["dash_ease_frames"] <= 60, "dash_ease_frames", "must be 60 frames (1 s) or fewer");
                 Check(values["brain_press_beyond"] <= 100, "brain_press_beyond", "must be 100 cm or less");
                 Check(values["down_fall_frames"] <= values["down_min"], "down_fall_frames",

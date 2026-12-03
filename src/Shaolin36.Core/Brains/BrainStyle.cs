@@ -16,8 +16,13 @@ namespace Shaolin36.Core.Brains
 
         public BrainStyle(string id, string name, int reaction, int thinkEvery, int aggression, int punish, int chain,
             int parry, int perfect, int step, int circle, int restBelow, int heavy, int guess = 0, int heal = 0, int grab = 0, int clash = 0, int breakOut = 0, int relock = 0,
-            int getUpMin = 0, int getUpMax = 0, int stepInPause = 0)
+            int getUpMin = 0, int getUpMax = 0, int stepInPause = 0, int crossChain = 0, int escapeHits = 0, int escapeHitsFree = 0)
         {
+            if (escapeHits < 0 || escapeHits > MaxEscapeHits) throw new ArgumentOutOfRangeException(nameof(escapeHits), escapeHits, $"from 0 to {MaxEscapeHits} hits");
+            if (escapeHitsFree < 0 || escapeHitsFree > MaxEscapeHits) throw new ArgumentOutOfRangeException(nameof(escapeHitsFree), escapeHitsFree, $"from 0 to {MaxEscapeHits} hits");
+            CrossChain = crossChain;
+            EscapeHits = escapeHits;
+            EscapeHitsFree = escapeHitsFree;
             if (getUpMin < 0 || getUpMax < getUpMin) throw new ArgumentOutOfRangeException(nameof(getUpMax), getUpMax, "from get_up_min up");
             if (stepInPause < 0 || stepInPause > MaxStepInPause) throw new ArgumentOutOfRangeException(nameof(stepInPause), stepInPause, $"from 0 to {MaxStepInPause} frames");
             StepInPause = stepInPause;
@@ -146,6 +151,25 @@ namespace Shaolin36.Core.Brains
         /// </summary>
         public int StepInPause { get; }
 
+        /// <summary>
+        /// Chan's combo chains: at the end of its own string (a numbered hit with no next hit), the chance it chains on into
+        /// another of its attacks whose next hit in line has a higher chain number and reaches (the lowest such number first:
+        /// 罗汉拳 1-4 then 狮吼功 5).
+        /// </summary>
+        public int CrossChain { get; }
+
+        /// <summary>Most hits <see cref="EscapeHits"/> may be set to.</summary>
+        public const int MaxEscapeHits = 99;
+
+        /// <summary>
+        /// Chan: after this many hits in a row of one combo (<see cref="Fighters.Fighter.ComboHitsTaken"/>) it quick-steps out of
+        /// the hitstun (a dash if it can't step), when the combo caught it attacking: punishing it or interrupting it. 0 = never.
+        /// </summary>
+        public int EscapeHits { get; }
+
+        /// <summary>The same when the combo caught it doing nothing: sooner (Chan).</summary>
+        public int EscapeHitsFree { get; }
+
         public override string ToString() => $"{Id} ({Name})";
     }
 
@@ -159,7 +183,7 @@ namespace Shaolin36.Core.Brains
         };
 
         /// <summary>Columns a sheet may leave out (an empty or missing cell is 0).</summary>
-        public static readonly string[] OptionalColumns = { "heal", "grab", "clash", "break", "relock", "get_up_min", "get_up_max", "step_in_pause" };
+        public static readonly string[] OptionalColumns = { "heal", "grab", "clash", "break", "relock", "get_up_min", "get_up_max", "step_in_pause", "cross_chain", "escape_hits", "escape_hits_free" };
 
         private readonly List<BrainStyle> _styles;
 
@@ -266,6 +290,9 @@ namespace Shaolin36.Core.Brains
                 int getUpMin = Cell("get_up_min").Length == 0 ? 0 : Number("get_up_min", 0, BrainStyle.MaxGetUp, " frames");
                 int getUpMax = Cell("get_up_max").Length == 0 ? getUpMin : Number("get_up_max", 0, BrainStyle.MaxGetUp, " frames");
                 int stepInPause = Cell("step_in_pause").Length == 0 ? 0 : Number("step_in_pause", 0, BrainStyle.MaxStepInPause, " frames");
+                int crossChain = Cell("cross_chain").Length == 0 ? 0 : Pct("cross_chain");
+                int escapeHits = Cell("escape_hits").Length == 0 ? 0 : Number("escape_hits", 0, BrainStyle.MaxEscapeHits, " hits (0 = never)");
+                int escapeHitsFree = Cell("escape_hits_free").Length == 0 ? 0 : Number("escape_hits_free", 0, BrainStyle.MaxEscapeHits, " hits (0 = never)");
                 if (ok && getUpMax < getUpMin)
                 {
                     errors.Add($"line {lineNo} ({id}, get_up_max): can't be less than get_up_min ({getUpMin}), got {getUpMax}");
@@ -275,7 +302,8 @@ namespace Shaolin36.Core.Brains
 
                 if (ok)
                     styles.Add(new BrainStyle(id, name.Length > 0 ? name : id, reaction, thinkEvery, aggression, punish, chain,
-                        parry, perfect, step, circle, restBelow, heavy, guess, heal, grab, clash, breakOut, relock, getUpMin, getUpMax, stepInPause));
+                        parry, perfect, step, circle, restBelow, heavy, guess, heal, grab, clash, breakOut, relock, getUpMin, getUpMax, stepInPause,
+                        crossChain, escapeHits, escapeHitsFree));
             }
 
             if (errors.Count == 0 && styles.Count == 0) errors.Add($"line {lines.Count}: no brain rows, expected at least one");

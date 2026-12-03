@@ -217,7 +217,9 @@ namespace Shaolin36.Core.Data
                 dodgeWindowPct: t.DodgeWindowPct,
                 doubleJump: t.DoubleJump,
                 diveKick: t.DiveKick,
-                air: t.Air);
+                air: t.Air,
+                chainNumber: t.ChainNumber,
+                dodgeCancel: t.DodgeCancel);
             copy.Level = level;
             return copy;
         }

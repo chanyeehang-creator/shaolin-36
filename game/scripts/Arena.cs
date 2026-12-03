@@ -129,7 +129,7 @@ public partial class Arena : Node3D
 
     private Mannequin _player = null!, _opponent = null!;
     private MeshInstance3D _playerReach = null!, _opponentReach = null!;
-    private RichTextLabel _status = null!, _event = null!, _menu = null!;
+    private RichTextLabel _status = null!, _event = null!, _menu = null!, _chainLabel = null!;
     private Label _help = null!, _pad = null!;
     private ColorRect _menuBack = null!;
     private string _lastPadInput = "";
@@ -208,6 +208,7 @@ public partial class Arena : Node3D
             {
                 OpeningFrames = _run.Enemy.OpeningFrames, StepEscapePct = _run.Enemy.StepEscapePct, PausesOnStepIn = _run.Enemy.PausesOnStepIn,
             }
+            .WithEscapeHits(_run.Enemy.EscapeHits, _run.Enemy.EscapeHitsFree)
             : RunRoaming || UsingDummy ? null : new Brain(_brains.Styles[_opponentMode], _duelNumber) { Active = _opponentActive };
         // A brain opponent loses you when you jump over it (纵云梯): it notices after its reaction time, then turns round over its
         // relock frames, backing away from you.
@@ -339,10 +340,20 @@ public partial class Arena : Node3D
             MouseFilter = Control.MouseFilterEnum.Ignore,
             Text = Legend,
         };
+        // Chan's combo chains: your chain's numbers and the hits in a row, at the right like a fighting game's counter.
+        _chainLabel = new RichTextLabel
+        {
+            AnchorLeft = 1, AnchorRight = 1,
+            OffsetLeft = -420, OffsetRight = -24, OffsetTop = 230, OffsetBottom = 380,
+            BbcodeEnabled = true,
+            ScrollActive = false,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            Visible = false,
+        };
         _menu = Rich(new Vector2(120, 140), new Vector2(900, 460));
         _menu.Visible = false;
         _menuBack = new ColorRect { Color = new Color(0, 0, 0, 0.8f), Position = new Vector2(100, 120), Size = new Vector2(940, 500), Visible = false };
-        foreach (var c in new Control[] { _status, _event, _pad, _help, legend, _menuBack, _menu }) hud.AddChild(c);
+        foreach (var c in new Control[] { _status, _event, _pad, _help, legend, _chainLabel, _menuBack, _menu }) hud.AddChild(c);
 
         _event.Text = _runMode ? "Demo run: choose your first move. (F4 switches to the practice arena.)" : "Walk any way with W/A/S/D or the left stick: the camera stays behind you, locked on to your opponent. Fight with your slot buttons. Tab / Start pauses: switch each category between its two moves (your opponent copies you), or pick the opponent. T / Select makes it stand still.";
         RefreshMenu();
@@ -1238,6 +1249,7 @@ public partial class Arena : Node3D
                 $"[b]You[/b]    HP {Bar(_duel.One)}{StatusIcons(_duel.One)}  stamina {StaminaBar(_duel.One)}  Qi {QiBar(_duel.One)}  {Doing(_duel.One)}\n" +
                 RunStatusLine() + "Walk with the left stick or W/A/S/D (the way the camera looks)  ·  turn the camera: right stick or Z / C  ·  at a door: □ goes through";
         if (RunScreenUp) _status.Text = ""; // a run screen is up: no duel to show
+        DrawChain();
         // The status wraps on a narrow window: keep the event line and pad line just under it, never on top of it.
         float below = 12 + Mathf.Max(88f, _status.GetContentHeight()) + 2;
         _event.Position = new Vector2(16, below);
@@ -1361,6 +1373,47 @@ public partial class Arena : Node3D
         frames > 0 ? $" [bgcolor=#3a2352][color=#c58cff][b]【{label}】[/b][/color][/bgcolor][color=#c58cff]{Seconds(frames)}[/color]" : "";
 
     /// <summary>A buff icon (gold) by the HP bar while <paramref name="frames"/> is above 0.</summary>
+    /// <summary>How long the chain counter stays up after your last link or hit (0.75 s).</summary>
+    private const int ChainLingerTicks = 45;
+
+    private int _chainVersionSeen = -1, _chainUntilTick = -1, _comboShown;
+
+    /// <summary>
+    /// Chan's combo chains: while you chain (and a moment after), your chain's numbers (1 › 2 › 3 ...; the hit under way
+    /// bright, a 无招如意 Qi chain in gold with 气) and, from 2, the hits your combo landed in a row on your opponent.
+    /// </summary>
+    private void DrawChain()
+    {
+        var f = _duel.One;
+        if (f.ChainVersion != _chainVersionSeen)
+        {
+            _chainVersionSeen = f.ChainVersion;
+            _chainUntilTick = _duel.Tick + ChainLingerTicks;
+        }
+        int combo = _duel.Two.ComboHitsTaken;
+        if (combo > _comboShown || combo >= 2)
+        {
+            if (combo > _comboShown) _chainUntilTick = Mathf.Max(_chainUntilTick, _duel.Tick + ChainLingerTicks);
+            _comboShown = Mathf.Max(_comboShown, combo);
+        }
+        bool live = f.State.IsInMove() && f.Technique!.Chains;
+        bool show = !RunRoaming && !RunScreenUp && f.Chain.Count > 0 && (live || _duel.Tick < _chainUntilTick);
+        _chainLabel.Visible = show;
+        if (!show)
+        {
+            _comboShown = combo;
+            return;
+        }
+        var links = string.Join(" [color=#777777]›[/color] ", f.Chain.Select((l, i) =>
+        {
+            bool now = live && i == f.Chain.Count - 1;
+            string color = l.QiChain ? (now ? "#ffe066" : "#b89b3a") : (now ? "#ffffff" : "#9a9a9a");
+            return $"[color={color}]{(l.QiChain ? "气" : "")}{l.Number}[/color]";
+        }));
+        var hits = _comboShown >= 2 ? $"\n[font_size=22][color=#ffd640]{_comboShown} hits[/color][/font_size]" : "";
+        _chainLabel.Text = $"[right][font_size=15][color=#bbbbbb]连招 chain[/color][/font_size]\n[font_size=36][b]{links}[/b][/font_size]{hits}[/right]";
+    }
+
     private static string GoodIcon(int frames, string label) =>
         frames > 0 ? $" [bgcolor=#4a3a10][color=#ffd640][b]【{label}】[/b][/color][/bgcolor][color=#ffd640]{Seconds(frames)}[/color]" : "";
 

@@ -289,7 +289,7 @@ namespace Shaolin36.Core.Combat
     /// techniques for that many frames from the hit (see <see cref="Fighter.Seal"/>). Parried, dodged and clash-lost strikes seal nothing.
     ///
     /// 擒拿 grab (a technique with <see cref="Technique.HoldFrames"/>): it connects like a strike (reach and angle) but can't
-    /// catch a fighter in hitstun or already grabbed. When it catches, a parry doesn't stop it, it can't be clashed and it goes
+    /// catch a fighter already grabbed or on the floor (one in hitstun it can, Chan: a grab chained in a combo). When it catches, a parry doesn't stop it, it can't be clashed and it goes
     /// through hyper armor: a <see cref="HitEvent"/> with <see cref="GrabPhase.Caught"/> and no damage, the defender is
     /// <see cref="FighterState.Grabbed"/> and the grabber holds (its move paused) for hold frames. Any knockback still sliding
     /// on the defender stops. On the tick the hold runs out the throw lands: damage, hitstun and knockback like a normal hit,
@@ -360,6 +360,7 @@ namespace Shaolin36.Core.Combat
                     twoStats.MaxQi, twoStats.Qi, QuickStepRules.FromRules(rules), DownRules.FromRules(rules), twoStats.Hp),
             };
             One.GrabStrikeGap = Two.GrabStrikeGap = rules.GrabStrikeGap;
+            One.DodgeCancelPct = Two.DodgeCancelPct = rules.DodgeCancelPct;
             _arenaWidth = rules.ArenaWidth;
             One.Facing = Two.Position - One.Position;
             Two.Facing = One.Position - Two.Position;
@@ -409,20 +410,23 @@ namespace Shaolin36.Core.Combat
         /// 硬气功 and 纵云梯 out of hitstun, and once a 外功 or 点穴 hit of a string connects the next hits turn to face your opponent.
         /// Fighter Two is the opponent brain: it walks back at cpu_walk_back_pct and loses you when you quick-step left or right
         /// (<see cref="Fighter.CanLoseLock"/>, set by the game, also needed). Only a boss (<paramref name="twoIsBoss"/>) may raise its
-        /// 防身 out of hitstun. Both may quick-step out of hitstun, but the opponent's brain only does as a mini boss or the boss
-        /// (<see cref="Brains.Brain.StepEscapePct"/>). Out of breath you still walk at full speed; the opponent slows to exhausted_walk_pct.
+        /// 防身 out of hitstun. Both may quick-step out of hitstun: the opponent's brain does as a mini boss or the boss
+        /// (<see cref="Brains.Brain.StepEscapePct"/>), and any opponent once a combo runs too long (<see cref="Brains.Brain.EscapeHits"/>).
+        /// Only you dodge-cancel (<see cref="Fighter.DodgeCancels"/>). Out of breath you still walk at full speed; the opponent slows to exhausted_walk_pct.
         /// </summary>
         public void FavourOne(bool twoIsBoss)
         {
             One.DefendsInHitstun = true;
             One.JumpsInHitstun = true;
             One.StepsInHitstun = true;
+            One.DodgeCancels = true;
             One.FacesOnConnect = true;
             One.WalkBackPct = 100;
             One.WalksFullSpeedExhausted = true;
             Two.DefendsInHitstun = twoIsBoss;
             Two.JumpsInHitstun = false;
             Two.StepsInHitstun = true;
+            Two.DodgeCancels = false;
             Two.FacesOnConnect = false;
             Two.WalkBackPct = Rules.CpuWalkBackPct;
             Two.WalksFullSpeedExhausted = false;
@@ -664,7 +668,7 @@ namespace Shaolin36.Core.Combat
 
         /// <summary>
         /// True if <paramref name="attacker"/>'s move connects with <paramref name="target"/> this tick (see <see cref="Connects"/>);
-        /// a grab also needs a target it can catch: not in hitstun and not already grabbed.
+        /// a grab also needs a target it can catch: not already grabbed and not on the floor.
         /// </summary>
         private bool Reaches(Fighter attacker, Fighter target) =>
             !Roaming
@@ -673,9 +677,12 @@ namespace Shaolin36.Core.Combat
             && (target.State != FighterState.KnockedDown || attacker.Technique!.HitsDown)
             && (!attacker.Technique!.IsGrab || CanBeGrabbed(target));
 
-        /// <summary>True if a 擒拿 grab can catch <paramref name="f"/>: anything but hitstun (no grabbing out of a combo) or already held.</summary>
+        /// <summary>
+        /// True if a 擒拿 grab can catch <paramref name="f"/>: anyone not already held and not on the floor. In hitstun too (Chan):
+        /// a grab chained in a combo (罗汉拳 1, 2, 3, then 小擒拿手 4) catches the fighter still reeling from the hits.
+        /// </summary>
         public static bool CanBeGrabbed(Fighter f) =>
-            f.State != FighterState.Hitstun && f.State != FighterState.Grabbed && !f.State.IsGroundState();
+            f.State != FighterState.Grabbed && !f.State.IsGroundState();
 
         /// <summary>A grab caught <paramref name="defender"/>: hold them. No damage until the throw.</summary>
         private HitEvent Catch(Side attacker, Technique move, Fighter defender, Technique? defenderMove, int defenderFrame)
@@ -742,6 +749,7 @@ namespace Shaolin36.Core.Combat
             bool exhausted = defender.IsExhausted;
             int dealt = defender.DamageTaken(grabber.Boost(move.Damage));
             bool down = last && move.Knockdown && dealt < defender.Hp;
+            defender.TakeComboHit();
             defender.TakeHit(dealt, 0);
             int hitstun = 0;
             if (!defender.IsDown)
@@ -779,6 +787,7 @@ namespace Shaolin36.Core.Combat
             int dealt = defender.DamageTaken(grabber.Boost(StrikeDamage(move, false)));
             bool down = move.Knockdown && dealt < defender.Hp;
             int hitstun = down ? 0 : move.HitstunFrames;
+            defender.TakeComboHit();
             defender.TakeHit(dealt, hitstun);
             if (down) defender.KnockDown();
             int qi = grabber.GainQi(HitQi(move));
@@ -949,6 +958,7 @@ namespace Shaolin36.Core.Combat
             // 虎形拳 Lv3 A: a stagger instead of hitstun (no 轻功 escape out of it), at least stagger_frames long.
             bool staggers = hitstun > 0 && move.Level.StaggerFrames > 0;
             if (staggers) hitstun = Math.Max(hitstun, move.Level.StaggerFrames);
+            defender.TakeComboHit();
             defender.TakeHit(dealt, staggers ? 0 : hitstun);
             if (staggers && !defender.IsDown) defender.Stun(FighterState.Stagger, hitstun);
             if (down) defender.KnockDown();

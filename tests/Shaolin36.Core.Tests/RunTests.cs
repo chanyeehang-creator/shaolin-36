@@ -627,6 +627,9 @@ public class RunTests
             if (n == 10) Assert.Equal((EnemyTier.Miniboss, 5), (tier, moves.Count));
             if (boss) Assert.Equal((EnemyTier.Boss, 8, "master"), (tier, moves.Count, e.BrainId));
             Assert.Equal(boss ? Sheet.BossStepEscape : miniboss ? Sheet.MinibossStepEscape : 0, e.StepEscapePct);
+            // Chan: the boss gets out of a long combo sooner than its brain row; everyone else uses the row's escape_hits.
+            Assert.Equal(boss ? Sheet.BossEscapeHits : (int?)null, e.EscapeHits);
+            Assert.Equal(boss ? Sheet.BossEscapeHitsFree : (int?)null, e.EscapeHitsFree);
             // Chan: every chamber's enemy pauses when you step in, on the smaller floor; a mini boss and the boss don't, on the big one.
             Assert.Equal(!boss && !miniboss, e.PausesOnStepIn);
             var duel = run.StartFight();

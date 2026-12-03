@@ -23,6 +23,16 @@ namespace Shaolin36.Core.Fighters
     /// <see cref="Fighters.Loadout.Book"/>. Chaining doesn't need the hit to have landed: a
     /// whiffed string still plays out. Once the window passes, the string is over.
     ///
+    /// Combo chains (Chan): every attack hit has a chain number (<see cref="Data.Technique.ChainNumber"/>, 1 a starter to 5 a
+    /// finisher). In a numbered hit's chain window, pressing another attack's slot goes straight into that move's next hit in
+    /// line with a higher number (<see cref="ChainInto"/>): 罗汉拳 1, then 虎形拳 enters 虎形拳 at its hit 2, then 罗汉拳 at its
+    /// hit 3 ... A lower or equal number doesn't chain (the press waits in the buffer as before). A 擒拿 grab ends the chain: no
+    /// chain window after it. <see cref="Chain"/> lists the chain's numbers for the HUD.
+    ///
+    /// Dodge cancel (Chan, for a fighter that <see cref="DodgeCancels"/>: the player): once a move's hit is done and
+    /// <see cref="DodgeCancelPct"/> of its recovery has passed, a quick step or a 轻功 move cuts the rest short
+    /// (<see cref="Data.Technique.DodgeCancel"/>: every attack and 防身 but 铁砂掌 and 狮吼功; never 轻功 or 炼气).
+    ///
     /// Input buffer: a press that can't be used on its tick (busy, or a different slot
     /// during a chain window) is kept and tried again on each of the next
     /// <see cref="InputBufferFrames"/> ticks, so mashing a little early still chains on the
@@ -284,9 +294,19 @@ namespace Shaolin36.Core.Fighters
 
         /// <summary>
         /// True if this fighter can quick-step out of hitstun, like the dash escape (Chan): the player, and the opponent, whose brain
-        /// only ever does it as a mini boss or the boss (<see cref="Brains.Brain.StepEscapePct"/>). Set by the game.
+        /// does it as a mini boss or the boss (<see cref="Brains.Brain.StepEscapePct"/>) and, any opponent, once a combo runs too long
+        /// (<see cref="Brains.Brain.EscapeHits"/>). Set by the game.
         /// </summary>
         public bool StepsInHitstun { get; set; }
+
+        /// <summary>
+        /// Dodge cancel (Chan): true if this fighter may cut a move's recovery short with a quick step or a 轻功 move once
+        /// <see cref="DodgeCancelPct"/> of it has passed (<see cref="Data.Technique.DodgeCancel"/>): the player. Set by the game.
+        /// </summary>
+        public bool DodgeCancels { get; set; }
+
+        /// <summary>Rules dodge_cancel_pct: how much of a recovery must pass before a dodge cancel (100 = never). Set by the Duel.</summary>
+        public int DodgeCancelPct { get; set; } = 100;
 
         /// <summary>True if exhaustion doesn't slow this fighter's walk (Chan: the player walks as normal; the opponents slow to exhausted_walk_pct). Set by the game.</summary>
         public bool WalksFullSpeedExhausted { get; set; }
@@ -530,17 +550,47 @@ namespace Shaolin36.Core.Fighters
             return damage;
         }
 
-        /// <summary>How many hits of the current string have landed (for 无相劫指: both must land to lock movement).</summary>
+        /// <summary>How many hits of the current chain have landed.</summary>
         public int StringHitsLanded { get; private set; }
+
+        // Hits of the current move's own string (not the moves chained before it) played and landed: 无相劫指 locks movement
+        // only when every one of its own hits landed.
+        private int _ownHits, _ownLanded;
 
         /// <summary>The Duel calls this when a hit of the current move landed its damage.</summary>
         public void CountHitLanded()
         {
-            if (State.IsInMove()) StringHitsLanded++;
+            if (!State.IsInMove()) return;
+            StringHitsLanded++;
+            _ownLanded++;
         }
 
-        /// <summary>True if every hit of the current string so far has landed.</summary>
-        public bool WholeStringLanded => State.IsInMove() && StringHitsLanded >= StringHit;
+        /// <summary>True if every hit of the current move's own string so far has landed (hits of other moves chained before it don't count).</summary>
+        public bool WholeStringLanded => State.IsInMove() && _ownLanded >= _ownHits;
+
+        private readonly System.Collections.Generic.List<ChainLink> _chain = new System.Collections.Generic.List<ChainLink>();
+
+        /// <summary>
+        /// The current combo chain (Chan), oldest first: one link per numbered hit started since the chain began. A fresh move
+        /// starts a new chain (a move with no number, such as a dash, empties it). Kept after the move ends, for the HUD.
+        /// </summary>
+        public System.Collections.Generic.IReadOnlyList<ChainLink> Chain => _chain;
+
+        /// <summary>Goes up by one each time a link is added to <see cref="Chain"/> (the HUD watches it).</summary>
+        public int ChainVersion { get; private set; }
+
+        /// <summary>
+        /// Hits taken in a row in the current combo: each hit that lands while this fighter still reels from the last (hitstun,
+        /// stagger, held by a grab or on the floor) adds one; a hit that catches it otherwise starts again at 1. 0 once it is
+        /// free again. A brain gets out of a combo that runs too long (<see cref="Brains.Brain.EscapeHits"/>).
+        /// </summary>
+        public int ComboHitsTaken { get; private set; }
+
+        /// <summary>True while this fighter reels from something done to it: hitstun, stagger, recoil, held, or on the floor.</summary>
+        public bool IsReeling => State.IsStunned() || State == FighterState.KnockedDown;
+
+        /// <summary>The Duel calls this as a hit lands its damage on this fighter, before its hitstun is set (see <see cref="ComboHitsTaken"/>).</summary>
+        public void TakeComboHit() => ComboHitsTaken = IsReeling && ComboHitsTaken > 0 ? ComboHitsTaken + 1 : 1;
 
         /// <summary>龙爪手: strikes dealt during the current hold.</summary>
         public int GrabHitsDone { get; private set; }
@@ -890,12 +940,46 @@ namespace Shaolin36.Core.Fighters
         public int StringHit { get; private set; }
 
         /// <summary>
-        /// True on recovery frames where pressing <see cref="Slot"/> starts the next hit of the string.
+        /// True on recovery frames where pressing <see cref="Slot"/> starts the next hit of the string, or (Chan) another attack's
+        /// slot chains into that move (<see cref="ChainInto"/>). Never after a 擒拿 grab: a grab ends the chain.
         /// </summary>
         public bool InChainWindow =>
             State == FighterState.Recovery
-            && Technique!.HasNext
+            && (Technique!.HasNext || Technique.Chains && !Technique.IsGrab)
             && MoveFrame - Technique.StartupFrames - Technique.ActiveFrames < Technique.ChainWindowFrames;
+
+        /// <summary>
+        /// The hit pressing <paramref name="slot"/> would chain into on this tick, or null: in the chain window, the string's own
+        /// slot goes on to its next hit; another attack's slot (Chan) goes into that move's next hit in line with a higher chain
+        /// number than the hit now ending. Only a hit this fighter can use now (stamina, Qi, seals).
+        /// </summary>
+        public Technique? ChainInto(Slot slot)
+        {
+            if (!InChainWindow || Loadout.Book == null) return null;
+            var t = Technique!;
+            Technique? into;
+            if (slot == Slot)
+                into = t.AutoChain || !t.HasNext ? null : Loadout.Book.NextOf(t);
+            else
+                into = t.Chains && !t.IsGrab ? Loadout[slot]?.ChainEntryAfter(t.ChainNumber, Loadout.Book.Find) : null;
+            return into != null && CanUse(into) ? into : null;
+        }
+
+        /// <summary>Start <paramref name="into"/> as the next link of the current chain (from <paramref name="slot"/>).</summary>
+        private void StartChained(Slot slot, Technique into)
+        {
+            bool own = slot == Slot;
+            int hit = StringHit + 1;
+            int landed = StringHitsLanded;
+            bool connected = StringConnected;
+            int ownHits = own ? _ownHits + 1 : 1, ownLanded = own ? _ownLanded : 0;
+            Start(slot, into, chained: true);
+            StringHit = hit;
+            StringHitsLanded = landed;
+            StringConnected = connected;
+            _ownHits = ownHits;
+            _ownLanded = ownLanded;
+        }
 
         /// <summary>
         /// The state the fighter will be in on the next tick before any input is used: what
@@ -945,6 +1029,7 @@ namespace Shaolin36.Core.Fighters
             if (BuffFramesLeft > 0 && --BuffFramesLeft == 0) BuffDamagePct = 100;
             _held = Slot != null && input.IsHeld(Slot.Value);
             Advance();
+            if (!IsReeling) ComboHitsTaken = 0;
             TryAutoChain();
 
             if (State == FighterState.KnockedDown)
@@ -984,13 +1069,7 @@ namespace Shaolin36.Core.Fighters
             if (MoveFrame != Technique.StartupFrames + Technique.ActiveFrames || Loadout.Book == null) return;
             var next = Loadout.Book.NextOf(Technique);
             if (next == null || !CanUse(next)) return;
-            int hit = StringHit + 1;
-            int landed = StringHitsLanded;
-            bool connected = StringConnected;
-            Start(Slot!.Value, next);
-            StringHit = hit;
-            StringHitsLanded = landed;
-            StringConnected = connected;
+            StartChained(Slot!.Value, next);
         }
 
         /// <summary>On the floor: roll if a direction is held, rise on any button, or rise by itself after down_max.</summary>
@@ -1019,7 +1098,24 @@ namespace Shaolin36.Core.Fighters
         /// level lets you cut (<see cref="LevelEffects.ChannelCancel"/>, 佛心法 Lv2 A: cut before the heal lands, it heals nothing).
         /// </summary>
         public bool InEvadeCancel =>
-            State == FighterState.Recovery && Technique!.EvadeCancel || State.IsInMove() && Technique!.Level.ChannelCancel;
+            State == FighterState.Recovery && (Technique!.EvadeCancel || InDodgeCancel)
+            || State.IsInMove() && Technique!.Level.ChannelCancel;
+
+        /// <summary>
+        /// Dodge cancel (Chan): true in the part of a move's recovery a quick step or a 轻功 move can cut short, for a fighter
+        /// that <see cref="DodgeCancels"/>: once its hit is done and <see cref="DodgeCancelPct"/> of the recovery (as long as it
+        /// runs this time, a landed hit_recovery counted) has passed. Never for a move without <see cref="Data.Technique.DodgeCancel"/>.
+        /// </summary>
+        public bool InDodgeCancel
+        {
+            get
+            {
+                if (State != FighterState.Recovery || !DodgeCancels || !Technique!.DodgeCancel || DodgeCancelPct >= 100) return false;
+                int hitEnd = Technique.StartupFrames + Technique.ActiveFrames;
+                int recovery = MoveEndFrame - hitEnd;
+                return recovery > 0 && (MoveFrame - hitEnd) * 100 >= recovery * DodgeCancelPct;
+            }
+        }
 
         /// <summary>
         /// True if a quick step could start now: free (or in the recovery of a move it can cut short, <see cref="InEvadeCancel"/>),
@@ -1094,20 +1190,28 @@ namespace Shaolin36.Core.Fighters
                 return false;
             }
 
-            if (InChainWindow && input.IsPressed(Slot!.Value))
+            if (InChainWindow)
             {
-                if (Technique!.AutoChain) return false;
-                if (!CanUse(Technique!.Next)) return false;
-                var book = Loadout.Book
-                    ?? throw new InvalidOperationException($"{Technique!.Id} chains into '{Technique.Next}', but the loadout has no technique book to find it in");
-                int hit = StringHit + 1;
-                int landed = StringHitsLanded;
-                bool connected = StringConnected;
-                Start(Slot.Value, book.NextOf(Technique!)!);
-                StringHit = hit;
-                StringHitsLanded = landed;
-                StringConnected = connected;
-                return true;
+                // The string's own button: its next hit (or wait, if it can't be paid for or chains by itself).
+                if (input.IsPressed(Slot!.Value))
+                {
+                    if (Technique!.HasNext && Loadout.Book == null)
+                        throw new InvalidOperationException($"{Technique.Id} chains into '{Technique.Next}', but the loadout has no technique book to find it in");
+                    var next = ChainInto(Slot.Value);
+                    if (next == null) return false;
+                    StartChained(Slot.Value, next);
+                    return true;
+                }
+                // Chan: another attack's button goes into that move's next hit in line with a higher chain number. Nothing to
+                // chain into: the press falls through (a 轻功 can still cut an evade_cancel recovery) or waits in the buffer.
+                foreach (var slot in Slots.All)
+                {
+                    if (!input.IsPressed(slot)) continue;
+                    var into = ChainInto(slot);
+                    if (into == null) continue;
+                    StartChained(slot, into);
+                    return true;
+                }
             }
 
             // 纵云梯 Lv3: a fresh tap of the jump's button in the air starts its double jump (A) or its dive kick (B), once a jump.
@@ -1362,8 +1466,17 @@ namespace Shaolin36.Core.Fighters
             MoveEndFrame = Math.Min(MoveEndFrame, MoveFrame + move.HitRecoveryFrames);
         }
 
-        private void Start(Slot slot, Technique technique)
+        private void Start(Slot slot, Technique technique, bool chained = false, bool qiChain = false)
         {
+            // Combo chain (Chan): a fresh move starts a new chain; each numbered hit is a link.
+            if (!chained) _chain.Clear();
+            if (technique.Chains)
+            {
+                _chain.Add(new ChainLink(technique.ChainNumber, qiChain, technique.Id));
+                ChainVersion++;
+            }
+            _ownHits = 1;
+            _ownLanded = 0;
             EscapedHitstun = false;
             AirParent = null;
             MoveTicks = 0;
