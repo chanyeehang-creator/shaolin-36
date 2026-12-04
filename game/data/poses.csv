@@ -129,13 +129,13 @@ hitstun.mid,knee_l,25,0,0
 hitstun.mid,leg_r,-10,0,5
 hitstun.mid,knee_r,30,0,0
 # hitstun.low: 下路, struck in the legs: losing balance. The front leg is knocked up and out, the back knee buckles, the body
-# tips over to the side and the arms swing out wide to catch the balance.
+# tips over to the side and both hands come up a little in front to catch the balance (Chan: forward, not out wide).
 hitstun.low,hips,8,0,-12
 hitstun.low,chest,10,0,14
 hitstun.low,head,5,0,10
-hitstun.low,arm_l,20,0,75
-hitstun.low,elbow_l,25,0,0
-hitstun.low,arm_r,35,0,65
+hitstun.low,arm_l,50,0,25
+hitstun.low,elbow_l,30,0,0
+hitstun.low,arm_r,55,0,20
 hitstun.low,elbow_r,30,0,0
 hitstun.low,leg_l,30,0,15
 hitstun.low,knee_l,10,0,0
