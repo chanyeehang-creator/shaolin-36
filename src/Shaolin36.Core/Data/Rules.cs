@@ -35,6 +35,7 @@ namespace Shaolin36.Core.Data
             "dodge_cancel_pct", "down_hits_max",
             "poise_light", "poise_medium", "poise_heavy", "poise_damage_light", "poise_damage_medium", "poise_damage_heavy",
             "poise_refill_frames", "dizzy_frames",
+            "wall_min_cut", "wall_stamina_pct", "wall_damage", "kneel_frames",
         };
 
         private readonly Dictionary<string, int> _values;
@@ -328,6 +329,25 @@ namespace Shaolin36.Core.Data
         /// </summary>
         public int DizzyFrames => V("dizzy_frames");
 
+        /// <summary>
+        /// Chan's walls: the arena's edges are invisible walls. When they cut off at least this many centimetres of the push from
+        /// one attack (a landed hit's knockback, a knock-back-down, a throw), the pushed fighter hits the wall
+        /// (<see cref="WallStaminaPct"/>, <see cref="WallDamage"/>). 0 = no wall collisions (the edges still stop a push).
+        /// </summary>
+        public int WallMinCut => V("wall_min_cut");
+
+        /// <summary>A wall collision takes this share of the fighter's max stamina, in percent (Chan: very high stamina damage).</summary>
+        public int WallStaminaPct => V("wall_stamina_pct");
+
+        /// <summary>A wall collision deals this much damage (Chan: small). No extra stun: the hit's own hitstun still runs.</summary>
+        public int WallDamage => V("wall_damage");
+
+        /// <summary>
+        /// A wall collision that exhausts a standing fighter makes them kneel this many frames (<see cref="Fighters.FighterState.Kneel"/>):
+        /// they can't act or escape; the first hit ends it, into that hit's own reaction.
+        /// </summary>
+        public int KneelFrames => V("kneel_frames");
+
         /// <summary>Knocked down (look only): how high the body flies at the top of its fall, in centimetres. Hits ignore it.</summary>
         public int DownFallHeight => V("down_fall_height");
 
@@ -475,6 +495,10 @@ namespace Shaolin36.Core.Data
                     "poise must go up from light to medium to heavy");
                 Check(values["poise_refill_frames"] <= 600, "poise_refill_frames", "must be 600 frames (10 s) or fewer");
                 Check(values["dizzy_frames"] >= 1 && values["dizzy_frames"] <= 300, "dizzy_frames", "must be between 1 and 300 frames (5 s)");
+                Check(values["wall_min_cut"] <= 500, "wall_min_cut", "must be 500 cm or less (0 = no wall collisions)");
+                Check(values["wall_stamina_pct"] <= 100, "wall_stamina_pct", "must be between 0 and 100 (% of max stamina)");
+                Check(values["wall_damage"] <= 100, "wall_damage", "must be 100 or less");
+                Check(values["kneel_frames"] >= 1 && values["kneel_frames"] <= 300, "kneel_frames", "must be between 1 and 300 frames (5 s)");
                 Check(values["parry_guard_hold"] <= 300, "parry_guard_hold", "must be 300 frames (5 s) or fewer");
                 Check(values["quick_step_tap_window"] >= 1 && values["quick_step_tap_window"] <= 30, "quick_step_tap_window",
                     "must be between 1 and 30 frames (half a second)");

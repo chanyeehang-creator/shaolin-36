@@ -24,3 +24,4 @@ grab,4,2,0,0,smack,0,A 擒拿 grab catches: a short grip beat while the hold sta
 throw,10,7,20,50,thud,0,The 擒拿 throw lands (the hold ran out)
 energy_cancel,10,6,20,90,gong,0,Two pure energy moves meet and cancel out (狮吼功 into 狮吼功)
 grab_break,5,3,0,30,block,0,A held fighter breaks out with a grab of their own (or slips a 龙爪手 that ran out of taps)
+wall,7,6,0,40,thud,0,Chan's walls: a fighter pushed by an attack slams into the edge of the floor (high stamina damage)

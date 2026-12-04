@@ -53,8 +53,12 @@ namespace Shaolin36.Core.Combat
             int attackerQiGained = 0, int defenderQiGained = 0, bool empowered = false, bool defenderArmored = false,
             int knockbackCm = 0, bool justDodged = false, int sealFrames = 0, GrabPhase grab = GrabPhase.None,
             bool knockedDown = false, bool guarded = false, int crippleFrames = 0, bool earlyDodge = false, Afflictions? afflictions = null,
-            bool wave = false, bool downHit = false, bool poiseHeld = false, bool stumbled = false, bool dizzied = false)
+            bool wave = false, bool downHit = false, bool poiseHeld = false, bool stumbled = false, bool dizzied = false,
+            bool wall = false, bool knelt = false, int staminaLost = 0)
         {
+            Wall = wall;
+            Knelt = knelt;
+            StaminaLost = staminaLost;
             Dizzied = dizzied;
             PoiseHeld = poiseHeld;
             Stumbled = stumbled;
@@ -203,6 +207,22 @@ namespace Shaolin36.Core.Combat
         public bool Dizzied { get; }
 
         /// <summary>
+        /// Chan's walls: not a strike. The defender, pushed by the attacker's <see cref="Technique"/>, hit the arena's edge (it cut off
+        /// wall_min_cut or more of the push). They took <see cref="Damage"/> (wall_damage) and lost <see cref="StaminaLost"/> stamina
+        /// (wall_stamina_pct of their max), with no extra stun. Not <see cref="Landed"/>: it isn't a hit of the combo.
+        /// </summary>
+        public bool Wall { get; }
+
+        /// <summary>
+        /// A wall collision (<see cref="Wall"/>) that exhausted the defender on their feet: they kneel
+        /// (<see cref="FighterState.Kneel"/>) for <see cref="HitstunFrames"/>.
+        /// </summary>
+        public bool Knelt { get; }
+
+        /// <summary>The stamina a wall collision took (<see cref="Wall"/>), before 山穷仙境 gives any back.</summary>
+        public int StaminaLost { get; }
+
+        /// <summary>
         /// True when the hit landed and made the defender reel (not one their poise or hyper armor held). Only these count in a
         /// combo (the HUD's and the one a brain escapes from, Chan).
         /// </summary>
@@ -210,7 +230,7 @@ namespace Shaolin36.Core.Combat
 
         /// <summary>True when the strike dealt its damage and hitstun (a grab's catch doesn't; its throw does).</summary>
         public bool Landed => Grab != GrabPhase.Caught && Grab != GrabPhase.Released && Grab != GrabPhase.Broken && Grab != GrabPhase.TooHeavy
-            && !JustDodged && !Guarded
+            && !JustDodged && !Guarded && !Wall
             && Parry == ParryOutcome.NotParried && (ClashEffect == null || ClashEffect.StrikerHitLands);
 
         public override string ToString() =>
@@ -218,6 +238,7 @@ namespace Shaolin36.Core.Combat
             : Grab == GrabPhase.Released ? $"t{Tick} {Defender} slips free of {Attacker}'s {Technique.Id}"
             : Grab == GrabPhase.Broken ? $"t{Tick} {Attacker} breaks out of the grab with {Technique.Id}"
             : Grab == GrabPhase.TooHeavy ? $"t{Tick} {Attacker}'s {Technique.Id} can't catch {Defender}: too heavy (poise left)"
+            : Wall ? $"t{Tick} {Defender} hits the wall (pushed by {Attacker}'s {Technique.Id}): {Damage} damage, -{StaminaLost} stamina{(Knelt ? $", kneels {HitstunFrames}f" : "")}, {DefenderHpAfter} HP left"
             : Wave ? $"t{Tick} {Attacker}'s {Technique.Id} sends out a wave: {Defender} {(Guarded ? "blocks it" : HitstunFrames > 0 ? $"is staggered {HitstunFrames}f" : "holds (armor)")}"
             : Guarded ? $"t{Tick} {Defender} guards {Attacker}'s {Technique.Id}: {Damage} damage"
             : JustDodged ? $"t{Tick} {Defender} just-dodged {Attacker}'s {Technique.Id}"
@@ -288,6 +309,15 @@ namespace Shaolin36.Core.Combat
     /// knockback_frames ticks, starting the tick after the strike, in whole centimetres (larger steps
     /// first); a new push adds to what is left and restarts the slide. Hyper armor holds its ground
     /// (no knockback), and the arena ends stop a push.
+    ///
+    /// Walls (Chan): the arena's edges are invisible walls. When they cut off wall_min_cut or more of the push from one attack (a
+    /// landed hit's knockback, a knock-back-down, a throw, 龙爪手's last strike, a won clash; not a clash recoil, a grab break-out or
+    /// a grab's pull), the pushed fighter hits the wall once: wall_damage damage and wall_stamina_pct of their max stamina, with no
+    /// extra stun (the hit's own hitstun runs on). If that exhausts a fighter on their feet who is reeling from the hit, they kneel
+    /// (<see cref="FighterState.Kneel"/>) for kneel_frames, or as long as their stun had left if that's longer: they can't act or
+    /// escape, and the first hit ends it. One already exhausted doesn't kneel again; one knocked down stays down (exhausted, so
+    /// they can't get up until their stamina is back). It's a <see cref="HitEvent"/> with <see cref="HitEvent.Wall"/>, found after
+    /// both fighters move and before any strike lands that tick; a wall that KOs ends the tick there.
     ///
     /// Stepping in: a move with an advance (such as each hit of 罗汉拳) steps its fighter forward along
     /// its aim by that many centimetres, slid over its startup frames from the tick it starts (whole centimetres,
@@ -364,6 +394,12 @@ namespace Shaolin36.Core.Combat
         private readonly List<HitEvent> _hits = new List<HitEvent>();
         private readonly int[] _pushLeft = new int[2];
         private readonly int[] _pushTicks = new int[2];
+        // Chan's walls: the attack whose push is sliding (null: a clash recoil, a grab's pull or none), how much of it the arena's
+        // edge has cut off so far (floor units), whether it has already hit the wall, and a collision found this tick.
+        private readonly Technique?[] _pushMove = new Technique?[2];
+        private readonly long[] _wallCut = new long[2];
+        private readonly bool[] _walled = new bool[2];
+        private readonly bool[] _wallNow = new bool[2];
         private readonly int[] _advanceLeft = new int[2];
         private readonly int[] _advanceTicks = new int[2];
         private readonly int[] _quickStepLeft = new int[2];
@@ -649,6 +685,15 @@ namespace Shaolin36.Core.Combat
             Move(stepOne, stepTwo);
             LandJump(Side.One);
             LandJump(Side.Two);
+            // Chan's walls: a push the arena's edge cut short slams its fighter into the wall, before any strike lands.
+            if (_wallNow[0]) broken.Add(WallHit(Side.One));
+            if (_wallNow[1]) broken.Add(WallHit(Side.Two));
+            if (IsOver)
+            {
+                _hits.AddRange(broken);
+                Tick++;
+                return broken;
+            }
 
             // Find both hits before applying either, so a same-tick trade doesn't depend on order.
             // Strikes pass through a fighter in invincible frames (a 轻功 dash's start), and are spent.
@@ -742,6 +787,7 @@ namespace Shaolin36.Core.Combat
             int d = (int)OtherSide(attacker);
             _pushLeft[d] = 0;
             _pushTicks[d] = 0;
+            _pushMove[d] = null;
             // Held one tick past the hold, so the throw (which puts them in hitstun) finds them still grabbed.
             defender.HeldBy(grabber, move.HoldFrames + 1);
             grabber.Hold(move.HoldFrames);
@@ -819,7 +865,7 @@ namespace Shaolin36.Core.Combat
             // 龙爪手 Lv2 B: a grab that held to the last strike costs nothing.
             if (last && move.Level.GrabRefund) grabber.GainStamina(move.StaminaCost);
             int knockback = last ? move.KnockbackCm : 0;
-            StartPush(OtherSide(attacker), knockback, down ? Rules.DownFallFrames : 0);
+            StartPush(OtherSide(attacker), knockback, down ? Rules.DownFallFrames : 0, move);
             // 龙爪手 Lv3 A: the last strike's debuff.
             var afflictions = last ? Afflict(move, defender) : null;
             return new HitEvent(Tick, attacker, move, dealt, hitstun, defender.Hp,
@@ -850,7 +896,7 @@ namespace Shaolin36.Core.Combat
             if (down) defender.KnockDown();
             int qi = grabber.GainQi(HitQi(move));
             if (move.Level.GrabRefund) grabber.GainStamina(move.StaminaCost);
-            StartPush(OtherSide(attacker), move.KnockbackCm, down ? Rules.DownFallFrames : 0);
+            StartPush(OtherSide(attacker), move.KnockbackCm, down ? Rules.DownFallFrames : 0, move);
             // 小擒拿手 Lv3 A: the throw stops their grabs.
             var afflictions = Afflict(move, defender);
             return new HitEvent(Tick, attacker, move, dealt, hitstun, defender.Hp,
@@ -994,7 +1040,7 @@ namespace Shaolin36.Core.Combat
                         Drain(move, defender);
                         BreakStamina(striker, move, defender);
                         if (empowered && move.Level.EmpoweredHeal > 0) striker.RestoreHp(move.Level.EmpoweredHeal);
-                        StartPush(OtherSide(attacker), clashPush);
+                        StartPush(OtherSide(attacker), clashPush, 0, move);
                         defender.Seal(move.SealFrames);
                         int sealedFor = defender.PointDuration(move.SealFrames);
                         int locked = Cripple(striker, move, defender, out int stone);
@@ -1058,7 +1104,7 @@ namespace Shaolin36.Core.Combat
             if (empowered && move.Level.EmpoweredHeal > 0) striker.RestoreHp(move.Level.EmpoweredHeal);
             // Hyper armor and poise hold their ground (so does the stumble), and a fighter lying down isn't pushed along the floor.
             int knockback = defenderArmored || wasDown || steady ? 0 : move.KnockbackCm;
-            StartPush(OtherSide(attacker), knockback, down ? Rules.DownFallFrames : 0);
+            StartPush(OtherSide(attacker), knockback, down ? Rules.DownFallFrames : 0, move);
             // 点穴: the defender's 外功 is sealed, hyper armor or not.
             defender.Seal(move.SealFrames);
             int sealFrames = defender.PointDuration(move.SealFrames);
@@ -1243,13 +1289,50 @@ namespace Shaolin36.Core.Combat
 
         /// <summary>
         /// Slides <paramref name="side"/> <paramref name="cm"/> away from the other fighter (minus: toward them, never inside
-        /// min_distance) over <paramref name="frames"/> ticks (0 = knockback_frames).
+        /// min_distance) over <paramref name="frames"/> ticks (0 = knockback_frames). <paramref name="by"/>: the other fighter's
+        /// attack that pushes them (it can slam them into a wall, Chan); null for a clash recoil, a grab break-out or a grab's pull.
         /// </summary>
-        private void StartPush(Side side, int cm, int frames = 0)
+        private void StartPush(Side side, int cm, int frames = 0, Technique? by = null)
         {
             if (cm == 0) return;
-            _pushLeft[(int)side] += cm;
-            _pushTicks[(int)side] = frames > 0 ? frames : Rules.KnockbackFrames;
+            int i = (int)side;
+            _pushLeft[i] += cm;
+            _pushTicks[i] = frames > 0 ? frames : Rules.KnockbackFrames;
+            // A new push is a new chance to hit the wall.
+            _pushMove[i] = cm > 0 ? by : null;
+            _wallCut[i] = 0;
+            _walled[i] = false;
+        }
+
+        /// <summary>
+        /// Chan's walls: <paramref name="side"/> hit the wall this tick, pushed by the other fighter's attack. They take wall_damage
+        /// and lose wall_stamina_pct of their max stamina, with no extra stun. If that exhausts them on their feet while they reel,
+        /// they kneel for kneel_frames (or what was left of their stun, if longer).
+        /// </summary>
+        private HitEvent WallHit(Side side)
+        {
+            int i = (int)side;
+            _wallNow[i] = false;
+            var f = this[side];
+            var move = _pushMove[i]!;
+            int damage = Math.Min(f.Hp, Rules.WallDamage);
+            f.TakeHit(Rules.WallDamage, 0);
+            int stamina = 0, kneel = 0;
+            if (!f.IsDown)
+            {
+                bool wasExhausted = f.IsExhausted;
+                stamina = f.UsesStamina ? Math.Min(f.Stamina, (f.MaxStamina * Rules.WallStaminaPct + 50) / 100) : 0;
+                f.LoseStamina(stamina);
+                // Only the collision that empties them kneels (no kneel loop on a fighter already out of breath), and only
+                // one standing and reeling from the hit (lying down, they stay down; out of their stun already, they're free).
+                if (!wasExhausted && f.IsExhausted && f.State.IsStunned() && f.State != FighterState.Grabbed)
+                {
+                    kneel = Math.Max(Rules.KneelFrames, f.StunFramesLeft);
+                    f.Stun(FighterState.Kneel, kneel);
+                }
+            }
+            return new HitEvent(Tick, OtherSide(side), move, damage, kneel, f.Hp, f.Technique, f.MoveFrame,
+                defenderExhausted: f.IsExhausted, wall: true, knelt: kneel > 0, staminaLost: stamina);
         }
 
         /// <summary>Centimetres <paramref name="side"/>'s current move still has to step forward.</summary>
@@ -1574,7 +1657,19 @@ namespace Shaolin36.Core.Combat
             var away = this[side].Position - this[OtherSide(side)].Position;
             // If they stand on the same spot, One goes toward -X and Two toward +X.
             if (away.IsZero) away = new FloorPoint(side == Side.One ? -1 : 1, 0);
-            return (sign > 0 ? away : -away).WithLength(step * FloorPoint.UnitsPerCm);
+            var push = (sign > 0 ? away : -away).WithLength(step * FloorPoint.UnitsPerCm);
+            // Chan's walls: how much of an attack's push the arena's edge cuts off; at wall_min_cut, it hits the wall (once a push).
+            if (_pushMove[i] != null && !_walled[i] && Rules.WallMinCut > 0)
+            {
+                var to = this[side].Position + push;
+                _wallCut[i] += (long)Math.Round((to - ClampToArena(to)).Length);
+                if (_wallCut[i] >= (long)Rules.WallMinCut * FloorPoint.UnitsPerCm)
+                {
+                    _walled[i] = true;
+                    _wallNow[i] = true;
+                }
+            }
+            return push;
         }
 
         private static void ApplyClashSide(Fighter f, ClashSide side, FighterState state)

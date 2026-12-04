@@ -104,6 +104,7 @@ public partial class Arena
         FeelEvent.PerfectClash => new Color(1.00f, 1.00f, 0.90f),
         FeelEvent.Ko => new Color(1.00f, 0.30f, 0.20f),
         FeelEvent.Throw => new Color(0.95f, 0.55f, 0.25f),
+        FeelEvent.Wall => new Color(0.85f, 0.80f, 0.70f),
         _ => new Color(1, 1, 1),
     };
 
@@ -261,6 +262,8 @@ public partial class Arena
     {
         var a = Floor(_duel[hit.Attacker].Position);
         var d = Floor(_duel[hit.Defender].Position);
+        // Chan's walls: the dust flies off the fighter's back, where it meets the wall.
+        if (hit.Wall) return d + (d - a).Normalized() * BodyRadius + new Vector3(0, StrikeHeight, 0);
         var at = hit.Clash is ClashOutcome.BothRecoil or ClashOutcome.TargetWins or ClashOutcome.PerfectClash or ClashOutcome.StrikerWins
             ? (a + d) / 2
             : d + (a - d).Normalized() * BodyRadius;

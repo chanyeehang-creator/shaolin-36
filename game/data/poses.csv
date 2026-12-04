@@ -35,7 +35,8 @@
 # rest (standing at ease with no enemy about, roaming; optional), hitstun.high / hitstun.mid / hitstun.low (reeling from a 上路, 中路
 # or 下路 hit; optional, else hitstun) and down_hit (lying down and struck by a 下路 hit, held 6 frames then eased back into down
 # over 18; optional), and stumble (the hitstun of the hit that broke an enemy's poise; optional, else the height's),
-# and dizzy@p (a loop: the head shake while dizzy, p% round it, 0-99; optional, else the height's reel; see its block).
+# and dizzy@p (a loop: the head shake while dizzy, p% round it, 0-99; optional, else the height's reel; see its block),
+# and kneel@p (a loop: panting on one knee after a wall collision emptied the stamina, p% round a breath; optional; see its block).
 # Walking in a fight and quick steps pose the legs only, on the stance (the rest of the body keeps the stance): "walk.<way>@p" is
 # p% through one step and its follow (@0 the stance; the foot on the side it walks to steps out over 0-50, the other follows it in
 # over 50-100), timed by the duel, which moves the body only while a foot moves and then stands it still a moment (rules.csv
@@ -190,6 +191,34 @@ dizzy@75,leg_l,22,-22,6
 dizzy@75,knee_l,34,0,0
 dizzy@75,leg_r,0,-28,12
 dizzy@75,knee_r,32,0,0
+# kneel@p (Chan's kneel: a wall collision emptied the stamina of a fighter on their feet, kneel_frames 45): a loop of the whole
+# body, p% round one breath (PoseSheet KneelCycleFrames, 30 frames: panting). Down on the right knee, the left foot planted in
+# front with the thigh level (a "lifted" leg, so the levelling leaves the knee that's down alone), the body bowed forward and the
+# head hanging; the left forearm rests across the left knee and the right arm hangs loose. Breathing in (@50) lifts the chest
+# and head a little; the left hand stays on the knee (solved with pose_fk.py arm for each key). It drops from the hit's reel
+# over 10 frames and stands back up into the stance over its last 12 (PoseSheet KneelDropFrames, KneelRiseFrames).
+kneel@0,hips,22,-8,0
+kneel@0,chest,14,4,0
+kneel@0,head,22,4,0
+kneel@0,arm_l,20,30,20
+kneel@0,elbow_l,90,0,0
+kneel@0,arm_r,10,0,15
+kneel@0,elbow_r,15,0,0
+kneel@0,leg_l,95,0,6
+kneel@0,knee_l,100,0,0
+kneel@0,leg_r,-2,0,6
+kneel@0,knee_r,110,0,0
+kneel@50,hips,20,-8,0
+kneel@50,chest,9,4,0
+kneel@50,head,15,4,0
+kneel@50,arm_l,20,30,20
+kneel@50,elbow_l,80,0,0
+kneel@50,arm_r,8,0,15
+kneel@50,elbow_r,13,0,0
+kneel@50,leg_l,95,0,6
+kneel@50,knee_l,100,0,0
+kneel@50,leg_r,-2,0,6
+kneel@50,knee_r,110,0,0
 # hitstun.low: 下路, struck in the legs: losing balance. The front leg is knocked up and out, the back knee buckles, the body
 # tips over to the side and both hands come up a little in front to catch the balance (Chan: forward, not out wide).
 hitstun.low,hips,8,0,-12

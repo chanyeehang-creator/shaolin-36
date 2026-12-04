@@ -315,6 +315,8 @@ public class PoseTests
             "qinna_shou.throw", "qinna_shou.throw@22", "qinna_shou.throw@50", // 小擒拿手's kick
             // ...and its held fighter down on one knee: the front thigh level (so the back knee can rest on the floor), the front foot standing.
             "qinna_shou.held@95", "qinna_shou.held@100",
+            // Chan's kneel after a wall collision: the same, on the right knee.
+            "kneel@0", "kneel@50",
         };
         foreach (var name in sheet.Names)
         {

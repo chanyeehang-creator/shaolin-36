@@ -40,6 +40,8 @@ namespace Shaolin36.Core.Feel
         EnergyCancel,
         /// <summary>A held fighter breaks out of a grab with a grab of their own, or slips a 龙爪手 that ran out of taps.</summary>
         GrabBreak,
+        /// <summary>Chan's walls: a fighter pushed by an attack slams into the arena's edge.</summary>
+        Wall,
     }
 
     /// <summary>The sounds the game can make for a strike (synthesised in game until there are real sound files).</summary>
@@ -122,6 +124,7 @@ namespace Shaolin36.Core.Feel
             ["throw"] = FeelEvent.Throw,
             ["energy_cancel"] = FeelEvent.EnergyCancel,
             ["grab_break"] = FeelEvent.GrabBreak,
+            ["wall"] = FeelEvent.Wall,
         };
 
         public static readonly string[] Columns = { "event", "hitstop", "shake", "push", "spark", "sound" };

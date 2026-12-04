@@ -35,6 +35,11 @@ namespace Shaolin36.Core.Fighters
         /// 轻功 or parry out of it) or regain stamina. The first hit ends it, into that hit's own reaction.
         /// </summary>
         Dizzy,
+        /// <summary>
+        /// Chan's kneel: a wall collision exhausted the fighter on their feet, so they drop to one knee for the rules' kneel_frames.
+        /// Can't act or escape (no 轻功 or parry out of it); stamina refills as usual. The first hit ends it, into that hit's own reaction.
+        /// </summary>
+        Kneel,
     }
 
     public static class FighterStates
@@ -50,6 +55,6 @@ namespace Shaolin36.Core.Fighters
 
         public static bool IsStunned(this FighterState s) =>
             s == FighterState.Hitstun || s == FighterState.Stagger || s == FighterState.Recoil || s == FighterState.Grabbed
-            || s == FighterState.Dizzy;
+            || s == FighterState.Dizzy || s == FighterState.Kneel;
     }
 }

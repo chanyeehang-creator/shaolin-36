@@ -89,6 +89,21 @@ namespace Shaolin36.Core.Poses
         /// <summary>Dizzy (look only): the frames one round of the "dizzy@p" cycle takes (the head left, right and back).</summary>
         public const int DizzyCycleFrames = 32;
 
+        /// <summary>
+        /// A kneel key's name starts with this: "kneel@p", the panting p% round one breath (the whole body; Chan's kneel, after a wall
+        /// collision that empties the stamina). It loops every <see cref="KneelCycleFrames"/> while the fighter kneels.
+        /// </summary>
+        public const string KneelPrefix = "kneel@";
+
+        /// <summary>Kneel (look only): the frames it takes to drop from the pose it was in (the hit's reel) onto one knee.</summary>
+        public const int KneelDropFrames = 10;
+
+        /// <summary>Kneel (look only): the frames one breath of the "kneel@p" cycle takes.</summary>
+        public const int KneelCycleFrames = 30;
+
+        /// <summary>Kneel (look only): the last frames of the kneel, in which it stands back up into the stance.</summary>
+        public const int KneelRiseFrames = 12;
+
         /// <summary>The parts of a 擒拿 grab after it catches, each with its own keys.</summary>
         public enum GrabPart
         {
@@ -150,6 +165,11 @@ namespace Shaolin36.Core.Poses
                     _dizzy.Add(new MoveKey(p, MovePhase.Strike, dizzyAt));
                     continue;
                 }
+                if (TryParseCycleKey(p.Name, KneelPrefix, out int kneelAt) == KeyName.Ok)
+                {
+                    _kneel.Add(new MoveKey(p, MovePhase.Strike, kneelAt));
+                    continue;
+                }
                 if (TryParseLegsKey(p.Name, out bool walk, out int way, out int legsAt, out _) == KeyName.Ok)
                 {
                     (walk ? _walk : _step)[way].Add(new MoveKey(Stance.WithLegsOf(p), MovePhase.Strike, legsAt));
@@ -201,10 +221,12 @@ namespace Shaolin36.Core.Poses
             foreach (var list in _step) list.Sort((x, y) => x.Percent.CompareTo(y.Percent));
             _jog.Sort((x, y) => x.Percent.CompareTo(y.Percent));
             _dizzy.Sort((x, y) => x.Percent.CompareTo(y.Percent));
+            _kneel.Sort((x, y) => x.Percent.CompareTo(y.Percent));
         }
 
         private readonly List<MoveKey> _jog = new List<MoveKey>();
         private readonly List<MoveKey> _dizzy = new List<MoveKey>();
+        private readonly List<MoveKey> _kneel = new List<MoveKey>();
 
         /// <summary>Reads a jog key's name, "jog@p" (p 0-99, the share of the cycle).</summary>
         private static KeyName TryParseJogKey(string name, out int percent) => TryParseCycleKey(name, JogPrefix, out percent);
@@ -233,6 +255,24 @@ namespace Shaolin36.Core.Poses
             int t = since - DizzyReelFrames;
             var shake = Cycle(_dizzy, t % DizzyCycleFrames * 1000 / DizzyCycleFrames)!;
             return t >= DizzyEaseFrames ? shake : Pose.Blend(reel, shake, Pose.Ease((t + 1) * 1000 / DizzyEaseFrames));
+        }
+
+        /// <summary>True if the sheet has kneel keys: then a kneeling fighter drops onto one knee and pants (see <see cref="Kneel"/>).</summary>
+        public bool HasKneel => _kneel.Count > 0;
+
+        /// <summary>
+        /// Kneeling <paramref name="since"/> frames, with <paramref name="left"/> frames of it to go (counting this one), having
+        /// started from pose <paramref name="from"/> (the hit's reel): eased down onto one knee over <see cref="KneelDropFrames"/>,
+        /// panting ("kneel@p", one breath every <see cref="KneelCycleFrames"/>), then eased up into the stance over the last
+        /// <see cref="KneelRiseFrames"/>. Just <paramref name="from"/> if the sheet has no kneel keys.
+        /// </summary>
+        public Pose Kneel(Pose from, int since, int left)
+        {
+            if (!HasKneel) return from;
+            var pose = Cycle(_kneel, since % KneelCycleFrames * 1000 / KneelCycleFrames)!;
+            if (since < KneelDropFrames) pose = Pose.Blend(from, pose, Pose.Ease((since + 1) * 1000 / KneelDropFrames));
+            if (left <= KneelRiseFrames) pose = Pose.Blend(pose, Stance, Pose.Ease((KneelRiseFrames - left + 1) * 1000 / KneelRiseFrames));
+            return pose;
         }
 
         /// <summary>True if the sheet has jog keys: then moving at ease plays the jog cycle (see <see cref="JogPose"/>).</summary>
@@ -616,6 +656,9 @@ namespace Shaolin36.Core.Poses
                 var dizzyKey = TryParseCycleKey(name, DizzyPrefix, out _);
                 if (dizzyKey == KeyName.BadPercent) errors.Add($"pose '{name}': a dizzy key needs its share of the head shake, @0 to @99, like 'dizzy@25'");
                 if (dizzyKey != KeyName.NotAMoveKey) continue;
+                var kneelKey = TryParseCycleKey(name, KneelPrefix, out _);
+                if (kneelKey == KeyName.BadPercent) errors.Add($"pose '{name}': a kneel key needs its share of the breath, @0 to @99, like 'kneel@50'");
+                if (kneelKey != KeyName.NotAMoveKey) continue;
                 var legsKey = TryParseLegsKey(name, out _, out _, out _, out var legsWhy);
                 if (legsKey == KeyName.BadPercent) errors.Add($"pose '{name}': {legsWhy}");
                 if (legsKey != KeyName.NotAMoveKey) continue;
@@ -687,6 +730,7 @@ namespace Shaolin36.Core.Poses
                         errors.Add($"the walk cycle needs at least 2 keys each way: 'walk.{WalkWays[w]}@p' has {_walk[w].Count}");
             if (_jog.Count == 1) errors.Add($"the jog cycle needs at least 2 keys: 'jog@p' has 1");
             if (_dizzy.Count == 1) errors.Add($"the dizzy head shake needs at least 2 keys: 'dizzy@p' has 1");
+            if (_kneel.Count == 1) errors.Add($"the kneel's breath needs at least 2 keys: 'kneel@p' has 1");
             return errors;
         }
 
@@ -719,6 +763,7 @@ namespace Shaolin36.Core.Poses
                     return f.SteppingBack ? StepBack(f, entry) : Base("hitstun");
                 case FighterState.Stagger: return Base("stagger");
                 case FighterState.Dizzy: return Dizzy(f.LastHitHeight, f.StunTotalFrames - f.StunFramesLeft);
+                case FighterState.Kneel: return Kneel(entry ?? Reeling(f.LastHitHeight), f.StunTotalFrames - f.StunFramesLeft, f.StunFramesLeft);
                 case FighterState.Grabbed: return Held(f, entry);
                 case FighterState.KnockedDown: return Fall(f, entry);
                 case FighterState.Rolling:

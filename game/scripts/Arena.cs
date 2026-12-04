@@ -32,6 +32,8 @@ public partial class Arena : Node3D
     private static readonly Color HitstunColor = new(1.00f, 1.00f, 1.00f);
     private static readonly Color StaggerColor = new(0.85f, 0.30f, 0.95f);
     private static readonly Color DizzyColor = new(0.95f, 0.85f, 0.35f);
+    private static readonly Color KneelColor = new(0.80f, 0.45f, 0.20f);
+    private static readonly Color WallColor = new(0.85f, 0.80f, 0.70f);
     private static readonly Color RecoilColor = new(0.55f, 0.55f, 0.60f);
     private static readonly Color QuickStepColor = new(0.70f, 1.00f, 0.85f);
     private static readonly Color InvincibleColor = new(0.85f, 1.00f, 1.00f);
@@ -705,6 +707,8 @@ public partial class Arena : Node3D
 
         bool oneWasStunned = _duel.One.State == FighterState.Hitstun;
         bool twoWasStunned = _duel.Two.State == FighterState.Hitstun;
+        // Still reeling (hitstun, dizzy, kneeling, staggered): a hit now carries the combo on.
+        bool oneWasReeling = _duel.One.IsReeling, twoWasReeling = _duel.Two.IsReeling;
         bool oneWasExhausted = _duel.One.IsExhausted, twoWasExhausted = _duel.Two.IsExhausted;
         var oneMoveBefore = _duel.One.Technique;
         var twoMoveBefore = _duel.Two.Technique;
@@ -735,12 +739,19 @@ public partial class Arena : Node3D
         EscapeStarted(Side.Two, twoWasStunned);
         foreach (var hit in hits)
         {
+            // Chan's walls: not a hit of the combo, so it neither adds to the count nor breaks it.
+            if (hit.Wall)
+            {
+                _event.Text = Describe(hit);
+                if (_floatingText) FloatsFor(hit);
+                continue;
+            }
             if (hit.Landed)
             {
                 // Only hits that made them reel count (Chan): one their poise or armor held neither adds nor breaks the count.
                 if (hit.Flinched)
                 {
-                    bool comboing = hit.Attacker == Side.One ? twoWasStunned : oneWasStunned;
+                    bool comboing = hit.Attacker == Side.One ? twoWasReeling : oneWasReeling;
                     _combo = comboing && _comboBy == hit.Attacker ? _combo + 1 : 1;
                     _comboBy = hit.Attacker;
                 }
@@ -970,6 +981,17 @@ public partial class Arena : Node3D
                 : $"[color=#ff6666][b]{name} strike {count}/{hit.Technique.GrabHits}:[/b] {hit.Damage} damage.{down}[/color]" +
                   (_duel[hit.Attacker].HoldCanBeBroken ? " Press your grab button to break out now!" : hit.KnockedDown ? "" : " Too late to break out.");
         }
+        if (hit.Wall)
+        {
+            var kneel = hit.Knelt
+                ? mine
+                    ? $" [color=#cc7333][b]It kneels, out of breath![/b][/color] It can't act or escape for {Seconds(hit.HitstunFrames)}: get in and hit it (your first hit ends the kneel)."
+                    : $" [color=#cc7333][b]You kneel, out of breath![/b][/color] You can't act or escape for {Seconds(hit.HitstunFrames)}; the next hit ends it."
+                : mine ? "" : " Get off the wall!";
+            return mine
+                ? $"[color=#ffb347][b]Wall![/b] Your {name} slammed your opponent into the wall: {hit.Damage} damage and {hit.StaminaLost} stamina.[/color]{kneel}"
+                : $"[color=#ff6666][b]Wall![/b] Its {name} slammed you into the wall: {hit.Damage} damage and {hit.StaminaLost} stamina.[/color]{kneel}";
+        }
         if (hit.Wave)
         {
             var reach = $"{_rules.WaveReach} cm";
@@ -1132,6 +1154,13 @@ public partial class Arena : Node3D
         var attacker = hit.Attacker;
         var defender = hit.Defender;
 
+        if (hit.Wall)
+        {
+            Float(defender, $"Wall! -{hit.Damage}", WallColor);
+            if (hit.StaminaLost > 0) Float(defender, $"-{hit.StaminaLost} stamina", StaminaColor);
+            if (hit.Knelt) Float(defender, "Kneel!", KneelColor);
+            return;
+        }
         if (hit.Grab == GrabPhase.Caught)
         {
             Float(defender, "Grabbed!", GrabColor);
@@ -1396,6 +1425,7 @@ public partial class Arena : Node3D
             case FighterState.Hitstun: return HitstunColor;
             case FighterState.Stagger: return StaggerColor;
             case FighterState.Dizzy: return DizzyColor;
+            case FighterState.Kneel: return KneelColor;
             case FighterState.Recoil: return RecoilColor;
             case FighterState.QuickStep: return QuickStepColor;
             case FighterState.Grabbed: return GrabColor;

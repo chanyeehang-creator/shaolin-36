@@ -28,6 +28,8 @@ namespace Shaolin36.Core.Feel
         {
             if (hit == null) throw new ArgumentNullException(nameof(hit));
             if (hit.JustDodged) return FeelEvent.JustDodge;
+            // Chan's walls: slammed into the arena's edge (a wall that takes the last HP is the KO).
+            if (hit.Wall) return hit.DefenderHpAfter == 0 ? FeelEvent.Ko : FeelEvent.Wall;
             if (hit.Grab == GrabPhase.Caught) return FeelEvent.Grab;
             // A grab too heavy to catch (Chan's poise) bounces off like a grab broken out of.
             if (hit.Grab == GrabPhase.Broken || hit.Grab == GrabPhase.Released || hit.Grab == GrabPhase.TooHeavy) return FeelEvent.GrabBreak;
