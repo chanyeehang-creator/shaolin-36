@@ -8,8 +8,8 @@ using Xunit;
 namespace Shaolin36.Core.Tests;
 
 /// <summary>
-/// Chan's dizzy and the new 狮吼功 (poise update, step 3, Dec 2026). 狮吼功 is a 中路 energy ring that no longer knocks down or
-/// pushes: on a standing fighter with no poise left who isn't blocking it leaves them dizzy for dizzy_frames (60, 1 s). Dizzy: the
+/// Chan's dizzy and the new 狮吼功 (poise update, step 3, Dec 2026). 狮吼功 is a 中路 energy ring that no longer knocks down: on a
+/// standing fighter with no poise left who isn't blocking it pushes them 80 cm and leaves them dizzy for dizzy_frames (60, 1 s). Dizzy: the
 /// head shakes, they can't act or escape, their stamina doesn't refill, and the first hit ends it into that hit's own reaction.
 /// The ring also strikes a fighter lying down in range (damage only). Played on the real sheets.
 /// </summary>
@@ -78,7 +78,7 @@ public class DizzyTests
         Assert.Equal(HitHeight.Mid, roar.Height);
         Assert.True(roar.Dizzy);
         Assert.False(roar.Knockdown);
-        Assert.Equal(0, roar.KnockbackCm);
+        Assert.Equal(80, roar.KnockbackCm); // Chan: the push stays, alongside the dizzy
         Assert.True(roar.HitsDown);
         Assert.Equal(15, roar.QiCost); // Chan: the Qi cost stays
         Assert.Equal(60, Rules.DizzyFrames);
@@ -115,7 +115,7 @@ public class DizzyTests
     // ---------- Dizzy ----------
 
     [Fact]
-    public void A_roar_leaves_a_fighter_with_no_poise_dizzy_for_dizzy_frames_where_it_stands()
+    public void A_roar_pushes_a_fighter_with_no_poise_back_and_leaves_them_dizzy_for_dizzy_frames()
     {
         var d = Roaring(150);
         var hit = RoarLands(d);
@@ -123,8 +123,7 @@ public class DizzyTests
         Assert.False(hit.KnockedDown);
         Assert.Equal(Rules.DizzyFrames, hit.HitstunFrames);
         Assert.Equal(Roar.Damage, hit.Damage);
-        Assert.Equal(0, hit.KnockbackCm);
-        int apart = d.DistanceCm;
+        Assert.Equal(Roar.KnockbackCm, hit.KnockbackCm);
         int dizzyTicks = 0;
         while (d.Two.State == FighterState.Dizzy)
         {
@@ -134,7 +133,7 @@ public class DizzyTests
         }
         Assert.Equal(Rules.DizzyFrames, dizzyTicks);
         Assert.Equal(FighterState.Idle, d.Two.State);
-        Assert.Equal(apart, d.DistanceCm); // no push: it shakes its head where it stood
+        Assert.Equal(150 + Roar.KnockbackCm, d.DistanceCm); // the push and the dizzy together (Chan)
     }
 
     [Fact]
@@ -213,21 +212,23 @@ public class DizzyTests
     }
 
     [Fact]
-    public void After_a_roar_on_its_first_frame_a_fast_move_still_catches_them_dizzy()
+    public void With_a_longer_dizzy_a_tiger_pounce_after_the_roar_lands_while_they_are_still_dizzy()
     {
-        // The roarer is free roar active + recovery frames after the hit (48); the dizzy lasts dizzy_frames (60) from it. A grab
-        // (小擒拿手, 10-frame reach-in) pressed on the first free frame still catches them dizzy: no poise, so it holds.
+        // The roarer is free roar active + recovery frames (48) after the hit, and the push has put them 80 cm further off. At
+        // dizzy_frames 75, 虎形拳 1's pounce (a 125 cm leap) pressed on the first free frame still catches them dizzy.
         var roar = Roar;
-        var grab = T("qinna_shou");
-        int freeAfterHit = roar.ActiveFrames + roar.RecoveryFrames;
-        Assert.True(grab.StartupFrames < Rules.DizzyFrames - freeAfterHit);
-        var d = Roaring(110);
-        var hits = Run(d, At(0, Slot.Triangle, roar.TotalFrames, Slot.R2), until: x => x.Hits.Any(h => h.Grab == GrabPhase.Caught));
+        var rules = RulesCsv.Parse(string.Join("\n", File.ReadAllLines(GameDataTests.SheetPath("rules.csv"))
+            .Select(l => l.StartsWith("opponent_ready,") ? "opponent_ready,0,test" : l.StartsWith("dizzy_frames,") ? "dizzy_frames,75,test" : l))).Rules!;
+        var one = With((Slot.Triangle, "shihou_gong"), (Slot.Square, "huxing_quan_1"));
+        var d = new Duel(rules, one, new Loadout(Book), 0, 150, roar.QiCost, null);
+        var hits = Run(d, At(0, Slot.Triangle, roar.TotalFrames, Slot.Square), until: x => x.Hits.Any(h => h.Technique.Id == "huxing_quan_1"));
         var roared = hits.First(h => h.Technique.Id == "shihou_gong");
         Assert.True(roared.Dizzied);
-        var caught = hits.Single(h => h.Grab == GrabPhase.Caught);
-        Assert.True(caught.Tick < roared.Tick + Rules.DizzyFrames, "caught while still dizzy");
-        Assert.Equal(FighterState.Grabbed, d.Two.State);
+        var pounce = hits.Single(h => h.Technique.Id == "huxing_quan_1");
+        Assert.True(pounce.Landed);
+        Assert.True(pounce.Tick < roared.Tick + rules.DizzyFrames, "it lands while they're still dizzy");
+        Assert.False(pounce.Dizzied);
+        Assert.Equal(FighterState.Hitstun, d.Two.State);
     }
 
     // ---------- When it doesn't dizzy ----------
@@ -235,9 +236,13 @@ public class DizzyTests
     [Fact]
     public void Poise_left_holds_and_takes_none()
     {
-        var hit = RoarLands(Roaring(150, poise: 2));
+        var d = Roaring(150, poise: 2);
+        var hit = RoarLands(d);
         Assert.True(hit.PoiseHeld);
         Assert.False(hit.Dizzied);
+        Assert.Equal(0, hit.KnockbackCm); // no push either while poise is left
+        for (int i = 0; i < Rules.KnockbackFrames + 1; i++) d.Step(None, None);
+        Assert.Equal(150, d.DistanceCm);
     }
 
     [Fact]
@@ -247,6 +252,7 @@ public class DizzyTests
         var hit = RoarLands(d, t => t == 0 ? P(Slot.L1) : SlotInput.Hold(Slot.L1));
         Assert.True(hit.Guarded);
         Assert.False(hit.Dizzied);
+        Assert.Equal(0, hit.KnockbackCm);
         Assert.Equal((Roar.Damage * Rules.BlockHeavyDamagePct + 50) / 100, hit.Damage);
         Assert.NotEqual(FighterState.Dizzy, d.Two.State);
     }
@@ -259,6 +265,7 @@ public class DizzyTests
         var hit = RoarLands(d, At(0, Slot.Triangle));
         Assert.True(hit.DefenderArmored);
         Assert.False(hit.Dizzied);
+        Assert.Equal(0, hit.KnockbackCm);
         Assert.Equal(FighterState.Startup, d.Two.State);
     }
 

@@ -88,12 +88,12 @@ public class SecondMoveTests
         Assert.True(roar.IsEnergy);
         Assert.Equal(15, roar.QiCost); // Chan's roguelike update: was 5
         Assert.Equal(20, roar.Damage);
-        // Chan's poise update: a 中路 hit that leaves them dizzy (no knockdown or push) and strikes a fighter lying down too.
+        // Chan's poise update: a 中路 hit that pushes and leaves them dizzy (no knockdown), and strikes a fighter lying down too.
         Assert.False(roar.Knockdown);
         Assert.True(roar.Dizzy);
         Assert.True(roar.HitsDown);
         Assert.Equal(HitHeight.Mid, roar.Height);
-        Assert.Equal(0, roar.KnockbackCm);
+        Assert.Equal(80, roar.KnockbackCm);
         Assert.Equal(0, roar.AdvanceCm + roar.LungeCm);
         Assert.Equal(Technique.FullCircle, roar.HitAngle);
         Assert.True(roar.ReachCm >= 200, "a large ring");
@@ -227,7 +227,7 @@ public class SecondMoveTests
         Assert.False(roar.KnockedDown);
         Assert.True(roar.Dizzied);
         Assert.Equal(Rules.DizzyFrames, roar.HitstunFrames);
-        Assert.Equal(0, roar.KnockbackCm);
+        Assert.Equal(T("shihou_gong").KnockbackCm, roar.KnockbackCm);
         Assert.Equal(FighterState.Dizzy, d.Two.State);
     }
 

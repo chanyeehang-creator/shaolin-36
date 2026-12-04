@@ -147,12 +147,13 @@ huxing_quan_2,虎形拳 2 剪,waigong,light,false,18,3,18,4,2,6,0,8,true,24,120,
 huxing_quan_3,虎形拳 3 虎扑,waigong,light,false,14,4,22,4,2,8,0,10,true,26,125,,6,0,,,,70,70,0,,,,,,45,,,,,,,,,,,,,,,,,,,,,,,,3,,中路
 # 狮吼功 (内功): pure energy (weight energy). Stands still; 0.4 s wind-up, then a 220 cm ring all round (hit_angle empty = 360) that stays live
 #           for 12 frames (0.2 s; Chan: was 6, so a roar a little early still catches someone stepping in). Needs and spends 15 Qi (Chan's roguelike update: was 5).
-#           20 damage. Chan (poise update): no knockdown or push any more: on a standing fighter with no poise left who isn't blocking it leaves
-#           them dizzy (rules.csv dizzy_frames, 1 s; their body leans back first, a 中路 hit). It also strikes a fighter lying down in
+#           20 damage. Chan (poise update): no knockdown any more: on a standing fighter with no poise left who isn't blocking it leaves
+#           them dizzy (rules.csv dizzy_frames, 1 s; their body leans back first, a 中路 hit) and still pushes them 80 cm (Chan: the push
+#           and the dizzy come together; like every push, none while they have poise left). It also strikes a fighter lying down in
 #           range (hits_down: damage only, rules.csv down_hits_max). Poise left, a block or hyper armor: damage only (energy takes no poise).
 #           No light/medium/heavy move can clash it; two energy moves that meet (clash window or going off) cancel out.
 #           Blocked by 少林柔掌 (its perfect frames only block it: energy can't be parried) and by 硬气功 (half damage). 0.6 s recovery: punish a miss.
-shihou_gong,狮吼功 (lion roar),neigong,energy,false,24,12,36,8,0,15,15,20,true,30,220,,6,0,,,,0,,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,5,false,中路,true
+shihou_gong,狮吼功 (lion roar),neigong,energy,false,24,12,36,8,0,15,15,20,true,30,220,,6,0,,,,80,,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,5,false,中路,true
 # 纵云梯 (轻功): a high jump you steer (Chan). It travels only while the stick is held: 300 cm with it held all the way, the way it was first
 #           held (on take-off or in the air), fixed on the floor, passing over them, so from 150 cm away you land 150 cm behind; no direction
 #           goes straight up. Hold the button to the top for the full height; let go sooner for a lower jump that lands sooner (rules.csv
