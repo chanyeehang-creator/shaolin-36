@@ -128,6 +128,53 @@ public class RunTests
         Assert.Equal((100, 100, 0), (Sheet.EnemyStamina, Sheet.EnemyQi, Sheet.EnemyQiStart));
     }
 
+    // ---------------------------------------------------------------- poise (Chan's 架势)
+
+    [Fact]
+    public void Only_chamber_tens_mini_boss_and_the_boss_are_heavy_on_the_sheet()
+    {
+        Assert.Equal(Weight.Light, Sheet.PoiseOf(EnemyTier.Common, 3));
+        Assert.Equal(Weight.Light, Sheet.PoiseOf(EnemyTier.Uncommon, 3)); // 顿悟 Awakening
+        Assert.Equal(Weight.Medium, Sheet.PoiseOf(EnemyTier.Rare, 3));
+        Assert.Equal(Weight.Medium, Sheet.PoiseOf(EnemyTier.Miniboss, 5)); // a 试炼 Trial mini boss anywhere but chamber 10
+        Assert.Equal(Weight.Medium, Sheet.PoiseOf(EnemyTier.Miniboss, 15));
+        Assert.Equal(Weight.Heavy, Sheet.PoiseOf(EnemyTier.Miniboss, Sheet.MinibossRoom));
+        Assert.Equal(Weight.Heavy, Sheet.PoiseOf(EnemyTier.Boss, Sheet.Fights));
+    }
+
+    [Fact]
+    public void Each_fight_gives_its_enemy_the_sheets_poise_and_only_ten_and_twenty_are_heavy()
+    {
+        var heavyAt = new SortedSet<int>();
+        bool trialElsewhere = false, rare = false;
+        for (int seed = 1; seed <= 12; seed++)
+        {
+            var run = Started(seed);
+            while (run.Phase == RunPhase.Roam)
+            {
+                // Through a Trial or a rare door when there is one, to meet every kind of enemy.
+                int pick = run.Doors.ToList().FindIndex(d => d.Tier is EnemyTier.Miniboss or EnemyTier.Rare);
+                run.EnterDoor(Math.Max(pick, 0));
+                var duel = run.StartFight();
+                var e = run.Enemy!;
+                Assert.Equal(Sheet.PoiseOf(e.Tier, e.Number), e.Poise);
+                Assert.Equal(Rules.PoiseOf(e.Poise), duel.Two.Poise);
+                Assert.Equal(Rules.PoiseOf(e.Poise), duel.Two.MaxPoise);
+                Assert.Equal(0, duel.One.Poise); // you have none
+                if (e.Poise == Weight.Heavy) heavyAt.Add(e.Number);
+                if (e.IsMiniboss && e.Number != Sheet.MinibossRoom) trialElsewhere = true;
+                if (e.Tier == EnemyTier.Rare) rare = true;
+                duel.Two.TakeHit(duel.Two.Hp, 0);
+                run.EndFight(duel);
+                if (run.Phase == RunPhase.Victory) break;
+                TakeRewards(run);
+            }
+        }
+        Assert.Equal(new[] { Sheet.MinibossRoom, Sheet.Fights }, heavyAt);
+        Assert.True(trialElsewhere, "no Trial mini boss came up outside chamber 10");
+        Assert.True(rare, "no rare enemy came up");
+    }
+
     [Fact]
     public void A_bad_sheet_is_reported()
     {
@@ -137,7 +184,8 @@ public class RunTests
             .Replace("rarity_rare,20", "rarity_rare,30")
             .Replace("first_doors_a,qinggong", "first_doors_a,flying")
             .Replace("three_door_windows,1 8 11 18", "three_door_windows,1 9 11 18")
-            .Replace("brain_rare,monk", "brain_rare,abbot");
+            .Replace("brain_rare,monk", "brain_rare,abbot")
+            .Replace("poise_rare,medium", "poise_rare,huge");
         var r = RunCsv.Parse(text);
         Assert.True(r.Ok);
         var errors = r.Sheet!.Check(Book, Brains);
@@ -147,6 +195,7 @@ public class RunTests
         Assert.Contains(errors, e => e.Contains("'flying' is not a category"));
         Assert.Contains(errors, e => e.Contains("whose one door leads to the mini boss"));
         Assert.Contains(errors, e => e.Contains("no brain 'abbot'"));
+        Assert.Contains(errors, e => e.Contains("poise_rare: light, medium or heavy"));
         Assert.Contains(RunCsv.Parse("key,value,note\nfights,x,\n").Errors, e => e.Contains("whole number"));
         Assert.Contains(RunCsv.Parse("key,value,note\nfights,20,\n").Errors, e => e.Contains("missing key 'boss_hp'"));
     }

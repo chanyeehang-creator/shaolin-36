@@ -215,8 +215,9 @@ public partial class Arena : Node3D
         // relock frames, backing away from you.
         _duel.Two.CanLoseLock = _brain != null;
         _brain?.SetUpLockOn(_duel.Two);
-        // Chan's 架势: the opponent's poise from its brain (novice light, monk medium, master heavy). You and the dummy have none.
-        _brain?.SetUpPoise(_duel.Two, _rules);
+        // Chan's 架势: in practice the opponent's poise comes from its brain (novice light, monk medium, master heavy); a run's fight
+        // already has its enemy's from run.csv. You and the dummy have none.
+        if (!RunFighting) _brain?.SetUpPoise(_duel.Two, _rules);
         // Single player, never PvP (Chan): you get the edge. Only the boss may block out of hitstun too.
         _duel.FavourOne(RunFighting && _run.Enemy!.IsBoss);
         // A cleared chamber (or chamber 0): nobody to fight, walk free with the camera.

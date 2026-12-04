@@ -191,8 +191,10 @@ namespace Shaolin36.Core.Runs
     public sealed class EnemyPlan
     {
         public EnemyPlan(int number, bool isBoss, bool isMiniboss, Loadout loadout, FighterStats stats, string brainId, int brainSeed,
-            int openingFrames = 0, int stepEscapePct = 0, EnemyTier tier = EnemyTier.Common, int? escapeHits = null, int? escapeHitsFree = null)
+            int openingFrames = 0, int stepEscapePct = 0, EnemyTier tier = EnemyTier.Common, int? escapeHits = null, int? escapeHitsFree = null,
+            Weight poise = Weight.Light)
         {
+            Poise = poise;
             EscapeHits = escapeHits;
             EscapeHitsFree = escapeHitsFree;
             OpeningFrames = openingFrames;
@@ -220,6 +222,12 @@ namespace Shaolin36.Core.Runs
         public int BrainSeed { get; }
         /// <summary>The column of Chan's enemy table it came from.</summary>
         public EnemyTier Tier { get; }
+
+        /// <summary>
+        /// Chan's 架势: light, medium or heavy (run.csv poise_*; only chamber miniboss_room's mini boss and the boss are heavy). The
+        /// fight's duel gives it that much poise (<see cref="Run.StartFight"/>).
+        /// </summary>
+        public Weight Poise { get; }
         /// <summary>Its brain's <see cref="Brains.Brain.OpeningFrames"/>: miniboss_opening for a mini boss, boss_opening for the boss, else 0.</summary>
         public int OpeningFrames { get; }
 
@@ -420,6 +428,7 @@ namespace Shaolin36.Core.Runs
             Expect(RunPhase.Fight);
             var duel = Duel.Start(_rules, Player, Enemy!.Loadout, PlayerStats, Enemy.Stats);
             if (Enemy.FightsOnBigFloor) duel.ArenaWidthCm = _rules.BossArenaWidth;
+            duel.Two.SetPoise(_rules.PoiseOf(Enemy.Poise), _rules.PoiseRefillFrames);
             return duel;
         }
 
@@ -746,7 +755,7 @@ namespace Shaolin36.Core.Runs
             int opening = miniboss ? Sheet.MinibossOpening : boss ? Sheet.BossOpening : 0;
             int stepEscape = miniboss ? Sheet.MinibossStepEscape : boss ? Sheet.BossStepEscape : 0;
             return new EnemyPlan(n, boss, miniboss, loadout, stats, Sheet.BrainOf(tier), unchecked(Seed * 100 + n), opening, stepEscape, tier,
-                boss ? Sheet.BossEscapeHits : (int?)null, boss ? Sheet.BossEscapeHitsFree : (int?)null);
+                boss ? Sheet.BossEscapeHits : (int?)null, boss ? Sheet.BossEscapeHitsFree : (int?)null, Sheet.PoiseOf(tier, n));
         }
 
         // ------------------------------------------------------------ helpers

@@ -51,9 +51,9 @@
 #               the hitstun once this many hits in a row have landed (a dash if it can't step; never while exhausted or locked by
 #               无相劫指). escape_hits_free: the same, sooner, when your combo caught it doing nothing. 0 = never. A plain 1-5 chain always
 #               lands; a 无招如意 Qi chain that runs on gets escaped. The boss uses run.csv boss_escape_hits (6 and 4).
-# poise = Chan's 架势 (hidden): light, medium or heavy (the amounts are rules.csv poise_light / _medium / _heavy: 0, 2, 4). While it has
-#          poise left your hits only deal damage; the hit that takes the last of it makes it stumble; grabs only catch it with none left or
-#          staggered. A run's enemies use their brain's: common and 顿悟 Awakening (novice) light, rare (monk) medium, mini bosses and the boss (master) heavy.
+# poise = Chan's 架势 (hidden) in the practice arena: light, medium or heavy (the amounts are rules.csv poise_light / _medium / _heavy: 0, 2, 4).
+#          While it has poise left your hits only deal damage; the hit that takes the last of it makes it stumble; grabs only catch it with none
+#          left or staggered. A run's enemies take theirs from run.csv (poise_common ... poise_boss) instead, whatever their brain.
 # down_hit = Chan: each time you're knocked down, the chance it goes in and strikes you on the floor with a 下路 attack it knows (虎形拳 1
 #               for now), up to rules.csv down_hits_max hits. The novice never does (0); otherwise it waits for you to stand.
 id,name,reaction,think_every,aggression,punish,chain,parry,perfect,step,circle,rest_below,heavy,guess,heal,grab,clash,break,relock,get_up_min,get_up_max,step_in_pause,cross_chain,escape_hits,escape_hits_free,down_hit,poise,note

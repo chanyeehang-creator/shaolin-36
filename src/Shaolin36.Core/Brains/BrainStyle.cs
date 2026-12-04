@@ -181,9 +181,9 @@ namespace Shaolin36.Core.Brains
         public int DownHit { get; }
 
         /// <summary>
-        /// Chan's 架势: how much poise a fighter with this brain has, light, medium or heavy (the numbers are rules.csv poise_light,
-        /// poise_medium and poise_heavy). Novice light, monk medium, master heavy; so in a run common and 顿悟 Awakening enemies are
-        /// light, rare ones medium, and the mini bosses and the boss heavy.
+        /// Chan's 架势: how much poise a fighter with this brain has in the practice arena, light, medium or heavy (the numbers are
+        /// rules.csv poise_light, poise_medium and poise_heavy): novice light, monk medium, master heavy. A run's enemies take
+        /// theirs from run.csv instead (see <see cref="Runs.RunSheet.PoiseOf"/>).
         /// </summary>
         public Weight Poise { get; }
 
@@ -223,6 +223,9 @@ namespace Shaolin36.Core.Brains
                 ["medium"] = Weight.Medium, ["中"] = Weight.Medium,
                 ["heavy"] = Weight.Heavy, ["重"] = Weight.Heavy,
             };
+
+        /// <summary>Reads a poise cell: light, medium or heavy (轻 中 重), any case. False for anything else.</summary>
+        public static bool TryParsePoise(string text, out Weight poise) => PoiseNames.TryGetValue(text ?? "", out poise);
 
         public sealed class Result
         {

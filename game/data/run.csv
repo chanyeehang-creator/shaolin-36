@@ -30,6 +30,12 @@ brain_uncommon,novice,The brain of an uncommon enemy (Chan: lowest difficulty)
 brain_rare,monk,The brain of a rare door's enemy (Chan: medium difficulty / 武僧)
 miniboss_brain,master,The mini boss's brain (Chan: highest difficulty / 方丈)
 boss_brain,master,The boss's brain (Chan: highest difficulty)
+poise_common,light,Chan's 架势 (hidden poise): a common door's enemy. light / medium / heavy (轻 中 重); the amounts are rules.csv poise_light / _medium / _heavy (0 / 2 / 4)
+poise_uncommon,light,Poise of a 顿悟之房 Awakening door's enemy
+poise_rare,medium,Poise of a rare door's enemy
+poise_trial,medium,Poise of a 试炼之房 Trial mini boss in any chamber but miniboss_room (Chan: only chamber 10's mini boss and the boss are heavy)
+poise_miniboss_room,heavy,Poise of chamber miniboss_room's mini boss (chamber 10)
+poise_boss,heavy,Poise of the boss (the last chamber)
 enemy_hp,80,The first enemy's HP
 enemy_hp_step,6,Each later chamber's enemy has this much more HP (80 + 6 a chamber: 188 by chamber 19)
 miniboss_hp_bonus,40,A mini boss has this much more HP than that chamber's enemy

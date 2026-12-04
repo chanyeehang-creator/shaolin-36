@@ -33,6 +33,7 @@ namespace Shaolin36.Core.Runs
             "three_door_windows",
             "enemy_moves_common", "enemy_moves_uncommon", "enemy_moves_rare", "enemy_moves_miniboss",
             "brain_common", "brain_uncommon", "brain_rare", "miniboss_brain", "boss_brain",
+            "poise_common", "poise_uncommon", "poise_rare", "poise_trial", "poise_miniboss_room", "poise_boss",
             "starters", "enemy_first", "enemy_waigong", "first_doors_a", "first_doors_b",
         };
 
@@ -165,6 +166,26 @@ namespace Shaolin36.Core.Runs
             _ => "boss_brain",
         });
 
+        /// <summary>
+        /// Chan's 架势: how much poise chamber <paramref name="chamber"/>'s enemy of <paramref name="tier"/> has, light, medium or heavy
+        /// (rules.csv gives the amounts). Only chamber miniboss_room's mini boss (poise_miniboss_room) and the boss (poise_boss)
+        /// are heavy on Chan's sheet; a 试炼 Trial mini boss anywhere else has poise_trial.
+        /// </summary>
+        public Weight PoiseOf(EnemyTier tier, int chamber)
+        {
+            var key = PoiseKey(tier, chamber);
+            return BrainCsv.TryParsePoise(Text(key), out var poise) ? poise : Weight.Light;
+        }
+
+        private string PoiseKey(EnemyTier tier, int chamber) => tier switch
+        {
+            EnemyTier.Common => "poise_common",
+            EnemyTier.Uncommon => "poise_uncommon",
+            EnemyTier.Rare => "poise_rare",
+            EnemyTier.Miniboss => chamber == MinibossRoom ? "poise_miniboss_room" : "poise_trial",
+            _ => "poise_boss",
+        };
+
         /// <summary>The mini boss's brain id.</summary>
         public string MinibossBrain => BrainOf(EnemyTier.Miniboss);
 
@@ -219,6 +240,8 @@ namespace Shaolin36.Core.Runs
             if (EnemyWaigong.Count == 0) errors.Add("enemy_waigong: name at least one technique");
             foreach (var key in new[] { "brain_common", "brain_uncommon", "brain_rare", "miniboss_brain", "boss_brain" })
                 if (brains.Find(Text(key)) == null) errors.Add($"{key}: no brain '{Text(key)}' in brains.csv");
+            foreach (var key in new[] { "poise_common", "poise_uncommon", "poise_rare", "poise_trial", "poise_miniboss_room", "poise_boss" })
+                if (!BrainCsv.TryParsePoise(Text(key), out _)) errors.Add($"{key}: light, medium or heavy (轻 中 重), got '{Text(key)}'");
             foreach (var key in new[] { "first_doors_a", "first_doors_b" })
             {
                 foreach (var t in _texts[key])
