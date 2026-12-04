@@ -44,6 +44,9 @@ namespace Shaolin36.Core.Data
         /// <summary>HP taken from the defender on top of the damage, and given to the striker (无相劫指 Lv3 A).</summary>
         public int DrainHp { get; internal set; }
 
+        /// <summary>The hit's damage, in %, on a fighter lying knocked down (扫堂腿 Lv1 B: 200, double). 100 = unchanged.</summary>
+        public int DownDamagePct { get; internal set; } = 100;
+
         /// <summary>
         /// Landed (not blocked), the defender is staggered for at least this many frames instead of hitstun: no 轻功 escape
         /// out of it (虎形拳 Lv3 A).

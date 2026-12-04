@@ -44,9 +44,9 @@ enemy_stamina,100,Every enemy's max stamina
 enemy_qi,100,Every enemy's max Qi
 enemy_qi_start,0,Qi every enemy starts a fight with (Chan: 0)
 enemy_tiger_from,3,From this fight on the enemy's 外功 can be any of enemy_waigong; before it always enemy_first
-starters,luohan_quan_1 huxing_quan_1,The 外功 scrolls you choose between at the start
+starters,luohan_quan_1 huxing_quan_1 saotang_tui_1,The 外功 scrolls you choose between at the start (Chan: all three 外功)
 enemy_first,luohan_quan_1,The early enemies' 外功
-enemy_waigong,luohan_quan_1 huxing_quan_1,The 外功 later enemies pick from
+enemy_waigong,luohan_quan_1 huxing_quan_1 saotang_tui_1,The 外功 later enemies pick from
 first_doors_a,qinggong fangshen lianqi,Chamber 1's first door teaches one move from one of these categories (Chan: the defensive one). The door names the move
 first_doors_b,neigong qinna dianxue,Chamber 1's second door teaches one move from one of these. Either way you fight the same first enemy
 miniboss_opening,30,After each of its own attacks a mini boss won't parry clash guard or dodge for this many frames (0.5 s): a clear opening to punish. Strike first instead and it can still parry or dodge you (Chan)

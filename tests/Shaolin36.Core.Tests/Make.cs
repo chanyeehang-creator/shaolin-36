@@ -78,6 +78,8 @@ internal static class Make
                 : key == "dizzy_frames" ? "60"
                 // No wall collisions (the tests' floors are small), unless a test asks; the rest as the sheet (capped).
                 : key == "wall_min_cut" ? "0" : key == "wall_stamina_pct" ? "30" : key == "wall_damage" ? "3" : key == "kneel_frames" ? "45"
+                // No swept fall arc, like down_fall_height (look only).
+                : key == "swept_fall_height" ? "0"
                 : (101 + i).ToString();
             foreach (var (k, v) in overrides) if (k == key) value = v;
             sb.Append(key).Append(',').Append(value).Append(",test\n");

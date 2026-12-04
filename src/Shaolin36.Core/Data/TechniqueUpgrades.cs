@@ -20,6 +20,7 @@ namespace Shaolin36.Core.Data
             "armor", "unblockable", "damage_taken_pct", "empowered_reach_pct",
             // when it lands
             "qi_gain_pct", "hit_qi", "drain_stamina", "drain_qi", "drain_hp", "stagger_frames", "empowered_heal", "grab_refund",
+            "down_damage_pct",
             // blocking and parrying with it
             "block_through_pct", "block_stamina_pct", "block_drain_stamina", "block_heal", "block_qi", "block_damage",
             "parry_stagger_add",
@@ -53,6 +54,7 @@ namespace Shaolin36.Core.Data
             int lunge = t.LungeCm, advance = t.AdvanceCm, dash = t.DashCm, startup = t.StartupFrames, active = t.ActiveFrames;
             int heal = t.Heal, seal = t.SealFrames, invincible = t.InvincibleFrames, buffDamage = t.BuffDamagePct, buffFrames = t.BuffFrames;
             bool knockdown = t.Knockdown, evadeCancel = t.EvadeCancel;
+            int chargeFrames = t.ChargeFrames;
             var level = t.Level.Copy();
             foreach (var e in effects)
             {
@@ -69,7 +71,11 @@ namespace Shaolin36.Core.Data
                     case "lunge_pct": lunge = Pct(lunge, v); break;
                     case "advance_pct": advance = Pct(advance, v); break;
                     case "dash_pct": dash = Pct(dash, v); break;
-                    case "startup_pct": startup = Math.Max(1, Pct(startup, v)); break;
+                    // A charged hit's charge is part of its wind-up, so it shrinks with it (扫堂腿 Lv2 B).
+                    case "startup_pct":
+                        startup = Math.Max(1, Pct(startup, v));
+                        if (chargeFrames > 0) chargeFrames = Math.Max(1, Math.Min(startup - 1, Pct(chargeFrames, v)));
+                        break;
                     case "active_pct": active = Math.Max(1, Pct(active, v)); break;
                     case "heal_pct": heal = Pct(heal, v); break;
                     case "seal_pct": seal = Pct(seal, v); break;
@@ -89,6 +95,7 @@ namespace Shaolin36.Core.Data
                     case "drain_stamina": level.DrainStamina += v; break;
                     case "drain_qi": level.DrainQi += v; break;
                     case "drain_hp": level.DrainHp += v; break;
+                    case "down_damage_pct": level.DownDamagePct = Pct(level.DownDamagePct, v); break;
                     case "stagger_frames": level.StaggerFrames = Math.Max(level.StaggerFrames, v); break;
                     case "empowered_heal": level.EmpoweredHeal += v; break;
                     case "grab_refund": level.GrabRefund = on; break;
@@ -143,10 +150,11 @@ namespace Shaolin36.Core.Data
             if (evadeCancel && t.RecoveryFrames == 0) Fail("'evade_cancel' on a move with no recovery");
             bool hits = t.ReachCm > 0;
             if (!hits && (level.Unblockable || level.QiGainPct != 100 || level.HitQi > 0 || level.DrainStamina > 0 || level.DrainQi > 0
-                    || level.DrainHp > 0 || level.StaggerFrames > 0 || level.EmpoweredHeal > 0))
+                    || level.DrainHp > 0 || level.StaggerFrames > 0 || level.EmpoweredHeal > 0 || level.DownDamagePct != 100))
                 Fail("a hit effect on a move that never hits");
             if (t.IsGrab && (level.Unblockable || level.StaggerFrames > 0)) Fail("'unblockable' or 'stagger_frames' on a grab (grabs go through blocks already)");
             if (level.GrabRefund && !t.IsGrab) Fail("'grab_refund' on a move that isn't a grab");
+            if (level.DownDamagePct != 100 && !t.HitsDown) Fail("'down_damage_pct' on a move that can't hit a fighter lying down (not 下路)");
             if ((level.EmpoweredHeal > 0 || level.EmpoweredReachPct != 100) && t.EmpowerQi == 0)
                 Fail("an 'empowered_' effect on a move with no empowered version (empower_qi 0)");
             bool blocks = t.IsGuard || t.PerfectParryFrames > 0;
@@ -221,7 +229,10 @@ namespace Shaolin36.Core.Data
                 chainNumber: t.ChainNumber,
                 dodgeCancel: t.DodgeCancel,
                 heights: t.Heights,
-                dizzy: t.Dizzy);
+                dizzy: t.Dizzy,
+                sweep: t.Sweep,
+                charge: t.Charge,
+                chargeFrames: chargeFrames);
             copy.Level = level;
             return copy;
         }

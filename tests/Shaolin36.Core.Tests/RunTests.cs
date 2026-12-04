@@ -203,11 +203,11 @@ public class RunTests
     // ---------------------------------------------------------------- the start and chamber 1
 
     [Fact]
-    public void The_run_starts_with_two_外功_scrolls_then_an_empty_chamber_0()
+    public void The_run_starts_with_three_外功_scrolls_then_an_empty_chamber_0()
     {
         var run = NewRun();
         Assert.Equal(RunPhase.ChooseStarter, run.Phase);
-        Assert.Equal(new[] { "luohan_quan_1", "huxing_quan_1" }, run.Starters.Select(t => t.Id));
+        Assert.Equal(new[] { "luohan_quan_1", "huxing_quan_1", "saotang_tui_1" }, run.Starters.Select(t => t.Id));
         run.ChooseStarter(1);
         Assert.Equal(RunPhase.PlaceMove, run.Phase);
         Assert.True(run.Place(Slot.R2));

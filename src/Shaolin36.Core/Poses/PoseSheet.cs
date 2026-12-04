@@ -61,9 +61,10 @@ namespace Shaolin36.Core.Poses
         /// <summary>
         /// Poses a sheet may add for the states: "fall", the body flying back at the top of a knockdown's fall; "rest", standing
         /// at ease; "hitstun.high", "hitstun.mid" and "hitstun.low", reeling from a 上路, 中路 or 下路 hit (Chan: head back, body
-        /// back, losing balance; without one, "hitstun"); "down_hit", lying face up and struck (a 下路 hit on the floor).
+        /// back, losing balance; without one, "hitstun"); "down_hit", lying face up and struck (a 下路 hit on the floor); "swept",
+        /// the legs taken out from under a swept fighter (Chan), in place of "fall" in a sweep's fall.
         /// </summary>
-        public static readonly string[] OptionalBasePoses = { "fall", "rest", "hitstun.high", "hitstun.mid", "hitstun.low", "down_hit", "stumble" };
+        public static readonly string[] OptionalBasePoses = { "fall", "swept", "rest", "hitstun.high", "hitstun.mid", "hitstun.low", "down_hit", "stumble" };
 
         /// <summary>A hit on a fighter lying down: the frames "down_hit" holds before it eases back into "down".</summary>
         public const int DownHitHoldFrames = 6;
@@ -127,6 +128,12 @@ namespace Shaolin36.Core.Poses
         public const string ParrySuffix = ".parry";
 
         public const string WindUpSuffix = ".windup";
+
+        /// <summary>
+        /// "&lt;id&gt;.tell.windup@p" (Chan, 扫堂腿): the wind-up an opponent plays instead of the move's own when it is going to charge
+        /// it (<see cref="Fighters.Fighter.ShowsCharge"/>), so the charge reads from the first frame. Wind-up keys only.
+        /// </summary>
+        public const string TellSuffix = ".tell";
         public const string StrikeSuffix = ".strike";
         public const string RecoverySuffix = ".recovery";
 
@@ -636,6 +643,7 @@ namespace Shaolin36.Core.Poses
             foreach (var t in techniques)
             {
                 owners.Add(t.Id);
+                if (t.HasCharge) owners.Add(t.Id + TellSuffix);
                 if (KeysOf(t, MovePhase.WindUp).Count == 0)
                     errors.Add($"'{t.Id}' has no wind-up pose: add '{t.Id}{WindUpSuffix}' or '{CategoryName(t.Category)}{WindUpSuffix}'");
                 if (KeysOf(t, MovePhase.Strike).Count == 0)
@@ -703,6 +711,8 @@ namespace Shaolin36.Core.Poses
                 }
                 else if (parsed == KeyName.BadPercent) errors.Add($"pose '{name}': {why}");
                 else if (!owners.Contains(owner)) errors.Add($"pose '{name}': no technique or category called '{owner}'");
+                else if (owner.EndsWith(TellSuffix, StringComparison.OrdinalIgnoreCase) && !name.Substring(owner.Length).StartsWith(WindUpSuffix, StringComparison.OrdinalIgnoreCase))
+                    errors.Add($"pose '{name}': a charge's tell has wind-up keys only ('{owner}{WindUpSuffix}@<percent>'); its strike is the move's own");
             }
 
             foreach (var pair in _keys)
@@ -754,6 +764,10 @@ namespace Shaolin36.Core.Poses
                         var after = AfterHold(f, entry);
                         if (after != null) return after;
                     }
+                    // Chan: an opponent going to charge (扫堂腿) shows its charge from the first frame of the wind-up.
+                    if (f.ShowsCharge && _keys.TryGetValue(t.Id + TellSuffix, out var tell) && tell[(int)MovePhase.WindUp].Count > 0)
+                        return MoveTimeline.Of(t, tell[(int)MovePhase.WindUp], KeysOf(t, MovePhase.Strike), KeysOf(t, MovePhase.Recovery), Stance)
+                            .At(f.MoveFrame, entry ?? Stance);
                     return MovePose(t, f.MoveFrame, entry, DashWay.Of(f));
                 }
                 case FighterState.Hitstun:
@@ -871,7 +885,8 @@ namespace Shaolin36.Core.Poses
         {
             var rules = f.DownRules;
             if (rules == null || !rules.IsFalling(f)) return f.DownHitAt < 0 ? Lying : LyingHit(f.DownFrame - f.DownHitAt);
-            var air = Find("fall");
+            // Chan's sweep: the legs taken from under them, through "swept" instead (if the sheet has it).
+            var air = (f.Swept ? Find("swept") : null) ?? Find("fall");
             var keys = air == null ? NoKeys : new[] { new MoveKey(air, MovePhase.Strike, FallKeyPercent) };
             return MoveTimeline.Segment(rules.FallFrames, keys, Lying).At(f.DownFrame, entry ?? Stance);
         }

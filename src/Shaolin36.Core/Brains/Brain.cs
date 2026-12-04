@@ -156,6 +156,7 @@ namespace Shaolin36.Core.Brains
         private int _downDecidedFor;                // the foe's Knockdowns when it last decided whether to strike them on the floor
         private bool _downPlan;                     // _planned is a 下路 strike at the foe lying down (Chan)
         private int _decidedLink = -1;
+        private bool _charging;                    // 扫堂腿: it decided to charge the move it just started, so it holds the button
         private int _choiceTicksLeft;
         private int _healTicksLeft;
         private int _circle; // -1 left, 1 right, 0 none
@@ -425,6 +426,19 @@ namespace Shaolin36.Core.Brains
                     return new BrainInput(SlotInput.Hold(me.Slot.Value), _jumpStick);
                 }
                 var t = me.Technique!;
+                // 扫堂腿 (Chan): on the first frame of a move that can be charged it decides (its charge chance; never on you lying
+                // down) and, charging, holds the button until the charge is committed. Its charge shows at once: the tell.
+                if (me.Slot != null && me.State == FighterState.Startup)
+                {
+                    if (t.HasCharge && me.MoveFrame == 0) _charging = !foe.IsKnockedDown && _dice.Chance(Style.Charge);
+                    bool held = t.HasCharge || me.IsCharging || me.ChargedFrom != null && me.MoveFrame <= t.ChargeFrames;
+                    if (_charging && held)
+                    {
+                        Intent = BrainIntent.Attacking;
+                        return new BrainInput(SlotInput.Hold(me.Slot.Value), MoveInput.None);
+                    }
+                }
+                _charging = _charging && me.ChargedFrom == null && t.HasCharge;
                 if (next == FighterState.Recovery && t.HasNext && !t.AutoChain && me.Slot != null && me.Loadout.Book != null)
                 {
                     int recoveryFrame = me.MoveFrame + 1 - t.StartupFrames - t.ActiveFrames;

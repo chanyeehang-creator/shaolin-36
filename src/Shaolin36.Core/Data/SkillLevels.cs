@@ -99,7 +99,8 @@ namespace Shaolin36.Core.Data
         {
             if (book == null) throw new ArgumentNullException(nameof(book));
             var errors = new List<string>();
-            var laterHits = new HashSet<string>(book.All.Where(t => t.HasNext).Select(t => t.Next), StringComparer.Ordinal);
+            var laterHits = new HashSet<string>(book.All.Where(t => t.HasNext).Select(t => t.Next)
+                .Concat(book.All.Where(t => t.HasCharge).Select(t => t.Charge)), StringComparer.Ordinal);
             foreach (var move in _options.Select(o => o.MoveId).Distinct())
             {
                 var t = book.Find(move);
@@ -111,7 +112,7 @@ namespace Shaolin36.Core.Data
                 if (laterHits.Contains(move)) errors.Add($"{move}: a later hit of a string; levels go on the move on the button (its first hit)");
                 if (t.Air) errors.Add($"{move}: a jump's air move; its levels are the jump's (纵云梯)");
                 var hits = new HashSet<string>(StringComparer.Ordinal);
-                for (var hit = t; hit != null; hit = hit.HasNext ? book.Find(hit.Next) : null) hits.Add(hit.Id);
+                foreach (var hit in book.HitsOf(t)) hits.Add(hit.Id);
                 int max = MaxLevel(move);
                 for (int level = 1; level <= max; level++)
                 {
@@ -144,7 +145,7 @@ namespace Shaolin36.Core.Data
             foreach (var path in paths)
             {
                 var effects = path.SelectMany(o => o.Effects).ToList();
-                for (var hit = move; hit != null; hit = hit.HasNext ? book.Find(hit.Next) : null)
+                foreach (var hit in book.HitsOf(move))
                 {
                     var mine = effects.Where(e => e.Hit == null || e.Hit == hit.Id).ToList();
                     if (mine.Count == 0) continue;

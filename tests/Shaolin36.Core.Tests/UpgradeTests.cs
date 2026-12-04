@@ -44,15 +44,15 @@ public class UpgradeTests
     // ---------------------------------------------------------------- the sheet
 
     [Fact]
-    public void The_sheet_has_three_levels_of_A_and_B_for_all_14_moves_and_passes_the_check()
+    public void The_sheet_has_three_levels_of_A_and_B_for_all_15_moves_and_passes_the_check()
     {
         Assert.True(Sheet.Ok, string.Join("\n", Sheet.Errors));
         var s = Sheet.Sheet!;
         Assert.Empty(s.Check(Book));
         var moves = s.Options.Select(o => o.MoveId).Distinct().ToList();
-        Assert.Equal(14, moves.Count);
+        Assert.Equal(15, moves.Count);
         Assert.All(moves, m => Assert.Equal(3, s.MaxLevel(m)));
-        Assert.Equal(14 * 3 * 2, s.Options.Count);
+        Assert.Equal(15 * 3 * 2, s.Options.Count);
         Assert.All(s.Options, o => Assert.False(string.IsNullOrWhiteSpace(o.Text)));
     }
 

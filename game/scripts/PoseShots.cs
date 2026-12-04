@@ -28,6 +28,9 @@ namespace Shaolin36.Game;
 /// A 防身 move films its defence against an opponent (orange) throwing 罗汉拳 at it: "yingqi_gong!block" holds the guard through
 /// hit 1 and lets go; "timed_parry!block" blocks hit 1 in the window's plain part (the hands swap), presses again and blocks hit 2
 /// (they swap back); "timed_parry!perfect" parries hit 1 perfectly. The labels say BLOCK or PARRY and the frames since.
+/// A move that charges when held (扫堂腿): "saotang_tui_1!charge" holds the button through the wind-up until the charge commits,
+/// and films the opponent too (orange), until it has fallen; "saotang_tui_1!tell" does the same as an opponent does it, its
+/// charge shown from the first wind-up frame (the tell keys).
 /// Run with "-- --pose-shots &lt;folder&gt; [pose or technique names...]"; with no names it renders every pose.
 /// </summary>
 public partial class PoseShots : Node3D
@@ -128,6 +131,8 @@ public partial class PoseShots : Node3D
             var stick = MoveInput.None;
             bool breakOut = bare.Contains("!break");
             bare = bare.Replace("!break", "");
+            var charge = bare.Contains("!tell") ? Charge.Tell : bare.Contains("!charge") ? Charge.Held : Charge.None;
+            bare = bare.Replace("!tell", "").Replace("!charge", "");
             var defend = bare.Contains("!perfect") ? Defend.Perfect : bare.Contains("!block") ? Defend.Block : Defend.None;
             bare = bare.Replace("!perfect", "").Replace("!block", "");
             int plus = bare.IndexOf('+');
@@ -157,7 +162,7 @@ public partial class PoseShots : Node3D
             }
             var technique = _techniques.FirstOrDefault(t => t.Id == id);
             Image? picture = pose != null ? await Picture(name, pose) : technique != null && view >= 0
-                ? defend != Defend.None ? await DefenceStrip(technique, defend, view) : await Strip(technique, hits, view, stick, breakOut)
+                ? defend != Defend.None ? await DefenceStrip(technique, defend, view) : await Strip(technique, hits, view, stick, breakOut, charge)
                 : null;
             if (picture == null)
             {
@@ -208,7 +213,8 @@ public partial class PoseShots : Node3D
     /// for a dash's way), then chains each next hit on its first chain frame (up to <paramref name="hits"/> hits), against a
     /// standing opponent placed so the first hit lands, filmed from <see cref="Views"/>[<paramref name="view"/>].
     /// </summary>
-    private async System.Threading.Tasks.Task<Image> Strip(Technique first, int hits, int view, MoveInput stick, bool breakOut = false)
+    private async System.Threading.Tasks.Task<Image> Strip(Technique first, int hits, int view, MoveInput stick, bool breakOut = false,
+        Charge charge = Charge.None)
     {
         var book = new TechniqueBook(_techniques);
         var mine = new Loadout(book);
@@ -222,6 +228,8 @@ public partial class PoseShots : Node3D
         var duel = new Duel(_rules, mine, theirs, 0, apart, _rules.QiMax);
         var me = duel.One;
         var foe = duel.Two;
+        me.ShowsChargeEarly = charge == Charge.Tell;
+        bool withFoe = grab || charge != Charge.None;
 
         var frames = new List<(Pose pose, string label, bool active, (bool plant, bool rest) footing, float up, Foe? foe)>();
         var shown = new Mannequin();
@@ -232,21 +240,23 @@ public partial class PoseShots : Node3D
         foeShown.Visible = false;
         for (int tick = 0; tick < 400; tick++)
         {
-            bool press = tick == 0 || me.InChainWindow && me.StringHit < hits
+            bool press = tick == 0 || charge == Charge.None && me.InChainWindow && me.StringHit < hits
                 || me.IsHolding && first.IsMultiGrab && me.HoldFrame == TapAfter - 1;
             bool foeBreaks = breakOut && me.IsHolding && me.GrabHitsDone == 0 && me.HoldFrame == 9;
             // A 纵云梯 is held to the top for its full height, with its stick (if any) held all the way for its whole distance.
             bool jump = first.IsJump && tick > 0 && me.IsAirborne;
-            var slots = press ? SlotInput.Press(Slot.Square) : jump ? SlotInput.Hold(Slot.Square) : SlotInput.None;
+            // A charge is held through the wind-up until it commits.
+            bool held = jump || charge != Charge.None && me.State == FighterState.Startup;
+            var slots = press ? SlotInput.Press(Slot.Square) : held ? SlotInput.Hold(Slot.Square) : SlotInput.None;
             duel.Step(slots, foeBreaks ? SlotInput.Press(Slot.R2) : SlotInput.None, tick == 0 || jump ? stick : MoveInput.None, MoveInput.None);
-            bool foeFalling = grab && foe.DownRules != null && foe.DownRules.IsFalling(foe);
+            bool foeFalling = withFoe && foe.DownRules != null && foe.DownRules.IsFalling(foe);
             if (tick > 0 && !me.State.IsInMove() && !foeFalling && !foe.State.IsInMove() && !foe.SteppingBack) break;
             shown.Show(me, _sheet);
             foeShown.Show(foe, _sheet);
             string label = Label(me, duel);
             int up = duel.HeightCm(me) + duel.DashLiftCm(me);
             frames.Add((shown.LastPose!, label, me.State == FighterState.Active && !me.IsHolding, shown.LastFooting, up / 100f,
-                grab ? Placed(me, foe, foeShown, duel) : null));
+                withFoe ? Placed(me, foe, foeShown, duel) : null));
         }
         shown.QueueFree();
         foeShown.QueueFree();
@@ -370,6 +380,9 @@ public partial class PoseShots : Node3D
     }
 
     private enum Defend { None, Block, Perfect }
+
+    /// <summary>A strip of a move that charges: tapped (None), held as you hold it, or held as an opponent shows it (the tell).</summary>
+    private enum Charge { None, Held, Tell }
 
     /// <summary>
     /// A 防身 move against an opponent's 罗汉拳 (hits 1 and 2), frame by frame, both fighters in shot: a 硬气功 guard held through
@@ -495,6 +508,7 @@ public partial class PoseShots : Node3D
             of = me.State == FighterState.Startup ? t.StartupFrames : me.State == FighterState.Active ? t.ActiveFrames : t.RecoveryFrames;
             at = me.State == FighterState.Startup ? me.MoveFrame : me.State == FighterState.Active ? me.MoveFrame - t.StartupFrames : me.MoveFrame - start;
             if (!t.IsGrab) part = $"hit {me.StringHit} {part}";
+            if (me.ChargedFrom != null) part = $"charged {part}";
         }
         return $"{part} {at + 1}/{of}\n{moved}";
     }

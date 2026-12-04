@@ -56,7 +56,10 @@
 #          left or staggered. A run's enemies take theirs from run.csv (poise_common ... poise_boss) instead, whatever their brain.
 # down_hit = Chan: each time you're knocked down, the chance it goes in and strikes you on the floor with a 下路 attack it knows (虎形拳 1
 #               for now), up to rules.csv down_hits_max hits. The novice never does (0); otherwise it waits for you to stand.
-id,name,reaction,think_every,aggression,punish,chain,parry,perfect,step,circle,rest_below,heavy,guess,heal,grab,clash,break,relock,get_up_min,get_up_max,step_in_pause,cross_chain,escape_hits,escape_hits_free,down_hit,poise,note
-novice,弟子 (novice),24,30,35,30,60,15,20,10,40,20,15,5,20,0,5,0,60,60,90,20,0,12,9,0,light,Slow to react and rarely parries: for learning the duel
-monk,武僧 (monk),18,20,50,60,80,40,35,20,50,25,25,15,40,20,15,40,45,60,90,20,35,10,7,40,medium,The baseline opponent: reacts like a person and parries about 2 strikes in 5
-master,方丈 (master),12,12,60,90,90,65,60,30,50,30,25,25,60,30,35,80,30,30,60,20,60,8,6,70,heavy,Sharp: reacts fast, clashes and parries often and punishes almost every opening
+# charge = Chan (扫堂腿): each time it starts a move that can be charged, the chance it holds the button and charges it (the slow
+#               sweep that knocks you down). Its charge shows from its first frame (the wind-up tightens at once), so read the tell:
+#               no tension = the two quick kicks. Your own charge shows only once your wind-up ends.
+id,name,reaction,think_every,aggression,punish,chain,parry,perfect,step,circle,rest_below,heavy,guess,heal,grab,clash,break,relock,get_up_min,get_up_max,step_in_pause,cross_chain,escape_hits,escape_hits_free,down_hit,poise,charge,note
+novice,弟子 (novice),24,30,35,30,60,15,20,10,40,20,15,5,20,0,5,0,60,60,90,20,0,12,9,0,light,25,Slow to react and rarely parries: for learning the duel
+monk,武僧 (monk),18,20,50,60,80,40,35,20,50,25,25,15,40,20,15,40,45,60,90,20,35,10,7,40,medium,35,The baseline opponent: reacts like a person and parries about 2 strikes in 5
+master,方丈 (master),12,12,60,90,90,65,60,30,50,30,25,25,60,30,35,80,30,30,60,20,60,8,6,70,heavy,45,Sharp: reacts fast, clashes and parries often and punishes almost every opening

@@ -91,7 +91,7 @@ namespace Shaolin36.Core.Fighters
             if (!_picks.TryGetValue(move.Id, out var picks)) _picks[move.Id] = picks = new List<SkillOption>();
             picks.Add(option);
             var effects = picks.SelectMany(p => p.Effects).ToList();
-            for (var hit = move; hit != null; hit = hit.HasNext && Book != null ? Book.NextOf(hit) : null)
+            foreach (var hit in Book != null ? Book.HitsOf(move) : new[] { move })
             {
                 var mine = effects.Where(e => e.Hit == null || e.Hit == hit.Id).ToList();
                 if (mine.Count == 0) _upgraded.Remove(hit.Id);

@@ -591,8 +591,8 @@ public partial class Arena
     /// <summary>The category's name as the pause menu shows it (外功, 内功 ... 炼气).</summary>
     private string CategoryName(Category c)
     {
-        foreach (var (category, first, _) in MoveSets)
-            if (Find(first).Category == c) return category;
+        foreach (var (category, moves) in MoveSets)
+            if (Find(moves[0]).Category == c) return category;
         return c.ToString();
     }
 

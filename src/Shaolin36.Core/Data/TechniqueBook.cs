@@ -46,6 +46,22 @@ namespace Shaolin36.Core.Data
         /// <summary>The technique with this id, or null if there is none.</summary>
         public Technique? Find(string id) => _byId.TryGetValue(id, out var t) ? t : null;
 
+        /// <summary>
+        /// Every hit of the move <paramref name="move"/> starts (its first hit): the string's hits in order, each followed by its
+        /// charged version if it has one (扫堂腿). Skill levels change all of these. A hit the book doesn't have ends it.
+        /// </summary>
+        public IEnumerable<Technique> HitsOf(Technique move)
+        {
+            if (move == null) throw new ArgumentNullException(nameof(move));
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (var hit = move; hit != null && seen.Add(hit.Id); hit = hit.HasNext ? Find(hit.Next) : null)
+            {
+                yield return hit;
+                var charged = hit.HasCharge ? Find(hit.Charge) : null;
+                if (charged != null && seen.Add(charged.Id)) yield return charged;
+            }
+        }
+
         /// <summary>The next hit of <paramref name="technique"/>'s string, or null if it ends the string.</summary>
         public Technique? NextOf(Technique technique)
         {

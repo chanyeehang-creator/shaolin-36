@@ -50,6 +50,8 @@ namespace Shaolin36.Core.Feel
             if (hit.Grab == GrabPhase.Thrown || hit.Grab == GrabPhase.Strike && hit.KnockedDown) return FeelEvent.Throw;
             if (hit.Clash == ClashOutcome.StrikerWins) return FeelEvent.ClashBreak;
             if (hit.Empowered) return FeelEvent.EmpoweredHit;
+            // Chan's sweep: the legs taken out from under them lands like a heavy hit.
+            if (hit.Swept) return FeelEvent.HeavyHit;
             // Held by hyper armor or by poise: damage, no flinch.
             if (hit.DefenderArmored || hit.PoiseHeld) return FeelEvent.ArmorHit;
             return hit.Technique.Weight >= Weight.Heavy ? FeelEvent.HeavyHit : FeelEvent.Hit;

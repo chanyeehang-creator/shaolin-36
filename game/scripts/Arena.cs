@@ -79,18 +79,18 @@ public partial class Arena : Node3D
     private readonly List<FloatText> _floats = new();
 
     /// <summary>
-    /// The two moves of each category, as the pause menu switches them (Chan's brief: a second move for every category).
-    /// The first is the starting set; switching swaps it for the second on whatever button it sits on.
+    /// The moves of each category, as the pause menu switches them (Chan's brief: a second move for every category; 外功 has a
+    /// third, 扫堂腿). The first is the starting set; switching swaps it for the next on whatever button it sits on, round and round.
     /// </summary>
-    private static readonly (string category, string first, string second)[] MoveSets =
+    private static readonly (string category, string[] moves)[] MoveSets =
     {
-        ("外功", "luohan_quan_1", "huxing_quan_1"),
-        ("内功", "tiesha_zhang", "shihou_gong"),
-        ("轻功", "qinggong_dash", "zongyun_ti"),
-        ("点穴", "fengxue", "wuxiang_zhi_1"),
-        ("防身", "timed_parry", "yingqi_gong"),
-        ("擒拿", "qinna_shou", "longzhua_shou"),
-        ("炼气", "xianliao_shu", "yijinjing"),
+        ("外功", new[] { "luohan_quan_1", "huxing_quan_1", "saotang_tui_1" }),
+        ("内功", new[] { "tiesha_zhang", "shihou_gong" }),
+        ("轻功", new[] { "qinggong_dash", "zongyun_ti" }),
+        ("点穴", new[] { "fengxue", "wuxiang_zhi_1" }),
+        ("防身", new[] { "timed_parry", "yingqi_gong" }),
+        ("擒拿", new[] { "qinna_shou", "longzhua_shou" }),
+        ("炼气", new[] { "xianliao_shu", "yijinjing" }),
     };
 
     /// <summary>Menu rows above the technique list: one per move set, then the opponent-moves row.</summary>
@@ -181,7 +181,7 @@ public partial class Arena : Node3D
         _dummyLoadout.Assign(Slot.R2, Find("qinna_shou"));
         _dummy = TrainingDummy.FromRules(rules, Slot.Square);
         _doubleTap = new DoubleTap(rules.QuickStepTapWindow);
-        foreach (var (_, first, second) in MoveSets) { Find(first); Find(second); }
+        foreach (var (_, moves) in MoveSets) foreach (var id in moves) Find(id);
 
         _run = new Run(runSheet, rules, _book, _starters, runSeed, upgrades, knacks);
         NewDuel();
@@ -552,31 +552,30 @@ public partial class Arena : Node3D
     private int OpponentRow => SetRows + _starters.Count;
     private int RestartRow => OpponentRow + 1;
 
-    /// <summary>Which of a category's two moves you have on a button: 0 the first, 1 the second, -1 neither.</summary>
+    /// <summary>Which of a category's moves you have on a button (its index in the set), or -1 for none.</summary>
     private int SetChoice(int set)
     {
-        var (_, first, second) = MoveSets[set];
+        var (_, moves) = MoveSets[set];
         foreach (var s in Slots.All)
-        {
-            if (_playerLoadout[s] == Find(first)) return 0;
-            if (_playerLoadout[s] == Find(second)) return 1;
-        }
+            for (int i = 0; i < moves.Length; i++)
+                if (_playerLoadout[s] == Find(moves[i])) return i;
         return -1;
     }
 
-    /// <summary>Swap a category's move for its other one, on whatever button it sits on (the opponent too, while it mirrors you).</summary>
+    /// <summary>Swap a category's move for the next one in its set, on whatever button it sits on (the opponent too, while it mirrors you).</summary>
     private void SwitchSet(int set)
     {
-        var (category, first, second) = MoveSets[set];
-        var a = Find(first);
-        var b = Find(second);
-        if (!_playerLoadout.Replace(a, b) && !_playerLoadout.Replace(b, a))
+        var (category, moves) = MoveSets[set];
+        int now = SetChoice(set);
+        if (now < 0)
         {
-            _event.Text = $"Neither {category} move is on a button: put one on a button below first.";
+            _event.Text = $"No {category} move is on a button: put one on a button below first.";
             return;
         }
+        var next = Find(moves[(now + 1) % moves.Length]);
+        _playerLoadout.Replace(Find(moves[now]), next);
         MirrorLoadout();
-        _event.Text = $"{category}: now {(SetChoice(set) == 1 ? b.Name : a.Name)}.";
+        _event.Text = $"{category}: now {next.Name}.";
     }
 
     private void ToggleMirror()
@@ -646,13 +645,13 @@ public partial class Arena : Node3D
 
         var sb = new System.Text.StringBuilder();
         sb.Append("[font_size=26][b]Loadout[/b][/font_size]   (the fight is paused)\n\n");
-        sb.Append("[b]Moves[/b]: pick a category with W/S, ↑/↓ or the D-pad, then ←/→ (or any button) switches between its two moves.\n");
+        sb.Append("[b]Moves[/b]: pick a category with W/S, ↑/↓ or the D-pad, then ←/→ (or any button) switches to its next move.\n");
         for (int i = 0; i < MoveSets.Length; i++)
         {
-            var (category, first, second) = MoveSets[i];
+            var (category, moves) = MoveSets[i];
             int choice = SetChoice(i);
             string Pick(string id, int which) => choice == which ? $"[b][color=#7dffb0]【{Find(id).Name}】[/color][/b]" : Find(id).Name;
-            var line = $"{category}   {Pick(first, 0)}   /   {Pick(second, 1)}" + (choice < 0 ? "   (neither is on a button)" : "");
+            var line = $"{category}   {string.Join("   /   ", moves.Select((id, k) => Pick(id, k)))}" + (choice < 0 ? "   (none is on a button)" : "");
             sb.Append(i == _menuRow ? $"[color=#ffd11a]▶[/color] {line}\n" : $"   {line}\n");
         }
         var mirrorLine = $"Opponent's moves: {(_opponentMirrors ? "[b]the same as yours[/b]" : "[b]the starting set[/b]")}  (←/→ to change)";
@@ -1085,6 +1084,10 @@ public partial class Arena : Node3D
             return $"[color=#ffb347]{clash}You hit with {name}: {hit.Damage} damage,[/color] but your opponent stands firm: no flinch, and it can hit back. Keep hitting until it stumbles, or stagger it.{seal}";
         if (mine && hit.Stumbled)
             return $"[color=#ffb347]{clash}You hit with {name}: {hit.Damage} damage. [b]It stumbles![/b] Its footing is broken: now your hits push, knock down and grab.[/color]{combo}{seal}";
+        if (hit.Swept)
+            return mine
+                ? $"[color=#ffb347]You hit with {name}: {hit.Damage} damage. [b]Swept![/b] Its legs are gone, poise or not: it's down. Quick-step in and strike it on the floor with 下路 ({_rules.DownHitsMax} at most).[/color]{combo}{seal}"
+                : $"[color=#ff6666]{name} hit you: {hit.Damage} damage. [b]Swept![/b][/color] You're down: rise or roll away before its 下路 kicks land.{combo}{seal}";
         if (hit.Dizzied)
             return mine
                 ? $"[color=#ffb347]You hit with {name}: {hit.Damage} damage. [color=#f2d959][b]Dizzy![/b][/color] Your opponent can't act or escape for {Seconds(hit.HitstunFrames)}: get in and hit it (your first hit ends the dizzy).[/color]{combo}{seal}"
@@ -1197,7 +1200,7 @@ public partial class Arena : Node3D
             return;
         }
         if (hit.Grab == GrabPhase.Thrown) Float(defender, "Thrown!", GrabColor);
-        if (hit.KnockedDown) Float(defender, "Down!", DownColor);
+        if (hit.KnockedDown) Float(defender, hit.Swept ? "Swept!" : "Down!", DownColor);
         if (hit.DownHit) Float(defender, "Floor hit!", DownColor);
 
         if (hit.JustDodged)

@@ -633,6 +633,34 @@ namespace Shaolin36.Core.Fighters
         /// <summary>The slot of the current move is held down this tick (for a 硬气功 guard).</summary>
         private bool _held;
 
+        /// <summary>
+        /// 扫堂腿's charge (Chan): the button of a move with a charged version has stayed down since the press (or since the move
+        /// started from the buffer). Let go once and it's false for the rest of the move.
+        /// </summary>
+        private bool _chargeHeld;
+
+        /// <summary>
+        /// While this fighter plays a charged hit (<see cref="Technique.ChargeFrames"/>): the hit it was charged from, which it
+        /// drops back to if the button is let go during the charge. Null otherwise.
+        /// </summary>
+        public Technique? ChargedFrom { get; private set; }
+
+        /// <summary>True during the charge of a charged hit (its first <see cref="Technique.ChargeFrames"/>): let go and it drops back.</summary>
+        public bool IsCharging => ChargedFrom != null && State == FighterState.Startup && MoveFrame < Technique!.ChargeFrames;
+
+        /// <summary>
+        /// Chan (enemies charge with a tell): this fighter's charge shows from the first frame of the wind-up instead of from its
+        /// end (see <see cref="ShowsCharge"/>). Set for opponents, never for the player.
+        /// </summary>
+        public bool ShowsChargeEarly { get; set; }
+
+        /// <summary>
+        /// Look only: in the wind-up of a hit that can be charged (扫堂腿 1) with its button held since the press, by a fighter that
+        /// <see cref="ShowsChargeEarly"/>: it is going to charge, so it shows the charge's tension from now on (the tell).
+        /// </summary>
+        public bool ShowsCharge =>
+            ShowsChargeEarly && State == FighterState.Startup && Technique!.HasCharge && _chargeHeld && MoveFrame >= 1;
+
         /// <summary>A grabbed fighter is let go: the hold ran out on a multi-strike grab, so they're free on this tick.</summary>
         public void Release()
         {
@@ -695,8 +723,11 @@ namespace Shaolin36.Core.Fighters
         public int GetUpTotalFrames =>
             State == FighterState.Rising ? DownRules!.RiseFrames : State == FighterState.Rolling ? DownRules!.RollFrames : 0;
 
-        /// <summary>Knock this fighter down on this tick: whatever they were doing stops and they lie on the floor.</summary>
-        public void KnockDown()
+        /// <summary>
+        /// Knock this fighter down on this tick: whatever they were doing stops and they lie on the floor. <paramref name="swept"/>:
+        /// a sweep took their legs (Chan): they fall the same, face up, but through the "swept" pose (look only, <see cref="Swept"/>).
+        /// </summary>
+        public void KnockDown(bool swept = false)
         {
             if (DownRules == null) throw new InvalidOperationException("this fighter has no down rules, so it can't be knocked down");
             EndMove();
@@ -706,10 +737,14 @@ namespace Shaolin36.Core.Fighters
             DownFrame = 0;
             GetUpFrame = -1;
             Knockdowns++;
+            Swept = swept;
             DownHitsTaken = 0;
             DownHitAt = -1;
             ClearBuffer();
         }
+
+        /// <summary>True if the latest knockdown was a sweep (扫堂腿's charged kick, Chan): the legs went from under them (look only).</summary>
+        public bool Swept { get; private set; }
 
         /// <summary>How many times this fighter has been knocked down (each knockdown counts once; a brain decides once per knockdown).</summary>
         public int Knockdowns { get; private set; }
@@ -1180,6 +1215,7 @@ namespace Shaolin36.Core.Fighters
             if (HasteFrames > 0) HasteFrames--;
             if (BuffFramesLeft > 0 && --BuffFramesLeft == 0) BuffDamagePct = 100;
             _held = Slot != null && input.IsHeld(Slot.Value);
+            if (!_held) _chargeHeld = false;
             Advance();
             if (!IsReeling) ComboHitsTaken = 0;
             RefillPoise();
@@ -1764,6 +1800,9 @@ namespace Shaolin36.Core.Fighters
             _grabStrikeCooldown = 0;
             State = PhaseAt(technique, 0);
             JumpRiseFrames = -1;
+            ChargedFrom = null;
+            // 扫堂腿 (Chan): a press counts as held, so the charge is armed until the button is let go.
+            _chargeHeld = technique.HasCharge;
             if (technique.IsDash)
             {
                 // No direction held: a dash goes straight at the other fighter, a 纵云梯 straight up (steered once the stick is held).
@@ -1826,7 +1865,7 @@ namespace Shaolin36.Core.Fighters
                     EndMove();
                     State = FighterState.Idle;
                 }
-                else
+                else if (!TryCharge())
                 {
                     var t = Technique!;
                     State = PhaseAt(t, MoveFrame);
@@ -1878,6 +1917,57 @@ namespace Shaolin36.Core.Fighters
             }
         }
 
+        /// <summary>
+        /// 扫堂腿's charge (Chan), on a frame the move has just advanced to. Returns true if the move changed here (its state is set).
+        /// <list type="bullet">
+        /// <item>Held since the press to the end of a chargeable hit's wind-up: it turns into its charged hit, from that hit's first
+        /// frame (the tension; the hit it came from is kept in <see cref="ChargedFrom"/>).</item>
+        /// <item>Let go during the charge (its first <see cref="Technique.ChargeFrames"/>): back to the hit it came from, on that hit's
+        /// first hit frame, so the plain kick comes out at once.</item>
+        /// <item>Still held when the charge is over: committed; the charged hit's stamina is paid now.</item>
+        /// </list>
+        /// A charged hit it can't pay for isn't charged: the plain hit comes out on time.
+        /// </summary>
+        private bool TryCharge()
+        {
+            var t = Technique!;
+            if (ChargedFrom == null)
+            {
+                if (!t.HasCharge || MoveFrame != t.StartupFrames || !_chargeHeld || Loadout.Book == null) return false;
+                var sheet = Loadout.Book.Find(t.Charge);
+                if (sheet == null) return false;
+                var charged = Loadout.Effective(sheet);
+                if (!CanUse(charged)) return false;
+                ChargedFrom = t;
+                SwapHit(charged, 0);
+                return true;
+            }
+            if (MoveFrame > t.ChargeFrames) return false;
+            if (!_chargeHeld)
+            {
+                var from = ChargedFrom;
+                ChargedFrom = null;
+                SwapHit(from, from.StartupFrames);
+                return true;
+            }
+            if (MoveFrame == t.ChargeFrames) LoseStamina(StaminaCostOf(t));
+            return false;
+        }
+
+        /// <summary>The move becomes <paramref name="hit"/> on its frame <paramref name="frame"/> (a charge, or dropping back from one): the same link of the chain.</summary>
+        private void SwapHit(Technique hit, int frame)
+        {
+            Technique = hit;
+            MoveFrame = frame;
+            MoveEndFrame = hit.TotalFrames;
+            State = PhaseAt(hit, frame);
+            if (_chain.Count > 0 && hit.Chains)
+            {
+                var last = _chain[_chain.Count - 1];
+                _chain[_chain.Count - 1] = new ChainLink(hit.ChainNumber, last.QiChain, hit.Id);
+            }
+        }
+
         private void EndQuickStep()
         {
             QuickStepDirection = StepDirection.None;
@@ -1906,6 +1996,8 @@ namespace Shaolin36.Core.Fighters
             AfterHold = HoldEnd.None;
             AirParent = null;
             MoveTicks = -1;
+            ChargedFrom = null;
+            _chargeHeld = false;
         }
 
         /// <summary>Which phase frame <paramref name="frame"/> of a technique is in.</summary>

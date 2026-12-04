@@ -54,8 +54,9 @@ namespace Shaolin36.Core.Combat
             int knockbackCm = 0, bool justDodged = false, int sealFrames = 0, GrabPhase grab = GrabPhase.None,
             bool knockedDown = false, bool guarded = false, int crippleFrames = 0, bool earlyDodge = false, Afflictions? afflictions = null,
             bool wave = false, bool downHit = false, bool poiseHeld = false, bool stumbled = false, bool dizzied = false,
-            bool wall = false, bool knelt = false, int staminaLost = 0)
+            bool wall = false, bool knelt = false, int staminaLost = 0, bool swept = false)
         {
+            Swept = swept;
             Wall = wall;
             Knelt = knelt;
             StaminaLost = staminaLost;
@@ -205,6 +206,12 @@ namespace Shaolin36.Core.Combat
         /// hitstun (no poise left, not blocking, armored or lying down).
         /// </summary>
         public bool Dizzied { get; }
+
+        /// <summary>
+        /// Chan's sweep (扫堂腿's charged kick): the hit took the defender's legs, whatever their poise, and knocked them down face up
+        /// (<see cref="KnockedDown"/> is true too). Not through a block or hyper armor, and not on the KO hit.
+        /// </summary>
+        public bool Swept { get; }
 
         /// <summary>
         /// Chan's walls: not a strike. The defender, pushed by the attacker's <see cref="Technique"/>, hit the arena's edge (it cut off
@@ -490,7 +497,8 @@ namespace Shaolin36.Core.Combat
         /// (<see cref="Fighter.CanLoseLock"/>, set by the game, also needed). Only a boss (<paramref name="twoIsBoss"/>) may raise its
         /// 防身 out of hitstun. Both may quick-step out of hitstun: the opponent's brain does as a mini boss or the boss
         /// (<see cref="Brains.Brain.StepEscapePct"/>), and any opponent once a combo runs too long (<see cref="Brains.Brain.EscapeHits"/>).
-        /// Only you dodge-cancel (<see cref="Fighter.DodgeCancels"/>). Out of breath you still walk at full speed; the opponent slows to exhausted_walk_pct.
+        /// Only you dodge-cancel (<see cref="Fighter.DodgeCancels"/>). The opponent's charge shows from its first frame
+        /// (<see cref="Fighter.ShowsChargeEarly"/>, Chan's tell). Out of breath you still walk at full speed; the opponent slows to exhausted_walk_pct.
         /// </summary>
         public void FavourOne(bool twoIsBoss)
         {
@@ -508,6 +516,9 @@ namespace Shaolin36.Core.Combat
             Two.FacesOnConnect = false;
             Two.WalkBackPct = Rules.CpuWalkBackPct;
             Two.WalksFullSpeedExhausted = false;
+            // Chan: an opponent's charge (扫堂腿) shows from its first frame, so you can read which version is coming.
+            One.ShowsChargeEarly = false;
+            Two.ShowsChargeEarly = true;
         }
 
         /// <summary>
@@ -601,7 +612,8 @@ namespace Shaolin36.Core.Combat
             var down = f.DownRules;
             if (down == null || !down.IsFalling(f)) return 0;
             int total = down.FallFrames, p = f.DownFrame;
-            return (int)(4L * Rules.DownFallHeight * p * (total - p) / ((long)total * total));
+            int height = f.Swept ? Rules.SweptFallHeight : Rules.DownFallHeight;
+            return (int)(4L * height * p * (total - p) / ((long)total * total));
         }
 
         /// <summary>True while <paramref name="f"/> is high enough in a 纵云梯 leap (feet at strike_top or above) that no strike or grab reaches.</summary>
@@ -1065,23 +1077,31 @@ namespace Shaolin36.Core.Combat
 
             bool exhausted = defender.IsExhausted;
             // 无相劫指 Lv3 A: the drained HP comes on top of the damage, and goes to the striker.
-            int dealt = defender.DamageTaken(striker.Boost(StrikeDamage(move, empowered))) + move.Level.DrainHp;
             // A hit on a fighter lying down (a 下路 strike, Chan): damage only and no push; they stay down, their time down goes on.
             bool wasDown = defender.State == FighterState.KnockedDown;
+            // 扫堂腿 Lv1 B: more damage on a fighter lying down.
+            int strikeDamage = StrikeDamage(move, empowered);
+            if (wasDown && move.Level.DownDamagePct != 100) strikeDamage = (strikeDamage * move.Level.DownDamagePct + 50) / 100;
+            int dealt = defender.DamageTaken(striker.Boost(strikeDamage)) + move.Level.DrainHp;
             // Chan's poise (架势): standing with poise left, a hit wears it down (not on hyper armor: that's lost; pure energy
             // takes none). The hit that takes the last of it is a stumble: its own hitstun, no push or knockdown. Until then
             // a hit deals its damage only. Only once it's gone do hits push and knock down.
             bool steady = !wasDown && defender.Poise > 0;
             bool stumbles = steady && !defenderArmored && defender.TakePoiseDamage(Rules.PoiseDamage(move.Weight));
+            // Chan's sweep (扫堂腿's charged kick): it takes their legs whatever their poise (the hit still wears the poise down),
+            // and they fall face up. Not through hyper armor, and not on the KO hit.
+            bool sweeps = !wasDown && move.Sweep && !defenderArmored && dealt < defender.Hp;
             // 虎形拳 Lv3 A: a stagger instead of hitstun (no 轻功 escape out of it), at least stagger_frames long. A stagger works
             // through poise (Chan).
-            bool staggers = move.HitstunFrames > 0 && move.Level.StaggerFrames > 0 && !defenderArmored && !wasDown
+            bool staggers = move.HitstunFrames > 0 && move.Level.StaggerFrames > 0 && !defenderArmored && !wasDown && !sweeps
                 && !(!steady && move.Knockdown && dealt < defender.Hp);
-            bool holds = steady && !defenderArmored && !stumbles && !staggers;
+            bool holds = steady && !defenderArmored && !stumbles && !staggers && !sweeps;
+            bool stumbled = stumbles && !staggers && !sweeps;
             if (wasDown) defender.TakeDownHit();
-            else if (!holds && !defenderArmored) defender.MarkHitHeight(move.Height, stumbles && !staggers);
-            // Knockdown: on the floor instead of hitstun (not through hyper armor or poise, and not on the KO hit).
-            bool down = !wasDown && !steady && move.Knockdown && !defenderArmored && dealt < defender.Hp;
+            else if (!holds && !defenderArmored) defender.MarkHitHeight(move.Height, stumbled);
+            // Knockdown: on the floor instead of hitstun (not through hyper armor or poise, and not on the KO hit). A sweep goes
+            // through poise.
+            bool down = sweeps || !wasDown && !steady && move.Knockdown && !defenderArmored && dealt < defender.Hp;
             // Chan's dizzy (狮吼功): with no poise left, dizzy for dizzy_frames instead of hitstun (not through hyper armor, and
             // not on the KO hit; a stagger or a knockdown comes first). The first hit on a dizzy fighter ends it into that
             // hit's own reaction, so a second dizzy hit on them is plain hitstun.
@@ -1096,14 +1116,15 @@ namespace Shaolin36.Core.Combat
             defender.TakeHit(dealt, staggers || dizzy ? 0 : hitstun);
             if (staggers && !defender.IsDown) defender.Stun(FighterState.Stagger, hitstun);
             if (dizzy && !defender.IsDown) defender.Stun(FighterState.Dizzy, hitstun);
-            if (down) defender.KnockDown();
+            if (down) defender.KnockDown(sweeps);
             int hitQi = striker.GainQi(HitQi(move));
             Drain(move, defender);
             BreakStamina(striker, move, defender);
             if (move.Level.DrainHp > 0) striker.RestoreHp(move.Level.DrainHp);
             if (empowered && move.Level.EmpoweredHeal > 0) striker.RestoreHp(move.Level.EmpoweredHeal);
             // Hyper armor and poise hold their ground (so does the stumble), and a fighter lying down isn't pushed along the floor.
-            int knockback = defenderArmored || wasDown || steady ? 0 : move.KnockbackCm;
+            // A sweep's push goes through poise with it.
+            int knockback = defenderArmored || wasDown || steady && !sweeps ? 0 : move.KnockbackCm;
             StartPush(OtherSide(attacker), knockback, down ? Rules.DownFallFrames : 0, move);
             // 点穴: the defender's 外功 is sealed, hyper armor or not.
             defender.Seal(move.SealFrames);
@@ -1114,7 +1135,7 @@ namespace Shaolin36.Core.Combat
             return new HitEvent(Tick, attacker, move, dealt, hitstun, defender.Hp, defenderMove, defenderFrame,
                 defenderExhausted: exhausted, attackerQiGained: hitQi, empowered: empowered, defenderArmored: defenderArmored,
                 knockbackCm: knockback, sealFrames: sealFrames, knockedDown: down, crippleFrames: crippled, afflictions: afflictions,
-                downHit: wasDown, poiseHeld: holds, stumbled: stumbles && !staggers, dizzied: dizzy);
+                downHit: wasDown, poiseHeld: holds, stumbled: stumbled, dizzied: dizzy, swept: sweeps);
         }
 
         /// <summary>

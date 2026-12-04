@@ -66,6 +66,7 @@ dash_ease_frames,5,瞬身术: the last this-many frames of a 轻功 dash's slide
 brain_press_beyond,15,Opponents going in to attack press their move as soon as you're in its full reach (reach + step-in + lunge), or up to this many cm beyond it if the string's next hits step far enough forward to still catch you (Chan: no more standing face to face doing nothing)
 down_fall_frames,18,Knocked down: the fall (Chan: kicked flying). A knockdown's knockback slides over this many frames (0.3 s) as the body falls back through the air to lie face up. Part of down_min. 0 = slides over knockback_frames and lies down at once
 down_fall_height,30,Knocked down (look only): how high the body flies at the top of its fall in cm
+swept_fall_height,8,Swept (Chan's sweep: 扫堂腿's charged kick takes the legs) (look only): how high the body is taken off its feet at the top of the fall in cm. The legs fly out and it drops onto its back over the same down_fall_frames, lower than a knock-back-down's arc
 poise_light,0,Chan's 架势 (poise; hidden): a light enemy's (novice; common and 顿悟 Awakening doors) and yours. 0 = every hit makes you flinch. Which an enemy has is the poise column in brains.csv
 poise_medium,2,A medium enemy's poise (monk; rare doors). While it has poise left a hit only deals damage: no hitstun or push and it isn't interrupted
 poise_heavy,4,A heavy enemy's poise (master; mini bosses and the boss). The hit that takes the last of it makes them stumble (its own hitstun); only later hits push or knock down

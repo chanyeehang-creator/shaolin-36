@@ -19,7 +19,7 @@ namespace Shaolin36.Core.Data
         };
 
         /// <summary>Columns a sheet may leave out; an empty cell means the default (no empowered version).</summary>
-        public static readonly string[] OptionalColumns = { "empower_qi", "empower_damage_pct", "empower_armor", "knockback", "hit_angle", "advance", "dash", "invincible", "escape", "seal", "heal", "lunge", "hold", "knockdown", "hits_down", "early_block", "hit_recovery", "jump", "cripple", "auto_chain", "guard", "grab_hits", "buff", "buff_damage_pct", "lunge_stops", "recovery_advance", "evade_cancel", "hold_distance", "break_frames", "hold_drag", "drag_from", "dodge_window_pct", "double_jump", "dive_kick", "air", "chain", "dodge_cancel", "height", "dizzy" };
+        public static readonly string[] OptionalColumns = { "empower_qi", "empower_damage_pct", "empower_armor", "knockback", "hit_angle", "advance", "dash", "invincible", "escape", "seal", "heal", "lunge", "hold", "knockdown", "hits_down", "early_block", "hit_recovery", "jump", "cripple", "auto_chain", "guard", "grab_hits", "buff", "buff_damage_pct", "lunge_stops", "recovery_advance", "evade_cancel", "hold_distance", "break_frames", "hold_drag", "drag_from", "dodge_window_pct", "double_jump", "dive_kick", "air", "chain", "dodge_cancel", "height", "dizzy", "sweep", "charge", "charge_frames" };
 
         /// <summary>Most a hit can push the defender back, in centimetres.</summary>
         public const int MaxKnockback = 500;
@@ -216,6 +216,9 @@ namespace Shaolin36.Core.Data
                 bool knockdown = Cell("knockdown").Length != 0 && Bool("knockdown");
                 bool hitsDown = Cell("hits_down").Length != 0 && Bool("hits_down");
                 bool dizzy = Cell("dizzy").Length != 0 && Bool("dizzy");
+                bool sweep = Cell("sweep").Length != 0 && Bool("sweep");
+                var charge = Cell("charge");
+                int chargeFrames = Cell("charge_frames").Length == 0 ? 0 : Int("charge_frames");
                 int earlyBlock = Cell("early_block").Length == 0 ? 0 : Int("early_block");
                 int hitRecovery = Cell("hit_recovery").Length == 0 ? 0 : Int("hit_recovery");
                 bool jump = Cell("jump").Length != 0 && Bool("jump");
@@ -292,6 +295,20 @@ namespace Shaolin36.Core.Data
                 if (dizzy && reach == 0) rowErrors.Add("'dizzy' is set but 'reach' is 0, so the move never hits");
                 if (dizzy && knockdown) rowErrors.Add("a hit can't both 'dizzy' and 'knockdown': pick one");
                 if (dizzy && hold > 0) rowErrors.Add("a grab can't 'dizzy' (yet): leave it false");
+                if (sweep && reach == 0) rowErrors.Add("'sweep' is set but 'reach' is 0, so the move never hits");
+                if (sweep && (knockdown || dizzy)) rowErrors.Add("a sweep already knocks down: leave 'knockdown' and 'dizzy' false");
+                if (sweep && hold > 0) rowErrors.Add("a grab can't 'sweep': leave it false");
+                if (sweep && (heights.Count != 1 || heights[0] != HitHeight.Low))
+                    rowErrors.Add("only a 下路 (low) hit can 'sweep' (Chan): set 'height' to 下路");
+                if (charge.Length > 0 && (reach == 0 || hold > 0))
+                    rowErrors.Add("only a strike (a 'reach', not a grab) can have a 'charge'd version");
+                if (charge.Length > 0 && charge == id) rowErrors.Add("'charge' cannot be the technique itself");
+                if (charge.Length > 0 && chargeFrames > 0) rowErrors.Add("a charged hit can't be charged again: leave 'charge' empty on it");
+                if (chargeFrames < 0) rowErrors.Add($"'charge_frames' ({chargeFrames}) can't be negative");
+                if (chargeFrames > 0 && chargeFrames >= startup)
+                    rowErrors.Add($"'charge_frames' ({chargeFrames}) must be shorter than 'startup' ({startup}): the charge is the start of the wind-up, the swing comes after it");
+                if (chargeFrames > 0 && (next.Length > 0 || reach == 0 || hold > 0))
+                    rowErrors.Add("a charged hit ('charge_frames') is one strike: it needs a 'reach', and no 'next' or 'hold'");
                 if (hold > 0 && lunge > 0) rowErrors.Add("a grab can't have 'lunge' yet (use 'advance' to step in)");
                 if (recoveryAdvance > MaxAdvance) rowErrors.Add($"'recovery_advance' ({recoveryAdvance}) must be {MaxAdvance} cm or less");
                 if (recoveryAdvance > 0 && recovery == 0) rowErrors.Add("'recovery_advance' is set but 'recovery' is 0, so there's no recovery to move in");
@@ -352,7 +369,7 @@ namespace Shaolin36.Core.Data
                     startup, active, recovery, window, perfect, stamina, qi, damage, clashable,
                     hitstun, reach, next, chain, perfectParry, empowerQi, empowerPct, empowerArmor, knockback, hitAngle, advance, dash, invincible, escape, seal, heal, lunge, hold, knockdown, hitsDown, earlyBlock, hitRecovery,
                     jump, cripple, autoChain, guard, grabHits, buff, buffPct, lungeStops, recoveryAdvance, evadeCancel, holdDistance, breakFrames, holdDrag, dragFrom, dodgeWindowPct,
-                    doubleJump, diveKick, air, chainNumber, dodgeCancel, heights, dizzy));
+                    doubleJump, diveKick, air, chainNumber, dodgeCancel, heights, dizzy, sweep, charge, chargeFrames));
             }
 
             foreach (var (line, id, next) in chains)
@@ -392,6 +409,21 @@ namespace Shaolin36.Core.Data
             }
             foreach (var t in techniques)
                 if (t.Air && !linked.Contains(t.Id)) errors.Add($"{t.Id}: 'air' is true, but no jump names it as its 'double_jump' or 'dive_kick'");
+
+            // A charged hit (扫堂腿, Chan): each 'charge' names a row with 'charge_frames' of the same category, and every such row is
+            // some hit's charge.
+            var charged = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var t in techniques)
+            {
+                if (!t.HasCharge) continue;
+                charged.Add(t.Charge);
+                if (!byId.TryGetValue(t.Charge, out var to)) errors.Add($"{t.Id}: 'charge' is '{t.Charge}', but no technique has that id");
+                else if (to.ChargeFrames == 0) errors.Add($"{t.Id}: 'charge' is '{t.Charge}', which needs 'charge_frames' (how long its charge lasts)");
+                else if (to.Category != t.Category) errors.Add($"{t.Id}: 'charge' is '{t.Charge}', which must be the same category");
+            }
+            foreach (var t in techniques)
+                if (t.ChargeFrames > 0 && !charged.Contains(t.Id))
+                    errors.Add($"{t.Id}: 'charge_frames' is set, but no hit names it as its 'charge'");
 
             return new Result(techniques, errors);
         }

@@ -80,9 +80,15 @@ namespace Shaolin36.Core.Data
             int chainNumber = 0,
             bool dodgeCancel = false,
             IReadOnlyList<HitHeight>? heights = null,
-            bool dizzy = false)
+            bool dizzy = false,
+            bool sweep = false,
+            string charge = "",
+            int chargeFrames = 0)
         {
             Dizzy = dizzy;
+            Sweep = sweep;
+            Charge = charge ?? "";
+            ChargeFrames = chargeFrames;
             _heights = heights == null || heights.Count == 0 ? NoHeights : new List<HitHeight>(heights).ToArray();
             ChainNumber = chainNumber;
             DodgeCancel = dodgeCancel;
@@ -343,6 +349,29 @@ namespace Shaolin36.Core.Data
         /// </summary>
         public bool Dizzy { get; }
 
+        /// <summary>
+        /// Chan's sweep (扫堂腿's charged kick): a landed hit takes the defender's legs from under them, whatever their poise, and they
+        /// fall face up (knocked down, <see cref="Fighters.Fighter.Swept"/>). Not through a block or hyper armor, and not on the KO hit.
+        /// Only a 下路 hit sweeps.
+        /// </summary>
+        public bool Sweep { get; }
+
+        /// <summary>
+        /// The charged version of this hit (扫堂腿, Chan), or "" for none: still holding the button on this hit's last wind-up frame
+        /// (never let go since the press) turns the move into that one, from its first frame. Letting go during its
+        /// <see cref="ChargeFrames"/> drops back to this hit, on its first hit frame.
+        /// </summary>
+        public string Charge { get; }
+
+        /// <summary>True if holding the button through this hit's wind-up charges it (see <see cref="Charge"/>).</summary>
+        public bool HasCharge => Charge.Length > 0;
+
+        /// <summary>
+        /// A charged hit (some move's <see cref="Charge"/>): the first frames of its wind-up that are the charge (the tension). Let go
+        /// of the button during them and the move drops back to the hit it was charged from; after them it's committed. 0 for others.
+        /// </summary>
+        public int ChargeFrames { get; }
+
         private readonly bool _hitsDown;
         private readonly HitHeight[] _heights;
         private static readonly HitHeight[] NoHeights = new HitHeight[0];
@@ -407,12 +436,13 @@ namespace Shaolin36.Core.Data
         /// </summary>
         public bool Air { get; }
 
-        /// <summary>The ids of the moves this one leads to: its string's next hit, its double jump and its dive kick (if any).</summary>
+        /// <summary>The ids of the moves this one leads to: its string's next hit, its charged version, its double jump and its dive kick (if any).</summary>
         public IEnumerable<string> FollowUps
         {
             get
             {
                 if (HasNext) yield return Next;
+                if (HasCharge) yield return Charge;
                 if (DoubleJump.Length > 0) yield return DoubleJump;
                 if (DiveKick.Length > 0) yield return DiveKick;
             }

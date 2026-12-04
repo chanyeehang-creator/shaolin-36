@@ -971,4 +971,125 @@ public class PoseTimelineTests
         foreach (var t in ticks.Skip(first).Take(last - first + 1))
             Assert.True(t.Me.Pitch(Joint.LegR) > t.Me.Pitch(Joint.LegL), "right foot forward from strike 1");
     }
+
+    // ---------- 扫堂腿 (Chan's third 外功, Dec 2026) ----------
+
+    /// <summary>The hips' turn from one pose to the next, the short way round (degrees, + = the right shoulder forward).</summary>
+    private static int Turn(Pose from, Pose to) => ((to.Yaw(Joint.Hips) - from.Yaw(Joint.Hips)) % 360 + 540) % 360 - 180;
+
+    /// <summary>
+    /// 扫堂腿 held: pressed on tick 0 and held through the wind-up until the charge commits (let go at <paramref name="releaseAt"/>
+    /// if sooner), as you do it or, with <paramref name="tell"/>, as an opponent does (its charge shown from the first frame).
+    /// One pose per tick, each move from the pose the last one left off in.
+    /// </summary>
+    private static List<(Technique move, FighterState state, int frame, Pose pose)> PlayCharge(bool tell, int releaseAt = int.MaxValue)
+    {
+        var techniques = TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques;
+        var rules = RulesCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("rules.csv"))).Rules!;
+        var sheet = PoseCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("poses.csv"))).Sheet!;
+        var book = new TechniqueBook(techniques);
+        var mine = new Loadout(book);
+        mine.Assign(Slot.Square, book.Find("saotang_tui_1")!);
+        var d = new Duel(rules, mine, new Loadout(book), 0, 100);
+        var me = d.One;
+        me.ShowsChargeEarly = tell;
+        var shown = new List<(Technique, FighterState, int, Pose)>();
+        Pose? last = null, entry = null;
+        Technique? lastMove = null;
+        for (int tick = 0; tick < 200; tick++)
+        {
+            var input = tick == 0 ? SlotInput.Press(Slot.Square)
+                : tick < releaseAt && me.State == FighterState.Startup ? SlotInput.Hold(Slot.Square) : SlotInput.None;
+            d.Step(input, SlotInput.None);
+            if (tick > 0 && !me.State.IsInMove()) break;
+            if (!ReferenceEquals(me.Technique, lastMove)) entry = last ?? sheet.Stance;
+            lastMove = me.Technique;
+            last = sheet.PoseAt(me, entry);
+            shown.Add((me.Technique!, me.State, me.MoveFrame, last));
+        }
+        return shown;
+    }
+
+    [Fact]
+    public void Saotang_tui_1_coils_back_then_spins_the_sweep_one_full_turn_never_turning_back_after_the_strike()
+    {
+        var s = PlayString("saotang_tui_1", 1);
+        int strike = FirstIndex(s, 1, FighterState.Active);
+        for (int i = 1; i < strike; i++) Assert.False(s[i].pose.SameAngles(s[i - 1].pose), $"wind-up frame {i} holds still");
+        // The crouch coils the other way first (the left shoulder forward), then the strike snaps into the spin.
+        Assert.True(s[strike - 1].pose.Yaw(Joint.Hips) < -30);
+        // Counted from the stance the move starts from and ends in.
+        var stance = PoseCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("poses.csv"))).Sheet!.Stance;
+        int turned = Turn(stance, s[0].pose) + Turn(s[s.Count - 1].pose, stance), back = 0;
+        for (int i = 1; i < s.Count; i++)
+        {
+            int step = Turn(s[i - 1].pose, s[i].pose);
+            turned += step;
+            if (i > strike && step < 0) back++;
+        }
+        Assert.Equal(0, back);
+        // From the stance round to the stance: the coil back, then one full turn and the coil's worth more.
+        Assert.Equal(360, turned);
+    }
+
+    [Fact]
+    public void Saotang_tui_2_sweeps_back_the_other_way_hands_on_the_floor_and_is_seated_in_zuopan_when_its_dodge_cancel_opens()
+    {
+        var s = PlayString("saotang_tui_1", 2);
+        int hit1 = FirstIndex(s, 1, FighterState.Active), hit2 = FirstIndex(s, 2, FighterState.Active);
+        // Kick 1's sweep turns the right shoulder forward; kick 2's back sweep turns back the other way through its hit.
+        for (int i = hit1 + 1; i < hit1 + 4; i++) Assert.True(Turn(s[i - 1].pose, s[i].pose) > 0, $"kick 1 frame {i - hit1}");
+        for (int i = hit2 + 1; i < hit2 + 4; i++) Assert.True(Turn(s[i - 1].pose, s[i].pose) < 0, $"kick 2 frame {i - hit2}");
+        // Between the two the spin carries on (never stops) while the body bends down to the floor.
+        for (int i = hit1 + 1; i <= hit2; i++) Assert.False(s[i].pose.SameAngles(s[i - 1].pose), $"tick {i}: stopped");
+        Assert.True(s[hit2].pose.Pitch(Joint.Hips) >= 45, "bent down to its hands");
+        // Once the dodge cancel opens (half the recovery), it sits in 坐盘: the legs are the seat's.
+        var kick = TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques.Single(t => t.Id == "saotang_tui_2");
+        int recovery = FirstIndex(s, 2, FighterState.Recovery);
+        var seat = PoseCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("poses.csv"))).Sheet!.Find("saotang_tui_2.recovery@45")!;
+        var seated = s[recovery + kick.RecoveryFrames / 2].pose;
+        foreach (var leg in new[] { Joint.LegR, Joint.KneeR, Joint.LegL, Joint.KneeL })
+            Assert.Equal((seat.Pitch(leg), seat.Yaw(leg), seat.Roll(leg)), (seated.Pitch(leg), seated.Yaw(leg), seated.Roll(leg)));
+    }
+
+    [Fact]
+    public void Saotang_charge_locks_in_slowly_never_frozen_then_drops_fast_and_holds_the_sweeps_finish()
+    {
+        // An opponent's charge (its tell from the first frame) never freezes either.
+        var cpu = PlayCharge(tell: true);
+        int cpuStrike = cpu.FindIndex(x => x.state == FighterState.Active);
+        for (int i = 1; i < cpuStrike; i++) Assert.False(cpu[i].pose.SameAngles(cpu[i - 1].pose), $"the opponent's wind-up tick {i} holds still");
+        var s = PlayCharge(tell: false);
+        int charged = s.FindIndex(x => x.move.Id == "saotang_tui_c");
+        int strike = s.FindIndex(x => x.move.Id == "saotang_tui_c" && x.state == FighterState.Active);
+        Assert.True(charged > 0 && strike > charged);
+        for (int i = 1; i < strike; i++) Assert.False(s[i].pose.SameAngles(s[i - 1].pose), $"wind-up tick {i} holds still");
+        // Slow through the charge, fast in the drop to the floor (the swing, its last 4 wind-up frames).
+        static int Change(Pose a, Pose b) => Enum.GetValues<Joint>().Sum(j => Math.Abs(a.Pitch(j) - b.Pitch(j)) + Math.Abs(a.Roll(j) - b.Roll(j)));
+        int chargeEnd = strike - 4;
+        int slowest = Enumerable.Range(charged + 3, chargeEnd - charged - 3).Max(i => Change(s[i - 1].pose, s[i].pose));
+        int drop = Enumerable.Range(chargeEnd + 1, 3).Min(i => Change(s[i - 1].pose, s[i].pose));
+        Assert.True(drop > 3 * slowest, $"the drop ({drop} a frame) should be much faster than the charge (at most {slowest})");
+        // The sweep's finish is held through the first half of the recovery.
+        int recovery = s.FindIndex(x => x.move.Id == "saotang_tui_c" && x.state == FighterState.Recovery);
+        var finish = s[recovery - 1].pose;
+        for (int i = recovery; i < recovery + 14; i++) Assert.True(s[i].pose.SameAngles(finish), $"recovery frame {i - recovery} moved");
+    }
+
+    [Fact]
+    public void An_opponent_shows_its_charge_from_the_first_wind_up_frame_and_letting_go_drops_straight_into_kick_1()
+    {
+        var tap = PlayString("saotang_tui_1", 1);
+        var tell = PlayCharge(tell: true);
+        Assert.True(tap[0].pose.SameAngles(tell[0].pose));
+        for (int i = 1; i < 15; i++) Assert.False(tap[i].pose.SameAngles(tell[i].pose), $"wind-up frame {i}: no tell");
+        // The tell reaches down: its hands lower than the tap's guard all through the wind-up.
+        Assert.True(tell[14].pose.Pitch(Joint.Hips) > tap[14].pose.Pitch(Joint.Hips) + 10);
+        // Let go 10 frames into the charge: kick 1 snaps out on that frame, from wherever the charge had got to.
+        var released = PlayCharge(tell: false, releaseAt: 25);
+        int kick = released.FindIndex(x => x.state == FighterState.Active);
+        Assert.Equal("saotang_tui_1", released[kick].move.Id);
+        Assert.Equal(25, kick);
+        Assert.True(released[kick].pose.SameAngles(tap[FirstIndex(tap, 1, FighterState.Active)].pose));
+    }
 }

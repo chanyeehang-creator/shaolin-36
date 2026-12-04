@@ -36,6 +36,7 @@ namespace Shaolin36.Core.Data
             "poise_light", "poise_medium", "poise_heavy", "poise_damage_light", "poise_damage_medium", "poise_damage_heavy",
             "poise_refill_frames", "dizzy_frames",
             "wall_min_cut", "wall_stamina_pct", "wall_damage", "kneel_frames",
+            "swept_fall_height",
         };
 
         private readonly Dictionary<string, int> _values;
@@ -351,6 +352,12 @@ namespace Shaolin36.Core.Data
         /// <summary>Knocked down (look only): how high the body flies at the top of its fall, in centimetres. Hits ignore it.</summary>
         public int DownFallHeight => V("down_fall_height");
 
+        /// <summary>
+        /// Swept (look only, Chan's sweep): how high the body is taken off its feet at the top of a swept fall, in centimetres (the
+        /// legs fly out and it drops onto its back, lower than a knock-back-down's arc). Hits ignore it.
+        /// </summary>
+        public int SweptFallHeight => V("swept_fall_height");
+
         /// <summary>The most frames from the first tap of a direction to the second that still makes a quick step.</summary>
         public int QuickStepTapWindow => V("quick_step_tap_window");
     }
@@ -488,6 +495,7 @@ namespace Shaolin36.Core.Data
                 Check(values["down_fall_frames"] <= values["down_min"], "down_fall_frames",
                     $"({values["down_fall_frames"]}) cannot be more than 'down_min' ({values["down_min"]}): nobody gets up in mid-air");
                 Check(values["down_fall_height"] <= 200, "down_fall_height", "must be 200 cm or less");
+                Check(values["swept_fall_height"] <= 200, "swept_fall_height", "must be 200 cm or less");
                 Check(values["down_hits_max"] <= 10, "down_hits_max", "must be 10 or fewer (0 = a fighter lying down can't be hit)");
                 foreach (var key in new[] { "poise_light", "poise_medium", "poise_heavy", "poise_damage_light", "poise_damage_medium", "poise_damage_heavy" })
                     Check(values[key] <= 100, key, "must be 100 or less");

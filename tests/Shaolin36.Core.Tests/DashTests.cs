@@ -315,8 +315,10 @@ public class DashTests
     public void The_sheet_counts_the_whole_wind_up_but_only_the_iron_palms_last_half_and_never_a_grab()
     {
         var sheet = TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques;
-        foreach (var t in sheet.Where(t => t.ReachCm > 0 && !t.IsGrab && t.Id != "tiesha_zhang"))
+        // 扫堂腿's charged sweep counts its last half too, like 铁砂掌 (its 34-frame wind-up is mostly the charge).
+        foreach (var t in sheet.Where(t => t.ReachCm > 0 && !t.IsGrab && t.Id != "tiesha_zhang" && t.Id != "saotang_tui_c"))
             Assert.Equal(100, t.DodgeWindowPct);
+        Assert.Equal(50, Book.Find("saotang_tui_c")!.DodgeWindowPct);
         var palm = Book.Find("tiesha_zhang")!;
         Assert.Equal(50, palm.DodgeWindowPct);
         Assert.Equal(palm.StartupFrames / 2, palm.DodgeWindowFrames);

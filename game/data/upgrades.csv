@@ -13,7 +13,8 @@
 #   a perfect parry still deflects it), damage_taken_pct (while doing it), empowered_reach_pct (reach when empowered)
 # When it lands: qi_gain_pct (of qi_per_hit), hit_qi=N, drain_stamina=N, drain_qi=N (a grab drains as it catches),
 #   drain_hp=N (on top of the damage, and given to you), stagger_frames=N (a stagger instead of hitstun, no escape),
-#   empowered_heal=N, grab_refund=1 (a grab that holds to the end gives its stamina back)
+#   empowered_heal=N, grab_refund=1 (a grab that holds to the end gives its stamina back), down_damage_pct (its damage on a
+#   fighter lying down: 扫堂腿 Lv1 B)
 # Blocking or parrying with it: block_drain_stamina=N, block_heal=N, block_qi=N, block_damage=N (back to the striker),
 #   parry_stagger_add=N (frames on a perfect parry's stagger)
 # Dodging with it: just_dodge=1 (a jump's i-frames earn a just dodge), just_dodge_qi=N (instead of rules just_dodge_qi),
@@ -44,6 +45,13 @@ huxing_quan_1,2,A,2nd hit drains 15 of the opponent's stamina,drain_stamina@huxi
 huxing_quan_1,2,B,2nd hit drains 10 of the opponent's Qi,drain_qi@huxing_quan_2=10
 huxing_quan_1,3,A,3rd hit staggers for 1 s on hit (not when blocked),stagger_frames@huxing_quan_3=60
 huxing_quan_1,3,B,3rd hit deals double damage,damage_pct@huxing_quan_3=200
+# 扫堂腿 (Chan, 力之房): kicks 1 and 2 (tap) are saotang_tui_1 and _2; the charged sweep (held) is saotang_tui_c.
+saotang_tui_1,1,A,Normal kicks reach 25% further,reach_pct@saotang_tui_1=125 reach_pct@saotang_tui_2=125
+saotang_tui_1,1,B,Normal kicks deal double damage to an opponent lying down,down_damage_pct@saotang_tui_1=200 down_damage_pct@saotang_tui_2=200
+saotang_tui_1,2,A,The charged sweep has hyper armor,armor@saotang_tui_c=1
+saotang_tui_1,2,B,The charged sweep's wind-up is half as long,startup_pct@saotang_tui_c=50
+saotang_tui_1,3,A,2nd kick pushes very far (50 -> 200 cm),knockback_pct@saotang_tui_2=400
+saotang_tui_1,3,B,The charged sweep drains 40 of the opponent's stamina,drain_stamina@saotang_tui_c=40
 # ---- 内功
 tiesha_zhang,1,A,Drains 25 of the opponent's stamina on hit,drain_stamina=25
 tiesha_zhang,1,B,Drains 15 of the opponent's Qi on hit,drain_qi=15

@@ -370,6 +370,7 @@ public class ChainTests
         {
             ["luohan_quan_1"] = 1, ["luohan_quan_2"] = 2, ["luohan_quan_3"] = 3, ["luohan_quan_4"] = 4,
             ["huxing_quan_1"] = 1, ["huxing_quan_2"] = 2, ["huxing_quan_3"] = 3,
+            ["saotang_tui_1"] = 1, ["saotang_tui_2"] = 2, ["saotang_tui_c"] = 1,
             ["tiesha_zhang"] = 5, ["shihou_gong"] = 5, ["fengxue"] = 1, ["wuxiang_zhi_1"] = 2, ["wuxiang_zhi_2"] = 3,
             ["qinna_shou"] = 4, ["longzhua_shou"] = 2,
         };
