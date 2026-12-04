@@ -31,6 +31,7 @@ public partial class Arena : Node3D
     private static readonly Color RecoveryColor = new(0.25f, 0.35f, 0.95f);
     private static readonly Color HitstunColor = new(1.00f, 1.00f, 1.00f);
     private static readonly Color StaggerColor = new(0.85f, 0.30f, 0.95f);
+    private static readonly Color DizzyColor = new(0.95f, 0.85f, 0.35f);
     private static readonly Color RecoilColor = new(0.55f, 0.55f, 0.60f);
     private static readonly Color QuickStepColor = new(0.70f, 1.00f, 0.85f);
     private static readonly Color InvincibleColor = new(0.85f, 1.00f, 1.00f);
@@ -1056,12 +1057,16 @@ public partial class Arena : Node3D
         seal += Afflicted(hit.Afflictions, mine);
         if (hit.DownHit)
             return mine
-                ? $"[color=#ffb347][b]Floor hit![/b] Your 下路 {name} struck your opponent lying down: {hit.Damage} damage. It stays down.[/color]{seal}"
+                ? $"[color=#ffb347][b]Floor hit![/b] Your {(hit.Technique.Height == HitHeight.Low ? "下路 " : "")}{name} struck your opponent lying down: {hit.Damage} damage. It stays down.[/color]{seal}"
                 : $"[color=#ff6666][b]Floor hit![/b] {name} struck you lying down: {hit.Damage} damage.[/color] Get up or roll away!{seal}";
         if (mine && hit.PoiseHeld)
             return $"[color=#ffb347]{clash}You hit with {name}: {hit.Damage} damage,[/color] but your opponent stands firm: no flinch, and it can hit back. Keep hitting until it stumbles, or stagger it.{seal}";
         if (mine && hit.Stumbled)
             return $"[color=#ffb347]{clash}You hit with {name}: {hit.Damage} damage. [b]It stumbles![/b] Its footing is broken: now your hits push, knock down and grab.[/color]{combo}{seal}";
+        if (hit.Dizzied)
+            return mine
+                ? $"[color=#ffb347]You hit with {name}: {hit.Damage} damage. [color=#f2d959][b]Dizzy![/b][/color] Your opponent can't act or escape for {Seconds(hit.HitstunFrames)}: get in and hit it (your first hit ends the dizzy).[/color]{combo}{seal}"
+                : $"[color=#ff6666]{name} hit you: {hit.Damage} damage. [color=#f2d959][b]Dizzy![/b][/color] You can't act or escape for {Seconds(hit.HitstunFrames)}; the next hit ends it.[/color]{combo}{seal}";
         if (mine)
             return $"[color=#ffb347]{clash}You hit with {name}: {hit.Damage} damage.[/color]{combo}{seal}";
 
@@ -1218,6 +1223,7 @@ public partial class Arena : Node3D
             if (hit.DefenderArmored) Float(defender, "Armor!", QiColor);
             if (hit.PoiseHeld) Float(defender, "Unmoved", new Color(0.75f, 0.75f, 0.75f));
             if (hit.Stumbled) Float(defender, "Stumble!", StaggerColor);
+            if (hit.Dizzied) Float(defender, "Dizzy!", DizzyColor);
             if (hit.SealFrames > 0) Float(defender, "封 外功 sealed!", SealColor);
             if (hit.CrippleFrames > 0) Float(defender, "困 轻功 locked!", SealColor);
             if (hit.Afflictions is { } a)
@@ -1389,6 +1395,7 @@ public partial class Arena : Node3D
             case FighterState.Recovery: return RecoveryColor;
             case FighterState.Hitstun: return HitstunColor;
             case FighterState.Stagger: return StaggerColor;
+            case FighterState.Dizzy: return DizzyColor;
             case FighterState.Recoil: return RecoilColor;
             case FighterState.QuickStep: return QuickStepColor;
             case FighterState.Grabbed: return GrabColor;

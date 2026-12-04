@@ -34,7 +34,7 @@ namespace Shaolin36.Core.Data
             "guard_walk_pct", "guard_parry_frames", "wave_reach", "wave_stagger", "double_jump_pct",
             "dodge_cancel_pct", "down_hits_max",
             "poise_light", "poise_medium", "poise_heavy", "poise_damage_light", "poise_damage_medium", "poise_damage_heavy",
-            "poise_refill_frames",
+            "poise_refill_frames", "dizzy_frames",
         };
 
         private readonly Dictionary<string, int> _values;
@@ -322,6 +322,12 @@ namespace Shaolin36.Core.Data
         /// <summary>Broken poise fills back up once its fighter has been free (not reeling, down or getting up) this many frames in a row.</summary>
         public int PoiseRefillFrames => V("poise_refill_frames");
 
+        /// <summary>
+        /// Chan's dizzy: how long a dizzy hit (狮吼功) leaves its fighter dizzy, in frames. They can't act or escape and their
+        /// stamina doesn't refill; the first hit ends it (into that hit's own reaction).
+        /// </summary>
+        public int DizzyFrames => V("dizzy_frames");
+
         /// <summary>Knocked down (look only): how high the body flies at the top of its fall, in centimetres. Hits ignore it.</summary>
         public int DownFallHeight => V("down_fall_height");
 
@@ -468,6 +474,7 @@ namespace Shaolin36.Core.Data
                 Check(values["poise_light"] <= values["poise_medium"] && values["poise_medium"] <= values["poise_heavy"], "poise_medium",
                     "poise must go up from light to medium to heavy");
                 Check(values["poise_refill_frames"] <= 600, "poise_refill_frames", "must be 600 frames (10 s) or fewer");
+                Check(values["dizzy_frames"] >= 1 && values["dizzy_frames"] <= 300, "dizzy_frames", "must be between 1 and 300 frames (5 s)");
                 Check(values["parry_guard_hold"] <= 300, "parry_guard_hold", "must be 300 frames (5 s) or fewer");
                 Check(values["quick_step_tap_window"] >= 1 && values["quick_step_tap_window"] <= 30, "quick_step_tap_window",
                     "must be between 1 and 30 frames (half a second)");

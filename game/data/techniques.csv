@@ -97,6 +97,9 @@
 #           rise_frames, roll_*). Hyper armor still holds its ground, and the KO hit just KOs.
 # hits_down = true: the move can hit a fighter lying down (damage only, no push: they stay down and their time down isn't extended;
 #           at most rules.csv down_hits_max hits a knockdown). Every 下路 strike does already (Chan); set it for any other.
+# dizzy = true (Chan): a landed hit on a standing fighter with no poise left leaves them dizzy (rules.csv dizzy_frames) instead of hitstun:
+#           the head shakes, they can't act or escape and their stamina doesn't refill; the first hit ends it into that hit's own
+#           reaction. Not through a block, hyper armor or poise, and not on the KO hit. Only 狮吼功 for now. Not with knockdown.
 # height = where the hit lands (Chan's 三路): 上路 (high, the head: the head snaps back), 中路 (mid, the body: it leans back) or 下路
 #           (low, the legs: it loses balance, and it also hits a fighter lying down). English (high, mid, low) or 上 / 中 / 下 work too.
 #           Every move that hits needs one (the data check says so). A multi-strike grab may give one per strike, split by ;
@@ -113,7 +116,7 @@
 #           kicked fighter can rise 20 + 20 = 40 frames after it at the earliest, so the grabber is a little ahead but too far
 #           for a free hit.
 #           Whiffed: 32 frames (0.53 s) of recovery, a sure punish. 15 stamina. Strike beats grab, grab beats parry, parry beats strike.
-id,name,category,weight,weapon,startup,active,recovery,clash_window,perfect_clash,stamina,qi,damage,clashable,hitstun,reach,next,chain_window,perfect_parry,empower_qi,empower_damage_pct,empower_armor,knockback,hit_angle,advance,dash,invincible,escape,seal,heal,lunge,hold,knockdown,hits_down,early_block,hit_recovery,jump,cripple,auto_chain,guard,grab_hits,buff,buff_damage_pct,lunge_stops,recovery_advance,evade_cancel,hold_distance,break_frames,hold_drag,drag_from,dodge_window_pct,double_jump,dive_kick,air,chain,dodge_cancel,height
+id,name,category,weight,weapon,startup,active,recovery,clash_window,perfect_clash,stamina,qi,damage,clashable,hitstun,reach,next,chain_window,perfect_parry,empower_qi,empower_damage_pct,empower_armor,knockback,hit_angle,advance,dash,invincible,escape,seal,heal,lunge,hold,knockdown,hits_down,early_block,hit_recovery,jump,cripple,auto_chain,guard,grab_hits,buff,buff_damage_pct,lunge_stops,recovery_advance,evade_cancel,hold_distance,break_frames,hold_drag,drag_from,dodge_window_pct,double_jump,dive_kick,air,chain,dodge_cancel,height,dizzy
 luohan_quan_1,罗汉拳 1 冲拳,waigong,light,false,13,3,21,5,2,6,0,6,true,27,125,luohan_quan_2,6,0,0,100,false,4,60,0,,,,,,10,,,,,,,,,,,,,,,,,,,,,,,,1,,中路
 luohan_quan_2,罗汉拳 2 连拳,waigong,light,false,19,3,11,4,2,6,0,6,true,14,120,luohan_quan_3,6,0,0,100,false,4,60,0,,,,,,15,,,,,,,,,,,,,,,,,,,,,,,,2,,中路
 luohan_quan_3,罗汉拳 3 挑掌,waigong,light,false,6,3,21,4,2,6,0,7,true,27,125,luohan_quan_4,6,0,0,100,false,4,70,0,,,,,,15,,,,,,,,,,,,,,,,,,,,,,,,3,,中路
@@ -144,9 +147,12 @@ huxing_quan_2,虎形拳 2 剪,waigong,light,false,18,3,18,4,2,6,0,8,true,24,120,
 huxing_quan_3,虎形拳 3 虎扑,waigong,light,false,14,4,22,4,2,8,0,10,true,26,125,,6,0,,,,70,70,0,,,,,,45,,,,,,,,,,,,,,,,,,,,,,,,3,,中路
 # 狮吼功 (内功): pure energy (weight energy). Stands still; 0.4 s wind-up, then a 220 cm ring all round (hit_angle empty = 360) that stays live
 #           for 12 frames (0.2 s; Chan: was 6, so a roar a little early still catches someone stepping in). Needs and spends 15 Qi (Chan's roguelike update: was 5).
-#           20 damage and knocks down. No light/medium/heavy move can clash it; two energy moves that meet (clash window or going off) cancel out.
+#           20 damage. Chan (poise update): no knockdown or push any more: on a standing fighter with no poise left who isn't blocking it leaves
+#           them dizzy (rules.csv dizzy_frames, 1 s; their body leans back first, a 中路 hit). It also strikes a fighter lying down in
+#           range (hits_down: damage only, rules.csv down_hits_max). Poise left, a block or hyper armor: damage only (energy takes no poise).
+#           No light/medium/heavy move can clash it; two energy moves that meet (clash window or going off) cancel out.
 #           Blocked by 少林柔掌 (its perfect frames only block it: energy can't be parried) and by 硬气功 (half damage). 0.6 s recovery: punish a miss.
-shihou_gong,狮吼功 (lion roar),neigong,energy,false,24,12,36,8,0,15,15,20,true,30,220,,6,0,,,,80,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,,5,false,中路
+shihou_gong,狮吼功 (lion roar),neigong,energy,false,24,12,36,8,0,15,15,20,true,30,220,,6,0,,,,0,,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,5,false,中路,true
 # 纵云梯 (轻功): a high jump you steer (Chan). It travels only while the stick is held: 300 cm with it held all the way, the way it was first
 #           held (on take-off or in the air), fixed on the floor, passing over them, so from 150 cm away you land 150 cm behind; no direction
 #           goes straight up. Hold the button to the top for the full height; let go sooner for a lower jump that lands sooner (rules.csv

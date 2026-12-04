@@ -220,7 +220,8 @@ namespace Shaolin36.Core.Data
                 air: t.Air,
                 chainNumber: t.ChainNumber,
                 dodgeCancel: t.DodgeCancel,
-                heights: t.Heights);
+                heights: t.Heights,
+                dizzy: t.Dizzy);
             copy.Level = level;
             return copy;
         }

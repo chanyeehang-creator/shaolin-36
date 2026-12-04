@@ -88,7 +88,12 @@ public class SecondMoveTests
         Assert.True(roar.IsEnergy);
         Assert.Equal(15, roar.QiCost); // Chan's roguelike update: was 5
         Assert.Equal(20, roar.Damage);
-        Assert.True(roar.Knockdown);
+        // Chan's poise update: a 中路 hit that leaves them dizzy (no knockdown or push) and strikes a fighter lying down too.
+        Assert.False(roar.Knockdown);
+        Assert.True(roar.Dizzy);
+        Assert.True(roar.HitsDown);
+        Assert.Equal(HitHeight.Mid, roar.Height);
+        Assert.Equal(0, roar.KnockbackCm);
         Assert.Equal(0, roar.AdvanceCm + roar.LungeCm);
         Assert.Equal(Technique.FullCircle, roar.HitAngle);
         Assert.True(roar.ReachCm >= 200, "a large ring");
@@ -207,7 +212,7 @@ public class SecondMoveTests
     // ---------- 狮吼功 ----------
 
     [Fact]
-    public void Shihou_gong_needs_15_Qi_hits_all_round_for_20_and_knocks_down()
+    public void Shihou_gong_needs_15_Qi_hits_for_20_and_leaves_them_dizzy()
     {
         var broke = DuelOf(Second(), Second(), 200, oneQi: 14);
         RunTo(broke, 2, one: At(0, Slot.Triangle));
@@ -219,8 +224,11 @@ public class SecondMoveTests
         var roar = Assert.Single(hits, h => h.Attacker == Side.One);
         Assert.Equal(T("shihou_gong").StartupFrames, roar.Tick);
         Assert.Equal(20, roar.Damage);
-        Assert.True(roar.KnockedDown);
-        Assert.Equal(FighterState.KnockedDown, d.Two.State);
+        Assert.False(roar.KnockedDown);
+        Assert.True(roar.Dizzied);
+        Assert.Equal(Rules.DizzyFrames, roar.HitstunFrames);
+        Assert.Equal(0, roar.KnockbackCm);
+        Assert.Equal(FighterState.Dizzy, d.Two.State);
     }
 
     [Fact]
@@ -240,7 +248,7 @@ public class SecondMoveTests
         }
         var hit = Assert.Single(hits, h => h.Attacker == Side.One);
         Assert.InRange(hit.Tick, roar.StartupFrames + 6, roar.StartupFrames + roar.ActiveFrames - 1);
-        Assert.True(hit.KnockedDown);
+        Assert.True(hit.Dizzied);
     }
 
     [Fact]

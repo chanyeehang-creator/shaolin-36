@@ -73,7 +73,8 @@ poise_damage_light,1,Poise a light hit takes away. Blocked hits and hits on hype
 poise_damage_medium,2,Poise a medium hit takes away
 poise_damage_heavy,4,Poise a heavy hit takes away
 poise_refill_frames,30,Broken poise fills back up once the fighter has been free (not reeling or down) this many frames in a row (Chan: 0.5 s). Poise that isn't broken never comes back
-down_hits_max,2,Chan: a fighter lying knocked down can be hit by 下路 strikes (and 狮吼功 later) at most this many times per knockdown; each is damage only, they stay down and their time down is not extended. 0 = no hits on the floor
+dizzy_frames,60,Chan's dizzy: a dizzy hit (狮吼功) on a fighter with no poise left who isn't blocking leaves them dizzy this many frames (1 s): the head shakes, they can't act or escape (no 轻功, no parry) and their stamina doesn't refill. The first hit ends it, into that hit's own hitstun
+down_hits_max,2,Chan: a fighter lying knocked down can be hit by 下路 strikes (and 狮吼功) at most this many times per knockdown; each is damage only, they stay down and their time down is not extended. 0 = no hits on the floor
 walk_step_distance,57,Walking in a fight steps (Chan): a step and its follow carry the body this many cm (it moves only while a foot does: slow; fast; slow); then it stands still walk_step_pause frames. On average a fight walk goes walk_step_distance / (2 x walk_step_frames + walk_step_pause) x 60 cm per second (57 / 39 x 60 = 88; Chan: 30% further, was 44 = 68). 0 = a steady walk at walk_speed. The walk keys in poses.csv are generated for it (locomotion_keys.py): change both together
 walk_step_frames,15,Frames a step takes (the foot on the side it walks to steps out); its follow (the other foot closes in) takes the same
 walk_step_pause,9,Frames it stands still in its stance between one step and follow and the next (0.15 s)

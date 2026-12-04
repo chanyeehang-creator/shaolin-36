@@ -53,8 +53,9 @@ namespace Shaolin36.Core.Combat
             int attackerQiGained = 0, int defenderQiGained = 0, bool empowered = false, bool defenderArmored = false,
             int knockbackCm = 0, bool justDodged = false, int sealFrames = 0, GrabPhase grab = GrabPhase.None,
             bool knockedDown = false, bool guarded = false, int crippleFrames = 0, bool earlyDodge = false, Afflictions? afflictions = null,
-            bool wave = false, bool downHit = false, bool poiseHeld = false, bool stumbled = false)
+            bool wave = false, bool downHit = false, bool poiseHeld = false, bool stumbled = false, bool dizzied = false)
         {
+            Dizzied = dizzied;
             PoiseHeld = poiseHeld;
             Stumbled = stumbled;
             DownHit = downHit;
@@ -196,6 +197,12 @@ namespace Shaolin36.Core.Combat
         public bool Stumbled { get; }
 
         /// <summary>
+        /// Chan's dizzy (狮吼功): the hit left the defender <see cref="FighterState.Dizzy"/> for <see cref="HitstunFrames"/> instead of
+        /// hitstun (no poise left, not blocking, armored or lying down).
+        /// </summary>
+        public bool Dizzied { get; }
+
+        /// <summary>
         /// True when the hit landed and made the defender reel (not one their poise or hyper armor held). Only these count in a
         /// combo (the HUD's and the one a brain escapes from, Chan).
         /// </summary>
@@ -216,7 +223,7 @@ namespace Shaolin36.Core.Combat
             : JustDodged ? $"t{Tick} {Defender} just-dodged {Attacker}'s {Technique.Id}"
             : Parry != ParryOutcome.NotParried ? $"t{Tick} {Attacker}'s {Technique.Id} is {Parry}"
             : Clash != ClashOutcome.NoClash && !Landed ? $"t{Tick} {Attacker}'s {Technique.Id} clashes: {Clash}"
-            : $"t{Tick} {Attacker} hits with {Technique.Id}: {Damage} damage, {HitstunFrames}f hitstun, {DefenderHpAfter} HP left";
+            : $"t{Tick} {Attacker} hits with {Technique.Id}: {Damage} damage, {HitstunFrames}f {(Dizzied ? "dizzy" : "hitstun")}, {DefenderHpAfter} HP left";
     }
 
     /// <summary>
@@ -330,10 +337,14 @@ namespace Shaolin36.Core.Combat
     ///
     /// Knockdown: a landed hit or throw of a technique with <see cref="Technique.Knockdown"/> (the 擒拿 throw) knocks the defender
     /// down instead of putting them in hitstun (hyper armor still holds). A knocked-down fighter can only be hit by a move with
-    /// <see cref="Technique.HitsDown"/> (none yet), which deals its damage and leaves them down; every other strike passes over
-    /// them without being spent. Grabs can't catch them. Getting up (see <see cref="Fighter"/>): a quick rise or a roll away,
+    /// <see cref="Technique.HitsDown"/> (a 下路 strike, 狮吼功), which deals its damage and leaves them down; every other strike passes
+    /// over them without being spent. Grabs can't catch them. Getting up (see <see cref="Fighter"/>): a quick rise or a roll away,
     /// both invincible (a strike passing through is spent, but it's no just dodge). The roll slides roll_distance over
     /// roll_frames, the way the stick was held relative to the lock-on (see <see cref="RollStep"/>).
+    ///
+    /// Dizzy (Chan): a landed hit of a technique with <see cref="Technique.Dizzy"/> (狮吼功) on a fighter with no poise left
+    /// leaves them <see cref="FighterState.Dizzy"/> for dizzy_frames instead of hitstun: they can't act or escape and their
+    /// stamina doesn't refill. The first hit on them ends it, into that hit's own reaction.
     ///
     /// 炼气 heal: see <see cref="Fighter"/>. A heal has no reach, so it never hits; hitting the healer during its wind-up or
     /// channel knocks it out of the move like any other, and the heal is lost.
@@ -1025,13 +1036,20 @@ namespace Shaolin36.Core.Combat
             else if (!holds && !defenderArmored) defender.MarkHitHeight(move.Height, stumbles && !staggers);
             // Knockdown: on the floor instead of hitstun (not through hyper armor or poise, and not on the KO hit).
             bool down = !wasDown && !steady && move.Knockdown && !defenderArmored && dealt < defender.Hp;
+            // Chan's dizzy (狮吼功): with no poise left, dizzy for dizzy_frames instead of hitstun (not through hyper armor, and
+            // not on the KO hit; a stagger or a knockdown comes first). The first hit on a dizzy fighter ends it into that
+            // hit's own reaction, so a second dizzy hit on them is plain hitstun.
+            bool dizzy = !wasDown && !steady && move.Dizzy && !defenderArmored && !staggers && !down && dealt < defender.Hp
+                && defender.State != FighterState.Dizzy;
             // Hyper armor (and poise left): the damage goes through, but the defender's move isn't interrupted.
             int hitstun = defenderArmored || wasDown || down || holds ? 0 : move.HitstunFrames;
             if (staggers) hitstun = Math.Max(hitstun, move.Level.StaggerFrames);
+            if (dizzy) hitstun = Rules.DizzyFrames;
             // Only a hit that makes them reel counts in a combo (Chan).
             if (!holds && !defenderArmored) defender.TakeComboHit();
-            defender.TakeHit(dealt, staggers ? 0 : hitstun);
+            defender.TakeHit(dealt, staggers || dizzy ? 0 : hitstun);
             if (staggers && !defender.IsDown) defender.Stun(FighterState.Stagger, hitstun);
+            if (dizzy && !defender.IsDown) defender.Stun(FighterState.Dizzy, hitstun);
             if (down) defender.KnockDown();
             int hitQi = striker.GainQi(HitQi(move));
             Drain(move, defender);
@@ -1050,7 +1068,7 @@ namespace Shaolin36.Core.Combat
             return new HitEvent(Tick, attacker, move, dealt, hitstun, defender.Hp, defenderMove, defenderFrame,
                 defenderExhausted: exhausted, attackerQiGained: hitQi, empowered: empowered, defenderArmored: defenderArmored,
                 knockbackCm: knockback, sealFrames: sealFrames, knockedDown: down, crippleFrames: crippled, afflictions: afflictions,
-                downHit: wasDown, poiseHeld: holds, stumbled: stumbles && !staggers);
+                downHit: wasDown, poiseHeld: holds, stumbled: stumbles && !staggers, dizzied: dizzy);
         }
 
         /// <summary>

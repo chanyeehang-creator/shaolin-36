@@ -74,6 +74,21 @@ namespace Shaolin36.Core.Poses
         /// <summary>A jog key's name starts with this: "jog@p", the jog cycle p% round (the whole body; at ease, no enemy about).</summary>
         public const string JogPrefix = "jog@";
 
+        /// <summary>
+        /// A dizzy key's name starts with this: "dizzy@p", the head shake p% round its cycle (the whole body; Chan's dizzy, after a
+        /// 狮吼功 hit). It loops every <see cref="DizzyCycleFrames"/> while the fighter is dizzy.
+        /// </summary>
+        public const string DizzyPrefix = "dizzy@";
+
+        /// <summary>Dizzy (look only): the frames it first shows the hit's own reel (狮吼功: 中路, the body back) before the head shakes.</summary>
+        public const int DizzyReelFrames = 10;
+
+        /// <summary>Dizzy (look only): the frames it then takes to ease from the reel into the head shake.</summary>
+        public const int DizzyEaseFrames = 12;
+
+        /// <summary>Dizzy (look only): the frames one round of the "dizzy@p" cycle takes (the head left, right and back).</summary>
+        public const int DizzyCycleFrames = 32;
+
         /// <summary>The parts of a 擒拿 grab after it catches, each with its own keys.</summary>
         public enum GrabPart
         {
@@ -130,6 +145,11 @@ namespace Shaolin36.Core.Poses
                     _jog.Add(new MoveKey(p, MovePhase.Strike, jogAt));
                     continue;
                 }
+                if (TryParseCycleKey(p.Name, DizzyPrefix, out int dizzyAt) == KeyName.Ok)
+                {
+                    _dizzy.Add(new MoveKey(p, MovePhase.Strike, dizzyAt));
+                    continue;
+                }
                 if (TryParseLegsKey(p.Name, out bool walk, out int way, out int legsAt, out _) == KeyName.Ok)
                 {
                     (walk ? _walk : _step)[way].Add(new MoveKey(Stance.WithLegsOf(p), MovePhase.Strike, legsAt));
@@ -180,17 +200,39 @@ namespace Shaolin36.Core.Poses
             foreach (var list in _walk) list.Sort((x, y) => x.Percent.CompareTo(y.Percent));
             foreach (var list in _step) list.Sort((x, y) => x.Percent.CompareTo(y.Percent));
             _jog.Sort((x, y) => x.Percent.CompareTo(y.Percent));
+            _dizzy.Sort((x, y) => x.Percent.CompareTo(y.Percent));
         }
 
         private readonly List<MoveKey> _jog = new List<MoveKey>();
+        private readonly List<MoveKey> _dizzy = new List<MoveKey>();
 
         /// <summary>Reads a jog key's name, "jog@p" (p 0-99, the share of the cycle).</summary>
-        private static KeyName TryParseJogKey(string name, out int percent)
+        private static KeyName TryParseJogKey(string name, out int percent) => TryParseCycleKey(name, JogPrefix, out percent);
+
+        /// <summary>Reads a looping cycle's key name, "&lt;prefix&gt;p" (p 0-99, the share of the cycle).</summary>
+        private static KeyName TryParseCycleKey(string name, string prefix, out int percent)
         {
             percent = 0;
-            if (!name.StartsWith(JogPrefix, StringComparison.OrdinalIgnoreCase)) return KeyName.NotAMoveKey;
-            return int.TryParse(name.Substring(JogPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out percent)
+            if (!name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return KeyName.NotAMoveKey;
+            return int.TryParse(name.Substring(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out percent)
                 && percent <= 99 ? KeyName.Ok : KeyName.BadPercent;
+        }
+
+        /// <summary>True if the sheet has dizzy keys: then a dizzy fighter shakes its head (see <see cref="Dizzy"/>).</summary>
+        public bool HasDizzy => _dizzy.Count > 0;
+
+        /// <summary>
+        /// Dizzy <paramref name="since"/> frames after the hit that struck <paramref name="height"/>: the height's reel for
+        /// <see cref="DizzyReelFrames"/>, then eased over <see cref="DizzyEaseFrames"/> into the "dizzy@p" head shake, looping every
+        /// <see cref="DizzyCycleFrames"/>. Just the reel if the sheet has no dizzy keys.
+        /// </summary>
+        public Pose Dizzy(HitHeight height, int since)
+        {
+            var reel = Reeling(height);
+            if (!HasDizzy || since < DizzyReelFrames) return reel;
+            int t = since - DizzyReelFrames;
+            var shake = Cycle(_dizzy, t % DizzyCycleFrames * 1000 / DizzyCycleFrames)!;
+            return t >= DizzyEaseFrames ? shake : Pose.Blend(reel, shake, Pose.Ease((t + 1) * 1000 / DizzyEaseFrames));
         }
 
         /// <summary>True if the sheet has jog keys: then moving at ease plays the jog cycle (see <see cref="JogPose"/>).</summary>
@@ -571,6 +613,9 @@ namespace Shaolin36.Core.Poses
                 var jogKey = TryParseJogKey(name, out _);
                 if (jogKey == KeyName.BadPercent) errors.Add($"pose '{name}': a jog key needs its share of the cycle, @0 to @99, like 'jog@25'");
                 if (jogKey != KeyName.NotAMoveKey) continue;
+                var dizzyKey = TryParseCycleKey(name, DizzyPrefix, out _);
+                if (dizzyKey == KeyName.BadPercent) errors.Add($"pose '{name}': a dizzy key needs its share of the head shake, @0 to @99, like 'dizzy@25'");
+                if (dizzyKey != KeyName.NotAMoveKey) continue;
                 var legsKey = TryParseLegsKey(name, out _, out _, out _, out var legsWhy);
                 if (legsKey == KeyName.BadPercent) errors.Add($"pose '{name}': {legsWhy}");
                 if (legsKey != KeyName.NotAMoveKey) continue;
@@ -641,6 +686,7 @@ namespace Shaolin36.Core.Poses
                     if (_walk[w].Count < 2)
                         errors.Add($"the walk cycle needs at least 2 keys each way: 'walk.{WalkWays[w]}@p' has {_walk[w].Count}");
             if (_jog.Count == 1) errors.Add($"the jog cycle needs at least 2 keys: 'jog@p' has 1");
+            if (_dizzy.Count == 1) errors.Add($"the dizzy head shake needs at least 2 keys: 'dizzy@p' has 1");
             return errors;
         }
 
@@ -672,6 +718,7 @@ namespace Shaolin36.Core.Poses
                 case FighterState.Recoil:
                     return f.SteppingBack ? StepBack(f, entry) : Base("hitstun");
                 case FighterState.Stagger: return Base("stagger");
+                case FighterState.Dizzy: return Dizzy(f.LastHitHeight, f.StunTotalFrames - f.StunFramesLeft);
                 case FighterState.Grabbed: return Held(f, entry);
                 case FighterState.KnockedDown: return Fall(f, entry);
                 case FighterState.Rolling:

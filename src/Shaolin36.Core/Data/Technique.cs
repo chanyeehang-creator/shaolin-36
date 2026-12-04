@@ -79,8 +79,10 @@ namespace Shaolin36.Core.Data
             bool air = false,
             int chainNumber = 0,
             bool dodgeCancel = false,
-            IReadOnlyList<HitHeight>? heights = null)
+            IReadOnlyList<HitHeight>? heights = null,
+            bool dizzy = false)
         {
+            Dizzy = dizzy;
             _heights = heights == null || heights.Count == 0 ? NoHeights : new List<HitHeight>(heights).ToArray();
             ChainNumber = chainNumber;
             DodgeCancel = dodgeCancel;
@@ -334,6 +336,12 @@ namespace Shaolin36.Core.Data
         /// instead of putting them in hitstun. Hyper armor still holds its ground.
         /// </summary>
         public bool Knockdown { get; }
+
+        /// <summary>
+        /// Chan's dizzy (狮吼功): a landed hit on a fighter with no poise left leaves them <see cref="Fighters.FighterState.Dizzy"/>
+        /// for the rules' dizzy_frames instead of hitstun. Not through a block, hyper armor or poise, and not on the KO hit.
+        /// </summary>
+        public bool Dizzy { get; }
 
         private readonly bool _hitsDown;
         private readonly HitHeight[] _heights;

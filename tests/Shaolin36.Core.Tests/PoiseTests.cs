@@ -253,18 +253,20 @@ public class PoiseTests
     }
 
     [Fact]
-    public void Pure_energy_takes_no_poise_and_only_knocks_down_with_none_left()
+    public void Pure_energy_takes_no_poise_and_only_dizzies_with_none_left()
     {
         var roar = T("shihou_gong");
         var firm = Vs(2, 150, With((Slot.Triangle, "shihou_gong")), oneQi: roar.QiCost);
         var hit = Run(firm, 40, At(0, Slot.Triangle)).First(h => h.Landed);
         Assert.True(hit.PoiseHeld);
-        Assert.False(hit.KnockedDown);
+        Assert.False(hit.Dizzied);
+        Assert.NotEqual(FighterState.Dizzy, firm.Two.State);
         Assert.Equal(roar.Damage, hit.Damage);
         Assert.Equal(2, firm.Two.Poise);
 
         var light = Vs(0, 150, With((Slot.Triangle, "shihou_gong")), oneQi: roar.QiCost);
-        Assert.True(Run(light, 40, At(0, Slot.Triangle)).First(h => h.Landed).KnockedDown);
+        Assert.True(Run(light, 40, At(0, Slot.Triangle)).First(h => h.Landed).Dizzied);
+        Assert.Equal(FighterState.Dizzy, light.Two.State);
     }
 
     [Fact]

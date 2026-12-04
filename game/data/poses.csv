@@ -34,7 +34,8 @@
 # The other states: stance (idle), hitstun (also recoil), stagger, grabbed, down (knocked down, rolling; rising blends to stance), step (quick step),
 # rest (standing at ease with no enemy about, roaming; optional), hitstun.high / hitstun.mid / hitstun.low (reeling from a 上路, 中路
 # or 下路 hit; optional, else hitstun) and down_hit (lying down and struck by a 下路 hit, held 6 frames then eased back into down
-# over 18; optional), and stumble (the hitstun of the hit that broke an enemy's poise; optional, else the height's).
+# over 18; optional), and stumble (the hitstun of the hit that broke an enemy's poise; optional, else the height's),
+# and dizzy@p (a loop: the head shake while dizzy, p% round it, 0-99; optional, else the height's reel; see its block).
 # Walking in a fight and quick steps pose the legs only, on the stance (the rest of the body keeps the stance): "walk.<way>@p" is
 # p% through one step and its follow (@0 the stance; the foot on the side it walks to steps out over 0-50, the other follows it in
 # over 50-100), timed by the duel, which moves the body only while a foot moves and then stands it still a moment (rules.csv
@@ -141,6 +142,54 @@ stumble,leg_l,30,0,8
 stumble,knee_l,10,0,0
 stumble,leg_r,-35,0,4
 stumble,knee_r,40,0,0
+# dizzy@p (Chan's dizzy, after a 狮吼功 hit with no poise left): a loop of the whole body, p% round one head shake (PoseSheet
+# DizzyCycleFrames, 32 frames). The guard drops, the arms hang loose, the knees sag a little wider and the body slumps forward;
+# the head shakes slowly side to side as if to shake the dizziness off, tilting the way it turns and dropping as it passes the
+# middle, the chest and hips swaying after it. It first shows the hit's own reel (狮吼功: hitstun.mid) for 10 frames, then eases in.
+dizzy@0,hips,4,-8,-3
+dizzy@0,chest,14,6,-4
+dizzy@0,head,20,32,-12
+dizzy@0,arm_l,18,0,20
+dizzy@0,elbow_l,30,0,0
+dizzy@0,arm_r,12,0,18
+dizzy@0,elbow_r,28,0,0
+dizzy@0,leg_l,22,-22,6
+dizzy@0,knee_l,34,0,0
+dizzy@0,leg_r,0,-28,12
+dizzy@0,knee_r,32,0,0
+dizzy@25,hips,5,-8,0
+dizzy@25,chest,17,0,0
+dizzy@25,head,30,0,0
+dizzy@25,arm_l,18,0,20
+dizzy@25,elbow_l,30,0,0
+dizzy@25,arm_r,12,0,18
+dizzy@25,elbow_r,28,0,0
+dizzy@25,leg_l,22,-22,6
+dizzy@25,knee_l,34,0,0
+dizzy@25,leg_r,0,-28,12
+dizzy@25,knee_r,32,0,0
+dizzy@50,hips,4,-8,3
+dizzy@50,chest,14,-6,4
+dizzy@50,head,20,-32,12
+dizzy@50,arm_l,18,0,20
+dizzy@50,elbow_l,30,0,0
+dizzy@50,arm_r,12,0,18
+dizzy@50,elbow_r,28,0,0
+dizzy@50,leg_l,22,-22,6
+dizzy@50,knee_l,34,0,0
+dizzy@50,leg_r,0,-28,12
+dizzy@50,knee_r,32,0,0
+dizzy@75,hips,5,-8,0
+dizzy@75,chest,17,0,0
+dizzy@75,head,30,0,0
+dizzy@75,arm_l,18,0,20
+dizzy@75,elbow_l,30,0,0
+dizzy@75,arm_r,12,0,18
+dizzy@75,elbow_r,28,0,0
+dizzy@75,leg_l,22,-22,6
+dizzy@75,knee_l,34,0,0
+dizzy@75,leg_r,0,-28,12
+dizzy@75,knee_r,32,0,0
 # hitstun.low: 下路, struck in the legs: losing balance. The front leg is knocked up and out, the back knee buckles, the body
 # tips over to the side and both hands come up a little in front to catch the balance (Chan: forward, not out wide).
 hitstun.low,hips,8,0,-12

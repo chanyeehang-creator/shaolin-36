@@ -30,6 +30,11 @@ namespace Shaolin36.Core.Fighters
         Rising,
         /// <summary>Rolling away from a knockdown: invincible, slides roll_distance, then free.</summary>
         Rolling,
+        /// <summary>
+        /// Chan's dizzy (a 狮吼功 hit with no poise left): the head shakes for the rules' dizzy_frames. Can't act, escape (no
+        /// 轻功 or parry out of it) or regain stamina. The first hit ends it, into that hit's own reaction.
+        /// </summary>
+        Dizzy,
     }
 
     public static class FighterStates
@@ -44,6 +49,7 @@ namespace Shaolin36.Core.Fighters
             s == FighterState.KnockedDown || s == FighterState.Rising || s == FighterState.Rolling;
 
         public static bool IsStunned(this FighterState s) =>
-            s == FighterState.Hitstun || s == FighterState.Stagger || s == FighterState.Recoil || s == FighterState.Grabbed;
+            s == FighterState.Hitstun || s == FighterState.Stagger || s == FighterState.Recoil || s == FighterState.Grabbed
+            || s == FighterState.Dizzy;
     }
 }

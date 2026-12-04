@@ -600,7 +600,7 @@ namespace Shaolin36.Core.Fighters
         /// </summary>
         public int ComboHitsTaken { get; private set; }
 
-        /// <summary>True while this fighter reels from something done to it: hitstun, stagger, recoil, held, or on the floor.</summary>
+        /// <summary>True while this fighter reels from something done to it: hitstun, stagger, recoil, held, dizzy, or on the floor.</summary>
         public bool IsReeling => State.IsStunned() || State == FighterState.KnockedDown;
 
         /// <summary>The Duel calls this as a hit lands its damage on this fighter, before its hitstun is set (see <see cref="ComboHitsTaken"/>).</summary>
@@ -1629,6 +1629,8 @@ namespace Shaolin36.Core.Fighters
         private void Regen(bool walking)
         {
             if (!UsesStamina) return;
+            // Dizzy (Chan): the stamina doesn't refill while the head shakes; it carries on where it was once free.
+            if (State == FighterState.Dizzy) return;
             if (State.IsInMove() || State == FighterState.QuickStep)
             {
                 _restTicks = 0;

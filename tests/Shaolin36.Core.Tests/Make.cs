@@ -74,6 +74,8 @@ internal static class Make
                 : key == "poise_light" ? "0" : key == "poise_medium" ? "2" : key == "poise_heavy" ? "4"
                 : key == "poise_damage_light" ? "1" : key == "poise_damage_medium" ? "2" : key == "poise_damage_heavy" ? "4"
                 : key == "poise_refill_frames" ? "30"
+                // Dizzy as the sheet (capped at 300).
+                : key == "dizzy_frames" ? "60"
                 : (101 + i).ToString();
             foreach (var (k, v) in overrides) if (k == key) value = v;
             sb.Append(key).Append(',').Append(value).Append(",test\n");
