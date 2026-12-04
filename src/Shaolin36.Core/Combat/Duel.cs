@@ -32,6 +32,11 @@ namespace Shaolin36.Core.Combat
         /// and are pushed apart. On this event the "attacker" is the one who broke out and the technique is their grab.
         /// </summary>
         Broken,
+        /// <summary>
+        /// Chan's poise: the grab reached a fighter with poise left who wasn't staggered. It catches nothing ("Too heavy!"):
+        /// a miss, and the grabber plays out its recovery.
+        /// </summary>
+        TooHeavy,
     }
 
     /// <summary>
@@ -48,8 +53,10 @@ namespace Shaolin36.Core.Combat
             int attackerQiGained = 0, int defenderQiGained = 0, bool empowered = false, bool defenderArmored = false,
             int knockbackCm = 0, bool justDodged = false, int sealFrames = 0, GrabPhase grab = GrabPhase.None,
             bool knockedDown = false, bool guarded = false, int crippleFrames = 0, bool earlyDodge = false, Afflictions? afflictions = null,
-            bool wave = false, bool downHit = false)
+            bool wave = false, bool downHit = false, bool poiseHeld = false, bool stumbled = false)
         {
+            PoiseHeld = poiseHeld;
+            Stumbled = stumbled;
             DownHit = downHit;
             Wave = wave;
             Afflictions = afflictions;
@@ -179,14 +186,31 @@ namespace Shaolin36.Core.Combat
         /// <summary>The skill levels' debuffs this hit put on the defender (attack or defense down, no grabs, 内功 sealed, petrify); null if none.</summary>
         public Afflictions? Afflictions { get; }
 
+        /// <summary>
+        /// Chan's poise: the hit dealt its damage, but the defender had poise left and kept their footing: no hitstun, push or
+        /// knockdown, and they weren't interrupted (a stagger they were in keeps running).
+        /// </summary>
+        public bool PoiseHeld { get; }
+
+        /// <summary>The hit took the last of the defender's poise: they stumble (the hit's own hitstun, no push or knockdown).</summary>
+        public bool Stumbled { get; }
+
+        /// <summary>
+        /// True when the hit landed and made the defender reel (not one their poise or hyper armor held). Only these count in a
+        /// combo (the HUD's and the one a brain escapes from, Chan).
+        /// </summary>
+        public bool Flinched => Landed && !PoiseHeld && !DefenderArmored;
+
         /// <summary>True when the strike dealt its damage and hitstun (a grab's catch doesn't; its throw does).</summary>
-        public bool Landed => Grab != GrabPhase.Caught && Grab != GrabPhase.Released && Grab != GrabPhase.Broken && !JustDodged && !Guarded
+        public bool Landed => Grab != GrabPhase.Caught && Grab != GrabPhase.Released && Grab != GrabPhase.Broken && Grab != GrabPhase.TooHeavy
+            && !JustDodged && !Guarded
             && Parry == ParryOutcome.NotParried && (ClashEffect == null || ClashEffect.StrikerHitLands);
 
         public override string ToString() =>
             Grab == GrabPhase.Caught ? $"t{Tick} {Attacker} grabs {Defender} with {Technique.Id}"
             : Grab == GrabPhase.Released ? $"t{Tick} {Defender} slips free of {Attacker}'s {Technique.Id}"
             : Grab == GrabPhase.Broken ? $"t{Tick} {Attacker} breaks out of the grab with {Technique.Id}"
+            : Grab == GrabPhase.TooHeavy ? $"t{Tick} {Attacker}'s {Technique.Id} can't catch {Defender}: too heavy (poise left)"
             : Wave ? $"t{Tick} {Attacker}'s {Technique.Id} sends out a wave: {Defender} {(Guarded ? "blocks it" : HitstunFrames > 0 ? $"is staggered {HitstunFrames}f" : "holds (armor)")}"
             : Guarded ? $"t{Tick} {Defender} guards {Attacker}'s {Technique.Id}: {Damage} damage"
             : JustDodged ? $"t{Tick} {Defender} just-dodged {Attacker}'s {Technique.Id}"
@@ -766,6 +790,9 @@ namespace Shaolin36.Core.Combat
             int dealt = defender.DamageTaken(grabber.Boost(move.Damage));
             bool down = last && move.Knockdown && dealt < defender.Hp;
             defender.MarkHitHeight(move.HeightOfStrike(grabber.GrabHitsDone - 1));
+            // Chan: 龙爪手's strikes wear poise down (a grab that caught a staggered fighter with poise left), though the grab
+            // plays out in full whatever is left.
+            defender.TakePoiseDamage(Rules.PoiseDamage(move.Weight));
             defender.TakeComboHit();
             defender.TakeHit(dealt, 0);
             BreakQi(grabber, dealt, defender);
@@ -867,8 +894,12 @@ namespace Shaolin36.Core.Combat
         {
             var striker = this[attacker];
 
-            // 擒拿: a grab goes through parries, guards, clashes and hyper armor.
-            if (move.IsGrab) return Catch(attacker, move, defender, defenderMove, defenderFrame);
+            // 擒拿: a grab goes through parries, guards, clashes and hyper armor, but (Chan's poise) it only catches a fighter with
+            // no poise left, or a staggered one. Otherwise it's too heavy: a miss.
+            if (move.IsGrab)
+                return defender.Poise > 0 && defender.State != FighterState.Stagger
+                    ? new HitEvent(Tick, attacker, move, 0, 0, defender.Hp, defenderMove, defenderFrame, grab: GrabPhase.TooHeavy)
+                    : Catch(attacker, move, defender, defenderMove, defenderFrame);
 
             // A 外功 or 点穴 strike connected (whatever happens next: landed, blocked, parried or clashed): with FacesOnConnect, the
             // rest of the string turns to face the defender.
@@ -941,6 +972,10 @@ namespace Shaolin36.Core.Combat
                         bool tired = defender.IsExhausted;
                         int damage = defender.DamageTaken(striker.Boost(StrikeDamage(move, empowered)));
                         defender.TakeHit(damage, 0);
+                        // A stagger works through poise (Chan); the hit still wears it down, and only pushes them with none left.
+                        bool firm = defender.Poise > 0;
+                        defender.TakePoiseDamage(Rules.PoiseDamage(move.Weight));
+                        int clashPush = firm ? 0 : move.KnockbackCm;
                         defender.LoseStamina(e.Target.StaminaLoss);
                         int frames = Math.Max(move.HitstunFrames, e.Target.StunFrames);
                         if (frames > 0 && !defender.IsDown) defender.Stun(FighterState.Stagger, frames);
@@ -948,14 +983,14 @@ namespace Shaolin36.Core.Combat
                         Drain(move, defender);
                         BreakStamina(striker, move, defender);
                         if (empowered && move.Level.EmpoweredHeal > 0) striker.RestoreHp(move.Level.EmpoweredHeal);
-                        StartPush(OtherSide(attacker), move.KnockbackCm);
+                        StartPush(OtherSide(attacker), clashPush);
                         defender.Seal(move.SealFrames);
                         int sealedFor = defender.PointDuration(move.SealFrames);
                         int locked = Cripple(striker, move, defender, out int stone);
                         var broke = Afflict(move, defender, stone);
                         return new HitEvent(Tick, attacker, move, damage, frames, defender.Hp, defenderMove, defenderFrame,
                             clash: clash, clashEffect: e, defenderExhausted: tired, attackerQiGained: breakQi, empowered: empowered,
-                            knockbackCm: move.KnockbackCm, sealFrames: sealedFor, crippleFrames: locked, afflictions: broke);
+                            knockbackCm: clashPush, sealFrames: sealedFor, crippleFrames: locked, afflictions: broke);
                     }
                     defender.LoseStamina(e.Target.StaminaLoss);
                     ApplyClashSide(striker, e.Striker, clash == ClashOutcome.TargetWins ? FighterState.Stagger : FighterState.Recoil);
@@ -976,16 +1011,25 @@ namespace Shaolin36.Core.Combat
             int dealt = defender.DamageTaken(striker.Boost(StrikeDamage(move, empowered))) + move.Level.DrainHp;
             // A hit on a fighter lying down (a 下路 strike, Chan): damage only and no push; they stay down, their time down goes on.
             bool wasDown = defender.State == FighterState.KnockedDown;
+            // Chan's poise (架势): standing with poise left, a hit wears it down (not on hyper armor: that's lost; pure energy
+            // takes none). The hit that takes the last of it is a stumble: its own hitstun, no push or knockdown. Until then
+            // a hit deals its damage only. Only once it's gone do hits push and knock down.
+            bool steady = !wasDown && defender.Poise > 0;
+            bool stumbles = steady && !defenderArmored && defender.TakePoiseDamage(Rules.PoiseDamage(move.Weight));
+            // 虎形拳 Lv3 A: a stagger instead of hitstun (no 轻功 escape out of it), at least stagger_frames long. A stagger works
+            // through poise (Chan).
+            bool staggers = move.HitstunFrames > 0 && move.Level.StaggerFrames > 0 && !defenderArmored && !wasDown
+                && !(!steady && move.Knockdown && dealt < defender.Hp);
+            bool holds = steady && !defenderArmored && !stumbles && !staggers;
             if (wasDown) defender.TakeDownHit();
-            else defender.MarkHitHeight(move.Height);
-            // Knockdown: on the floor instead of hitstun (not through hyper armor, and not on the KO hit).
-            bool down = !wasDown && move.Knockdown && !defenderArmored && dealt < defender.Hp;
-            // Hyper armor: the damage goes through, but the defender's move isn't interrupted.
-            int hitstun = defenderArmored || wasDown || down ? 0 : move.HitstunFrames;
-            // 虎形拳 Lv3 A: a stagger instead of hitstun (no 轻功 escape out of it), at least stagger_frames long.
-            bool staggers = hitstun > 0 && move.Level.StaggerFrames > 0;
+            else if (!holds && !defenderArmored) defender.MarkHitHeight(move.Height, stumbles && !staggers);
+            // Knockdown: on the floor instead of hitstun (not through hyper armor or poise, and not on the KO hit).
+            bool down = !wasDown && !steady && move.Knockdown && !defenderArmored && dealt < defender.Hp;
+            // Hyper armor (and poise left): the damage goes through, but the defender's move isn't interrupted.
+            int hitstun = defenderArmored || wasDown || down || holds ? 0 : move.HitstunFrames;
             if (staggers) hitstun = Math.Max(hitstun, move.Level.StaggerFrames);
-            defender.TakeComboHit();
+            // Only a hit that makes them reel counts in a combo (Chan).
+            if (!holds && !defenderArmored) defender.TakeComboHit();
             defender.TakeHit(dealt, staggers ? 0 : hitstun);
             if (staggers && !defender.IsDown) defender.Stun(FighterState.Stagger, hitstun);
             if (down) defender.KnockDown();
@@ -994,8 +1038,8 @@ namespace Shaolin36.Core.Combat
             BreakStamina(striker, move, defender);
             if (move.Level.DrainHp > 0) striker.RestoreHp(move.Level.DrainHp);
             if (empowered && move.Level.EmpoweredHeal > 0) striker.RestoreHp(move.Level.EmpoweredHeal);
-            // Hyper armor holds its ground, and a fighter lying down isn't pushed along the floor.
-            int knockback = defenderArmored || wasDown ? 0 : move.KnockbackCm;
+            // Hyper armor and poise hold their ground (so does the stumble), and a fighter lying down isn't pushed along the floor.
+            int knockback = defenderArmored || wasDown || steady ? 0 : move.KnockbackCm;
             StartPush(OtherSide(attacker), knockback, down ? Rules.DownFallFrames : 0);
             // 点穴: the defender's 外功 is sealed, hyper armor or not.
             defender.Seal(move.SealFrames);
@@ -1006,7 +1050,7 @@ namespace Shaolin36.Core.Combat
             return new HitEvent(Tick, attacker, move, dealt, hitstun, defender.Hp, defenderMove, defenderFrame,
                 defenderExhausted: exhausted, attackerQiGained: hitQi, empowered: empowered, defenderArmored: defenderArmored,
                 knockbackCm: knockback, sealFrames: sealFrames, knockedDown: down, crippleFrames: crippled, afflictions: afflictions,
-                downHit: wasDown);
+                downHit: wasDown, poiseHeld: holds, stumbled: stumbles && !staggers);
         }
 
         /// <summary>

@@ -51,9 +51,12 @@
 #               the hitstun once this many hits in a row have landed (a dash if it can't step; never while exhausted or locked by
 #               无相劫指). escape_hits_free: the same, sooner, when your combo caught it doing nothing. 0 = never. A plain 1-5 chain always
 #               lands; a 无招如意 Qi chain that runs on gets escaped. The boss uses run.csv boss_escape_hits (6 and 4).
+# poise = Chan's 架势 (hidden): light, medium or heavy (the amounts are rules.csv poise_light / _medium / _heavy: 0, 2, 4). While it has
+#          poise left your hits only deal damage; the hit that takes the last of it makes it stumble; grabs only catch it with none left or
+#          staggered. A run's enemies use their brain's: common and 顿悟 Awakening (novice) light, rare (monk) medium, mini bosses and the boss (master) heavy.
 # down_hit = Chan: each time you're knocked down, the chance it goes in and strikes you on the floor with a 下路 attack it knows (虎形拳 1
 #               for now), up to rules.csv down_hits_max hits. The novice never does (0); otherwise it waits for you to stand.
-id,name,reaction,think_every,aggression,punish,chain,parry,perfect,step,circle,rest_below,heavy,guess,heal,grab,clash,break,relock,get_up_min,get_up_max,step_in_pause,cross_chain,escape_hits,escape_hits_free,down_hit,note
-novice,弟子 (novice),24,30,35,30,60,15,20,10,40,20,15,5,20,0,5,0,60,60,90,20,0,12,9,0,Slow to react and rarely parries: for learning the duel
-monk,武僧 (monk),18,20,50,60,80,40,35,20,50,25,25,15,40,20,15,40,45,60,90,20,35,10,7,40,The baseline opponent: reacts like a person and parries about 2 strikes in 5
-master,方丈 (master),12,12,60,90,90,65,60,30,50,30,25,25,60,30,35,80,30,30,60,20,60,8,6,70,Sharp: reacts fast, clashes and parries often and punishes almost every opening
+id,name,reaction,think_every,aggression,punish,chain,parry,perfect,step,circle,rest_below,heavy,guess,heal,grab,clash,break,relock,get_up_min,get_up_max,step_in_pause,cross_chain,escape_hits,escape_hits_free,down_hit,poise,note
+novice,弟子 (novice),24,30,35,30,60,15,20,10,40,20,15,5,20,0,5,0,60,60,90,20,0,12,9,0,light,Slow to react and rarely parries: for learning the duel
+monk,武僧 (monk),18,20,50,60,80,40,35,20,50,25,25,15,40,20,15,40,45,60,90,20,35,10,7,40,medium,The baseline opponent: reacts like a person and parries about 2 strikes in 5
+master,方丈 (master),12,12,60,90,90,65,60,30,50,30,25,25,60,30,35,80,30,30,60,20,60,8,6,70,heavy,Sharp: reacts fast, clashes and parries often and punishes almost every opening

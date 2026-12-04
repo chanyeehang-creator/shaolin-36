@@ -70,6 +70,10 @@ internal static class Make
                 : key == "dodge_cancel_pct" ? "100"
                 // Two hits on a fighter lying down a knockdown (capped at 10), as the sheet.
                 : key == "down_hits_max" ? "2"
+                // Poise as the sheet (fighters only have it when a test gives it to them).
+                : key == "poise_light" ? "0" : key == "poise_medium" ? "2" : key == "poise_heavy" ? "4"
+                : key == "poise_damage_light" ? "1" : key == "poise_damage_medium" ? "2" : key == "poise_damage_heavy" ? "4"
+                : key == "poise_refill_frames" ? "30"
                 : (101 + i).ToString();
             foreach (var (k, v) in overrides) if (k == key) value = v;
             sb.Append(key).Append(',').Append(value).Append(",test\n");

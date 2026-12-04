@@ -29,7 +29,8 @@ namespace Shaolin36.Core.Feel
             if (hit == null) throw new ArgumentNullException(nameof(hit));
             if (hit.JustDodged) return FeelEvent.JustDodge;
             if (hit.Grab == GrabPhase.Caught) return FeelEvent.Grab;
-            if (hit.Grab == GrabPhase.Broken || hit.Grab == GrabPhase.Released) return FeelEvent.GrabBreak;
+            // A grab too heavy to catch (Chan's poise) bounces off like a grab broken out of.
+            if (hit.Grab == GrabPhase.Broken || hit.Grab == GrabPhase.Released || hit.Grab == GrabPhase.TooHeavy) return FeelEvent.GrabBreak;
             if (hit.Guarded) return hit.DefenderHpAfter == 0 ? FeelEvent.Ko : FeelEvent.Block;
             switch (hit.Parry)
             {
@@ -47,7 +48,8 @@ namespace Shaolin36.Core.Feel
             if (hit.Grab == GrabPhase.Thrown || hit.Grab == GrabPhase.Strike && hit.KnockedDown) return FeelEvent.Throw;
             if (hit.Clash == ClashOutcome.StrikerWins) return FeelEvent.ClashBreak;
             if (hit.Empowered) return FeelEvent.EmpoweredHit;
-            if (hit.DefenderArmored) return FeelEvent.ArmorHit;
+            // Held by hyper armor or by poise: damage, no flinch.
+            if (hit.DefenderArmored || hit.PoiseHeld) return FeelEvent.ArmorHit;
             return hit.Technique.Weight >= Weight.Heavy ? FeelEvent.HeavyHit : FeelEvent.Hit;
         }
     }

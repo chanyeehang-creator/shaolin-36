@@ -63,7 +63,7 @@ namespace Shaolin36.Core.Poses
         /// at ease; "hitstun.high", "hitstun.mid" and "hitstun.low", reeling from a 上路, 中路 or 下路 hit (Chan: head back, body
         /// back, losing balance; without one, "hitstun"); "down_hit", lying face up and struck (a 下路 hit on the floor).
         /// </summary>
-        public static readonly string[] OptionalBasePoses = { "fall", "rest", "hitstun.high", "hitstun.mid", "hitstun.low", "down_hit" };
+        public static readonly string[] OptionalBasePoses = { "fall", "rest", "hitstun.high", "hitstun.mid", "hitstun.low", "down_hit", "stumble" };
 
         /// <summary>A hit on a fighter lying down: the frames "down_hit" holds before it eases back into "down".</summary>
         public const int DownHitHoldFrames = 6;
@@ -667,7 +667,8 @@ namespace Shaolin36.Core.Poses
                     return MovePose(t, f.MoveFrame, entry, DashWay.Of(f));
                 }
                 case FighterState.Hitstun:
-                    return Reeling(f.LastHitHeight);
+                    // The hit that broke their poise (Chan's stumble) has its own pose, if the sheet has one.
+                    return f.LastHitStumbled ? Find("stumble") ?? Reeling(f.LastHitHeight) : Reeling(f.LastHitHeight);
                 case FighterState.Recoil:
                     return f.SteppingBack ? StepBack(f, entry) : Base("hitstun");
                 case FighterState.Stagger: return Base("stagger");

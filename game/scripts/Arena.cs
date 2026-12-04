@@ -215,6 +215,8 @@ public partial class Arena : Node3D
         // relock frames, backing away from you.
         _duel.Two.CanLoseLock = _brain != null;
         _brain?.SetUpLockOn(_duel.Two);
+        // Chan's 架势: the opponent's poise from its brain (novice light, monk medium, master heavy). You and the dummy have none.
+        _brain?.SetUpPoise(_duel.Two, _rules);
         // Single player, never PvP (Chan): you get the edge. Only the boss may block out of hitstun too.
         _duel.FavourOne(RunFighting && _run.Enemy!.IsBoss);
         // A cleared chamber (or chamber 0): nobody to fight, walk free with the camera.
@@ -733,9 +735,13 @@ public partial class Arena : Node3D
         {
             if (hit.Landed)
             {
-                bool comboing = hit.Attacker == Side.One ? twoWasStunned : oneWasStunned;
-                _combo = comboing && _comboBy == hit.Attacker ? _combo + 1 : 1;
-                _comboBy = hit.Attacker;
+                // Only hits that made them reel count (Chan): one their poise or armor held neither adds nor breaks the count.
+                if (hit.Flinched)
+                {
+                    bool comboing = hit.Attacker == Side.One ? twoWasStunned : oneWasStunned;
+                    _combo = comboing && _comboBy == hit.Attacker ? _combo + 1 : 1;
+                    _comboBy = hit.Attacker;
+                }
             }
             else
             {
@@ -927,6 +933,10 @@ public partial class Arena : Node3D
         bool mine = hit.Attacker == Side.One;
         var name = hit.Technique.Name;
 
+        if (hit.Grab == GrabPhase.TooHeavy)
+            return mine
+                ? $"[color=#ffd11a][b]Too heavy![/b][/color] Your {name} can't move your opponent: it's still standing firm. Stagger it first (a perfect parry), or hit it until it stumbles."
+                : $"[color=#ccffff][b]Too heavy![/b][/color] Your opponent's {name} couldn't catch you. Punish its recovery!";
         if (hit.Grab == GrabPhase.Broken)
             return mine
                 ? $"[color=#ccffff][b]Broke free![/b][/color] Your {name} broke out of the grab. Both of you reel back."
@@ -1047,6 +1057,10 @@ public partial class Arena : Node3D
             return mine
                 ? $"[color=#ffb347][b]Floor hit![/b] Your 下路 {name} struck your opponent lying down: {hit.Damage} damage. It stays down.[/color]{seal}"
                 : $"[color=#ff6666][b]Floor hit![/b] {name} struck you lying down: {hit.Damage} damage.[/color] Get up or roll away!{seal}";
+        if (mine && hit.PoiseHeld)
+            return $"[color=#ffb347]{clash}You hit with {name}: {hit.Damage} damage,[/color] but your opponent stands firm: no flinch, and it can hit back. Keep hitting until it stumbles, or stagger it.{seal}";
+        if (mine && hit.Stumbled)
+            return $"[color=#ffb347]{clash}You hit with {name}: {hit.Damage} damage. [b]It stumbles![/b] Its footing is broken: now your hits push, knock down and grab.[/color]{combo}{seal}";
         if (mine)
             return $"[color=#ffb347]{clash}You hit with {name}: {hit.Damage} damage.[/color]{combo}{seal}";
 
@@ -1129,6 +1143,11 @@ public partial class Arena : Node3D
             Float(defender, "Slipped free", InvincibleColor);
             return;
         }
+        if (hit.Grab == GrabPhase.TooHeavy)
+        {
+            Float(defender, "Too heavy!", GrabColor);
+            return;
+        }
         if (hit.Wave)
         {
             Float(attacker, "Wave!", QiColor);
@@ -1196,6 +1215,8 @@ public partial class Arena : Node3D
             Float(defender, $"-{hit.Damage}{(hit.Empowered ? $" (x{hit.Technique.EmpowerDamagePct / 100.0:0.#})" : "")}{(hit.DefenderExhausted ? " (exhausted)" : "")}",
                 defender == Side.One ? DamageOnYouColor : DamageOnDummyColor);
             if (hit.DefenderArmored) Float(defender, "Armor!", QiColor);
+            if (hit.PoiseHeld) Float(defender, "Unmoved", new Color(0.75f, 0.75f, 0.75f));
+            if (hit.Stumbled) Float(defender, "Stumble!", StaggerColor);
             if (hit.SealFrames > 0) Float(defender, "封 外功 sealed!", SealColor);
             if (hit.CrippleFrames > 0) Float(defender, "困 轻功 locked!", SealColor);
             if (hit.Afflictions is { } a)

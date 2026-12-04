@@ -34,7 +34,7 @@
 # The other states: stance (idle), hitstun (also recoil), stagger, grabbed, down (knocked down, rolling; rising blends to stance), step (quick step),
 # rest (standing at ease with no enemy about, roaming; optional), hitstun.high / hitstun.mid / hitstun.low (reeling from a 上路, 中路
 # or 下路 hit; optional, else hitstun) and down_hit (lying down and struck by a 下路 hit, held 6 frames then eased back into down
-# over 18; optional).
+# over 18; optional), and stumble (the hitstun of the hit that broke an enemy's poise; optional, else the height's).
 # Walking in a fight and quick steps pose the legs only, on the stance (the rest of the body keeps the stance): "walk.<way>@p" is
 # p% through one step and its follow (@0 the stance; the foot on the side it walks to steps out over 0-50, the other follows it in
 # over 50-100), timed by the duel, which moves the body only while a foot moves and then stands it still a moment (rules.csv
@@ -128,6 +128,19 @@ hitstun.mid,leg_l,15,0,5
 hitstun.mid,knee_l,25,0,0
 hitstun.mid,leg_r,-10,0,5
 hitstun.mid,knee_r,30,0,0
+# stumble: the hit that breaks an enemy's poise (Chan's 架势): thrown off its footing, it staggers back a step, the back foot
+# catching it, the body tipped back and twisted, the head down, the arms flung out unevenly.
+stumble,hips,-10,15,6
+stumble,chest,-18,10,0
+stumble,head,15,0,-8
+stumble,arm_l,70,0,50
+stumble,elbow_l,20,0,0
+stumble,arm_r,-30,0,55
+stumble,elbow_r,35,0,0
+stumble,leg_l,30,0,8
+stumble,knee_l,10,0,0
+stumble,leg_r,-35,0,4
+stumble,knee_r,40,0,0
 # hitstun.low: 下路, struck in the legs: losing balance. The front leg is knocked up and out, the back knee buckles, the body
 # tips over to the side and both hands come up a little in front to catch the balance (Chan: forward, not out wide).
 hitstun.low,hips,8,0,-12

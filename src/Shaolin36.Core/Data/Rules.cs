@@ -33,6 +33,8 @@ namespace Shaolin36.Core.Data
             "attack_down_pct", "defense_down_pct", "haste_walk_pct",
             "guard_walk_pct", "guard_parry_frames", "wave_reach", "wave_stagger", "double_jump_pct",
             "dodge_cancel_pct", "down_hits_max",
+            "poise_light", "poise_medium", "poise_heavy", "poise_damage_light", "poise_damage_medium", "poise_damage_heavy",
+            "poise_refill_frames",
         };
 
         private readonly Dictionary<string, int> _values;
@@ -285,6 +287,41 @@ namespace Shaolin36.Core.Data
         /// </summary>
         public int DownHitsMax => V("down_hits_max");
 
+        /// <summary>
+        /// Chan's 架势 (poise, hidden): how much a fighter of <paramref name="kind"/> has (poise_light, poise_medium, poise_heavy;
+        /// light 0 = every hit makes them flinch). Energy counts as light.
+        /// </summary>
+        public int PoiseOf(Weight kind) =>
+            kind == Weight.Heavy ? PoiseHeavy : kind == Weight.Medium ? PoiseMedium : PoiseLight;
+
+        /// <summary>A light fighter's poise (yours, the novice's): 0 = every hit makes them flinch.</summary>
+        public int PoiseLight => V("poise_light");
+
+        /// <summary>A medium enemy's poise (the monk's).</summary>
+        public int PoiseMedium => V("poise_medium");
+
+        /// <summary>A heavy enemy's poise (the master's, the mini bosses' and the boss's).</summary>
+        public int PoiseHeavy => V("poise_heavy");
+
+        /// <summary>Poise a light hit takes away.</summary>
+        public int PoiseDamageLight => V("poise_damage_light");
+
+        /// <summary>Poise a medium hit takes away.</summary>
+        public int PoiseDamageMedium => V("poise_damage_medium");
+
+        /// <summary>Poise a heavy hit takes away.</summary>
+        public int PoiseDamageHeavy => V("poise_damage_heavy");
+
+        /// <summary>
+        /// The poise a hit of <paramref name="weight"/> takes away (poise_damage_light, _medium, _heavy). Pure energy takes none (Chan).
+        /// </summary>
+        public int PoiseDamage(Weight weight) =>
+            weight == Weight.Energy ? 0
+            : weight == Weight.Heavy ? PoiseDamageHeavy : weight == Weight.Medium ? PoiseDamageMedium : PoiseDamageLight;
+
+        /// <summary>Broken poise fills back up once its fighter has been free (not reeling, down or getting up) this many frames in a row.</summary>
+        public int PoiseRefillFrames => V("poise_refill_frames");
+
         /// <summary>Knocked down (look only): how high the body flies at the top of its fall, in centimetres. Hits ignore it.</summary>
         public int DownFallHeight => V("down_fall_height");
 
@@ -426,6 +463,11 @@ namespace Shaolin36.Core.Data
                     $"({values["down_fall_frames"]}) cannot be more than 'down_min' ({values["down_min"]}): nobody gets up in mid-air");
                 Check(values["down_fall_height"] <= 200, "down_fall_height", "must be 200 cm or less");
                 Check(values["down_hits_max"] <= 10, "down_hits_max", "must be 10 or fewer (0 = a fighter lying down can't be hit)");
+                foreach (var key in new[] { "poise_light", "poise_medium", "poise_heavy", "poise_damage_light", "poise_damage_medium", "poise_damage_heavy" })
+                    Check(values[key] <= 100, key, "must be 100 or less");
+                Check(values["poise_light"] <= values["poise_medium"] && values["poise_medium"] <= values["poise_heavy"], "poise_medium",
+                    "poise must go up from light to medium to heavy");
+                Check(values["poise_refill_frames"] <= 600, "poise_refill_frames", "must be 600 frames (10 s) or fewer");
                 Check(values["parry_guard_hold"] <= 300, "parry_guard_hold", "must be 300 frames (5 s) or fewer");
                 Check(values["quick_step_tap_window"] >= 1 && values["quick_step_tap_window"] <= 30, "quick_step_tap_window",
                     "must be between 1 and 30 frames (half a second)");

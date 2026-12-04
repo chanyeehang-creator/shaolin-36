@@ -30,7 +30,10 @@ public class RulesCsvTests
             ("brain_press_beyond", "11"), // at most 100, and 0 by default in tests
             ("down_fall_frames", "13"), ("down_fall_height", "14"), // at most down_min and 200, and 0 by default in tests
             ("quick_step_invincible", "7"), // at most quick_step_frames, so not its distinct default
-            ("walk_step_distance", "16"))).Rules!; // 0 by default in tests
+            ("walk_step_distance", "16"), // 0 by default in tests
+            // Poise: at most 100 and going up from light to heavy.
+            ("poise_light", "31"), ("poise_medium", "32"), ("poise_heavy", "33"),
+            ("poise_damage_light", "34"), ("poise_damage_medium", "35"), ("poise_damage_heavy", "36"), ("poise_refill_frames", "37"))).Rules!;
         var values = typeof(Rules).GetProperties()
             .Where(p => p.PropertyType == typeof(int))
             .Select(p => (int)p.GetValue(rules)!)

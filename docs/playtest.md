@@ -1,6 +1,6 @@
 # First playable test: how to play it
 
-**New in this build: 三路 hit heights (上路, 中路, 下路), Chan's new weights, a hit pose for each height, and 下路 strikes on a fighter lying down (section "三路: hit heights" just below). This is step 1 of 5 of the poise update: no poise yet.** Last build: all 12 窍门 knacks and the 顿悟之房 Awakening door, combo chain numbers and the dodge cancel; and the 20-chamber run (Chan's new roguelike design, `docs/action list.docx`). The game opens on a 20-fight run with a mini boss in chamber 10 and the boss in chamber 20 (section "The demo run" below). Press **F4** at any time between fights to switch to the old practice arena (you against an opponent brain or the training dummy, with the loadout menu), and F4 again to go back to the run.
+**New in this build: 架势 poise (section "架势: poise" below): the monk, the master, rare enemies, mini bosses and the boss no longer flinch from every hit; the hit that breaks their poise makes them stumble, and grabs only catch them once it's broken or they're staggered. This is step 2 of 5 of the poise update.** Step 1 (last build): 三路 hit heights (上路, 中路, 下路), Chan's new weights, a hit pose for each height, and 下路 strikes on a fighter lying down (section "三路: hit heights"). Last build: all 12 窍门 knacks and the 顿悟之房 Awakening door, combo chain numbers and the dodge cancel; and the 20-chamber run (Chan's new roguelike design, `docs/action list.docx`). The game opens on a 20-fight run with a mini boss in chamber 10 and the boss in chamber 20 (section "The demo run" below). Press **F4** at any time between fights to switch to the old practice arena (you against an opponent brain or the training dummy, with the loadout menu), and F4 again to go back to the run.
 
 You (the jade-green stick figure, with the camera behind you) against an opponent (the slate-grey stick figure) on a square floor in full 3D. The opponent has a brain: it watches you, comes in to attack, parries strikes it sees coming, steps aside, punishes your mistakes and backs off when it's out of breath (section 5, "The opponent brain").
 
@@ -33,6 +33,21 @@ Every hit now lands somewhere: **上路** the head, **中路** the body or **下
 - **Clashes change.** 罗汉拳 hit 1 is light now: it **loses** a clash to a 打穴冲指 wind-up (medium) and to the 罗汉拳 finisher (medium), where it used to break through or bounce off. 罗汉拳 1-3 against each other bounce off. 打穴冲指 now breaks through a light move in its plain clash frames. The opponents only go for clashes they don't lose, so the master no longer clashes your 打穴冲指 with 罗汉拳 hit 1 (it's too slow for the perfect frames).
 - **Blocks get cheaper or dearer.** 硬气功 costs 6 stamina for a light hit, 10 medium, 16 heavy as before, so blocking 罗汉拳 1 now costs 6 (was 10), 虎形拳 2 and 3 cost 6 (were 10), and 打穴冲指 costs 10 (was 6).
 - **Wind-up colours follow:** 罗汉拳 1 glows yellow (light) now, and 打穴冲指 orange (medium).
+
+## 架势: poise (new, Chan)
+
+Some enemies are hard to knock off their feet. Their **poise** is hidden (no bar): you read it from how they react.
+
+- **Who has it** (`poise` in brains.csv, amounts in rules.csv): **light** enemies have none (the novice: common and 顿悟 Awakening doors), so every hit makes them reel as before. **Medium** enemies have 2 (the monk: rare doors). **Heavy** enemies have 4 (the master: the 试炼 Trial mini bosses and the boss). You have none, so nothing changes for you.
+- **Hits wear it down by their weight:** light 1, medium 2, heavy 4, pure energy none (`poise_damage_light/medium/heavy`). So a heavy enemy takes four light hits, two medium, or one 铁砂掌.
+- **While some is left, a hit deals its damage only:** no hitstun, no push, no knockdown, and **it doesn't interrupt what they're doing**, so they can hit you back mid-string. "Unmoved" floats over them and the hit feels like a hit on hyper armor. A stagger they were already in keeps running.
+- **The hit that takes the last of it is a stumble:** "Stumble!", its own hitstun (no longer, no shorter), a stumble pose (thrown back off their footing), but still **no push or knockdown**. It's a hitstun, so they can escape it like one. From the next hit on, they reel, get pushed and knocked down as usual.
+- **Poise that isn't broken never comes back.** A heavy enemy you hit once has 3 left for the rest of the fight. **Broken poise fills back up** once they've been free (not reeling, down or getting up) for 0.5 s in a row (`poise_refill_frames` 30), so keep the pressure on.
+- **What doesn't touch it:** a blocked hit (少林柔掌 or 硬气功) takes no poise. Hits on hyper armor take none either (it's lost, not saved for later). Seals, locks and the skill levels' debuffs go through poise.
+- **A stagger works on anyone, whatever the poise:** a perfect parry, a perfect clash, a clash a heavier move wins, the wave, and 虎形拳's stagger level. A clash a heavier move wins and 虎形拳's stagger level also wear poise down by their weight, but don't push with poise left.
+- **Grabs only catch a fighter with no poise left, or a staggered one.** Otherwise the grab catches nothing: **"Too heavy!"**, a miss, and you play out its recovery. This goes for parries and hyper armor too: a grab no longer beats them on an enemy with poise. **The way into a heavy enemy is a perfect parry** (it staggers them) into a grab or a quick combo. Once caught, a grab plays out in full: the throw knocks down whatever poise is left. 小擒拿手's kick takes no poise; 龙爪手's 3 strikes take 1 each (light).
+- **Pure energy (狮吼功):** takes no poise. Blocked, half its damage gets through as before. Its knockdown only comes off on a fighter with no poise left who didn't block it; otherwise it's damage only.
+- **Combos count only hits that made them reel:** the HUD's hit count and the count an opponent escapes your combo at (`escape_hits`) skip hits their poise or armor held.
 
 ## The demo run
 
@@ -258,7 +273,7 @@ The top lines show both HP bars and stamina bars, what each fighter is doing wit
 - Reach in 10 frames (0.17 s, stepping 15 cm), then 4 frames to catch. It only reaches 100 cm (the capsules touch at 80), so you have to be close. Costs 15 stamina. No cooldown: the wind-up and recovery are the cost.
 - **Caught:** you hold them while the wrist lock plays out (0.67 s now: see 小擒拿手 below), then the throw kicks them **130 cm for 14 damage** and **knocks them down**. You're free 32 frames after the kick; they can be up 40 frames after it at the soonest, so you're a little ahead, but too far away for a free hit.
 - **Missed:** 32 frames (0.53 s) of recovery. A sure punish.
-- **What it beats:** a 少林柔掌 parry, even a perfect one ("Parry can't stop a grab!"); hyper armor (a Qi 铁砂掌 wind-up); clashes (a grab never clashes).
+- **What it beats:** a 少林柔掌 parry, even a perfect one ("Parry can't stop a grab!"); hyper armor (a Qi 铁砂掌 wind-up); clashes (a grab never clashes). **But only on a fighter with no poise left, or a staggered one (new, Chan):** the monk, the master and the bosses have poise, and a grab on them is "Too heavy!" until it's broken (section "架势: poise").
 - **What beats it:** a strike that lands on the same tick or earlier (your 罗汉拳 hit 1 out-speeds it if you press first), stepping back out of its 100 cm, or a 轻功 dash's invincible frames (it slips the grab, but **no just dodge**: no Qi, no slow-down; Chan). It can't catch a fighter in hitstun or on the floor. So it's rock-paper-scissors: **strike beats grab, grab beats parry, parry beats strike.**
 - Held, you can't do anything, not even the dash.
 
@@ -448,7 +463,9 @@ Switch them in the pause menu (Tab, Esc or pad Start). The numbers are in `techn
 
 ## 7. The questions for this build
 
-**First, 三路 (hit heights, step 1 of the poise update):** do the three hit poses read at a glance in a fight: can you tell a 上路 from a 中路 from a 下路 hit? Which pose looks wrong? Does pouncing on a fighter lying down with 虎形拳 hit 1 feel good, and are 2 floor hits per knockdown the right cap? Is the monk's 40% and the master's 70% chance of pouncing on you too much? Do the new weights change your clashes the way you wanted (罗汉拳 1 now loses to 打穴冲指)? Tell me before we start step 2 (poise and the stumble).
+**First, 架势 poise (step 2):** fight the monk and the master in the practice arena (F4), then a run to the mini boss. Can you tell when an enemy is holding its footing and when it stumbles? Are 2 and 4 poise the right amounts, and 0.5 s the right time for broken poise to come back? Does a perfect parry into a grab or a combo feel like the right way into a heavy enemy, and is "Too heavy!" clear? Is the stumble pose readable? Do the novice and the common enemies still feel the same?
+
+**Then, 三路 (hit heights, step 1 of the poise update):** do the three hit poses read at a glance in a fight: can you tell a 上路 from a 中路 from a 下路 hit? Which pose looks wrong? Does pouncing on a fighter lying down with 虎形拳 hit 1 feel good, and are 2 floor hits per knockdown the right cap? Is the monk's 40% and the master's 70% chance of pouncing on you too much? Do the new weights change your clashes the way you wanted (罗汉拳 1 now loses to 打穴冲指)?
 
 
 **Then, the 20-chamber run (from the last build):** play a few runs. Does the pace of 20 chambers feel right, and does the door mix (50 / 30 / 20) give you real choices? With no heal after a win, do Medicine and Elixirs come up often enough to keep you alive, and how high do your max HP, stamina and Qi get by the boss with no cap? Is the 300 HP, 8-move boss the right last fight?

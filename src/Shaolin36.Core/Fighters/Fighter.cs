@@ -737,8 +737,79 @@ namespace Shaolin36.Core.Fighters
         /// </summary>
         public HitHeight LastHitHeight { get; private set; }
 
-        /// <summary>Record where a hit that just landed on this fighter struck (see <see cref="LastHitHeight"/>).</summary>
-        public void MarkHitHeight(HitHeight height) => LastHitHeight = height;
+        /// <summary>
+        /// True if the latest hit that made this fighter reel was the one that broke their poise (Chan's stumble): the hitstun
+        /// shows the "stumble" pose instead of the height's (look only).
+        /// </summary>
+        public bool LastHitStumbled { get; private set; }
+
+        /// <summary>
+        /// Record where a hit that just landed on this fighter struck (see <see cref="LastHitHeight"/>), and whether it broke
+        /// their poise (<see cref="LastHitStumbled"/>).
+        /// </summary>
+        public void MarkHitHeight(HitHeight height, bool stumble = false)
+        {
+            LastHitHeight = height;
+            LastHitStumbled = stumble;
+        }
+
+        /// <summary>
+        /// Chan's 架势 (poise, hidden): what this fighter starts each fight with (<see cref="SetPoise"/>; 0 for you and light
+        /// enemies). While <see cref="Poise"/> is above 0, a hit that doesn't take the last of it deals its damage only (no
+        /// hitstun, push or knockdown; they aren't interrupted), and a grab can't catch them unless they're staggered.
+        /// </summary>
+        public int MaxPoise { get; private set; }
+
+        /// <summary>Poise left. Poise that isn't broken never comes back; broken (0), it fills up again (see <see cref="PoiseBroken"/>).</summary>
+        public int Poise { get; private set; }
+
+        /// <summary>
+        /// True from the hit that took the last of this fighter's poise until it fills back up: once they've been free (not
+        /// reeling, down or getting up) the rules' poise_refill_frames in a row, it's back to <see cref="MaxPoise"/>.
+        /// </summary>
+        public bool PoiseBroken { get; private set; }
+
+        private int _poiseRefillFrames;
+        private int _poiseFreeFrames;
+
+        /// <summary>Give this fighter <paramref name="max"/> poise, full, broken poise filling back up after <paramref name="refillFrames"/> free frames.</summary>
+        public void SetPoise(int max, int refillFrames)
+        {
+            if (max < 0) throw new ArgumentOutOfRangeException(nameof(max), max, "poise cannot be negative");
+            if (refillFrames < 0) throw new ArgumentOutOfRangeException(nameof(refillFrames), refillFrames, "cannot be negative");
+            MaxPoise = Poise = max;
+            _poiseRefillFrames = refillFrames;
+            PoiseBroken = false;
+            _poiseFreeFrames = 0;
+        }
+
+        /// <summary>
+        /// A hit takes <paramref name="amount"/> poise. True if it took the last of it (the poise is broken: a stumble); false if
+        /// some is left, or there was none to take.
+        /// </summary>
+        public bool TakePoiseDamage(int amount)
+        {
+            if (Poise <= 0 || amount <= 0) return false;
+            Poise = Math.Max(0, Poise - amount);
+            if (Poise > 0) return false;
+            PoiseBroken = true;
+            _poiseFreeFrames = 0;
+            return true;
+        }
+
+        /// <summary>Broken poise counts the free frames in a row and fills back up after poise_refill_frames of them.</summary>
+        private void RefillPoise()
+        {
+            if (!PoiseBroken) return;
+            if (IsReeling || State == FighterState.Rising || State == FighterState.Rolling)
+            {
+                _poiseFreeFrames = 0;
+                return;
+            }
+            if (++_poiseFreeFrames < _poiseRefillFrames) return;
+            Poise = MaxPoise;
+            PoiseBroken = false;
+        }
 
         /// <summary>HP a 炼气 heal restored on the latest tick (0 on every other tick).</summary>
         public int HealedThisTick { get; private set; }
@@ -1111,6 +1182,7 @@ namespace Shaolin36.Core.Fighters
             _held = Slot != null && input.IsHeld(Slot.Value);
             Advance();
             if (!IsReeling) ComboHitsTaken = 0;
+            RefillPoise();
             TryAutoChain();
 
             if (State == FighterState.KnockedDown)

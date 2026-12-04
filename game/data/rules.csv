@@ -66,6 +66,13 @@ dash_ease_frames,5,瞬身术: the last this-many frames of a 轻功 dash's slide
 brain_press_beyond,15,Opponents going in to attack press their move as soon as you're in its full reach (reach + step-in + lunge), or up to this many cm beyond it if the string's next hits step far enough forward to still catch you (Chan: no more standing face to face doing nothing)
 down_fall_frames,18,Knocked down: the fall (Chan: kicked flying). A knockdown's knockback slides over this many frames (0.3 s) as the body falls back through the air to lie face up. Part of down_min. 0 = slides over knockback_frames and lies down at once
 down_fall_height,30,Knocked down (look only): how high the body flies at the top of its fall in cm
+poise_light,0,Chan's 架势 (poise; hidden): a light enemy's (novice; common and 顿悟 Awakening doors) and yours. 0 = every hit makes you flinch. Which an enemy has is the poise column in brains.csv
+poise_medium,2,A medium enemy's poise (monk; rare doors). While it has poise left a hit only deals damage: no hitstun or push and it isn't interrupted
+poise_heavy,4,A heavy enemy's poise (master; mini bosses and the boss). The hit that takes the last of it makes them stumble (its own hitstun); only later hits push or knock down
+poise_damage_light,1,Poise a light hit takes away. Blocked hits and hits on hyper armor take none; pure energy never takes any (Chan)
+poise_damage_medium,2,Poise a medium hit takes away
+poise_damage_heavy,4,Poise a heavy hit takes away
+poise_refill_frames,30,Broken poise fills back up once the fighter has been free (not reeling or down) this many frames in a row (Chan: 0.5 s). Poise that isn't broken never comes back
 down_hits_max,2,Chan: a fighter lying knocked down can be hit by 下路 strikes (and 狮吼功 later) at most this many times per knockdown; each is damage only, they stay down and their time down is not extended. 0 = no hits on the floor
 walk_step_distance,57,Walking in a fight steps (Chan): a step and its follow carry the body this many cm (it moves only while a foot does: slow; fast; slow); then it stands still walk_step_pause frames. On average a fight walk goes walk_step_distance / (2 x walk_step_frames + walk_step_pause) x 60 cm per second (57 / 39 x 60 = 88; Chan: 30% further, was 44 = 68). 0 = a steady walk at walk_speed. The walk keys in poses.csv are generated for it (locomotion_keys.py): change both together
 walk_step_frames,15,Frames a step takes (the foot on the side it walks to steps out); its follow (the other foot closes in) takes the same

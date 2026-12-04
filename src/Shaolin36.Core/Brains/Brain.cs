@@ -1041,6 +1041,14 @@ namespace Shaolin36.Core.Brains
             me.JumpTurnFrames = Style.Relock;
         }
 
+        /// <summary>Gives <paramref name="me"/> (this brain's fighter) its style's poise (Chan's 架势), full, at the start of a fight.</summary>
+        public void SetUpPoise(Fighter me, Rules rules)
+        {
+            if (me == null) throw new ArgumentNullException(nameof(me));
+            if (rules == null) throw new ArgumentNullException(nameof(rules));
+            me.SetPoise(rules.PoiseOf(Style.Poise), rules.PoiseRefillFrames);
+        }
+
         /// <summary>
         /// In hitstun, for a fighter that <see cref="Fighter.DefendsInHitstun"/> (the boss): the next strike of the combo, once it sees
         /// it coming (its reaction time), is met with its 化劲 parry (parry chance, timed like step 3) or its 硬气功 guard. Null to
