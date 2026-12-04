@@ -78,8 +78,10 @@ namespace Shaolin36.Core.Data
             string diveKick = "",
             bool air = false,
             int chainNumber = 0,
-            bool dodgeCancel = false)
+            bool dodgeCancel = false,
+            IReadOnlyList<HitHeight>? heights = null)
         {
+            _heights = heights == null || heights.Count == 0 ? NoHeights : new List<HitHeight>(heights).ToArray();
             ChainNumber = chainNumber;
             DodgeCancel = dodgeCancel;
             DoubleJump = doubleJump ?? "";
@@ -103,7 +105,7 @@ namespace Shaolin36.Core.Data
             EarlyBlockFrames = earlyBlockFrames;
             HitRecoveryFrames = hitRecoveryFrames;
             Knockdown = knockdown;
-            HitsDown = hitsDown;
+            _hitsDown = hitsDown;
             HoldFrames = holdFrames;
             LungeCm = lungeCm;
             SealFrames = sealFrames;
@@ -333,11 +335,37 @@ namespace Shaolin36.Core.Data
         /// </summary>
         public bool Knockdown { get; }
 
+        private readonly bool _hitsDown;
+        private readonly HitHeight[] _heights;
+        private static readonly HitHeight[] NoHeights = new HitHeight[0];
+
         /// <summary>
-        /// True if this strike can hit a fighter lying knocked down (damage only: they stay down). False for every move so
-        /// far: a downed fighter can't be hit.
+        /// True if this strike can hit a fighter lying knocked down (damage only: they stay down, see rules down_hits_max): every
+        /// 下路 strike (Chan), and any move with 'hits_down' true on the sheet. Never a grab.
         /// </summary>
-        public bool HitsDown { get; }
+        public bool HitsDown => !IsGrab && (_hitsDown || Height == HitHeight.Low);
+
+        /// <summary>The sheet's own 'hits_down' (a move that isn't 下路 but still hits a downed fighter).</summary>
+        public bool HitsDownOnSheet => _hitsDown;
+
+        /// <summary>
+        /// Where the hit lands (Chan's 上路 / 中路 / 下路; the sheet's 'height'). A multi-strike grab (龙爪手) has one per strike
+        /// (<see cref="HeightOfStrike"/>); this is the first. 中路 if the sheet gives none.
+        /// </summary>
+        public HitHeight Height => _heights.Length == 0 ? HitHeight.Mid : _heights[0];
+
+        /// <summary>True if the sheet gives this move a 'height'.</summary>
+        public bool HasHeight => _heights.Length > 0;
+
+        /// <summary>Every height the sheet gives, in order (one, or one per strike of a multi-strike grab).</summary>
+        public IReadOnlyList<HitHeight> Heights => _heights;
+
+        /// <summary>
+        /// Where strike <paramref name="n"/> (0 = the first) of a multi-strike grab lands: its own height on the sheet, or the
+        /// last one given (one height covers them all).
+        /// </summary>
+        public HitHeight HeightOfStrike(int n) =>
+            _heights.Length == 0 ? HitHeight.Mid : _heights[Math.Min(Math.Max(n, 0), _heights.Length - 1)];
 
         /// <summary>
         /// 轻功 jump (纵云梯): a dash that leaps. While it slides (its startup and active frames) the fighter is in the air:

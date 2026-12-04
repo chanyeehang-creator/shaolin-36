@@ -197,7 +197,7 @@ namespace Shaolin36.Core.Data
                 lungeCm: lunge,
                 holdFrames: t.HoldFrames,
                 knockdown: knockdown,
-                hitsDown: t.HitsDown,
+                hitsDown: t.HitsDownOnSheet,
                 earlyBlockFrames: t.EarlyBlockFrames,
                 hitRecoveryFrames: t.HitRecoveryFrames,
                 jump: t.Jump,
@@ -219,7 +219,8 @@ namespace Shaolin36.Core.Data
                 diveKick: t.DiveKick,
                 air: t.Air,
                 chainNumber: t.ChainNumber,
-                dodgeCancel: t.DodgeCancel);
+                dodgeCancel: t.DodgeCancel,
+                heights: t.Heights);
             copy.Level = level;
             return copy;
         }

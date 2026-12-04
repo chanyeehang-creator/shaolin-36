@@ -986,7 +986,7 @@ public partial class Arena : Node3D
         }
         if (hit.Grab == GrabPhase.Thrown)
             return mine
-                ? $"[color=#ffb347][b]Thrown![/b] {name}: {hit.Damage} damage, sent {hit.KnockbackCm} cm{(hit.KnockedDown ? " and knocked down. Nothing can hit it on the floor: wait for it to get up" : "")}.[/color]"
+                ? $"[color=#ffb347][b]Thrown![/b] {name}: {hit.Damage} damage, sent {hit.KnockbackCm} cm{(hit.KnockedDown ? $" and knocked down. Only a 下路 strike hits it on the floor ({_rules.DownHitsMax} at most)" : "")}.[/color]"
                 : $"[color=#ff6666][b]Thrown![/b] {name}: {hit.Damage} damage, sent {hit.KnockbackCm} cm.[/color]" +
                   (hit.KnockedDown ? $"\n[b]You're down.[/b] In {Seconds(_rules.DownMin)}: press any button to rise, or hold a direction to roll away (both invincible)." : "");
 
@@ -1043,6 +1043,10 @@ public partial class Arena : Node3D
                 ? $"\n[color=#c58cff][b]困 Locked![/b][/color] Your opponent can't quick step or use 轻功, and walks at half speed, for {Seconds(hit.CrippleFrames)}."
                 : $"\n[color=#c58cff][b]困 Locked![/b][/color] No quick step and no 轻功 (dash, 纵云梯) for {Seconds(hit.CrippleFrames)}; you walk at half speed.";
         seal += Afflicted(hit.Afflictions, mine);
+        if (hit.DownHit)
+            return mine
+                ? $"[color=#ffb347][b]Floor hit![/b] Your 下路 {name} struck your opponent lying down: {hit.Damage} damage. It stays down.[/color]{seal}"
+                : $"[color=#ff6666][b]Floor hit![/b] {name} struck you lying down: {hit.Damage} damage.[/color] Get up or roll away!{seal}";
         if (mine)
             return $"[color=#ffb347]{clash}You hit with {name}: {hit.Damage} damage.[/color]{combo}{seal}";
 
@@ -1140,6 +1144,7 @@ public partial class Arena : Node3D
         }
         if (hit.Grab == GrabPhase.Thrown) Float(defender, "Thrown!", GrabColor);
         if (hit.KnockedDown) Float(defender, "Down!", DownColor);
+        if (hit.DownHit) Float(defender, "Floor hit!", DownColor);
 
         if (hit.JustDodged)
         {

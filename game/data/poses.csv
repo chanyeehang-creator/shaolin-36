@@ -32,7 +32,9 @@
 # the last strike key holds the finish, as tiesha_zhang.recovery@43 does).
 # A move uses its own keys for each part it has them, its category's for the rest.
 # The other states: stance (idle), hitstun (also recoil), stagger, grabbed, down (knocked down, rolling; rising blends to stance), step (quick step),
-# rest (standing at ease with no enemy about, roaming; optional).
+# rest (standing at ease with no enemy about, roaming; optional), hitstun.high / hitstun.mid / hitstun.low (reeling from a 上路, 中路
+# or 下路 hit; optional, else hitstun) and down_hit (lying down and struck by a 下路 hit, held 6 frames then eased back into down
+# over 18; optional).
 # Walking in a fight and quick steps pose the legs only, on the stance (the rest of the body keeps the stance): "walk.<way>@p" is
 # p% through one step and its follow (@0 the stance; the foot on the side it walks to steps out over 0-50, the other follows it in
 # over 50-100), timed by the duel, which moves the body only while a foot moves and then stands it still a moment (rules.csv
@@ -101,6 +103,57 @@ down,leg_l,10,0,12
 down,knee_l,15,0,0
 down,leg_r,0,0,12
 down,knee_r,5,0,0
+# Hit reactions by where the hit lands (Chan's 三路, Dec 2026; first pass, to be posed from references). Without one, hitstun.
+# hitstun.high: 上路, struck in the head: the head snaps back and twists aside, the body stays upright, the arms fly up and out.
+hitstun.high,hips,0,0,0
+hitstun.high,chest,-6,0,0
+hitstun.high,head,-60,0,20
+hitstun.high,arm_l,60,0,45
+hitstun.high,elbow_l,60,0,0
+hitstun.high,arm_r,60,0,45
+hitstun.high,elbow_r,60,0,0
+hitstun.high,leg_l,15,0,5
+hitstun.high,knee_l,20,0,0
+hitstun.high,leg_r,-10,0,5
+hitstun.high,knee_r,20,0,0
+# hitstun.mid: 中路, struck in the body: the body leans back from the waist, the head following, the arms thrown forward.
+hitstun.mid,hips,-12,0,0
+hitstun.mid,chest,-25,0,0
+hitstun.mid,head,-10,0,0
+hitstun.mid,arm_l,35,0,25
+hitstun.mid,elbow_l,35,0,0
+hitstun.mid,arm_r,35,0,25
+hitstun.mid,elbow_r,35,0,0
+hitstun.mid,leg_l,15,0,5
+hitstun.mid,knee_l,25,0,0
+hitstun.mid,leg_r,-10,0,5
+hitstun.mid,knee_r,30,0,0
+# hitstun.low: 下路, struck in the legs: losing balance. The front leg is knocked up and out, the back knee buckles, the body
+# tips over to the side and the arms swing out wide to catch the balance.
+hitstun.low,hips,8,0,-12
+hitstun.low,chest,10,0,14
+hitstun.low,head,5,0,10
+hitstun.low,arm_l,20,0,75
+hitstun.low,elbow_l,25,0,0
+hitstun.low,arm_r,35,0,65
+hitstun.low,elbow_r,30,0,0
+hitstun.low,leg_l,30,0,15
+hitstun.low,knee_l,10,0,0
+hitstun.low,leg_r,-15,0,5
+hitstun.low,knee_r,45,0,0
+# down_hit: lying face up and struck by a 下路 hit (Chan): it curls up, the chest and head lifting off the floor, the knees pulled
+# up and the arms coming in, then eases back to lie flat (down).
+down_hit,body,-90,0,0
+down_hit,chest,25,0,0
+down_hit,head,30,0,0
+down_hit,arm_l,35,0,35
+down_hit,elbow_l,70,0,0
+down_hit,arm_r,35,0,35
+down_hit,elbow_r,70,0,0
+down_hit,leg_l,55,0,10
+down_hit,knee_l,80,0,0
+down_hit,leg_r,40,0,10
+down_hit,knee_r,65,0,0
 # step: a quick step's widest moment, stepping back (the stance's upper body; step.back@22's legs): a grab break-out steps back through it.
 step,hips,0,-8,0
 step,chest,0,4,0

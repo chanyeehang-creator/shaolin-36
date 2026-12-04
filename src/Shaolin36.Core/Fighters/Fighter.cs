@@ -705,8 +705,40 @@ namespace Shaolin36.Core.Fighters
             State = FighterState.KnockedDown;
             DownFrame = 0;
             GetUpFrame = -1;
+            Knockdowns++;
+            DownHitsTaken = 0;
+            DownHitAt = -1;
             ClearBuffer();
         }
+
+        /// <summary>How many times this fighter has been knocked down (each knockdown counts once; a brain decides once per knockdown).</summary>
+        public int Knockdowns { get; private set; }
+
+        /// <summary>Hits taken lying down in the current knockdown (下路 strikes, Chan; at most the rules' down_hits_max).</summary>
+        public int DownHitsTaken { get; private set; }
+
+        /// <summary>The <see cref="DownFrame"/> the latest hit on the floor landed on, or -1 if none this knockdown (look only: the pose flinches).</summary>
+        public int DownHitAt { get; private set; } = -1;
+
+        /// <summary>
+        /// Lying down, this fighter was hit (the duel has dealt the damage). They stay down, and their time down goes on as
+        /// it was: it isn't extended (Chan).
+        /// </summary>
+        public void TakeDownHit()
+        {
+            if (State != FighterState.KnockedDown) throw new InvalidOperationException("only a fighter lying knocked down takes a hit on the floor");
+            DownHitsTaken++;
+            DownHitAt = DownFrame;
+        }
+
+        /// <summary>
+        /// Where the latest hit that landed on this fighter standing struck (Chan's 上路 / 中路 / 下路): the hitstun pose reacts to
+        /// it (look only).
+        /// </summary>
+        public HitHeight LastHitHeight { get; private set; }
+
+        /// <summary>Record where a hit that just landed on this fighter struck (see <see cref="LastHitHeight"/>).</summary>
+        public void MarkHitHeight(HitHeight height) => LastHitHeight = height;
 
         /// <summary>HP a 炼气 heal restored on the latest tick (0 on every other tick).</summary>
         public int HealedThisTick { get; private set; }

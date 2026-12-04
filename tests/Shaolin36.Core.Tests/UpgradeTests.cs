@@ -236,7 +236,7 @@ public class UpgradeTests
         var c = new Duel(Rules, With((Slot.Square, "luohan_quan_1")), cheap, 0, 100);
         var block = Assert.Single(RunTo(c, 14, one: At(0, Slot.Square), two: Holding(Slot.L1)));
         Assert.True(block.Guarded);
-        Assert.Equal(Rules.StaminaMax - (Rules.BlockStaminaMedium * 50 + 50) / 100, c.Two.Stamina);
+        Assert.Equal(Rules.StaminaMax - (Rules.BlockStaminaLight * 50 + 50) / 100, c.Two.Stamina); // 罗汉拳 1 is light (Chan)
     }
 
     [Fact]

@@ -170,7 +170,7 @@ public class LevelEffectTests
         var d = new Duel(Rules, With(Slot.Square, "luohan_quan_1", "drain_stamina=25", "drain_qi=15"), With(Slot.L1, "yingqi_gong"), 0, 100, twoQi: 40);
         var hit = Assert.Single(RunTo(d, 14, one: At(0, Slot.Square), two: Holding(Slot.L1)));
         Assert.True(hit.Guarded);
-        Assert.Equal(Rules.StaminaMax - Rules.BlockStaminaMedium, d.Two.Stamina);
+        Assert.Equal(Rules.StaminaMax - Rules.BlockStaminaLight, d.Two.Stamina); // 罗汉拳 1 is light (Chan)
         Assert.Equal(40, d.Two.Qi);
     }
 

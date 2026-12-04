@@ -75,7 +75,8 @@ public class SecondMoveTests
         var luohan = new[] { "luohan_quan_1", "luohan_quan_2", "luohan_quan_3", "luohan_quan_4" }.Select(T).ToList();
         var huxing = new[] { "huxing_quan_1", "huxing_quan_2", "huxing_quan_3" }.Select(T).ToList();
         Assert.All(huxing, h => Assert.Equal(Category.Waigong, h.Category));
-        Assert.All(huxing, h => Assert.Equal(Weight.Medium, h.Weight));
+        // Chan, Dec 2026: the pounce is medium, the roll and the stamp light.
+        Assert.Equal(new[] { Weight.Medium, Weight.Light, Weight.Light }, huxing.Select(h => h.Weight));
         Assert.True(huxing.Sum(h => h.Damage) < luohan.Sum(l => l.Damage), "虎形拳 deals less in all than 罗汉拳");
         Assert.True(huxing.Min(h => h.AdvanceCm + h.LungeCm) > luohan.Max(l => l.AdvanceCm + l.LungeCm), "each 虎形拳 hit leaps farther than any 罗汉拳 step");
         Assert.True(huxing[0].StartupFrames > luohan[0].StartupFrames, "hit 1 winds up a little longer");
@@ -300,7 +301,7 @@ public class SecondMoveTests
         Assert.False(hit.Landed);
         Assert.Equal(0, hit.Damage);
         Assert.Equal(Rules.HpMax, d.Two.Hp);
-        Assert.Equal(Rules.StaminaMax - Rules.BlockStaminaMedium, d.Two.Stamina);
+        Assert.Equal(Rules.StaminaMax - Rules.BlockStaminaLight, d.Two.Stamina); // 罗汉拳 1 is light (Chan)
         Assert.Equal("yingqi_gong", d.Two.Technique!.Id);
         Assert.Equal(FighterState.Active, d.Two.State);
     }

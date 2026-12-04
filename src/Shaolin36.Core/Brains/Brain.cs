@@ -153,6 +153,8 @@ namespace Shaolin36.Core.Brains
         private bool _freeLastTick = true;         // on the tick before: idle and not in its opening (doing nothing)
         private bool _hitWhileFree;                // this run of hitstun caught it doing nothing: it may get out of the way
         private int _decidedOpening = int.MinValue;
+        private int _downDecidedFor;                // the foe's Knockdowns when it last decided whether to strike them on the floor
+        private bool _downPlan;                     // _planned is a 下路 strike at the foe lying down (Chan)
         private int _decidedLink = -1;
         private int _choiceTicksLeft;
         private int _healTicksLeft;
@@ -250,6 +252,7 @@ namespace Shaolin36.Core.Brains
                 _plannedParryTick = -1;
                 _plannedClashTick = -1;
                 _planned = null;
+                _downPlan = false;
                 Intent = BrainIntent.Still;
                 return BrainInput.None;
             }
@@ -430,7 +433,8 @@ namespace Shaolin36.Core.Brains
                     {
                         _decidedLink = link;
                         var following = me.Loadout.Book.NextOf(t);
-                        if (following != null && me.CanUse(following) && _dice.Chance(Style.Chain))
+                        // Its next hit would pass over a fighter its last hit struck lying down: the string ends there.
+                        if (following != null && me.CanUse(following) && !(foe.IsKnockedDown && !following.HitsDown) && _dice.Chance(Style.Chain))
                             return Press(me.Slot.Value, BrainIntent.Attacking);
                     }
                 }
@@ -598,6 +602,7 @@ namespace Shaolin36.Core.Brains
                 Intent = BrainIntent.Resting;
                 _circle = 0;
                 _planned = null;
+                _downPlan = false;
                 // Hurt with a heal it can pay for (and a will to heal): back off far enough to heal safely.
                 int restAt = RestDistanceCm;
                 var healer = HealSlot(me);
@@ -624,9 +629,12 @@ namespace Shaolin36.Core.Brains
             }
 
             // 6. Neutral (Chan): it watches until it decides to attack, then goes in and attacks the moment it reaches, so
-            // it is never face to face with you doing nothing. Nothing it has can hit a fighter who is down: it waits.
+            // it is never face to face with you doing nothing. A fighter who is down: once per knockdown it may go in with a 下路
+            // strike (Chan); otherwise it waits for them to stand.
             if (foeDown)
             {
+                var onFloor = StrikeDown(duel, me, foe, distance);
+                if (onFloor != null) return onFloor.Value;
                 Intent = BrainIntent.Waiting;
                 _circle = 0;
                 return BrainInput.None;
@@ -715,19 +723,66 @@ namespace Shaolin36.Core.Brains
         /// longer use it (stamina, or a seal on a fighter already sealed, or a grab on someone who can't be grabbed now).
         /// <paramref name="fresh"/>: just decided, so the dash or quick-step roll comes at once.
         /// </summary>
+        /// <summary>
+        /// Chan: you're lying down. Once per knockdown it rolls its <see cref="BrainStyle.DownHit"/> chance and, if it has a 下路
+        /// attack, goes in and presses it as soon as you're in its full reach (until you're up, or have taken down_hits_max hits
+        /// on the floor). Null when it waits instead.
+        /// </summary>
+        private BrainInput? StrikeDown(Duel duel, Fighter me, Fighter foe, int distance)
+        {
+            if (foe.State != FighterState.KnockedDown || foe.DownHitsTaken >= duel.Rules.DownHitsMax)
+            {
+                if (_downPlan) _planned = null;
+                _downPlan = false;
+                return null;
+            }
+            if (_downPlan && _planned != null) return GoIn(duel, me, foe, distance);
+            if (_downDecidedFor == foe.Knockdowns) return null;
+            _downDecidedFor = foe.Knockdowns;
+            var slot = DownHitSlot(me);
+            if (slot == null || Style.DownHit <= 0 || !_dice.Chance(Style.DownHit)) return null;
+            _planned = slot;
+            _downPlan = true;
+            return GoIn(duel, me, foe, distance, fresh: true);
+        }
+
+        /// <summary>The first slot holding an attack that hits a fighter lying down (下路) and it can use now; or null.</summary>
+        private static Slot? DownHitSlot(Fighter me)
+        {
+            foreach (var s in Slots.All)
+            {
+                var t = me.Loadout[s];
+                if (IsAttack(t) && !t!.IsGrab && t.HitsDown && me.CanUse(t)) return s;
+            }
+            return null;
+        }
+
         private BrainInput GoIn(Duel duel, Fighter me, Fighter foe, int distance, bool fresh = false)
         {
             var slot = _planned!.Value;
             var t = me.Loadout[slot];
+            // A strike meant for a fighter lying down is dropped once they're up.
             if (t == null || !me.CanUse(t) || t.SealFrames > 0 && foe.IsSealed || t.IsGrab && !CanGrabNow(foe)
-                || t.HasNext && me.Loadout.Book?.Find(t.Next)?.CrippleFrames > 0 && foe.IsCrippled)
+                || t.HasNext && me.Loadout.Book?.Find(t.Next)?.CrippleFrames > 0 && foe.IsCrippled
+                || _downPlan && foe.State != FighterState.KnockedDown)
             {
                 _planned = null;
+                _downPlan = false;
                 Intent = BrainIntent.Waiting;
                 return BrainInput.None;
             }
-            int reach = PressReach(t, me.Loadout.Book, duel.Rules.BrainPressBeyond);
-            if (distance <= reach) return Press(slot, t.IsGrab ? BrainIntent.Grabbing : BrainIntent.Attacking);
+            // At a fighter lying down only the first hit counts: the string's later hits would pass over them.
+            int reach = _downPlan ? t.FullReachCm : PressReach(t, me.Loadout.Book, duel.Rules.BrainPressBeyond);
+            if (distance <= reach)
+            {
+                // Still flying back from the knockdown, nothing hits them yet: it waits in reach for them to land.
+                if (_downPlan && foe.DownRules != null && foe.DownRules.IsFalling(foe))
+                {
+                    Intent = BrainIntent.Closing;
+                    return BrainInput.None;
+                }
+                return Press(slot, t.IsGrab ? BrainIntent.Grabbing : BrainIntent.Attacking);
+            }
 
             _circle = 0;
             if (fresh) _choiceTicksLeft = 0;
@@ -791,6 +846,7 @@ namespace Shaolin36.Core.Brains
             Intent = intent;
             _circle = 0;
             _planned = null;
+            _downPlan = false;
             return new BrainInput(SlotInput.Press(slot), MoveInput.None);
         }
 

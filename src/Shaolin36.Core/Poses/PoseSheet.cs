@@ -58,8 +58,18 @@ namespace Shaolin36.Core.Poses
         /// <summary>Poses every sheet must have, for the states that aren't moves.</summary>
         public static readonly string[] BasePoses = { "stance", "hitstun", "stagger", "grabbed", "down", "step" };
 
-        /// <summary>Poses a sheet may add for the states: "fall", the body flying back at the top of a knockdown's fall.</summary>
-        public static readonly string[] OptionalBasePoses = { "fall", "rest" };
+        /// <summary>
+        /// Poses a sheet may add for the states: "fall", the body flying back at the top of a knockdown's fall; "rest", standing
+        /// at ease; "hitstun.high", "hitstun.mid" and "hitstun.low", reeling from a 上路, 中路 or 下路 hit (Chan: head back, body
+        /// back, losing balance; without one, "hitstun"); "down_hit", lying face up and struck (a 下路 hit on the floor).
+        /// </summary>
+        public static readonly string[] OptionalBasePoses = { "fall", "rest", "hitstun.high", "hitstun.mid", "hitstun.low", "down_hit" };
+
+        /// <summary>A hit on a fighter lying down: the frames "down_hit" holds before it eases back into "down".</summary>
+        public const int DownHitHoldFrames = 6;
+
+        /// <summary>A hit on a fighter lying down: the frames it then takes to ease back into "down".</summary>
+        public const int DownHitEaseFrames = 18;
 
         /// <summary>A jog key's name starts with this: "jog@p", the jog cycle p% round (the whole body; at ease, no enemy about).</summary>
         public const string JogPrefix = "jog@";
@@ -556,6 +566,8 @@ namespace Shaolin36.Core.Poses
             foreach (var t in techniques) if (t.PerfectParryFrames > 0) parries.Add(t.Id);
             foreach (var name in _poses.Keys)
             {
+                // The state poses with a dot in their name ("hitstun.high") aren't move keys.
+                if (Array.IndexOf(OptionalBasePoses, name.ToLowerInvariant()) >= 0) continue;
                 var jogKey = TryParseJogKey(name, out _);
                 if (jogKey == KeyName.BadPercent) errors.Add($"pose '{name}': a jog key needs its share of the cycle, @0 to @99, like 'jog@25'");
                 if (jogKey != KeyName.NotAMoveKey) continue;
@@ -655,7 +667,7 @@ namespace Shaolin36.Core.Poses
                     return MovePose(t, f.MoveFrame, entry, DashWay.Of(f));
                 }
                 case FighterState.Hitstun:
-                    return Base("hitstun");
+                    return Reeling(f.LastHitHeight);
                 case FighterState.Recoil:
                     return f.SteppingBack ? StepBack(f, entry) : Base("hitstun");
                 case FighterState.Stagger: return Base("stagger");
@@ -677,6 +689,25 @@ namespace Shaolin36.Core.Poses
 
         /// <summary>Lying on the floor face up ("down"): knocked down, or KO.</summary>
         private Pose Lying => Base("down");
+
+        /// <summary>Reeling from a hit that struck <paramref name="height"/>: its own "hitstun.&lt;height&gt;", else "hitstun".</summary>
+        public Pose Reeling(HitHeight height)
+        {
+            string name = height == HitHeight.High ? "hitstun.high" : height == HitHeight.Low ? "hitstun.low" : "hitstun.mid";
+            return Find(name) ?? Base("hitstun");
+        }
+
+        /// <summary>
+        /// Lying down after a hit on the floor <paramref name="since"/> frames ago: "down_hit" at once, held
+        /// <see cref="DownHitHoldFrames"/>, then eased back into "down" over <see cref="DownHitEaseFrames"/>. "down" without one.
+        /// </summary>
+        public Pose LyingHit(int since)
+        {
+            var hit = Find("down_hit");
+            if (hit == null || since < 0 || since >= DownHitHoldFrames + DownHitEaseFrames) return Lying;
+            if (since < DownHitHoldFrames) return hit;
+            return Pose.Blend(hit, Lying, Pose.Ease((since - DownHitHoldFrames + 1) * 1000 / DownHitEaseFrames));
+        }
 
         /// <summary>
         /// The grabber holding: <paramref name="strikes"/> strikes done, <paramref name="frame"/> frames into the hold (or since the
@@ -746,7 +777,7 @@ namespace Shaolin36.Core.Poses
         private Pose Fall(Fighter f, Pose? entry)
         {
             var rules = f.DownRules;
-            if (rules == null || !rules.IsFalling(f)) return Lying;
+            if (rules == null || !rules.IsFalling(f)) return f.DownHitAt < 0 ? Lying : LyingHit(f.DownFrame - f.DownHitAt);
             var air = Find("fall");
             var keys = air == null ? NoKeys : new[] { new MoveKey(air, MovePhase.Strike, FallKeyPercent) };
             return MoveTimeline.Segment(rules.FallFrames, keys, Lying).At(f.DownFrame, entry ?? Stance);

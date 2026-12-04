@@ -32,7 +32,7 @@ namespace Shaolin36.Core.Data
             "walk_step_distance", "walk_step_frames", "walk_step_pause", "jog_stride",
             "attack_down_pct", "defense_down_pct", "haste_walk_pct",
             "guard_walk_pct", "guard_parry_frames", "wave_reach", "wave_stagger", "double_jump_pct",
-            "dodge_cancel_pct",
+            "dodge_cancel_pct", "down_hits_max",
         };
 
         private readonly Dictionary<string, int> _values;
@@ -279,6 +279,12 @@ namespace Shaolin36.Core.Data
         /// </summary>
         public int DownFallFrames => V("down_fall_frames");
 
+        /// <summary>
+        /// Most 下路 hits (or other hits_down moves) a fighter lying knocked down can take in one knockdown (Chan); after that
+        /// strikes pass over them again. Each deals damage only: they stay down, and their time down isn't extended.
+        /// </summary>
+        public int DownHitsMax => V("down_hits_max");
+
         /// <summary>Knocked down (look only): how high the body flies at the top of its fall, in centimetres. Hits ignore it.</summary>
         public int DownFallHeight => V("down_fall_height");
 
@@ -419,6 +425,7 @@ namespace Shaolin36.Core.Data
                 Check(values["down_fall_frames"] <= values["down_min"], "down_fall_frames",
                     $"({values["down_fall_frames"]}) cannot be more than 'down_min' ({values["down_min"]}): nobody gets up in mid-air");
                 Check(values["down_fall_height"] <= 200, "down_fall_height", "must be 200 cm or less");
+                Check(values["down_hits_max"] <= 10, "down_hits_max", "must be 10 or fewer (0 = a fighter lying down can't be hit)");
                 Check(values["parry_guard_hold"] <= 300, "parry_guard_hold", "must be 300 frames (5 s) or fewer");
                 Check(values["quick_step_tap_window"] >= 1 && values["quick_step_tap_window"] <= 30, "quick_step_tap_window",
                     "must be between 1 and 30 frames (half a second)");

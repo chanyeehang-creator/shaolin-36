@@ -48,8 +48,9 @@ namespace Shaolin36.Core.Combat
             int attackerQiGained = 0, int defenderQiGained = 0, bool empowered = false, bool defenderArmored = false,
             int knockbackCm = 0, bool justDodged = false, int sealFrames = 0, GrabPhase grab = GrabPhase.None,
             bool knockedDown = false, bool guarded = false, int crippleFrames = 0, bool earlyDodge = false, Afflictions? afflictions = null,
-            bool wave = false)
+            bool wave = false, bool downHit = false)
         {
+            DownHit = downHit;
             Wave = wave;
             Afflictions = afflictions;
             EarlyDodge = earlyDodge;
@@ -168,6 +169,12 @@ namespace Shaolin36.Core.Combat
         /// <see cref="HitstunFrames"/> unless <see cref="Guarded"/> (a guard or a parry blocked it) or the defender's armor held.
         /// </summary>
         public bool Wave { get; }
+
+        /// <summary>
+        /// True when the strike hit a fighter lying knocked down (a 下路 strike, Chan): damage only, no push; they stay down and
+        /// their time down isn't extended.
+        /// </summary>
+        public bool DownHit { get; }
 
         /// <summary>The skill levels' debuffs this hit put on the defender (attack or defense down, no grabs, 内功 sealed, petrify); null if none.</summary>
         public Afflictions? Afflictions { get; }
@@ -674,8 +681,17 @@ namespace Shaolin36.Core.Combat
             !Roaming
             && Connects(attacker, target.Position)
             && !IsAboveStrikes(target)
-            && (target.State != FighterState.KnockedDown || attacker.Technique!.HitsDown)
+            && (target.State != FighterState.KnockedDown || CanHitDown(attacker.Technique!, target))
             && (!attacker.Technique!.IsGrab || CanBeGrabbed(target));
+
+        /// <summary>
+        /// True if <paramref name="move"/> can strike <paramref name="target"/> lying knocked down (Chan): a 下路 strike (or a
+        /// hits_down move) once they've landed from the fall, and fewer than the rules' down_hits_max times this knockdown.
+        /// </summary>
+        public bool CanHitDown(Technique move, Fighter target) =>
+            move.HitsDown && target.State == FighterState.KnockedDown
+            && (target.DownRules == null || !target.DownRules.IsFalling(target))
+            && target.DownHitsTaken < Rules.DownHitsMax;
 
         /// <summary>
         /// True if a 擒拿 grab can catch <paramref name="f"/>: anyone not already held and not on the floor. In hitstun too (Chan):
@@ -749,6 +765,7 @@ namespace Shaolin36.Core.Combat
             bool exhausted = defender.IsExhausted;
             int dealt = defender.DamageTaken(grabber.Boost(move.Damage));
             bool down = last && move.Knockdown && dealt < defender.Hp;
+            defender.MarkHitHeight(move.HeightOfStrike(grabber.GrabHitsDone - 1));
             defender.TakeComboHit();
             defender.TakeHit(dealt, 0);
             BreakQi(grabber, dealt, defender);
@@ -788,6 +805,7 @@ namespace Shaolin36.Core.Combat
             int dealt = defender.DamageTaken(grabber.Boost(StrikeDamage(move, false)));
             bool down = move.Knockdown && dealt < defender.Hp;
             int hitstun = down ? 0 : move.HitstunFrames;
+            defender.MarkHitHeight(move.Height);
             defender.TakeComboHit();
             defender.TakeHit(dealt, hitstun);
             BreakQi(grabber, dealt, defender);
@@ -956,8 +974,10 @@ namespace Shaolin36.Core.Combat
             bool exhausted = defender.IsExhausted;
             // 无相劫指 Lv3 A: the drained HP comes on top of the damage, and goes to the striker.
             int dealt = defender.DamageTaken(striker.Boost(StrikeDamage(move, empowered))) + move.Level.DrainHp;
-            // A hit on a fighter lying down (a hits_down move): damage only, they stay down.
+            // A hit on a fighter lying down (a 下路 strike, Chan): damage only and no push; they stay down, their time down goes on.
             bool wasDown = defender.State == FighterState.KnockedDown;
+            if (wasDown) defender.TakeDownHit();
+            else defender.MarkHitHeight(move.Height);
             // Knockdown: on the floor instead of hitstun (not through hyper armor, and not on the KO hit).
             bool down = !wasDown && move.Knockdown && !defenderArmored && dealt < defender.Hp;
             // Hyper armor: the damage goes through, but the defender's move isn't interrupted.
@@ -974,8 +994,8 @@ namespace Shaolin36.Core.Combat
             BreakStamina(striker, move, defender);
             if (move.Level.DrainHp > 0) striker.RestoreHp(move.Level.DrainHp);
             if (empowered && move.Level.EmpoweredHeal > 0) striker.RestoreHp(move.Level.EmpoweredHeal);
-            // Hyper armor holds its ground.
-            int knockback = defenderArmored ? 0 : move.KnockbackCm;
+            // Hyper armor holds its ground, and a fighter lying down isn't pushed along the floor.
+            int knockback = defenderArmored || wasDown ? 0 : move.KnockbackCm;
             StartPush(OtherSide(attacker), knockback, down ? Rules.DownFallFrames : 0);
             // 点穴: the defender's 外功 is sealed, hyper armor or not.
             defender.Seal(move.SealFrames);
@@ -985,7 +1005,8 @@ namespace Shaolin36.Core.Combat
             var afflictions = Afflict(move, defender, petrified);
             return new HitEvent(Tick, attacker, move, dealt, hitstun, defender.Hp, defenderMove, defenderFrame,
                 defenderExhausted: exhausted, attackerQiGained: hitQi, empowered: empowered, defenderArmored: defenderArmored,
-                knockbackCm: knockback, sealFrames: sealFrames, knockedDown: down, crippleFrames: crippled, afflictions: afflictions);
+                knockbackCm: knockback, sealFrames: sealFrames, knockedDown: down, crippleFrames: crippled, afflictions: afflictions,
+                downHit: wasDown);
         }
 
         /// <summary>

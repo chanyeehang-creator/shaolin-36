@@ -7,7 +7,8 @@ using Xunit;
 namespace Shaolin36.Core.Tests;
 
 /// <summary>
-/// Knocked down (the 擒拿手 throw): lying on the floor, nothing can hit you (no move has hits_down yet). After down_min
+/// Knocked down (the 擒拿手 throw): lying on the floor, only 下路 strikes can hit you (Chan), at most down_hits_max times a
+/// knockdown, damage only: you stay down and your time down isn't extended. After down_min
 /// frames any button rises and a direction rolls away, both invincible; after down_max you rise by yourself; exhausted, you
 /// stay down until stamina is back to exhausted_until. Played on the real sheets.
 /// </summary>
@@ -55,12 +56,21 @@ public class KnockdownTests
         new(id, id, Category.Waigong, Weight.Medium, false, 5, 3, 10, 0, 0, 5, 0, 7, false, 20, 120,
             knockdown: knockdown, hitsDown: hitsDown, knockbackCm: 0);
 
-    // ---------- Nothing hits you on the floor ----------
+    // ---------- Only 下路 hits you on the floor ----------
 
     [Fact]
-    public void No_move_on_the_sheet_hits_a_downed_fighter_yet()
+    public void Only_the_sheets_low_strikes_hit_a_downed_fighter()
     {
-        Assert.All(Sheet, t => Assert.False(t.HitsDown, $"{t.Id} has hits_down"));
+        Assert.All(Sheet, t => Assert.Equal(t.Height == HitHeight.Low && !t.IsGrab || t.HitsDownOnSheet && !t.IsGrab, t.HitsDown));
+        Assert.True(T("huxing_quan_1").HitsDown); // 虎形拳 1's pounce is 下路 (Chan)
+        Assert.False(T("luohan_quan_1").HitsDown);
+        Assert.False(T("longzhua_shou").HitsDown); // a grab never catches a fighter on the floor, whatever its strikes' heights
+    }
+
+    /// <summary>Two has landed from the knockdown's fall (rules down_fall_frames): step One idle until then.</summary>
+    private static void Landed(Duel d)
+    {
+        while (d.Two.DownRules!.IsFalling(d.Two)) d.Step(None, None);
     }
 
     [Fact]
@@ -90,13 +100,66 @@ public class KnockdownTests
     public void A_hits_down_move_deals_damage_and_leaves_them_down()
     {
         var d = Downed(Strike("stomp", hitsDown: true));
+        Landed(d);
         var hits = new List<HitEvent>();
         for (int i = 0; i < 10; i++) hits.AddRange(d.Step(i == 0 ? P(Slot.L2) : None, None));
         var hit = Assert.Single(hits);
         Assert.True(hit.Landed);
         Assert.Equal(7, hit.Damage);
         Assert.Equal(0, hit.HitstunFrames);
+        Assert.True(hit.DownHit);
+        Assert.Equal(0, hit.KnockbackCm); // lying down, nobody slides them along the floor
         Assert.Equal(FighterState.KnockedDown, d.Two.State);
+    }
+
+    private static Technique LowStrike(string id = "sweep", int knockback = 60) =>
+        new(id, id, Category.Waigong, Weight.Medium, false, 5, 3, 10, 0, 0, 5, 0, 7, false, 20, 120,
+            knockbackCm: knockback, heights: new[] { HitHeight.Low });
+
+    [Fact]
+    public void A_low_strike_hits_a_downed_fighter_with_no_push_and_the_floor_flinch_is_recorded()
+    {
+        var d = Downed(LowStrike());
+        Landed(d);
+        int at = d.Two.DownFrame;
+        var hits = new List<HitEvent>();
+        for (int i = 0; i < 10; i++) hits.AddRange(d.Step(i == 0 ? P(Slot.L2) : None, None));
+        var hit = Assert.Single(hits);
+        Assert.True(hit.Landed && hit.DownHit);
+        Assert.Equal(7, hit.Damage);
+        Assert.Equal(0, hit.KnockbackCm);
+        Assert.Equal(1, d.Two.DownHitsTaken);
+        Assert.InRange(d.Two.DownHitAt, at, d.Two.DownFrame);
+        Assert.Equal(FighterState.KnockedDown, d.Two.State);
+    }
+
+    [Fact]
+    public void A_low_strike_passes_over_a_fighter_still_falling()
+    {
+        var d = Downed(LowStrike());
+        Assert.True(Rules.DownFallFrames > 10, "the sheet's fall is long enough to test");
+        for (int i = 0; i < 9; i++) Assert.Empty(d.Step(i == 0 ? P(Slot.L2) : None, None)); // lands on frame 6-8: still falling
+        Assert.Equal(Rules.HpMax, d.Two.Hp);
+    }
+
+    [Fact]
+    public void A_downed_fighter_takes_at_most_down_hits_max_and_the_time_down_is_not_extended()
+    {
+        var d = Downed(LowStrike(), twoQi: 0);
+        Landed(d);
+        int landed = 0;
+        // Strike again as soon as the last one has recovered, for as long as they lie there (no buttons: they rise at down_max).
+        while (d.Two.State == FighterState.KnockedDown)
+        {
+            var press = d.One.State == FighterState.Idle ? P(Slot.L2) : None;
+            landed += d.Step(press, None).Count(h => h.Landed);
+        }
+        Assert.Equal(Rules.DownHitsMax, landed);
+
+        // They rose on their own on the same tick as a fighter nobody hit.
+        var calm = Downed(LowStrike(), twoQi: 0);
+        while (calm.Two.State == FighterState.KnockedDown) calm.Step(None, None);
+        Assert.Equal(calm.Tick, d.Tick);
     }
 
     // ---------- Getting up ----------

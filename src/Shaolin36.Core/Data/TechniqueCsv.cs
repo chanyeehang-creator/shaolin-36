@@ -19,7 +19,7 @@ namespace Shaolin36.Core.Data
         };
 
         /// <summary>Columns a sheet may leave out; an empty cell means the default (no empowered version).</summary>
-        public static readonly string[] OptionalColumns = { "empower_qi", "empower_damage_pct", "empower_armor", "knockback", "hit_angle", "advance", "dash", "invincible", "escape", "seal", "heal", "lunge", "hold", "knockdown", "hits_down", "early_block", "hit_recovery", "jump", "cripple", "auto_chain", "guard", "grab_hits", "buff", "buff_damage_pct", "lunge_stops", "recovery_advance", "evade_cancel", "hold_distance", "break_frames", "hold_drag", "drag_from", "dodge_window_pct", "double_jump", "dive_kick", "air", "chain", "dodge_cancel" };
+        public static readonly string[] OptionalColumns = { "empower_qi", "empower_damage_pct", "empower_armor", "knockback", "hit_angle", "advance", "dash", "invincible", "escape", "seal", "heal", "lunge", "hold", "knockdown", "hits_down", "early_block", "hit_recovery", "jump", "cripple", "auto_chain", "guard", "grab_hits", "buff", "buff_damage_pct", "lunge_stops", "recovery_advance", "evade_cancel", "hold_distance", "break_frames", "hold_drag", "drag_from", "dodge_window_pct", "double_jump", "dive_kick", "air", "chain", "dodge_cancel", "height" };
 
         /// <summary>Most a hit can push the defender back, in centimetres.</summary>
         public const int MaxKnockback = 500;
@@ -64,6 +64,17 @@ namespace Shaolin36.Core.Data
                 ["heavy"] = Weight.Heavy, ["重"] = Weight.Heavy,
                 ["energy"] = Weight.Energy, ["气"] = Weight.Energy,
             };
+
+        private static readonly Dictionary<string, HitHeight> HeightNames =
+            new Dictionary<string, HitHeight>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["high"] = HitHeight.High, ["上"] = HitHeight.High, ["上路"] = HitHeight.High,
+                ["mid"] = HitHeight.Mid, ["中"] = HitHeight.Mid, ["中路"] = HitHeight.Mid,
+                ["low"] = HitHeight.Low, ["下"] = HitHeight.Low, ["下路"] = HitHeight.Low,
+            };
+
+        /// <summary>A hit height as the sheet writes it (high / mid / low, 上 / 中 / 下 or 上路 / 中路 / 下路), any case.</summary>
+        public static bool TryParseHeight(string name, out HitHeight height) => HeightNames.TryGetValue((name ?? "").Trim(), out height);
 
         public sealed class Result
         {
@@ -213,6 +224,14 @@ namespace Shaolin36.Core.Data
                 int grabHits = Cell("grab_hits").Length == 0 ? 0 : Int("grab_hits");
                 int buff = Cell("buff").Length == 0 ? 0 : Int("buff");
                 int buffPct = Cell("buff_damage_pct").Length == 0 ? 100 : Int("buff_damage_pct");
+                // Chan's 三路: one height, or for a multi-strike grab one per strike ("中;上;下"); empty = none given (中路).
+                var heights = new List<HitHeight>();
+                foreach (var part in Cell("height").Split(';'))
+                {
+                    if (part.Trim().Length == 0) continue;
+                    if (TryParseHeight(part, out var h)) heights.Add(h);
+                    else rowErrors.Add($"unknown height '{part.Trim()}' in 'height' (上路 high, 中路 mid or 下路 low)");
+                }
 
                 if (startup < 1) rowErrors.Add("'startup' must be at least 1 frame");
                 if (active < 1) rowErrors.Add("'active' must be at least 1 frame");
@@ -311,6 +330,11 @@ namespace Shaolin36.Core.Data
                     rowErrors.Add($"'chain' ({chainNumber}) must be from 1 (a starter) to {Technique.MaxChainNumber} (a finisher), or empty");
                 if (chainNumber > 0 && (reach == 0 || air || category == Category.Qinggong || category == Category.Fangshen || category == Category.Lianqi))
                     rowErrors.Add("only an attack (外功, 内功, 点穴 or 擒拿 with a 'reach') can have a 'chain' number");
+                if (heights.Count > 0 && reach == 0) rowErrors.Add("'height' is set but 'reach' is 0, so the move never hits");
+                if (heights.Count > 1 && heights.Count != grabHits)
+                    rowErrors.Add(grabHits > 0
+                        ? $"'height' gives {heights.Count} heights but the grab strikes {grabHits} times: give one for all, or one per strike"
+                        : $"'height' gives {heights.Count} heights: only a multi-strike grab ('grab_hits') can have one per strike");
                 if (dodgeCancel && !cancelCategory) rowErrors.Add("a 轻功 or 炼气 move can't be dodge-cancelled (Chan): leave 'dodge_cancel' empty or false");
 
                 if (rowErrors.Count > 0)
@@ -324,7 +348,7 @@ namespace Shaolin36.Core.Data
                     startup, active, recovery, window, perfect, stamina, qi, damage, clashable,
                     hitstun, reach, next, chain, perfectParry, empowerQi, empowerPct, empowerArmor, knockback, hitAngle, advance, dash, invincible, escape, seal, heal, lunge, hold, knockdown, hitsDown, earlyBlock, hitRecovery,
                     jump, cripple, autoChain, guard, grabHits, buff, buffPct, lungeStops, recoveryAdvance, evadeCancel, holdDistance, breakFrames, holdDrag, dragFrom, dodgeWindowPct,
-                    doubleJump, diveKick, air, chainNumber, dodgeCancel));
+                    doubleJump, diveKick, air, chainNumber, dodgeCancel, heights));
             }
 
             foreach (var (line, id, next) in chains)

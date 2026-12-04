@@ -16,8 +16,9 @@ namespace Shaolin36.Core.Brains
 
         public BrainStyle(string id, string name, int reaction, int thinkEvery, int aggression, int punish, int chain,
             int parry, int perfect, int step, int circle, int restBelow, int heavy, int guess = 0, int heal = 0, int grab = 0, int clash = 0, int breakOut = 0, int relock = 0,
-            int getUpMin = 0, int getUpMax = 0, int stepInPause = 0, int crossChain = 0, int escapeHits = 0, int escapeHitsFree = 0)
+            int getUpMin = 0, int getUpMax = 0, int stepInPause = 0, int crossChain = 0, int escapeHits = 0, int escapeHitsFree = 0, int downHit = 0)
         {
+            DownHit = downHit;
             if (escapeHits < 0 || escapeHits > MaxEscapeHits) throw new ArgumentOutOfRangeException(nameof(escapeHits), escapeHits, $"from 0 to {MaxEscapeHits} hits");
             if (escapeHitsFree < 0 || escapeHitsFree > MaxEscapeHits) throw new ArgumentOutOfRangeException(nameof(escapeHitsFree), escapeHitsFree, $"from 0 to {MaxEscapeHits} hits");
             CrossChain = crossChain;
@@ -170,6 +171,12 @@ namespace Shaolin36.Core.Brains
         /// <summary>The same when the combo caught it doing nothing: sooner (Chan).</summary>
         public int EscapeHitsFree { get; }
 
+        /// <summary>
+        /// Chan: once each time you're knocked down, the chance it goes in and strikes you on the floor with a 下路 attack it knows
+        /// (the novice never; the monk, the master and the bosses do). Otherwise it waits for you to stand, as before.
+        /// </summary>
+        public int DownHit { get; }
+
         public override string ToString() => $"{Id} ({Name})";
     }
 
@@ -183,7 +190,7 @@ namespace Shaolin36.Core.Brains
         };
 
         /// <summary>Columns a sheet may leave out (an empty or missing cell is 0).</summary>
-        public static readonly string[] OptionalColumns = { "heal", "grab", "clash", "break", "relock", "get_up_min", "get_up_max", "step_in_pause", "cross_chain", "escape_hits", "escape_hits_free" };
+        public static readonly string[] OptionalColumns = { "heal", "grab", "clash", "break", "relock", "get_up_min", "get_up_max", "step_in_pause", "cross_chain", "escape_hits", "escape_hits_free", "down_hit" };
 
         private readonly List<BrainStyle> _styles;
 
@@ -293,6 +300,7 @@ namespace Shaolin36.Core.Brains
                 int crossChain = Cell("cross_chain").Length == 0 ? 0 : Pct("cross_chain");
                 int escapeHits = Cell("escape_hits").Length == 0 ? 0 : Number("escape_hits", 0, BrainStyle.MaxEscapeHits, " hits (0 = never)");
                 int escapeHitsFree = Cell("escape_hits_free").Length == 0 ? 0 : Number("escape_hits_free", 0, BrainStyle.MaxEscapeHits, " hits (0 = never)");
+                int downHit = Cell("down_hit").Length == 0 ? 0 : Pct("down_hit");
                 if (ok && getUpMax < getUpMin)
                 {
                     errors.Add($"line {lineNo} ({id}, get_up_max): can't be less than get_up_min ({getUpMin}), got {getUpMax}");
@@ -303,7 +311,7 @@ namespace Shaolin36.Core.Brains
                 if (ok)
                     styles.Add(new BrainStyle(id, name.Length > 0 ? name : id, reaction, thinkEvery, aggression, punish, chain,
                         parry, perfect, step, circle, restBelow, heavy, guess, heal, grab, clash, breakOut, relock, getUpMin, getUpMax, stepInPause,
-                        crossChain, escapeHits, escapeHitsFree));
+                        crossChain, escapeHits, escapeHitsFree, downHit));
             }
 
             if (errors.Count == 0 && styles.Count == 0) errors.Add($"line {lines.Count}: no brain rows, expected at least one");

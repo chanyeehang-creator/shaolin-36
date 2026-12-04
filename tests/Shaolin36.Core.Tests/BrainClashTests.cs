@@ -133,15 +133,13 @@ public class BrainClashTests
     }
 
     [Fact]
-    public void In_the_plain_frames_its_medium_jab_breaks_through_your_light_fengxue()
+    public void In_the_plain_frames_its_light_jab_never_clashes_your_medium_fengxue()
     {
-        // The master's reaction (12): too late for the perfect frames, in time for the plain ones (26-29). Medium beats light.
+        // The master's reaction (12): too late for the perfect frames, in time for the plain ones (26-29). But Chan's weights
+        // (Dec 2026) make 罗汉拳 1 light and 打穴冲指 medium, so the jab would lose: it never goes for that clash.
         var brain = new Brain(Style(reaction: 12, clash: 100, perfect: 100), 1);
         var d = YouStrike(brain, Slot.R1);
-        var hit = d.Hits.First();
-        Assert.Equal(Side.Two, hit.Attacker);
-        Assert.Equal(ClashOutcome.StrikerWins, hit.Clash);
-        Assert.True(hit.Damage > 0);
+        Assert.DoesNotContain(d.Hits, h => h.Attacker == Side.Two && h.Clash != ClashOutcome.NoClash);
     }
 
     [Fact]

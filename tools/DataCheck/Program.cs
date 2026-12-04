@@ -29,6 +29,12 @@ foreach (var path in new[] { techniquesPath, rulesPath, feelPath, brainsPath, ru
 var techniques = TechniqueCsv.Parse(File.ReadAllText(techniquesPath));
 foreach (var error in techniques.Errors) Console.Error.WriteLine($"{techniquesPath}: {error}");
 problems += techniques.Errors.Count;
+// Chan's 三路: every move of the game that hits says where it lands.
+foreach (var t in techniques.Techniques.Where(t => t.ReachCm > 0 && !t.HasHeight))
+{
+    Console.Error.WriteLine($"{techniquesPath}: {t.Id}: it hits, so it needs a 'height' (上路 high, 中路 mid or 下路 low)");
+    problems++;
+}
 
 var rules = RulesCsv.Parse(File.ReadAllText(rulesPath));
 foreach (var error in rules.Errors) Console.Error.WriteLine($"{rulesPath}: {error}");

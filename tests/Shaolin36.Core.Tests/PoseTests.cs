@@ -362,11 +362,12 @@ public class PoseTests
     public void Wind_up_cues_follow_the_weight_and_grabs_flash()
     {
         var byId = SheetTechniques().ToDictionary(t => t.Id);
-        Assert.Equal(WindUpCue.Medium, WindUpCues.Of(byId["luohan_quan_1"]));
+        // Chan's weights (Dec 2026): 罗汉拳 1 light, 打穴冲指 medium.
+        Assert.Equal(WindUpCue.Light, WindUpCues.Of(byId["luohan_quan_1"]));
         Assert.Equal(WindUpCue.Light, WindUpCues.Of(byId["luohan_quan_2"]));
         Assert.Equal(WindUpCue.Heavy, WindUpCues.Of(byId["tiesha_zhang"]));
         Assert.Equal(WindUpCue.Energy, WindUpCues.Of(byId["shihou_gong"]));
-        Assert.Equal(WindUpCue.Light, WindUpCues.Of(byId["fengxue"]));
+        Assert.Equal(WindUpCue.Medium, WindUpCues.Of(byId["fengxue"]));
         Assert.Equal(WindUpCue.Grab, WindUpCues.Of(byId["qinna_shou"]));
         Assert.Equal(WindUpCue.Grab, WindUpCues.Of(byId["longzhua_shou"]));
         // Not attacks: no cue.
