@@ -120,13 +120,19 @@
 #           wears poise down), and they fall face up: knocked down, through the "swept" pose (rules.csv swept_fall_height, look only),
 #           pushed its knockback. Not through a block or hyper armor (damage only), not on the KO hit; a fighter already down only takes
 #           a floor hit. Only a 下路 hit can sweep. A clash it wins still only staggers.
-# charge = id of this hit's charged version (扫堂腿 1, Chan): still holding the button on the last frame of its wind-up (never let go since
-#           the press) turns the move into that row, from its first frame. The charged row is never on a button of its own; its
+# charge = id of this hit's charged version (扫堂腿 1, Chan): still holding the button on its charge_at wind-up frame (never let go
+#           since the press) turns the move into that row, from its first frame. The charged row is never on a button of its own; its
 #           skill-level effects go on the move (key@saotang_tui_c).
+# charge_at (a hit with a charge) = the wind-up frame the charge starts on; empty = the last (startup). 扫堂腿 1 (Chan, 2nd round): 8,
+#           the crouch, before the tap flows into its kick.
 # charge_frames (a charged row only) = the first frames of its wind-up that are the charge (the tension). Let go of the button during
-#           them and the move drops back to the hit it came from, on that hit's first hit frame (the plain kick comes out at once).
-#           Still held when they end: committed, and the row's stamina is paid then. Opponents that charge show it from the first frame.
-id,name,category,weight,weapon,startup,active,recovery,clash_window,perfect_clash,stamina,qi,damage,clashable,hitstun,reach,next,chain_window,perfect_parry,empower_qi,empower_damage_pct,empower_armor,knockback,hit_angle,advance,dash,invincible,escape,seal,heal,lunge,hold,knockdown,hits_down,early_block,hit_recovery,jump,cripple,auto_chain,guard,grab_hits,buff,buff_damage_pct,lunge_stops,recovery_advance,evade_cancel,hold_distance,break_frames,hold_drag,drag_from,dodge_window_pct,double_jump,dive_kick,air,chain,dodge_cancel,height,dizzy,sweep,charge,charge_frames
+#           them and the move drops back to the hit it came from, on its charge_at frame: the rest of that wind-up plays (the flow into
+#           the kick), so a short hold never kicks sooner than a tap. Still held when they end: committed, and the row's stamina is
+#           paid then. Opponents charge exactly as you do (Chan, 2nd round: no early tell for now; poses.csv can add one).
+# chain_at = recovery frames a hit plays out before anything chains from it (Chan, 扫堂腿 1: the full spin back to face them first);
+#           empty = at once. An attack pressed from the hit's first hit frame on is kept until then; pressed later in the chain
+#           window, the next hit starts at once as usual.
+id,name,category,weight,weapon,startup,active,recovery,clash_window,perfect_clash,stamina,qi,damage,clashable,hitstun,reach,next,chain_window,perfect_parry,empower_qi,empower_damage_pct,empower_armor,knockback,hit_angle,advance,dash,invincible,escape,seal,heal,lunge,hold,knockdown,hits_down,early_block,hit_recovery,jump,cripple,auto_chain,guard,grab_hits,buff,buff_damage_pct,lunge_stops,recovery_advance,evade_cancel,hold_distance,break_frames,hold_drag,drag_from,dodge_window_pct,double_jump,dive_kick,air,chain,dodge_cancel,height,dizzy,sweep,charge,charge_frames,charge_at,chain_at
 luohan_quan_1,罗汉拳 1 冲拳,waigong,light,false,13,3,21,5,2,6,0,6,true,27,125,luohan_quan_2,6,0,0,100,false,4,60,0,,,,,,10,,,,,,,,,,,,,,,,,,,,,,,,1,,中路
 luohan_quan_2,罗汉拳 2 连拳,waigong,light,false,19,3,11,4,2,6,0,6,true,14,120,luohan_quan_3,6,0,0,100,false,4,60,0,,,,,,15,,,,,,,,,,,,,,,,,,,,,,,,2,,中路
 luohan_quan_3,罗汉拳 3 挑掌,waigong,light,false,6,3,21,4,2,6,0,7,true,27,125,luohan_quan_4,6,0,0,100,false,4,70,0,,,,,,15,,,,,,,,,,,,,,,,,,,,,,,,3,,中路
@@ -157,21 +163,30 @@ huxing_quan_2,虎形拳 2 剪,waigong,light,false,18,3,18,4,2,6,0,8,true,24,120,
 huxing_quan_3,虎形拳 3 虎扑,waigong,light,false,14,4,22,4,2,8,0,10,true,26,125,,6,0,,,,70,70,0,,,,,,45,,,,,,,,,,,,,,,,,,,,,,,,3,,中路
 # 扫堂腿 (外功, Chan's 3rd 外功, Dec 2026; reference D:\Shaolin 36 pose reference\扫堂腿, filmed from the front = the opponent's view):
 #           low sweeping kicks, every hit 下路. All three start from the same crouched wind-up (Chan's sketch: head to the opponent,
-#           body tilted side on), 0.25 s.
-#   Tap: kick 1 (前扫, a front sweep that circles all the way round), light, chain 1. Press again in its chain window for kick 2
-#           (后扫, hands to the floor, the back sweep), light, chain 2: it lands 13 frames after kick 1, between 罗汉拳 2-3 (9) and
-#           虎形拳 2-3 (17) (Chan). Kick 1's 18-frame hitstun keeps it a true combo chained in the first 5 frames. 7 + 7 damage, a
-#           little under 虎形拳's 8 / 8 / 10. Kick 2 then rises, turns and sits down cross-legged (坐盘): a 52-frame recovery (打穴冲指's
-#           miss is 60); a quick step or 轻功 cuts it once seated (the usual dodge cancel, half of it). Landed, its 32-frame hitstun
-#           and 50 cm push let you quick-step out 2 frames before they're free.
-#   Hold: still held as the wind-up ends, the wind-up tightens for 30 more frames (the charge: hands, legs and body lock in),
-#           then one fast medium sweep with both hands on the floor (saotang_tui_c, chain 1): 15 damage like 铁砂掌 without Qi, and
-#           it sweeps (knocks down face up, whatever their poise). It lands 49 frames (0.82 s) after the press. Its finish is held
-#           as the recovery (30 frames), which a quick step or 轻功 cuts at once (evade_cancel): step in and tap for kicks 1 and 2 on
-#           the floor. Let go during the charge: kick 1 comes out at once. The charge costs 8 more stamina, paid when it commits.
-saotang_tui_1,扫堂腿 1 前扫,waigong,light,false,15,4,22,4,2,6,0,7,true,18,120,saotang_tui_2,6,0,0,100,false,4,120,0,,,,,,10,,,,,,,,,,,,,,,,,,,,,,,,1,,下路,,,saotang_tui_c
-saotang_tui_2,扫堂腿 2 后扫,waigong,light,false,9,4,52,4,2,6,0,7,true,32,120,,6,0,0,100,false,50,120,0,,,,,,10,,,,,,,,,,,,,,,,,,,,,,,,2,,下路
-saotang_tui_c,扫堂腿 蓄力扫 (charged sweep),waigong,medium,false,34,4,30,4,2,8,0,15,true,30,125,,6,0,0,100,false,20,150,0,,,,,,15,,,,,,,,,,,,,,,true,,,,,50,,,,1,,下路,,true,,30
+#           body tilted side on), reached in 8 frames.
+#   Chan's 2nd round (Dec 2026): the tap's wind-up is half as long (it stops at the crouch, 8 frames), then 4 frames flow into the
+#           kick (hit on frame 12, was 15); every kick reaches 30% further (156 / 156 / 163 cm, was 120 / 120 / 125; at full reach the
+#           foot looks short of their legs, to judge in play); the two tap kicks lunge 20 cm (was 10); the charge is 30% shorter.
+#   Chan's 4th round: each kick itself, the leg sweeping across the front, lasts 40% longer: 6 hit frames on all three (was 4),
+#           so the hit is out longer. The 2 frames come out of each recovery, so every move still takes as long in all.
+#   Tap: kick 1 (前扫, a front sweep that circles all the way round), light, chain 1. Press again any time from its hit to the end
+#           of its recovery for kick 2 (后扫, hands to the floor, the back sweep), light, chain 2. Kick 1 always plays out its full
+#           spin to face them first (chain_at 11), then kick 2 turns back the other way, one full turn, into the back sweep
+#           (10-frame wind-up): it lands 27 frames after kick 1 (Chan's 3rd round: 25, 30% sooner than 36; the 4th round's longer
+#           kick 1 adds 2). Kick 1's hitstun is 40 so it stays a true combo (Chan) when pressed by recovery frame 23. Alone, kick 1
+#           stands up slowly from the spin (recovery 34: spun round at 10, up at 34), so a landed kick 1 is even.
+#           7 + 7 damage, a little under 虎形拳's 8 / 8 / 10. Kick 2 then stands up smoothly into the stance, turning on round to
+#           face them: a 50-frame recovery (打穴冲指's miss is 60); a quick step or 轻功 cuts it half way (the usual dodge cancel).
+#           Landed, its 32-frame hitstun and 50 cm push let you quick-step out 1 frame before they're free.
+#   Hold: still held on the 8th wind-up frame (the crouch), the charge starts: 21 frames sinking from the crouch into the deeper
+#           coil (hands off the floor), then 13 frames that flow without a stop onto both hands and into one fast medium sweep
+#           (saotang_tui_c, chain 1): 15 damage like 铁砂掌 without Qi, and it sweeps (knocks down face up, whatever their poise).
+#           It lands 42 frames (0.7 s) after the press (was 49). Its finish is held as the recovery (28 frames), which a quick step
+#           or 轻功 cuts at once (evade_cancel): step in and tap for kicks 1 and 2 on the floor. Let go during the charge: the tap's
+#           flow plays from there, and kick 1 lands 4 frames later. The charge costs 8 more stamina, paid when it commits.
+saotang_tui_1,扫堂腿 1 前扫,waigong,light,false,12,6,34,4,2,6,0,7,true,40,156,saotang_tui_2,34,0,0,100,false,4,120,0,,,,,,20,,,,,,,,,,,,,,,,,,,,,,,,1,,下路,,,saotang_tui_c,,8,11
+saotang_tui_2,扫堂腿 2 后扫,waigong,light,false,10,6,50,4,2,6,0,7,true,32,156,,6,0,0,100,false,50,120,0,,,,,,20,,,,,,,,,,,,,,,,,,,,,,,,2,,下路
+saotang_tui_c,扫堂腿 蓄力扫 (charged sweep),waigong,medium,false,34,6,28,4,2,8,0,15,true,30,163,,6,0,0,100,false,20,150,0,,,,,,15,,,,,,,,,,,,,,,true,,,,,50,,,,1,,下路,,true,,21
 # 狮吼功 (内功): pure energy (weight energy). Stands still; 0.4 s wind-up, then a 220 cm ring all round (hit_angle empty = 360) that stays live
 #           for 12 frames (0.2 s; Chan: was 6, so a roar a little early still catches someone stepping in). Needs and spends 15 Qi (Chan's roguelike update: was 5).
 #           20 damage. Chan (poise update): no knockdown any more: on a standing fighter with no poise left who isn't blocking it leaves

@@ -19,7 +19,7 @@ namespace Shaolin36.Core.Data
         };
 
         /// <summary>Columns a sheet may leave out; an empty cell means the default (no empowered version).</summary>
-        public static readonly string[] OptionalColumns = { "empower_qi", "empower_damage_pct", "empower_armor", "knockback", "hit_angle", "advance", "dash", "invincible", "escape", "seal", "heal", "lunge", "hold", "knockdown", "hits_down", "early_block", "hit_recovery", "jump", "cripple", "auto_chain", "guard", "grab_hits", "buff", "buff_damage_pct", "lunge_stops", "recovery_advance", "evade_cancel", "hold_distance", "break_frames", "hold_drag", "drag_from", "dodge_window_pct", "double_jump", "dive_kick", "air", "chain", "dodge_cancel", "height", "dizzy", "sweep", "charge", "charge_frames" };
+        public static readonly string[] OptionalColumns = { "empower_qi", "empower_damage_pct", "empower_armor", "knockback", "hit_angle", "advance", "dash", "invincible", "escape", "seal", "heal", "lunge", "hold", "knockdown", "hits_down", "early_block", "hit_recovery", "jump", "cripple", "auto_chain", "guard", "grab_hits", "buff", "buff_damage_pct", "lunge_stops", "recovery_advance", "evade_cancel", "hold_distance", "break_frames", "hold_drag", "drag_from", "dodge_window_pct", "double_jump", "dive_kick", "air", "chain", "dodge_cancel", "height", "dizzy", "sweep", "charge", "charge_frames", "charge_at", "chain_at" };
 
         /// <summary>Most a hit can push the defender back, in centimetres.</summary>
         public const int MaxKnockback = 500;
@@ -219,6 +219,8 @@ namespace Shaolin36.Core.Data
                 bool sweep = Cell("sweep").Length != 0 && Bool("sweep");
                 var charge = Cell("charge");
                 int chargeFrames = Cell("charge_frames").Length == 0 ? 0 : Int("charge_frames");
+                int chargeAt = Cell("charge_at").Length == 0 ? 0 : Int("charge_at");
+                int chainAt = Cell("chain_at").Length == 0 ? 0 : Int("chain_at");
                 int earlyBlock = Cell("early_block").Length == 0 ? 0 : Int("early_block");
                 int hitRecovery = Cell("hit_recovery").Length == 0 ? 0 : Int("hit_recovery");
                 bool jump = Cell("jump").Length != 0 && Bool("jump");
@@ -309,6 +311,13 @@ namespace Shaolin36.Core.Data
                     rowErrors.Add($"'charge_frames' ({chargeFrames}) must be shorter than 'startup' ({startup}): the charge is the start of the wind-up, the swing comes after it");
                 if (chargeFrames > 0 && (next.Length > 0 || reach == 0 || hold > 0))
                     rowErrors.Add("a charged hit ('charge_frames') is one strike: it needs a 'reach', and no 'next' or 'hold'");
+                if (chargeAt != 0 && charge.Length == 0) rowErrors.Add("'charge_at' is set but 'charge' is empty: there's no charge to start");
+                if (chargeAt < 0 || chargeAt > startup)
+                    rowErrors.Add($"'charge_at' ({chargeAt}) must be a frame of the wind-up: 1 to 'startup' ({startup}), or empty for the last");
+                if (chainAt < 0) rowErrors.Add($"'chain_at' ({chainAt}) can't be negative");
+                if (chainAt > 0 && chainAt >= chain)
+                    rowErrors.Add($"'chain_at' ({chainAt}) must be inside the 'chain_window' ({chain}): the chain starts on that recovery frame");
+                if (chainAt > 0 && autoChain) rowErrors.Add("an 'auto_chain' hit goes on by itself: leave 'chain_at' empty");
                 if (hold > 0 && lunge > 0) rowErrors.Add("a grab can't have 'lunge' yet (use 'advance' to step in)");
                 if (recoveryAdvance > MaxAdvance) rowErrors.Add($"'recovery_advance' ({recoveryAdvance}) must be {MaxAdvance} cm or less");
                 if (recoveryAdvance > 0 && recovery == 0) rowErrors.Add("'recovery_advance' is set but 'recovery' is 0, so there's no recovery to move in");
@@ -369,7 +378,7 @@ namespace Shaolin36.Core.Data
                     startup, active, recovery, window, perfect, stamina, qi, damage, clashable,
                     hitstun, reach, next, chain, perfectParry, empowerQi, empowerPct, empowerArmor, knockback, hitAngle, advance, dash, invincible, escape, seal, heal, lunge, hold, knockdown, hitsDown, earlyBlock, hitRecovery,
                     jump, cripple, autoChain, guard, grabHits, buff, buffPct, lungeStops, recoveryAdvance, evadeCancel, holdDistance, breakFrames, holdDrag, dragFrom, dodgeWindowPct,
-                    doubleJump, diveKick, air, chainNumber, dodgeCancel, heights, dizzy, sweep, charge, chargeFrames));
+                    doubleJump, diveKick, air, chainNumber, dodgeCancel, heights, dizzy, sweep, charge, chargeFrames, chargeAt, chainAt));
             }
 
             foreach (var (line, id, next) in chains)

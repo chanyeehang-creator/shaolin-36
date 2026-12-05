@@ -318,8 +318,10 @@ public class PoseTests
             // Chan's kneel after a wall collision: the same, on the right knee.
             "kneel@0", "kneel@50",
             // 扫堂腿's drop stance: the pivot thigh above level, the sweeping leg's foot on the floor (both stand on the sheet's numbers).
-            "saotang_tui_1.strike", "saotang_tui_1.strike@100", "saotang_tui_1.recovery@30",
-            "saotang_tui_2.windup@50", "saotang_tui_2.windup@100", "saotang_tui_2.strike", "saotang_tui_2.strike@100",
+            // Kick 1's last wind-up key is a frame before its strike (Chan's 2nd round: the flow into the kick), already in the drop.
+            "saotang_tui_1.windup@100", "saotang_tui_1.strike", "saotang_tui_1.strike@100", "saotang_tui_1.recovery@10",
+            "saotang_tui_2.windup@60", "saotang_tui_2.windup@80", "saotang_tui_2.windup@100", "saotang_tui_2.strike",
+            "saotang_tui_2.strike@100",
             "saotang_tui_c.windup@100", "saotang_tui_c.strike", "saotang_tui_c.strike@100", "saotang_tui_c.recovery@50",
         };
         foreach (var name in sheet.Names)

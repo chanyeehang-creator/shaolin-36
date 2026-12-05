@@ -747,8 +747,10 @@ namespace Shaolin36.Core.Poses
         /// <summary>
         /// The pose a fighter shows this frame. <paramref name="entry"/> is what it showed when its current move started
         /// (so a string's next hit winds up from the last hit, not from the stance); leave it null to start from the stance.
+        /// <paramref name="joinedAt"/>: the move's first frame shown, when it was joined part-way (a charge let go drops back into
+        /// its kick's wind-up, <see cref="MoveTimeline.At(int, Pose, int)"/>); 0 otherwise.
         /// </summary>
-        public Pose PoseAt(Fighter f, Pose? entry = null)
+        public Pose PoseAt(Fighter f, Pose? entry = null, int joinedAt = 0)
         {
             if (f.IsDown) return Lying;
             switch (f.State)
@@ -768,7 +770,9 @@ namespace Shaolin36.Core.Poses
                     if (f.ShowsCharge && _keys.TryGetValue(t.Id + TellSuffix, out var tell) && tell[(int)MovePhase.WindUp].Count > 0)
                         return MoveTimeline.Of(t, tell[(int)MovePhase.WindUp], KeysOf(t, MovePhase.Strike), KeysOf(t, MovePhase.Recovery), Stance)
                             .At(f.MoveFrame, entry ?? Stance);
-                    return MovePose(t, f.MoveFrame, entry, DashWay.Of(f));
+                    return joinedAt > 0
+                        ? TimelineOf(t, DashWay.Of(f)).At(f.MoveFrame, entry ?? Stance, joinedAt)
+                        : MovePose(t, f.MoveFrame, entry, DashWay.Of(f));
                 }
                 case FighterState.Hitstun:
                     // The hit that broke their poise (Chan's stumble) has its own pose, if the sheet has one.

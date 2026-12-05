@@ -54,7 +54,7 @@ namespace Shaolin36.Core.Data
             int lunge = t.LungeCm, advance = t.AdvanceCm, dash = t.DashCm, startup = t.StartupFrames, active = t.ActiveFrames;
             int heal = t.Heal, seal = t.SealFrames, invincible = t.InvincibleFrames, buffDamage = t.BuffDamagePct, buffFrames = t.BuffFrames;
             bool knockdown = t.Knockdown, evadeCancel = t.EvadeCancel;
-            int chargeFrames = t.ChargeFrames;
+            int chargeFrames = t.ChargeFrames, chargeAt = t.ChargeAtOnSheet;
             var level = t.Level.Copy();
             foreach (var e in effects)
             {
@@ -75,6 +75,7 @@ namespace Shaolin36.Core.Data
                     case "startup_pct":
                         startup = Math.Max(1, Pct(startup, v));
                         if (chargeFrames > 0) chargeFrames = Math.Max(1, Math.Min(startup - 1, Pct(chargeFrames, v)));
+                        if (chargeAt > 0) chargeAt = Math.Max(1, Math.Min(startup, Pct(chargeAt, v)));
                         break;
                     case "active_pct": active = Math.Max(1, Pct(active, v)); break;
                     case "heal_pct": heal = Pct(heal, v); break;
@@ -232,7 +233,9 @@ namespace Shaolin36.Core.Data
                 dizzy: t.Dizzy,
                 sweep: t.Sweep,
                 charge: t.Charge,
-                chargeFrames: chargeFrames);
+                chargeFrames: chargeFrames,
+                chargeAt: chargeAt,
+                chainAt: t.ChainAt);
             copy.Level = level;
             return copy;
         }

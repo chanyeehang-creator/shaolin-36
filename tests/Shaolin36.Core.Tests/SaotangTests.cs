@@ -79,20 +79,45 @@ public class SaotangTests
         // Damage: the kicks a little under 虎形拳's, the charged sweep as strong as 铁砂掌 without Qi.
         Assert.True(Kick1.Damage < T("huxing_quan_2").Damage && Kick2.Damage < T("huxing_quan_2").Damage);
         Assert.Equal(T("tiesha_zhang").Damage, Charged.Damage);
-        // The charge comes first in its wind-up, then a fast swing.
+        // The charge comes first in its wind-up, then the flow onto the hands and the swing.
         Assert.InRange(Charged.ChargeFrames, 1, Charged.StartupFrames - 1);
-        Assert.True(Charged.StartupFrames - Charged.ChargeFrames <= 6);
     }
 
     [Fact]
-    public void Kick_2_lands_between_luohan_2_3_and_huxing_2_3_and_its_recovery_is_a_bit_under_the_finger_thrusts_miss()
+    public void Chans_second_round_numbers_are_on_the_sheet()
     {
-        static int Gap(Technique a, Technique b) => a.ActiveFrames + b.StartupFrames;
-        int kicks = Gap(Kick1, Kick2);
-        Assert.InRange(kicks, Gap(T("luohan_quan_2"), T("luohan_quan_3")) + 1, Gap(T("huxing_quan_2"), T("huxing_quan_3")) - 1);
+        // The tap's wind-up is half as long (15 to 8 frames: the charge starts there), then 4 frames flow into the kick: it
+        // lands on frame 12, still sooner than the old 15.
+        Assert.Equal(8, Kick1.ChargeAt);
+        Assert.Equal(12, Kick1.StartupFrames);
+        // Every kick reaches 30% further than 120 / 120 / 125, and the two tap kicks lunge further (10 to 20 cm).
+        Assert.Equal((156, 156, 163), (Kick1.ReachCm, Kick2.ReachCm, Charged.ReachCm));
+        Assert.Equal((20, 20), (Kick1.LungeCm, Kick2.LungeCm));
+        // The charge is 30% shorter (30 to 21), and the whole charged sweep about 15% faster (49 to 42 frames from the press).
+        Assert.Equal(21, Charged.ChargeFrames);
+        Assert.Equal(42, Kick1.ChargeAt + Charged.StartupFrames);
+        // Chan's 4th round: each kick itself (its hit frames, the leg sweeping across the front) lasts 40% longer, 4 to 6 frames,
+        // taken out of its recovery, so each move still takes as long in all (52, 66 and 68 frames).
+        Assert.Equal((6, 6, 6), (Kick1.ActiveFrames, Kick2.ActiveFrames, Charged.ActiveFrames));
+        Assert.Equal((52, 66, 68), (Kick1.TotalFrames, Kick2.TotalFrames, Charged.TotalFrames));
+    }
+
+    [Fact]
+    public void Kick_2_waits_for_kick_1s_full_spin_stays_a_true_combo_and_its_recovery_is_a_bit_under_the_finger_thrusts_miss()
+    {
+        // Kick 1 plays out its spin before kick 2 (chain_at), and kick 2 can be pressed any time through kick 1's recovery.
+        Assert.InRange(Kick1.ChainAt, 1, Kick1.RecoveryFrames - 1);
+        Assert.Equal(Kick1.RecoveryFrames, Kick1.ChainWindowFrames);
+        int kicks = Kick1.ActiveFrames + Kick1.ChainAt + Kick2.StartupFrames;
+        // Chan's 3rd round: 30% sooner than the 2nd round's 36 (13 before that), then 2 more as kick 1's own sweep got longer
+        // (4th round); the spin back to face them and kick 2's wind-up (11 + 10) stayed the same.
+        Assert.Equal(27, kicks);
         Assert.InRange(Kick2.RecoveryFrames, T("fengxue").RecoveryFrames - 12, T("fengxue").RecoveryFrames - 1);
-        // Chained on the first chain frame, kick 2 lands inside kick 1's hitstun (a true combo).
+        // Pressed by the end of the spin, kick 2 lands inside kick 1's hitstun (a true combo, Chan), and a few frames after it too.
         Assert.True(Kick1.HitstunFrames > kicks);
+        Assert.True(Kick1.LinkFramesInto(Kick2) > Kick1.ChainAt);
+        // Alone, kick 1 stands up slowly enough that its long hitstun leaves nobody ahead.
+        Assert.Equal(Kick1.HitstunFrames, Kick1.ActiveFrames + Kick1.RecoveryFrames);
         // The tap's recovery is the usual dodge cancel (once seated); the charged sweep's finish can be cut at once.
         Assert.False(Kick2.EvadeCancel);
         Assert.True(Kick2.DodgeCancel);
@@ -128,20 +153,84 @@ public class SaotangTests
             e => e.Contains("'charge_frames' (24) must be shorter than 'startup'"));
     }
 
+    [Fact]
+    public void The_sheet_refuses_a_bad_charge_at_or_chain_at()
+    {
+        const string head = "id,name,category,weight,weapon,startup,active,recovery,clash_window,perfect_clash,stamina,qi,damage,clashable,hitstun,reach,next,chain_window,perfect_parry,chain,charge,charge_frames,charge_at,chain_at\n";
+        string Row(string id, string next = "", int window = 0, string chain = "", string charge = "", string chargeFrames = "", string chargeAt = "", string chainAt = "", int startup = 10) =>
+            $"{id},{id},waigong,light,false,{startup},3,10,0,0,5,0,5,false,10,100,{next},{window},0,{chain},{charge},{chargeFrames},{chargeAt},{chainAt}\n";
+        var good = TechniqueCsv.Parse(head + Row("a", next: "b", window: 10, charge: "c", chargeAt: "4", chainAt: "6") + Row("b") + Row("c", chargeFrames: "20", startup: 24));
+        Assert.True(good.Ok, string.Join("\n", good.Errors));
+        var a = good.Techniques.Single(t => t.Id == "a");
+        Assert.Equal((4, 6), (a.ChargeAt, a.ChainAt));
+        // Empty: the charge at the end of the wind-up, the chain at once.
+        var plain = TechniqueCsv.Parse(head + Row("a", charge: "c") + Row("c", chargeFrames: "20", startup: 24)).Techniques.Single(t => t.Id == "a");
+        Assert.Equal((10, 0), (plain.ChargeAt, plain.ChainAt));
+        Assert.Contains(TechniqueCsv.Parse(head + Row("a", chargeAt: "4")).Errors, e => e.Contains("'charge' is empty"));
+        Assert.Contains(TechniqueCsv.Parse(head + Row("a", charge: "c", chargeAt: "11") + Row("c", chargeFrames: "20", startup: 24)).Errors,
+            e => e.Contains("'charge_at' (11) must be a frame of the wind-up"));
+        Assert.Contains(TechniqueCsv.Parse(head + Row("a", next: "b", window: 6, chainAt: "6") + Row("b")).Errors,
+            e => e.Contains("'chain_at' (6) must be inside the 'chain_window'"));
+    }
+
     // ---------- Tap: two kicks ----------
 
-    [Fact]
-    public void A_tap_kicks_once_on_the_last_wind_up_frame_and_a_second_press_adds_the_back_sweep_13_frames_later()
+    /// <summary>
+    /// Chan (2nd round): kick 2 comes out whenever it's pressed during kick 1, from its hit to the end of its recovery (no
+    /// rushed double tap), and never before kick 1's spin is done: pressed by then, it starts on recovery frame chain_at;
+    /// later, at once. <paramref name="at"/>: 0 = kick 1's first hit frame, 5 its last, 6 + r its recovery frame r.
+    /// </summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(5)]
+    [InlineData(6 + 10)]
+    [InlineData(6 + 11)]
+    [InlineData(6 + 23)]
+    [InlineData(6 + 24)]
+    [InlineData(6 + 33)]
+    public void A_second_press_any_time_in_kick_1_adds_the_back_sweep_once_kick_1_has_spun_round(int at)
     {
         var d = Duel();
-        int chainAt = Kick1.StartupFrames + Kick1.ActiveFrames - 1; // pressed as kick 1's hit ends: chained on its first chain frame
-        var hits = Run(d, 60, t => t == 0 || t == chainAt ? SlotInput.Press(Sq) : None);
+        int hit1 = Kick1.StartupFrames, press = hit1 + at;
+        var hits = Run(d, 120, t => t == 0 || t == press ? SlotInput.Press(Sq) : None);
         Assert.Equal(2, hits.Count);
-        Assert.Equal(("saotang_tui_1", Kick1.StartupFrames), (hits[0].Technique.Id, hits[0].Tick));
-        Assert.Equal(("saotang_tui_2", Kick1.StartupFrames + 13), (hits[1].Technique.Id, hits[1].Tick));
+        Assert.Equal(("saotang_tui_1", hit1), (hits[0].Technique.Id, hits[0].Tick));
+        int starts = Math.Max(press, hit1 + Kick1.ActiveFrames + Kick1.ChainAt);
+        Assert.Equal(("saotang_tui_2", starts + Kick2.StartupFrames), (hits[1].Technique.Id, hits[1].Tick));
         Assert.All(hits, h => Assert.True(h.Landed));
+        // Pressed by recovery frame 23, kick 2 lands while kick 1's hitstun still holds them: a true combo.
+        bool combo = hits[1].Tick - hit1 < Kick1.HitstunFrames;
+        Assert.Equal(at <= 6 + 23, combo);
         Assert.Equal(Kick1.Damage + Kick2.Damage, Rules.HpMax - d.Two.Hp);
         Assert.Equal(Kick1.StaminaCost + Kick2.StaminaCost, Rules.StaminaMax - d.One.Stamina);
+    }
+
+    [Fact]
+    public void Pressed_more_than_once_in_kick_1_it_still_kicks_twice_and_a_press_in_the_wind_up_is_no_second_kick()
+    {
+        var d = Duel();
+        int hit1 = Kick1.StartupFrames;
+        var mashed = Run(d, 120, t => t == 0 || t == hit1 + 1 || t == hit1 + 8 || t == hit1 + 15 ? SlotInput.Press(Sq) : None);
+        Assert.Equal(new[] { "saotang_tui_1", "saotang_tui_2" }, mashed.Select(h => h.Technique.Id));
+        // A double tap inside the wind-up has run out of the input buffer long before kick 1 can chain.
+        var early = Duel();
+        var hits = Run(early, 80, t => t == 0 || t == 2 ? SlotInput.Press(Sq) : None);
+        Assert.Equal("saotang_tui_1", Assert.Single(hits).Technique.Id);
+    }
+
+    [Fact]
+    public void Kick_1_alone_on_hit_leaves_neither_fighter_ahead()
+    {
+        var d = Duel();
+        Run(d, 1, t => SlotInput.Press(Sq));
+        int oneFree = -1, twoFree = -1;
+        for (int i = 0; i < 120 && (oneFree < 0 || twoFree < 0); i++)
+        {
+            Run(d, 1, _ => None);
+            if (oneFree < 0 && d.One.State == FighterState.Idle) oneFree = d.Tick;
+            if (twoFree < 0 && d.Tick > Kick1.StartupFrames + 1 && d.Two.State == FighterState.Idle) twoFree = d.Tick;
+        }
+        Assert.Equal(twoFree, oneFree);
     }
 
     [Fact]
@@ -154,10 +243,10 @@ public class SaotangTests
     }
 
     [Fact]
-    public void Letting_go_before_the_wind_up_ends_is_a_tap_even_held_most_of_it()
+    public void Letting_go_before_the_crouch_is_a_tap_even_held_most_of_the_way()
     {
         var d = Duel();
-        var hits = Run(d, 40, HoldUntil(Kick1.StartupFrames)); // let go on the last wind-up tick
+        var hits = Run(d, 40, HoldUntil(Kick1.ChargeAt)); // let go on the tick the charge would start
         var hit = Assert.Single(hits);
         Assert.Equal(("saotang_tui_1", Kick1.StartupFrames), (hit.Technique.Id, hit.Tick));
         Assert.Null(d.One.ChargedFrom);
@@ -166,14 +255,14 @@ public class SaotangTests
     // ---------- Hold: the charge ----------
 
     [Fact]
-    public void Held_through_the_wind_up_it_charges_and_sweeps_once_49_frames_after_the_press()
+    public void Held_to_the_crouch_it_charges_and_sweeps_once_42_frames_after_the_press()
     {
         var d = Duel();
-        int lands = Kick1.StartupFrames + Charged.StartupFrames;
+        int lands = Kick1.ChargeAt + Charged.StartupFrames;
         var hits = Run(d, lands + 1, HoldUntil(1000), two: null);
         var hit = Assert.Single(hits);
         Assert.Equal(("saotang_tui_c", lands), (hit.Technique.Id, hit.Tick));
-        Assert.Equal(49, lands);
+        Assert.Equal(42, lands);
         Assert.True(hit.Landed && hit.KnockedDown && hit.Swept);
         Assert.Equal(Charged.Damage, hit.Damage);
         Assert.Equal(FighterState.KnockedDown, d.Two.State);
@@ -186,7 +275,7 @@ public class SaotangTests
     public void The_charge_is_its_own_link_of_the_chain_and_its_stamina_is_paid_only_once_it_commits()
     {
         var d = Duel();
-        Run(d, Kick1.StartupFrames + 1, HoldUntil(1000));
+        Run(d, Kick1.ChargeAt + 1, HoldUntil(1000));
         Assert.True(d.One.IsCharging);
         Assert.Same(Kick1, d.One.ChargedFrom);
         Assert.Equal("saotang_tui_c", Assert.Single(d.One.Chain).TechniqueId);
@@ -196,17 +285,22 @@ public class SaotangTests
         Assert.Equal(Kick1.StaminaCost + Charged.StaminaCost, Rules.StaminaMax - d.One.Stamina);
     }
 
+    /// <summary>
+    /// Chan (2nd round): let go during the charge and the tap's flow into kick 1 plays from there (the frames from the crouch to
+    /// its strike), so kick 1 lands that long after the release, never sooner than a plain tap.
+    /// </summary>
     [Theory]
     [InlineData(1)]
     [InlineData(12)]
-    [InlineData(30)]
-    public void Letting_go_during_the_charge_drops_back_to_kick_1_which_comes_out_at_once(int chargedFor)
+    [InlineData(21)]
+    public void Letting_go_during_the_charge_drops_back_into_kick_1s_flow(int chargedFor)
     {
         var d = Duel();
-        int release = Kick1.StartupFrames + chargedFor;
+        int release = Kick1.ChargeAt + chargedFor;
         var hits = Run(d, release + 20, HoldUntil(release));
         var hit = Assert.Single(hits);
-        Assert.Equal(("saotang_tui_1", release), (hit.Technique.Id, hit.Tick));
+        Assert.Equal(("saotang_tui_1", release + Kick1.StartupFrames - Kick1.ChargeAt), (hit.Technique.Id, hit.Tick));
+        Assert.True(hit.Tick > Kick1.StartupFrames);
         Assert.False(hit.Swept);
         Assert.Equal("saotang_tui_1", Assert.Single(d.One.Chain).TechniqueId);
         // No charge stamina: it never committed.
@@ -217,7 +311,7 @@ public class SaotangTests
     public void Let_go_once_the_charge_is_committed_the_sweep_still_comes()
     {
         var d = Duel();
-        var hits = Run(d, 60, HoldUntil(Kick1.StartupFrames + Charged.ChargeFrames + 1));
+        var hits = Run(d, 60, HoldUntil(Kick1.ChargeAt + Charged.ChargeFrames + 1));
         Assert.Equal("saotang_tui_c", Assert.Single(hits).Technique.Id);
     }
 
@@ -237,7 +331,8 @@ public class SaotangTests
     {
         // Two's 罗汉拳 1 lands 13 frames after it presses, in the middle of One's charge.
         var d = Duel(100, two: With((Sq, "luohan_quan_1")));
-        int press = Kick1.StartupFrames + 5;
+        int press = Kick1.ChargeAt;
+        Assert.True(press + 13 < Kick1.ChargeAt + Charged.ChargeFrames);
         var hits = Run(d, press + 14, HoldUntil(1000), t => t == press ? SlotInput.Press(Sq) : None);
         Assert.Contains(hits, h => h.Attacker == Side.Two && h.Landed);
         Assert.Equal(FighterState.Hitstun, d.One.State);
@@ -250,7 +345,7 @@ public class SaotangTests
     /// <summary>One charges from 100 cm on tick 0; the sweep's event (the duel steps on to the tick it lands).</summary>
     private static HitEvent Sweep(Duel d, Func<int, SlotInput>? two = null)
     {
-        var hits = Run(d, Kick1.StartupFrames + Charged.StartupFrames + 1, HoldUntil(1000), two);
+        var hits = Run(d, Kick1.ChargeAt + Charged.StartupFrames + 1, HoldUntil(1000), two);
         return Assert.Single(hits, h => h.Attacker == Side.One);
     }
 
@@ -289,7 +384,7 @@ public class SaotangTests
         // 铁砂掌 with 30 Qi has hyper armor in its wind-up: damage only.
         var armored = new Duel(Rules, Sweeper(), With((Slot.Triangle, "tiesha_zhang")), 0, 100, null, 100);
         armored.FavourOne(false);
-        int palmAt = Kick1.StartupFrames + Charged.StartupFrames - 10; // the palm's wind-up is still going when the sweep lands
+        int palmAt = Kick1.ChargeAt + Charged.StartupFrames - 10; // the palm's wind-up is still going when the sweep lands
         var armorHit = Sweep(armored, t => t == palmAt ? SlotInput.Press(Slot.Triangle) : None);
         Assert.True(armorHit.Landed && armorHit.DefenderArmored);
         Assert.False(armorHit.Swept || armorHit.KnockedDown);
@@ -321,7 +416,7 @@ public class SaotangTests
     public void After_the_sweep_a_quick_step_cuts_the_held_finish_at_once_and_a_tap_kicks_them_twice_on_the_floor()
     {
         var d = Duel();
-        int lands = Kick1.StartupFrames + Charged.StartupFrames;
+        int lands = Kick1.ChargeAt + Charged.StartupFrames;
         var hits = Run(d, lands + 1, HoldUntil(1000));
         Assert.True(Assert.Single(hits).Swept);
         // Its finish: a quick step forward cuts it on its first recovery frame.
@@ -332,22 +427,25 @@ public class SaotangTests
         // Free again: tap □, then press again for kick 2. Two lies there with no input (no brain) for down_max.
         while (d.One.State != FighterState.Idle) Run(d, 1, _ => None);
         int start = d.Tick, chainAt = start + Kick1.StartupFrames + Kick1.ActiveFrames - 1;
-        var floor = Run(d, 40, t => t == start || t == chainAt ? SlotInput.Press(Sq) : None);
+        var floor = new List<HitEvent>();
+        for (int i = 0; i < 80 && floor.Count < 2; i++) floor.AddRange(Run(d, 1, t => t == start || t == chainAt ? SlotInput.Press(Sq) : None));
         Assert.Equal(new[] { "saotang_tui_1", "saotang_tui_2" }, floor.Where(h => h.Landed).Select(h => h.Technique.Id));
         Assert.All(floor, h => Assert.True(h.DownHit));
         Assert.Equal(FighterState.KnockedDown, d.Two.State);
-        // The floor kicks land 35 and 48 frames after the sweep (its fall is 18): inside the novice's and the monk's shortest
-        // lie (60) both land; the master's (30 to 60) can rise before them.
-        Assert.Equal((35, 48), (floor[0].Tick - lands, floor[1].Tick - lands));
+        // The floor kicks land 34 and 61 frames after the sweep (its fall is 18; Chan's 2nd round: kick 2 waits for kick 1's
+        // spin, it was 35 and 48, then 68; the 3rd round's quicker spin and kick 2 brought it to 57, and the 4th round's longer
+        // sweeps add 2 each: the sweep's own and kick 1's). Kick 1 lands inside everyone's shortest lie but the master's (30 to
+        // 60); kick 2 lands when a novice or monk lies 61 or more of its 60 to 90, and never on the master.
+        Assert.Equal((34, 61), (floor[0].Tick - lands, floor[1].Tick - lands));
     }
 
     [Fact]
-    public void The_tap_recovery_can_be_quick_stepped_once_seated_halfway_but_not_before()
+    public void The_tap_recovery_can_be_quick_stepped_halfway_but_not_before()
     {
         var d = Duel(300); // out of reach: both kicks miss
         int chainAt = Kick1.StartupFrames + Kick1.ActiveFrames - 1;
-        Run(d, chainAt + 3, t => t == 0 || t == chainAt ? SlotInput.Press(Sq) : None);
-        Assert.Equal(Kick2, d.One.Technique);
+        Run(d, chainAt + 1, t => t == 0 || t == chainAt ? SlotInput.Press(Sq) : None);
+        while (d.One.Technique != Kick2) Run(d, 1, _ => None);
         int hitEnd = Kick2.StartupFrames + Kick2.ActiveFrames;
         while (d.One.MoveFrame < hitEnd + Kick2.RecoveryFrames / 2 - 1) Run(d, 1, _ => None);
         Assert.False(d.One.InDodgeCancel);
@@ -369,8 +467,8 @@ public class SaotangTests
     public void Levels_change_the_right_hits()
     {
         var a1 = Levelled('A');
-        Assert.Equal(150, a1.Effective(Kick1).ReachCm);
-        Assert.Equal(150, a1.Effective(Kick2).ReachCm);
+        Assert.Equal(195, a1.Effective(Kick1).ReachCm);
+        Assert.Equal(195, a1.Effective(Kick2).ReachCm);
         Assert.Equal(Charged.ReachCm, a1.Effective(Charged).ReachCm);
 
         var b1 = Levelled('B');
@@ -383,7 +481,7 @@ public class SaotangTests
 
         var b2 = Levelled('A', 'B');
         Assert.Equal(17, b2.Effective(Charged).StartupFrames);
-        Assert.Equal(15, b2.Effective(Charged).ChargeFrames);
+        Assert.Equal(11, b2.Effective(Charged).ChargeFrames);
 
         Assert.Equal(200, Levelled('A', 'A', 'A').Effective(Kick2).KnockbackCm);
         Assert.Equal(40, Levelled('A', 'A', 'B').Effective(Charged).Level.DrainStamina);
@@ -394,7 +492,7 @@ public class SaotangTests
     {
         var d = Duel(100, Levelled('A', 'B'));
         var hit = Assert.Single(Run(d, 60, HoldUntil(1000)));
-        Assert.Equal(("saotang_tui_c", Kick1.StartupFrames + 17), (hit.Technique.Id, hit.Tick));
+        Assert.Equal(("saotang_tui_c", Kick1.ChargeAt + 17), (hit.Technique.Id, hit.Tick));
     }
 
     [Fact]
@@ -412,12 +510,15 @@ public class SaotangTests
         Assert.Equal(Kick1.Damage, Assert.Single(Run(standing, 30, t => t == 0 ? SlotInput.Press(Sq) : None)).Damage);
     }
 
-    // ---------- Opponents charge, with a tell ----------
+    // ---------- Opponents charge too (Chan, 2nd round: looking just like yours for now) ----------
 
     private static BrainStyle Style(int charge) =>
         new("test", "test", 12, 20, 100, 0, 0, 0, 0, 0, 0, 0, 0, charge: charge);
 
-    /// <summary>A brain (Two, 扫堂腿 on □) next to you; it presses its sweep at once. Its first strike, and whether it showed the charge.</summary>
+    /// <summary>
+    /// A brain (Two, 扫堂腿 on □) next to you; it presses its sweep at once. Its first strike, and whether it flagged the charge
+    /// early (<see cref="Fighter.ShowsCharge"/>: still set, but with no tell keys on the pose sheet it looks like your charge).
+    /// </summary>
     private static (HitEvent hit, bool told, int toldFrom) BrainSweeps(int charge)
     {
         var d = Duel(100, new Loadout(Book), Sweeper());
@@ -475,13 +576,14 @@ public class SaotangTests
     }
 
     [Fact]
-    public void The_pose_sheet_has_the_tell_and_the_swept_fall()
+    public void The_pose_sheet_has_the_swept_fall_and_for_now_no_early_tell()
     {
         var r = PoseCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("poses.csv")));
         Assert.True(r.Ok, string.Join("\n", r.Errors));
         var sheet = r.Sheet!;
         Assert.Empty(sheet.Check(Book.All));
         Assert.NotNull(sheet.Find("swept"));
-        Assert.Contains(Enumerable.Range(0, 101), p => sheet.Find($"saotang_tui_1.tell.windup@{p}") != null);
+        // Chan (2nd round): an opponent charges exactly like you; tell keys would bring its early tell back.
+        Assert.DoesNotContain(Enumerable.Range(0, 101), p => sheet.Find($"saotang_tui_1.tell.windup@{p}") != null);
     }
 }

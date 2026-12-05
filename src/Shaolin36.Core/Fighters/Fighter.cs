@@ -1228,6 +1228,8 @@ namespace Shaolin36.Core.Fighters
                 return;
             }
 
+            input = KeepChainPresses(input);
+
             if (TryAct(input) || TryAct(Buffered))
                 ClearBuffer();
             else
@@ -1249,6 +1251,53 @@ namespace Shaolin36.Core.Fighters
             }
 
             Regen(walking);
+        }
+
+        /// <summary>
+        /// Attack presses kept for a hit that plays out before it chains (<see cref="Technique.ChainAt"/>, 扫堂腿 1, Chan), from its
+        /// first hit frame until it may chain. Empty otherwise.
+        /// </summary>
+        private SlotInput _keptChain = SlotInput.None;
+
+        /// <summary>True while an attack pressed now is kept for the chain (<see cref="Technique.ChainAt"/>): from the hit's first
+        /// hit frame until ChainAt recovery frames have played.</summary>
+        public bool KeepsChainPress =>
+            State.IsInMove() && Technique!.ChainAt > 0
+            && (State == FighterState.Active || State == FighterState.Recovery && RecoveryFrame < Technique.ChainAt);
+
+        /// <summary>The frame of the recovery the current move is on (0 = its first), or -1 before it.</summary>
+        private int RecoveryFrame => State == FighterState.Recovery ? MoveFrame - Technique!.StartupFrames - Technique.ActiveFrames : -1;
+
+        /// <summary>
+        /// Chan (扫堂腿 1 plays out before kick 2): while <see cref="KeepsChainPress"/>, the attack presses of this tick (and any
+        /// waiting in the buffer) are taken out and kept; once the hit may chain, they come back as this tick's presses.
+        /// Returns the presses to act on now.
+        /// </summary>
+        private SlotInput KeepChainPresses(SlotInput input)
+        {
+            if (KeepsChainPress)
+            {
+                byte attacks = 0;
+                foreach (var slot in Slots.All)
+                {
+                    var move = Loadout[slot];
+                    if (slot == Slot || move != null && move.Chains) attacks |= (byte)(1 << (int)slot);
+                }
+                byte kept = (byte)((input.Bits | Buffered.Bits) & attacks);
+                if (kept == 0) return input;
+                _keptChain = new SlotInput((byte)(_keptChain.Bits | kept), 0);
+                if ((Buffered.Bits & attacks) != 0)
+                {
+                    byte rest = (byte)(Buffered.Bits & ~attacks);
+                    if (rest == 0) ClearBuffer();
+                    else Buffered = new SlotInput(rest, Buffered.HeldBits);
+                }
+                return new SlotInput((byte)(input.Bits & ~attacks), input.HeldBits);
+            }
+            if (!_keptChain.Any) return input;
+            var back = _keptChain;
+            _keptChain = SlotInput.None;
+            return InChainWindow ? new SlotInput((byte)(input.Bits | back.Bits), input.HeldBits) : input;
         }
 
         /// <summary>无相劫指: on the first chain frame of an auto-chained hit, the next hit starts by itself.</summary>
@@ -1801,6 +1850,7 @@ namespace Shaolin36.Core.Fighters
             State = PhaseAt(technique, 0);
             JumpRiseFrames = -1;
             ChargedFrom = null;
+            _keptChain = SlotInput.None;
             // 扫堂腿 (Chan): a press counts as held, so the charge is armed until the button is let go.
             _chargeHeld = technique.HasCharge;
             if (technique.IsDash)
@@ -1920,10 +1970,10 @@ namespace Shaolin36.Core.Fighters
         /// <summary>
         /// 扫堂腿's charge (Chan), on a frame the move has just advanced to. Returns true if the move changed here (its state is set).
         /// <list type="bullet">
-        /// <item>Held since the press to the end of a chargeable hit's wind-up: it turns into its charged hit, from that hit's first
-        /// frame (the tension; the hit it came from is kept in <see cref="ChargedFrom"/>).</item>
-        /// <item>Let go during the charge (its first <see cref="Technique.ChargeFrames"/>): back to the hit it came from, on that hit's
-        /// first hit frame, so the plain kick comes out at once.</item>
+        /// <item>Held since the press to a chargeable hit's <see cref="Technique.ChargeAt"/> wind-up frame: it turns into its charged
+        /// hit, from that hit's first frame (the tension; the hit it came from is kept in <see cref="ChargedFrom"/>).</item>
+        /// <item>Let go during the charge (its first <see cref="Technique.ChargeFrames"/>): back to the hit it came from, on its
+        /// ChargeAt frame, so the rest of its wind-up plays (the flow into the kick) and a short hold never beats a tap.</item>
         /// <item>Still held when the charge is over: committed; the charged hit's stamina is paid now.</item>
         /// </list>
         /// A charged hit it can't pay for isn't charged: the plain hit comes out on time.
@@ -1933,7 +1983,7 @@ namespace Shaolin36.Core.Fighters
             var t = Technique!;
             if (ChargedFrom == null)
             {
-                if (!t.HasCharge || MoveFrame != t.StartupFrames || !_chargeHeld || Loadout.Book == null) return false;
+                if (!t.HasCharge || MoveFrame != t.ChargeAt || !_chargeHeld || Loadout.Book == null) return false;
                 var sheet = Loadout.Book.Find(t.Charge);
                 if (sheet == null) return false;
                 var charged = Loadout.Effective(sheet);
@@ -1947,7 +1997,7 @@ namespace Shaolin36.Core.Fighters
             {
                 var from = ChargedFrom;
                 ChargedFrom = null;
-                SwapHit(from, from.StartupFrames);
+                SwapHit(from, from.ChargeAt);
                 return true;
             }
             if (MoveFrame == t.ChargeFrames) LoseStamina(StaminaCostOf(t));
@@ -1998,6 +2048,7 @@ namespace Shaolin36.Core.Fighters
             MoveTicks = -1;
             ChargedFrom = null;
             _chargeHeld = false;
+            _keptChain = SlotInput.None;
         }
 
         /// <summary>Which phase frame <paramref name="frame"/> of a technique is in.</summary>

@@ -50,6 +50,7 @@ namespace Shaolin36.Core.Poses
         private readonly List<int> _frames = new List<int>();
         private readonly List<Pose?> _poses = new List<Pose?>(); // null = the entry pose
         private readonly List<bool> _rest = new List<bool>();
+        private int _strikeFrame = int.MaxValue; // a move's first active frame (its strike key snaps in there)
 
         private MoveTimeline() { }
 
@@ -74,7 +75,7 @@ namespace Shaolin36.Core.Poses
             IReadOnlyList<MoveKey> recovery, Pose stance)
         {
             int s = t.StartupFrames, a = t.ActiveFrames, r = t.RecoveryFrames;
-            var m = new MoveTimeline();
+            var m = new MoveTimeline { _strikeFrame = s };
             m.Flows = windUp.Count > 0 && windUp[windUp.Count - 1].Percent >= 100;
             m.Add(-1, null, !m.Flows);
 
@@ -175,6 +176,26 @@ namespace Shaolin36.Core.Poses
                 _poses.Add(_poses[last]);
                 _rest.Add(rest);
             }
+        }
+
+        /// <summary>
+        /// The pose on frame <paramref name="frame"/> of a move joined part-way, first shown on frame <paramref name="joinedAt"/>
+        /// with <paramref name="entry"/> the pose shown the frame before (扫堂腿's charge let go: the kick it drops back to carries
+        /// on from wherever the charge had got to). The wind-up keys up to that frame are passed over (a strike key on it still
+        /// snaps in): it flows from the entry into the next key, at speed. A joinedAt of 0 or less is a move started from its
+        /// first frame (<see cref="At(int, Pose)"/>).
+        /// </summary>
+        public Pose At(int frame, Pose entry, int joinedAt)
+        {
+            if (joinedAt <= 0) return At(frame, entry);
+            int from = joinedAt - 1;
+            if (frame <= from) return entry;
+            int next = 0;
+            while (next < _frames.Count && (_frames[next] < joinedAt || _frames[next] == joinedAt && joinedAt < _strikeFrame)) next++;
+            if (next >= _frames.Count) return entry;
+            if (frame >= _frames[next]) return At(frame, entry);
+            int x = (frame - from) * 1000 / (_frames[next] - from);
+            return Pose.Blend(entry, _poses[next] ?? entry, Shape(x, false, _rest[next]));
         }
 
         /// <summary>The pose on frame <paramref name="frame"/> of the move, which started from <paramref name="entry"/>.</summary>

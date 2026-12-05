@@ -36,6 +36,7 @@ namespace Shaolin36.Core.Poses
         private int _frame = -1;
         private FighterState _state = FighterState.Idle;
         private Pose? _entry;
+        private int _joinedAt;         // the move's first frame shown, when it was joined part-way (else 0)
 
         private enum Guard { None, Block, Perfect }
 
@@ -113,12 +114,18 @@ namespace Shaolin36.Core.Poses
             bool fresh = inMove
                 ? !ReferenceEquals(f.Technique, _move) || f.MoveFrame < _frame
                 : f.State != _state;
-            if (fresh) _entry = Last ?? sheet.Stance;
+            if (fresh)
+            {
+                _entry = Last ?? sheet.Stance;
+                // A move that turned into another part-way (扫堂腿's charge let go, dropping back into the kick's wind-up):
+                // the new one carries on from the pose shown, as if it had been reached on the frame before.
+                _joinedAt = inMove && _move != null && !ReferenceEquals(f.Technique, _move) && f.MoveFrame > 0 ? f.MoveFrame : 0;
+            }
             var guard = GuardPose(f, sheet, fresh);
             _move = inMove ? f.Technique : null;
             _frame = inMove ? f.MoveFrame : -1;
             _state = f.State;
-            var shown = Walk(f, sheet, guard ?? sheet.PoseAt(f, _entry));
+            var shown = Walk(f, sheet, guard ?? sheet.PoseAt(f, _entry, _joinedAt));
             Last = AtEase(f, sheet, shown);
             return Last;
         }

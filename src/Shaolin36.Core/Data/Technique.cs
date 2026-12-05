@@ -83,8 +83,12 @@ namespace Shaolin36.Core.Data
             bool dizzy = false,
             bool sweep = false,
             string charge = "",
-            int chargeFrames = 0)
+            int chargeFrames = 0,
+            int chargeAt = 0,
+            int chainAt = 0)
         {
+            _chargeAt = chargeAt;
+            ChainAt = chainAt;
             Dizzy = dizzy;
             Sweep = sweep;
             Charge = charge ?? "";
@@ -357,11 +361,31 @@ namespace Shaolin36.Core.Data
         public bool Sweep { get; }
 
         /// <summary>
-        /// The charged version of this hit (扫堂腿, Chan), or "" for none: still holding the button on this hit's last wind-up frame
-        /// (never let go since the press) turns the move into that one, from its first frame. Letting go during its
-        /// <see cref="ChargeFrames"/> drops back to this hit, on its first hit frame.
+        /// The charged version of this hit (扫堂腿, Chan), or "" for none: still holding the button on this hit's wind-up frame
+        /// <see cref="ChargeAt"/> (never let go since the press) turns the move into that one, from its first frame. Letting go
+        /// during its <see cref="ChargeFrames"/> drops back to this hit, on frame <see cref="ChargeAt"/>, so the rest of the
+        /// wind-up plays out and a short hold never strikes sooner than a tap.
         /// </summary>
         public string Charge { get; }
+
+        private readonly int _chargeAt;
+
+        /// <summary>
+        /// A hit with a <see cref="Charge"/>: the frame of its wind-up on which a button held since the press turns it into the
+        /// charged hit (techniques.csv charge_at; empty = <see cref="StartupFrames"/>, the end of the wind-up). 扫堂腿 1 (Chan):
+        /// the charge starts from the crouch, before the tap flows into the kick. 0 for a hit with no charge.
+        /// </summary>
+        public int ChargeAt => !HasCharge ? 0 : _chargeAt > 0 ? _chargeAt : StartupFrames;
+
+        /// <summary>The charge_at cell as the sheet gave it (0 = empty).</summary>
+        public int ChargeAtOnSheet => _chargeAt;
+
+        /// <summary>
+        /// Chan (扫堂腿 1): the hit plays out this many recovery frames before anything chains from it (techniques.csv chain_at;
+        /// 0 = at once). An attack pressed from its first hit frame on is kept until then; pressed later in the chain window, the
+        /// next hit starts at once as usual.
+        /// </summary>
+        public int ChainAt { get; }
 
         /// <summary>True if holding the button through this hit's wind-up charges it (see <see cref="Charge"/>).</summary>
         public bool HasCharge => Charge.Length > 0;
@@ -602,12 +626,14 @@ namespace Shaolin36.Core.Data
         /// <summary>
         /// How many of the chain window's frames give a true combo into <paramref name="next"/>:
         /// chaining on recovery frame c lands the next hit (ActiveFrames + c + next.StartupFrames)
-        /// frames after this one, which must be before this hit's hitstun ends.
+        /// frames after this one, which must be before this hit's hitstun ends. With <see cref="ChainAt"/>, c is at least ChainAt.
         /// 0 means the string never links, so the defender always gets a gap.
         /// </summary>
         public int LinkFramesInto(Technique next)
         {
+            // A hit that plays out first (ChainAt): every press before then starts the next hit on recovery frame ChainAt.
             int frames = HitstunFrames - ActiveFrames - next.StartupFrames;
+            if (ChainAt >= frames) return 0;
             if (frames < 0) frames = 0;
             return frames < ChainWindowFrames ? frames : ChainWindowFrames;
         }

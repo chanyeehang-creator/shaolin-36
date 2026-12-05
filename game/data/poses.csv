@@ -634,108 +634,172 @@ huxing_quan_3.strike,leg_l,-26,-20,0
 huxing_quan_3.strike,knee_l,40,0,0
 # ---- 扫堂腿 (Chan's third 外功, Dec 2026; reference D:\Shaolin 36 pose reference\扫堂腿, filmed from the front, so the camera is
 # the opponent). Both start from windup 1, Chan's crouch: low, coiled, the body turned side on and tilted, the head on the opponent.
-# 扫堂腿 1 前扫 (normal kick 1-7): the strike drops into the drop stance on the left leg, the right leg straight along the floor,
-# and the body spins it a full turn (hips yaw 75 on round to 352), the left foot pivoting under the hips; the foot crosses the
-# front on the hit. The support thigh is above level there, so those keys count as lifting a foot (PoseTests' lifted list).
-# 扫堂腿 2 后扫 (backward kick 1-5): the spin carries on while the hands go down to the floor and the back turns to the opponent,
-# then reverses: the right leg sweeps back across behind, left to right, the opposite way to kick 1 (as in the reference).
-# Its recovery: push up and turn on round to face, the legs crossing (recovery 1-2), sit down cross-legged in 坐盘 with the arms
-# crossed (recovery 3-4 and the alternate angle; seated from 45%, so the dodge cancel at 50% opens once seated), the left palm
-# comes up with the right forearm under it (recovery 5), then stand.
-# 蓄力 (held): the crouch locks in slowly, lower and more coiled with the hands reaching down (never frozen), then a fast drop
-# to both hands with the right leg out (charged kick 1) and one big sweep across the front with the leg alone, the body and
-# hands still (charged kick 2-4), its finish held as the recovery. An opponent that is going to charge shows it from its first
-# wind-up frame (saotang_tui_1.tell.windup: the hands already reaching down); your own 扫堂腿 1 always winds up as the tap.
-# Solved with .claude/skills/pose-from-reference/scripts/pose_fk.py (the pivot foot, hands on the floor, the 坐盘 seat).
-saotang_tui_1.windup@50,hips,10,-35,10
-saotang_tui_1.windup@50,chest,5,-10,-5
-saotang_tui_1.windup@50,head,0,45,-5
-saotang_tui_1.windup@50,arm_r,40,30,10
-saotang_tui_1.windup@50,elbow_r,110,0,0
-saotang_tui_1.windup@50,arm_l,60,0,20
-saotang_tui_1.windup@50,elbow_l,100,0,0
-saotang_tui_1.windup@50,leg_r,20,-10,15
-saotang_tui_1.windup@50,knee_r,95,0,0
-saotang_tui_1.windup@50,leg_l,65,-10,15
-saotang_tui_1.windup@50,knee_l,110,0,0
-saotang_tui_1.windup@100,hips,15,-50,12
-saotang_tui_1.windup@100,chest,8,-12,-5
-saotang_tui_1.windup@100,head,0,62,-5
-saotang_tui_1.windup@100,arm_r,30,0,40
-saotang_tui_1.windup@100,elbow_r,30,0,0
-saotang_tui_1.windup@100,arm_l,60,0,20
-saotang_tui_1.windup@100,elbow_l,110,0,0
-saotang_tui_1.windup@100,leg_r,30,-10,35
-saotang_tui_1.windup@100,knee_r,110,0,0
-saotang_tui_1.windup@100,leg_l,72,-10,15
-saotang_tui_1.windup@100,knee_l,125,0,0
-saotang_tui_1.strike,hips,15,75,-15
-saotang_tui_1.strike,chest,10,-25,-5
-saotang_tui_1.strike,head,0,-35,10
-saotang_tui_1.strike,arm_r,100,0,60
-saotang_tui_1.strike,elbow_r,20,0,0
-saotang_tui_1.strike,arm_l,110,0,40
-saotang_tui_1.strike,elbow_l,30,0,0
+# 扫堂腿 1 前扫 (normal kick 1-7): Chan's 2nd round (Dec 2026): the tap's wind-up is half as long, so it only reaches the crouch
+# (windup@67, the wind-up's 8th frame, where a held button starts the charge instead); then 4 frames flow from the crouch into
+# the kick (windup@84, @100: the right leg slides out along the floor, the body drops onto the left leg and starts to unwind,
+# the left hand goes down), so the strike no longer jumps. The strike drops into the drop stance on the left leg, the right leg
+# straight along the floor, and the body spins it a full turn (hips yaw 75 on round to 352), the left foot pivoting under the
+# hips; the foot crosses the front on the hit. The left palm presses on the floor just behind the left foot as a support for
+# the spin (Chan: not out wide), the body leaning onto it (the right arm re-solved so the lean doesn't lift it: out at chest
+# height as before), through the strike and the spin; at recovery@23 the hand is still low and pointing down, and by
+# recovery@30 (facing them again, the spin done, recovery frame 10) it is back by the chest. Chan's 3rd round: the spin is
+# quicker (it was done at recovery frame 17), and kick 2 starts on the very next frame when chained (chain_at 11), so it carries
+# straight on from that pose; alone, kick 1 stays low a moment (recovery@58, a fifth of the way up, so a later press for kick 2
+# still starts from the crouch) and then stands up. The support thigh is above level in the strike keys, so those count as
+# lifting a foot (PoseTests' lifted list).
+# 扫堂腿 2 后扫 (backward kick 1-5, Chan's 3rd round and sketch "2nd kick correction"): straight on from kick 1's finished spin
+# (facing them, crouched), it turns back the other way (clockwise seen from above, the left shoulder leading), one full turn:
+# the right leg slides straight back along the floor on the first frames (the knee kept bent so the body only sinks, never
+# stands up), the body bends down and the right hand then both reach for the floor as it turns, and the straight leg trails
+# behind the turning body, so the foot sweeps one big circle: from behind, round the left side, across the front (the hit, the
+# back to the opponent) and on to the right, as the reference's 2-5. Chan's 4th round: once the sweep is done it just stands
+# up smoothly into the stance, turning on round to face them, with no recovery keys at all (no 坐盘 seat, no crossed legs,
+# no hands doing anything of their own on the way).
+# Chan's 4th round: all three kicks' hit frames last 40% longer (6, was 4), the same strike keys spread over them, so each
+# sweep across the front is slower.
+# 蓄力 (held): Chan's 2nd round: from the crouch (the tap's windup@67) the charge sinks slowly into the deeper coil (the old
+# windup 100: lower, more turned, the right arm drawn back), hands off the floor (windup@62, the charge's 21st frame, never
+# frozen). Then without a stop, at an even pace (faster than the charge): the hands reach down (the old tell, @80), lower and
+# further round (the old windup 60 and 88, @86 and @89), and the fast drop to both hands
+# with the right leg out to the side (@100, charged kick 1) and one big sweep across the front with the leg alone, the body and
+# hands still (charged kick 2-4), its finish held as the recovery. Chan: the upper body turns well to the left (hands on the
+# floor front-left, the face still on the opponent), the left leg bent like kick 1's (knee to the front-left, a little lower),
+# and the sweep makes a wide arc from the right side but stops just short of the right hand, never past it.
+# Opponents charge exactly like you (Chan, 2nd round). saotang_tui_1.tell.windup@p keys would give them an early tell again.
+# Solved with .claude/skills/pose-from-reference/scripts/pose_fk.py (the pivot foot, hands on the floor, the hips never rising).
+saotang_tui_1.windup@67,hips,10,-35,10
+saotang_tui_1.windup@67,chest,5,-10,-5
+saotang_tui_1.windup@67,head,0,45,-5
+saotang_tui_1.windup@67,arm_r,40,30,10
+saotang_tui_1.windup@67,elbow_r,110,0,0
+saotang_tui_1.windup@67,arm_l,60,0,20
+saotang_tui_1.windup@67,elbow_l,100,0,0
+saotang_tui_1.windup@67,leg_r,20,-10,15
+saotang_tui_1.windup@67,knee_r,95,0,0
+saotang_tui_1.windup@67,leg_l,65,-10,15
+saotang_tui_1.windup@67,knee_l,110,0,0
+saotang_tui_1.windup@84,hips,12,14,-8
+saotang_tui_1.windup@84,chest,7,-17,-14
+saotang_tui_1.windup@84,head,0,9,11
+saotang_tui_1.windup@84,arm_r,67,16,32
+saotang_tui_1.windup@84,elbow_r,70,0,0
+saotang_tui_1.windup@84,arm_l,-10,0,10
+saotang_tui_1.windup@84,elbow_l,20,0,0
+saotang_tui_1.windup@84,leg_r,18,-6,30
+saotang_tui_1.windup@84,knee_r,95,0,0
+saotang_tui_1.windup@84,leg_l,68,0,5
+saotang_tui_1.windup@84,knee_l,115,0,0
+saotang_tui_1.windup@100,hips,14,48,-20
+saotang_tui_1.windup@100,chest,9,-21,-20
+saotang_tui_1.windup@100,head,0,-15,21
+saotang_tui_1.windup@100,arm_r,85,8,48
+saotang_tui_1.windup@100,elbow_r,42,0,0
+saotang_tui_1.windup@100,arm_l,0,0,30
+saotang_tui_1.windup@100,elbow_l,0,0,0
+saotang_tui_1.windup@100,leg_r,1,-2,67
+saotang_tui_1.windup@100,knee_r,2,0,0
+saotang_tui_1.windup@100,leg_l,90,12,-17
+saotang_tui_1.windup@100,knee_l,140,0,0
+saotang_tui_1.strike,hips,15,75,-30
+saotang_tui_1.strike,chest,10,-25,-25
+saotang_tui_1.strike,head,0,-35,30
+saotang_tui_1.strike,arm_r,63,-15,37
+saotang_tui_1.strike,elbow_r,10,0,0
+saotang_tui_1.strike,arm_l,-10,0,30
+saotang_tui_1.strike,elbow_l,0,0,0
 saotang_tui_1.strike,leg_r,0,0,68
 saotang_tui_1.strike,knee_r,0,0,0
 saotang_tui_1.strike,leg_l,90,15,-20
 saotang_tui_1.strike,knee_l,140,0,0
-saotang_tui_1.strike@100,hips,15,125,-15
-saotang_tui_1.strike@100,chest,10,-25,-5
-saotang_tui_1.strike@100,head,0,-45,10
-saotang_tui_1.strike@100,arm_r,100,0,60
-saotang_tui_1.strike@100,elbow_r,20,0,0
-saotang_tui_1.strike@100,arm_l,110,0,40
-saotang_tui_1.strike@100,elbow_l,30,0,0
+saotang_tui_1.strike@100,hips,15,125,-30
+saotang_tui_1.strike@100,chest,10,-25,-25
+saotang_tui_1.strike@100,head,0,-45,30
+saotang_tui_1.strike@100,arm_r,63,-15,37
+saotang_tui_1.strike@100,elbow_r,10,0,0
+saotang_tui_1.strike@100,arm_l,-10,0,30
+saotang_tui_1.strike@100,elbow_l,0,0,0
 saotang_tui_1.strike@100,leg_r,0,0,68
 saotang_tui_1.strike@100,knee_r,0,0,0
 saotang_tui_1.strike@100,leg_l,90,15,-20
 saotang_tui_1.strike@100,knee_l,140,0,0
-saotang_tui_1.recovery@30,hips,10,200,-15
-saotang_tui_1.recovery@30,chest,10,-10,-5
-saotang_tui_1.recovery@30,head,0,-20,10
-saotang_tui_1.recovery@30,arm_r,100,0,60
-saotang_tui_1.recovery@30,elbow_r,20,0,0
-saotang_tui_1.recovery@30,arm_l,110,0,40
-saotang_tui_1.recovery@30,elbow_l,30,0,0
-saotang_tui_1.recovery@30,leg_r,0,0,68
-saotang_tui_1.recovery@30,knee_r,0,0,0
-saotang_tui_1.recovery@30,leg_l,90,15,-20
-saotang_tui_1.recovery@30,knee_l,140,0,0
-saotang_tui_1.recovery@60,hips,5,290,0
-saotang_tui_1.recovery@60,chest,5,25,0
-saotang_tui_1.recovery@60,head,0,45,0
-saotang_tui_1.recovery@60,arm_r,40,0,35
-saotang_tui_1.recovery@60,elbow_r,50,0,0
-saotang_tui_1.recovery@60,arm_l,40,0,35
-saotang_tui_1.recovery@60,elbow_l,50,0,0
-saotang_tui_1.recovery@60,leg_r,15,0,40
-saotang_tui_1.recovery@60,knee_r,45,0,0
-saotang_tui_1.recovery@60,leg_l,20,0,25
-saotang_tui_1.recovery@60,knee_l,70,0,0
-saotang_tui_1.recovery@85,hips,8,352,0
-saotang_tui_1.recovery@85,chest,0,4,0
-saotang_tui_1.recovery@85,head,0,4,0
-saotang_tui_1.recovery@85,arm_r,25,0,25
-saotang_tui_1.recovery@85,elbow_r,70,0,0
-saotang_tui_1.recovery@85,arm_l,25,0,25
-saotang_tui_1.recovery@85,elbow_l,70,0,0
-saotang_tui_1.recovery@85,leg_r,40,0,38
-saotang_tui_1.recovery@85,knee_r,85,0,0
-saotang_tui_1.recovery@85,leg_l,40,0,38
-saotang_tui_1.recovery@85,knee_l,85,0,0
-saotang_tui_2.windup@50,hips,35,165,-5
-saotang_tui_2.windup@50,chest,10,0,0
-saotang_tui_2.windup@50,head,-20,0,0
-saotang_tui_2.windup@50,arm_r,40,15,20
-saotang_tui_2.windup@50,elbow_r,10,0,0
-saotang_tui_2.windup@50,arm_l,40,15,20
-saotang_tui_2.windup@50,elbow_l,20,0,0
-saotang_tui_2.windup@50,leg_r,-35,0,55
-saotang_tui_2.windup@50,knee_r,0,0,0
-saotang_tui_2.windup@50,leg_l,90,15,-20
-saotang_tui_2.windup@50,knee_l,140,0,0
-saotang_tui_2.windup@100,hips,60,185,0
+saotang_tui_1.recovery@10,hips,10,200,-30
+saotang_tui_1.recovery@10,chest,10,-20,-25
+saotang_tui_1.recovery@10,head,0,-20,30
+saotang_tui_1.recovery@10,arm_r,63,-15,37
+saotang_tui_1.recovery@10,elbow_r,10,0,0
+saotang_tui_1.recovery@10,arm_l,-10,0,30
+saotang_tui_1.recovery@10,elbow_l,0,0,0
+saotang_tui_1.recovery@10,leg_r,0,0,68
+saotang_tui_1.recovery@10,knee_r,0,0,0
+saotang_tui_1.recovery@10,leg_l,90,15,-20
+saotang_tui_1.recovery@10,knee_l,140,0,0
+saotang_tui_1.recovery@23,hips,8,290,-20
+saotang_tui_1.recovery@23,chest,5,20,-15
+saotang_tui_1.recovery@23,head,0,45,25
+saotang_tui_1.recovery@23,arm_r,40,0,35
+saotang_tui_1.recovery@23,elbow_r,50,0,0
+saotang_tui_1.recovery@23,arm_l,10,0,20
+saotang_tui_1.recovery@23,elbow_l,10,0,0
+saotang_tui_1.recovery@23,leg_r,8,0,55
+saotang_tui_1.recovery@23,knee_r,20,0,0
+saotang_tui_1.recovery@23,leg_l,65,10,-5
+saotang_tui_1.recovery@23,knee_l,115,0,0
+saotang_tui_1.recovery@30,hips,8,352,0
+saotang_tui_1.recovery@30,chest,0,4,0
+saotang_tui_1.recovery@30,head,0,4,0
+saotang_tui_1.recovery@30,arm_r,25,0,25
+saotang_tui_1.recovery@30,elbow_r,70,0,0
+saotang_tui_1.recovery@30,arm_l,25,0,25
+saotang_tui_1.recovery@30,elbow_l,70,0,0
+saotang_tui_1.recovery@30,leg_r,40,0,38
+saotang_tui_1.recovery@30,knee_r,85,0,0
+saotang_tui_1.recovery@30,leg_l,40,0,38
+saotang_tui_1.recovery@30,knee_l,85,0,0
+saotang_tui_1.recovery@58,hips,6,352,0
+saotang_tui_1.recovery@58,chest,0,4,0
+saotang_tui_1.recovery@58,head,0,4,0
+saotang_tui_1.recovery@58,arm_r,20,8,22
+saotang_tui_1.recovery@58,elbow_r,74,0,0
+saotang_tui_1.recovery@58,arm_l,34,4,27
+saotang_tui_1.recovery@58,elbow_l,72,0,0
+saotang_tui_1.recovery@58,leg_r,32,-6,32
+saotang_tui_1.recovery@58,knee_r,74,0,0
+saotang_tui_1.recovery@58,leg_l,38,-4,31
+saotang_tui_1.recovery@58,knee_l,76,0,0
+saotang_tui_2.windup@30,hips,28,335,-5
+saotang_tui_2.windup@30,chest,8,0,0
+saotang_tui_2.windup@30,head,-12,0,0
+saotang_tui_2.windup@30,arm_r,50,10,30
+saotang_tui_2.windup@30,elbow_r,15,0,0
+saotang_tui_2.windup@30,arm_l,40,0,20
+saotang_tui_2.windup@30,elbow_l,45,0,0
+saotang_tui_2.windup@30,leg_r,-40,0,15
+saotang_tui_2.windup@30,knee_r,45,0,0
+saotang_tui_2.windup@30,leg_l,68,0,25
+saotang_tui_2.windup@30,knee_l,120,0,0
+saotang_tui_2.windup@60,hips,45,290,-5
+saotang_tui_2.windup@60,chest,10,0,0
+saotang_tui_2.windup@60,head,-22,0,0
+saotang_tui_2.windup@60,arm_r,45,15,20
+saotang_tui_2.windup@60,elbow_r,15,0,0
+saotang_tui_2.windup@60,arm_l,45,15,20
+saotang_tui_2.windup@60,elbow_l,20,0,0
+saotang_tui_2.windup@60,leg_r,-62,0,20
+saotang_tui_2.windup@60,knee_r,0,0,0
+saotang_tui_2.windup@60,leg_l,88,10,-10
+saotang_tui_2.windup@60,knee_l,130,0,0
+saotang_tui_2.windup@80,hips,50,245,0
+saotang_tui_2.windup@80,chest,10,0,0
+saotang_tui_2.windup@80,head,-30,0,0
+saotang_tui_2.windup@80,arm_r,50,15,20
+saotang_tui_2.windup@80,elbow_r,20,0,0
+saotang_tui_2.windup@80,arm_l,50,15,20
+saotang_tui_2.windup@80,elbow_l,20,0,0
+saotang_tui_2.windup@80,leg_r,-62,0,25
+saotang_tui_2.windup@80,knee_r,0,0,0
+saotang_tui_2.windup@80,leg_l,90,15,-20
+saotang_tui_2.windup@80,knee_l,140,0,0
+saotang_tui_2.windup@100,hips,55,200,0
 saotang_tui_2.windup@100,chest,10,0,0
 saotang_tui_2.windup@100,head,-35,0,0
 saotang_tui_2.windup@100,arm_r,50,15,20
@@ -768,148 +832,93 @@ saotang_tui_2.strike@100,leg_r,-66,0,30
 saotang_tui_2.strike@100,knee_r,0,0,0
 saotang_tui_2.strike@100,leg_l,90,15,-20
 saotang_tui_2.strike@100,knee_l,140,0,0
-saotang_tui_2.recovery@12,hips,35,75,0
-saotang_tui_2.recovery@12,chest,5,0,0
-saotang_tui_2.recovery@12,head,-10,-40,0
-saotang_tui_2.recovery@12,arm_r,40,0,0
-saotang_tui_2.recovery@12,elbow_r,5,0,0
-saotang_tui_2.recovery@12,arm_l,40,0,0
-saotang_tui_2.recovery@12,elbow_l,5,0,0
-saotang_tui_2.recovery@12,leg_r,-30,0,25
-saotang_tui_2.recovery@12,knee_r,30,0,0
-saotang_tui_2.recovery@12,leg_l,75,15,-15
-saotang_tui_2.recovery@12,knee_l,120,0,0
-saotang_tui_2.recovery@28,hips,5,15,0
-saotang_tui_2.recovery@28,chest,5,-10,0
-saotang_tui_2.recovery@28,head,0,-5,0
-saotang_tui_2.recovery@28,arm_r,20,75,30
-saotang_tui_2.recovery@28,elbow_r,100,0,0
-saotang_tui_2.recovery@28,arm_l,20,45,20
-saotang_tui_2.recovery@28,elbow_l,120,0,0
-saotang_tui_2.recovery@28,leg_r,10,0,-30
-saotang_tui_2.recovery@28,knee_r,80,0,0
-saotang_tui_2.recovery@28,leg_l,60,-40,0
-saotang_tui_2.recovery@28,knee_l,110,0,0
-saotang_tui_2.recovery@45,hips,0,0,0
-saotang_tui_2.recovery@45,chest,5,0,0
-saotang_tui_2.recovery@45,head,0,0,0
-saotang_tui_2.recovery@45,arm_r,20,60,30
-saotang_tui_2.recovery@45,elbow_r,110,0,0
-saotang_tui_2.recovery@45,arm_l,30,60,30
-saotang_tui_2.recovery@45,elbow_l,100,0,0
-saotang_tui_2.recovery@45,leg_r,22,-120,-86
-saotang_tui_2.recovery@45,knee_r,140,0,0
-saotang_tui_2.recovery@45,leg_l,20,-120,-86
-saotang_tui_2.recovery@45,knee_l,140,0,0
-saotang_tui_2.recovery@70,hips,0,0,0
-saotang_tui_2.recovery@70,chest,5,0,0
-saotang_tui_2.recovery@70,head,0,0,0
-saotang_tui_2.recovery@70,arm_r,20,60,10
-saotang_tui_2.recovery@70,elbow_r,80,0,0
-saotang_tui_2.recovery@70,arm_l,60,30,20
-saotang_tui_2.recovery@70,elbow_l,80,0,0
-saotang_tui_2.recovery@70,leg_r,22,-120,-86
-saotang_tui_2.recovery@70,knee_r,140,0,0
-saotang_tui_2.recovery@70,leg_l,20,-120,-86
-saotang_tui_2.recovery@70,knee_l,140,0,0
-saotang_tui_1.tell.windup@25,hips,24,-38,10
-saotang_tui_1.tell.windup@25,chest,8,-10,0
-saotang_tui_1.tell.windup@25,head,-15,38,0
-saotang_tui_1.tell.windup@25,arm_r,40,15,0
-saotang_tui_1.tell.windup@25,elbow_r,20,0,0
-saotang_tui_1.tell.windup@25,arm_l,30,0,10
-saotang_tui_1.tell.windup@25,elbow_l,20,0,0
-saotang_tui_1.tell.windup@25,leg_r,25,-10,25
-saotang_tui_1.tell.windup@25,knee_r,105,0,0
-saotang_tui_1.tell.windup@25,leg_l,70,-10,15
-saotang_tui_1.tell.windup@25,knee_l,120,0,0
-saotang_tui_1.tell.windup@100,hips,28,-44,10
-saotang_tui_1.tell.windup@100,chest,8,-10,0
-saotang_tui_1.tell.windup@100,head,-15,44,0
-saotang_tui_1.tell.windup@100,arm_r,40,15,0
-saotang_tui_1.tell.windup@100,elbow_r,20,0,0
-saotang_tui_1.tell.windup@100,arm_l,40,0,10
-saotang_tui_1.tell.windup@100,elbow_l,5,0,0
-saotang_tui_1.tell.windup@100,leg_r,30,-10,35
-saotang_tui_1.tell.windup@100,knee_r,110,0,0
-saotang_tui_1.tell.windup@100,leg_l,72,-10,15
-saotang_tui_1.tell.windup@100,knee_l,125,0,0
-saotang_tui_c.windup@30,hips,31,-52,10
-saotang_tui_c.windup@30,chest,8,-10,0
-saotang_tui_c.windup@30,head,-15,52,0
-saotang_tui_c.windup@30,arm_r,40,15,0
-saotang_tui_c.windup@30,elbow_r,20,0,0
-saotang_tui_c.windup@30,arm_l,40,0,10
-saotang_tui_c.windup@30,elbow_l,5,0,0
-saotang_tui_c.windup@30,leg_r,30,-10,35
-saotang_tui_c.windup@30,knee_r,110,0,0
-saotang_tui_c.windup@30,leg_l,72,-10,15
-saotang_tui_c.windup@30,knee_l,125,0,0
-saotang_tui_c.windup@60,hips,35,-62,10
-saotang_tui_c.windup@60,chest,8,-10,0
-saotang_tui_c.windup@60,head,-22,62,0
-saotang_tui_c.windup@60,arm_r,50,15,0
-saotang_tui_c.windup@60,elbow_r,5,0,0
-saotang_tui_c.windup@60,arm_l,40,0,10
-saotang_tui_c.windup@60,elbow_l,10,0,0
-saotang_tui_c.windup@60,leg_r,30,-10,35
-saotang_tui_c.windup@60,knee_r,110,0,0
-saotang_tui_c.windup@60,leg_l,72,-10,15
-saotang_tui_c.windup@60,knee_l,125,0,0
-saotang_tui_c.windup@88,hips,40,-72,10
-saotang_tui_c.windup@88,chest,8,-10,0
-saotang_tui_c.windup@88,head,-30,72,0
-saotang_tui_c.windup@88,arm_r,50,15,0
-saotang_tui_c.windup@88,elbow_r,5,0,0
-saotang_tui_c.windup@88,arm_l,40,0,10
-saotang_tui_c.windup@88,elbow_l,10,0,0
-saotang_tui_c.windup@88,leg_r,30,-10,35
-saotang_tui_c.windup@88,knee_r,110,0,0
-saotang_tui_c.windup@88,leg_l,72,-10,15
-saotang_tui_c.windup@88,knee_l,125,0,0
-saotang_tui_c.windup@100,hips,55,20,0
-saotang_tui_c.windup@100,chest,15,-20,0
-saotang_tui_c.windup@100,head,-50,0,0
+saotang_tui_c.windup@62,hips,15,-50,12
+saotang_tui_c.windup@62,chest,8,-12,-5
+saotang_tui_c.windup@62,head,0,62,-5
+saotang_tui_c.windup@62,arm_r,30,0,40
+saotang_tui_c.windup@62,elbow_r,30,0,0
+saotang_tui_c.windup@62,arm_l,60,0,20
+saotang_tui_c.windup@62,elbow_l,110,0,0
+saotang_tui_c.windup@62,leg_r,30,-10,35
+saotang_tui_c.windup@62,knee_r,110,0,0
+saotang_tui_c.windup@62,leg_l,72,-10,15
+saotang_tui_c.windup@62,knee_l,125,0,0
+saotang_tui_c.windup@80,hips,28,-54,10
+saotang_tui_c.windup@80,chest,8,-10,0
+saotang_tui_c.windup@80,head,-15,54,0
+saotang_tui_c.windup@80,arm_r,40,15,0
+saotang_tui_c.windup@80,elbow_r,20,0,0
+saotang_tui_c.windup@80,arm_l,40,0,10
+saotang_tui_c.windup@80,elbow_l,5,0,0
+saotang_tui_c.windup@80,leg_r,30,-10,35
+saotang_tui_c.windup@80,knee_r,110,0,0
+saotang_tui_c.windup@80,leg_l,72,-10,15
+saotang_tui_c.windup@80,knee_l,125,0,0
+saotang_tui_c.windup@86,hips,35,-62,10
+saotang_tui_c.windup@86,chest,8,-10,0
+saotang_tui_c.windup@86,head,-22,62,0
+saotang_tui_c.windup@86,arm_r,50,15,0
+saotang_tui_c.windup@86,elbow_r,5,0,0
+saotang_tui_c.windup@86,arm_l,40,0,10
+saotang_tui_c.windup@86,elbow_l,10,0,0
+saotang_tui_c.windup@86,leg_r,30,-10,35
+saotang_tui_c.windup@86,knee_r,110,0,0
+saotang_tui_c.windup@86,leg_l,72,-10,15
+saotang_tui_c.windup@86,knee_l,125,0,0
+saotang_tui_c.windup@89,hips,40,-72,10
+saotang_tui_c.windup@89,chest,8,-10,0
+saotang_tui_c.windup@89,head,-30,72,0
+saotang_tui_c.windup@89,arm_r,50,15,0
+saotang_tui_c.windup@89,elbow_r,5,0,0
+saotang_tui_c.windup@89,arm_l,40,0,10
+saotang_tui_c.windup@89,elbow_l,10,0,0
+saotang_tui_c.windup@89,leg_r,30,-10,35
+saotang_tui_c.windup@89,knee_r,110,0,0
+saotang_tui_c.windup@89,leg_l,72,-10,15
+saotang_tui_c.windup@89,knee_l,125,0,0
+saotang_tui_c.windup@100,hips,45,45,0
+saotang_tui_c.windup@100,chest,20,0,0
+saotang_tui_c.windup@100,head,-45,-45,0
 saotang_tui_c.windup@100,arm_r,70,15,10
 saotang_tui_c.windup@100,elbow_r,20,0,0
-saotang_tui_c.windup@100,arm_l,60,0,20
-saotang_tui_c.windup@100,elbow_l,40,0,0
-saotang_tui_c.windup@100,leg_r,0,-20,70
+saotang_tui_c.windup@100,arm_l,60,15,20
+saotang_tui_c.windup@100,elbow_l,5,0,0
+saotang_tui_c.windup@100,leg_r,0,-50,70
 saotang_tui_c.windup@100,knee_r,0,0,0
-saotang_tui_c.windup@100,leg_l,95,15,-20
+saotang_tui_c.windup@100,leg_l,86,-15,-20
 saotang_tui_c.windup@100,knee_l,140,0,0
-saotang_tui_c.strike,hips,55,20,0
-saotang_tui_c.strike,chest,15,-20,0
-saotang_tui_c.strike,head,-50,-10,0
+saotang_tui_c.strike,hips,45,45,0
+saotang_tui_c.strike,chest,20,0,0
+saotang_tui_c.strike,head,-45,-48,0
 saotang_tui_c.strike,arm_r,70,15,10
 saotang_tui_c.strike,elbow_r,20,0,0
-saotang_tui_c.strike,arm_l,60,0,20
-saotang_tui_c.strike,elbow_l,40,0,0
-saotang_tui_c.strike,leg_r,0,50,70
+saotang_tui_c.strike,arm_l,60,15,20
+saotang_tui_c.strike,elbow_l,5,0,0
+saotang_tui_c.strike,leg_r,0,0,70
 saotang_tui_c.strike,knee_r,0,0,0
-saotang_tui_c.strike,leg_l,95,15,-20
+saotang_tui_c.strike,leg_l,86,-15,-20
 saotang_tui_c.strike,knee_l,140,0,0
-saotang_tui_c.strike@100,hips,55,20,0
-saotang_tui_c.strike@100,chest,15,-20,0
-saotang_tui_c.strike@100,head,-50,-20,0
+saotang_tui_c.strike@100,hips,45,45,0
+saotang_tui_c.strike@100,chest,20,0,0
+saotang_tui_c.strike@100,head,-45,-52,0
 saotang_tui_c.strike@100,arm_r,70,15,10
 saotang_tui_c.strike@100,elbow_r,20,0,0
-saotang_tui_c.strike@100,arm_l,60,0,20
-saotang_tui_c.strike@100,elbow_l,40,0,0
-saotang_tui_c.strike@100,leg_r,0,120,70
+saotang_tui_c.strike@100,arm_l,60,15,20
+saotang_tui_c.strike@100,elbow_l,5,0,0
+saotang_tui_c.strike@100,leg_r,0,68,70
 saotang_tui_c.strike@100,knee_r,0,0,0
-saotang_tui_c.strike@100,leg_l,95,15,-20
+saotang_tui_c.strike@100,leg_l,86,-15,-20
 saotang_tui_c.strike@100,knee_l,140,0,0
-saotang_tui_c.recovery@50,hips,55,20,0
-saotang_tui_c.recovery@50,chest,15,-20,0
-saotang_tui_c.recovery@50,head,-50,-20,0
+saotang_tui_c.recovery@50,hips,45,45,0
+saotang_tui_c.recovery@50,chest,20,0,0
+saotang_tui_c.recovery@50,head,-45,-52,0
 saotang_tui_c.recovery@50,arm_r,70,15,10
 saotang_tui_c.recovery@50,elbow_r,20,0,0
-saotang_tui_c.recovery@50,arm_l,60,0,20
-saotang_tui_c.recovery@50,elbow_l,40,0,0
-saotang_tui_c.recovery@50,leg_r,0,120,70
+saotang_tui_c.recovery@50,arm_l,60,15,20
+saotang_tui_c.recovery@50,elbow_l,5,0,0
+saotang_tui_c.recovery@50,leg_r,0,68,70
 saotang_tui_c.recovery@50,knee_r,0,0,0
-saotang_tui_c.recovery@50,leg_l,95,15,-20
+saotang_tui_c.recovery@50,leg_l,86,-15,-20
 saotang_tui_c.recovery@50,knee_l,140,0,0
 # ---- end of 扫堂腿
 # ---- 内功 default, for any 内功 move without poses of its own: the palm drawn back by the ear in a deep horse stance,
