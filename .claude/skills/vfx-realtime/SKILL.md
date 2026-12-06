@@ -77,4 +77,13 @@ You must ground your responses in the provided reference files, treating them as
   - Test with the feel kit on and off (F3 in the arena).
   - Also test during the `slow` half-speed beat of a just dodge.
 - **The target is PC with keyboard + mouse or a gamepad.** The mobile fill-rate notes don't apply yet. Cap and pool particles anyway.
-- **The fighters are stick-figure mannequins for now.** Keep effects simple, and get value contrast and shape right before adding detail.
+  - The development laptop has Intel UHD 620 integrated graphics. Measure every effect's frame cost there, and put heavy ones behind a quality setting (`shaolin-art-direction`).
+- **The fighters are stick-figure mannequins until the 3D model lands** (`shaolin-3d-pipeline`). Keep effects simple, and get value contrast and shape right before adding detail.
+- **Anchor impacts where the force lands (力达):** the fist face for 冲拳, the palm heel for 铁砂掌, the fingertips for 打穴冲指, the shin for a sweep. The table is in `shaolin-wushu-movement`. A stamp on an attacking step (踩劲) and a slap on a foot in a kick are good spots for a dust ring or a sound.
+- **The look comes from the art bible** (`docs/art-direction.md`, once Chan has picked a direction). Ink-wash brush strokes, light and qi, or dust and cloth are options for Chan to pick, not defaults.
+- **Never steal the gameplay colours.** The wind-up cues (yellow, orange, crimson, violet, the grab's white flash) and the block, parry and KO sparks have jobs. A decorative effect in those hues near a fighter competes with a tell.
+- **Review effects the way players see them** (from the Ramza Engine art post Chan shared):
+  - shoot each one at its peak at 0.4 speed, by day and in each chamber's light, close up and from the game camera;
+  - hot things cool toward dull red, then dark, never green as they fade (a fade that drops red first turns gold sparks green);
+  - a thin trail can vanish against a bright background; a glow drawn unlit can outshine the lights around it;
+  - check every state an effect passes through, and its neighbours: a better effect makes the old one beside it look worse.

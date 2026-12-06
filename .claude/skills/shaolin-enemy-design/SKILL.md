@@ -33,6 +33,8 @@ Where they disagree with this skill, this skill and Chan win.
    - Scale the `reaction`, `parry`, `perfect`, `step`, `clash` and `break` columns in brains.csv, and HP.
    - Keep the tells the same. If a harder enemy needs a quicker attack, give it a new move with its own clear tell.
 6. **Enemies get their own movesets.** Many enemies will soon have moves that differ from the player's, and each one still follows rules 2 and 3.
+   - Tell enemy kinds apart **by shape first** (build, stance, gait, clothing, a weapon), not by a colour of their own (`shaolin-art-direction`). A staff monk carries a staff; a tiger stylist stands wide and low.
+   - A move may borrow from real Shaolin (`shaolin-wushu-movement` has the staff techniques, kicks and falls), but its tell rules here come first.
 7. **Bosses come later.**
    - They get over-the-top, boss-only skills, such as an energy wave that covers much of the floor or an instant teleport strike.
    - These still telegraph: a long, loud wind-up and a safe answer (a dodge, a jump, or a gap in the wave).

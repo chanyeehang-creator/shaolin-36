@@ -119,4 +119,9 @@ Frame data at 60fps. Adjust for target framerate.
   - Compare them side by side with the reference before asking Chan to play.
 - **Exaggerate for readability,** enemy tells most of all. Use big silhouettes that read from the opponent's side.
 - **The frame data in `game/data/techniques.csv` wins over the timing table above.** Hit-stop is the core's `FeelClock`, not `Time.timeScale`. The Unity and Unreal snippets show patterns only.
-- **Later:** a rigged 3D humanoid will use the same joint names.
+- **The Shaolin feel** (`shaolin-wushu-movement`): a guideline, never a 1:1 copy of the real form, and Chan's design wins. It maps the principles above onto kung fu:
+  - anticipation is the readable wind-up;
+  - timing is 动迅静定: fast in motion, dead still at the finish;
+  - follow-through is the held finish and the cloth settling;
+  - secondary action is the other hand pulling back to the waist, the forearm screwing (滚出滚入) and the foot stamping as the hit lands.
+- **The 3D model** (`shaolin-3d-pipeline`): the recommended plan drives the rigged humanoid from these same poses.csv keys, joint by joint. It adds hand forms, a forearm twist, ankles, eyes on the opponent and spring-bone cloth. The animation shows the simulation and never drives it.

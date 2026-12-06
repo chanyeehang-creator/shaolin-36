@@ -13,7 +13,9 @@ This skill covers the loop: reference → keys → numbers checked with forward 
 
 Use it with:
 - `game-animation-principles`, for anticipation, timing and exaggeration;
-- `shaolin-enemy-design`, if the move is an enemy's, because its tell must read.
+- `shaolin-enemy-design`, if the move is an enemy's, because its tell must read;
+- `shaolin-wushu-movement`, for the Shaolin basics: stances, hand forms, where the force lands, and the small movements that make a pose read as Shaolin. It is a guideline: Chan's design wins over the real form;
+- `shaolin-3d-pipeline`, once the rigged model exists. The model is driven from these same keys, so a pose fixed here is fixed on the model too.
 
 ## Chan's rules for moves
 
