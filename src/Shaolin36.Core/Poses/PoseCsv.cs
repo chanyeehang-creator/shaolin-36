@@ -6,12 +6,16 @@ using Shaolin36.Core.Data;
 namespace Shaolin36.Core.Poses
 {
     /// <summary>
-    /// Reads the pose sheet: one row per joint of a pose, "pose,joint,pitch,yaw,roll" in whole degrees.
-    /// Joints a pose leaves out stay at 0. Bad rows are reported, never silently loaded.
+    /// Reads the pose sheet: one row per joint of a pose, "pose,joint,pitch,yaw,roll" in whole degrees, and on a hand's row
+    /// (hand_r, hand_l) a "hand" column naming its hand form (hands.csv; <see cref="PoseSheet.CheckHands"/> checks the names).
+    /// Joints a pose leaves out stay at 0; a hand it leaves out is relaxed. Bad rows are reported, never silently loaded.
     /// </summary>
     public static class PoseCsv
     {
         public static readonly string[] Columns = { "pose", "joint", "pitch", "yaw", "roll" };
+
+        /// <summary>The optional column with a hand's form, on hand_r and hand_l rows.</summary>
+        public const string HandColumn = "hand";
 
         public sealed class Result
         {
@@ -61,7 +65,7 @@ namespace Shaolin36.Core.Poses
 
                 string Cell(string name)
                 {
-                    int idx = col[name];
+                    if (!col.TryGetValue(name, out int idx)) return string.Empty;
                     return idx < cells.Count ? cells[idx].Trim() : string.Empty;
                 }
 
@@ -91,6 +95,11 @@ namespace Shaolin36.Core.Poses
                     rowErrors.Add($"a knee's roll is how far its foot is lifted off the floor in a step, 0 to {Pose.MaxStepLift} cm, got {roll}");
                 if (rowErrors.Count == 0 && PoseSheet.IsLegsOnlyKey(poseName) && Array.IndexOf(Pose.LegJoints, joint) < 0)
                     rowErrors.Add($"'{poseName}': walk and quick step keys pose the legs only (leg_r, knee_r, leg_l, knee_l); the rest of the body keeps the stance");
+                var form = Cell(HandColumn);
+                if (rowErrors.Count == 0 && form.Length > 0 && !Pose.IsHand(joint))
+                    rowErrors.Add($"only a hand's row (hand_r, hand_l) takes a '{HandColumn}' form, not {Joints.Name(joint)}");
+                if (rowErrors.Count == 0 && form.Length > 0 && !HandSheet.IsFormName(form))
+                    rowErrors.Add($"'{form}' is not a hand form name (lower-case letters, digits and _)");
                 if (rowErrors.Count == 0 && !seen.Add(poseName + "|" + Joints.Name(joint)))
                     rowErrors.Add($"pose '{poseName}' sets '{Joints.Name(joint)}' twice");
 
@@ -106,6 +115,7 @@ namespace Shaolin36.Core.Poses
                     order.Add(pose);
                 }
                 pose.Set(joint, pitch, yaw, roll);
+                if (Pose.IsHand(joint)) pose.SetHand(joint, form.Length > 0 ? HandMix.Of(form) : HandMix.Relaxed);
             }
             return new Result(errors.Count == 0 ? new PoseSheet(order) : null, errors);
         }

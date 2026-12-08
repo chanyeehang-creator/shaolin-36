@@ -3,6 +3,7 @@
 using Shaolin36.Core.Brains;
 using Shaolin36.Core.Data;
 using Shaolin36.Core.Feel;
+using Shaolin36.Core.Looks;
 using Shaolin36.Core.Poses;
 using Shaolin36.Core.Runs;
 
@@ -17,9 +18,11 @@ var runPath = Path.Combine(dir, "run.csv");
 var posesPath = Path.Combine(dir, "poses.csv");
 var upgradesPath = Path.Combine(dir, "upgrades.csv");
 var knacksPath = Path.Combine(dir, "knacks.csv");
+var handsPath = Path.Combine(dir, "hands.csv");
+var facePath = Path.Combine(dir, "face.csv");
 int problems = 0;
 
-foreach (var path in new[] { techniquesPath, rulesPath, feelPath, brainsPath, runPath, posesPath, upgradesPath, knacksPath })
+foreach (var path in new[] { techniquesPath, rulesPath, feelPath, brainsPath, runPath, posesPath, upgradesPath, knacksPath, handsPath, facePath })
 {
     if (File.Exists(path)) continue;
     Console.Error.WriteLine($"FAIL: {path} not found");
@@ -88,6 +91,26 @@ if (poses.Ok && techniques.Ok)
     problems += poseErrors.Count;
 }
 
+var hands = HandCsv.Parse(File.ReadAllText(handsPath));
+foreach (var error in hands.Errors) Console.Error.WriteLine($"{handsPath}: {error}");
+problems += hands.Errors.Count;
+if (hands.Ok)
+{
+    var handErrors = hands.Sheet!.Check();
+    foreach (var error in handErrors) Console.Error.WriteLine($"{handsPath}: {error}");
+    problems += handErrors.Count;
+    if (poses.Ok)
+    {
+        var poseHandErrors = poses.Sheet!.CheckHands(hands.Sheet);
+        foreach (var error in poseHandErrors) Console.Error.WriteLine($"{posesPath}: {error}");
+        problems += poseHandErrors.Count;
+    }
+}
+
+var face = FaceCsv.Parse(File.ReadAllText(facePath));
+foreach (var error in face.Errors) Console.Error.WriteLine($"{facePath}: {error}");
+problems += face.Errors.Count;
+
 if (problems > 0)
 {
     Console.Error.WriteLine($"FAIL: {problems} problem(s) in {dir}");
@@ -99,6 +122,8 @@ Console.WriteLine($"OK: {Rules.Keys.Length} rules in {rulesPath}");
 Console.WriteLine($"OK: {FeelSheet.EventNames.Count} feel events in {feelPath}");
 Console.WriteLine($"OK: {run.Sheet!.Fights} fights in {runPath}");
 Console.WriteLine($"OK: {poses.Sheet!.Count} poses in {posesPath}");
+Console.WriteLine($"OK: {hands.Sheet!.Count} hand forms in {handsPath} ({string.Join(", ", hands.Sheet.Forms.Select(f => f.Name))})");
+Console.WriteLine($"OK: {face.Sheet!.Count} face controls in {facePath} ({face.Sheet.Edited} set away from the model as made)");
 var built = upgrades.Sheet!.Options.Count(o => o.IsBuilt);
 Console.WriteLine($"OK: {upgrades.Sheet.Options.Count} skill options in {upgradesPath} ({built} built so far)");
 Console.WriteLine($"OK: {knacks.Sheet!.All.Count} 窍门 in {knacksPath} ({knacks.Sheet.All.Count(k => k.IsBuilt)} built so far)");

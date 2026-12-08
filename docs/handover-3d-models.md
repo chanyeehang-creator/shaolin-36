@@ -136,7 +136,7 @@ Suggested approach, built in small briefs:
    Startup frames map onto `0..impact_at` (reaching the wind-up halfway through startup, like the stick figure does now), active frames hold around `impact_at`, recovery maps onto `impact_at..end_at`. The impact pose then lands **on the first active frame**, whatever the clip's own speed.
 3. **Brief C: data, not code.** Put that mapping in a new sheet, e.g. `game/data/anims.csv` (`id, clip, windup_at, impact_at, end_at, loop`), keyed by technique id or state name like `poses.csv` is, falling back to the category as `poses.csv` does. Add rows to `tools/DataCheck` so a missing clip or `impact_at > end_at` fails CI. The timing maths is pure and belongs in the core (`Poses/MoveTimeline.cs` already does this for the stick figure), so it gets xUnit tests and ports to Unity.
 4. **Brief D: hit-stop and states.** During `FeelClock` hit-stop, freeze the sampled time. Add hitstun, stagger, grabbed/thrown, down, rise and roll. For grabs, snap the victim to an attach point; the throw distance (130 cm) still comes from the core.
-5. **Brief E: wind-up colours on the model.** Keep the weight colours (yellow light, orange medium, crimson heavy, violet energy, white/orange flash for grabs) as an emissive rim or material overlay, since that tell is a gameplay feature.
+5. **Brief E: wind-up colours on the model.** Keep the weight colours (yellow light, orange medium, crimson heavy, violet energy, white/orange flash for grabs) as an emissive rim or material overlay, since that tell is a gameplay feature. *Done 7 Dec 2026:* the ink shaders take a `tell_color` and `tell_amount` (a glow in from the rim, a tint over the paper tones, a coloured and thicker outline; the black ink stays ink), set by `FighterModel.Tell` from `Arena.ModelTell` (the stick figure's wind-up colour and glow ramp, armour included; the other state colours stay off the model). Film it with `scripts\pose-shots.bat tells --model` (on the arena's colours).
 6. **Brief F: enemies.** Swap enemy archetypes and the boss to their own models on the same skeleton.
 
 `poses.csv` stays as the fallback and the source of truth for "what the tell looks like"; when the stick figure and the model disagree, adjust the clip's keys, not the frame data.
@@ -166,11 +166,11 @@ Goal: spend the free quota on **many candidates now**, choose and clean later. E
 
 **Keep a manifest** (`art-source/manifest.csv`): `date, file, prompt, type (char/prop), chosen (y/n), notes`. Name files `YYYYMMDD_<type>_<name>_<n>.glb`.
 
-## 7. Open questions for Chan
+## 7. Questions for Chan (answered 7 Dec 2026)
 
-- Is the Adobe account outside the China region (Mixamo requirement)? If not, use Hunyuan's rigging and text-to-motion instead.
-- Art style: stylized or realistic? It decides the prompt words for the whole batch.
-- After Brief B, is Godot's animated look good enough, or start the Unity presentation layer (the Stage 5 checkpoint)?
+- Is the Adobe account outside the China region (Mixamo requirement)? **No Adobe account yet; Chan is in Malaysia, so a new free account should work.** If Mixamo refuses it, use Hunyuan's rigging.
+- Art style: stylized or realistic? **Stylized, after 姜云行's illustrations for 金庸's wuxia novels, in black, white and grey with 水墨 ink-wash** (`.claude/skills/shaolin-art-direction`).
+- After Brief B, is Godot's animated look good enough, or start the Unity presentation layer (the Stage 5 checkpoint)? **The model moves in Godot first; Chan decides later when to move to Unity.** Brief B itself changed: the model is driven from poses.csv, not Mixamo clips (`.claude/skills/shaolin-3d-pipeline`, stage 7).
 
 ## Sources
 

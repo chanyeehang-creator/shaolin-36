@@ -26,6 +26,8 @@ public enum Command
     FeelKit,
     /// <summary>Switch between the demo run and the practice arena (F4).</summary>
     ModeToggle,
+    /// <summary>Show the hero as the 3D model or as the stick figure (F5).</summary>
+    ModelToggle,
 }
 
 /// <summary>
@@ -162,6 +164,7 @@ public static class Controls
                     case Key.F2: return key.Echo ? Command.None : Command.FloatingText;
                     case Key.F3: return key.Echo ? Command.None : Command.FeelKit;
                     case Key.F4: return key.Echo ? Command.None : Command.ModeToggle;
+                    case Key.F5: return key.Echo ? Command.None : Command.ModelToggle;
                     case Key.T: return key.Echo ? Command.None : Command.DummyToggle;
                     case Key.W:
                     case Key.Up: return Command.MenuUp;

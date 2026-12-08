@@ -321,7 +321,8 @@ public class PoseTests
             // Kick 1's last wind-up key is a frame before its strike (Chan's 2nd round: the flow into the kick), already in the drop.
             "saotang_tui_1.windup@100", "saotang_tui_1.strike", "saotang_tui_1.strike@100", "saotang_tui_1.recovery@10",
             "saotang_tui_2.windup@60", "saotang_tui_2.windup@80", "saotang_tui_2.windup@100", "saotang_tui_2.strike",
-            "saotang_tui_2.strike@100",
+            "saotang_tui_2.strike@100", // (Chan 2026-12-08: kick 2's turn carries on to its end in the drop, then stops a moment)
+            "saotang_tui_2.recovery@14", "saotang_tui_2.recovery@36", "saotang_tui_2.recovery@46",
             "saotang_tui_c.windup@100", "saotang_tui_c.strike", "saotang_tui_c.strike@100", "saotang_tui_c.recovery@50",
         };
         foreach (var name in sheet.Names)

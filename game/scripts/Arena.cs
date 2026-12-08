@@ -7,6 +7,7 @@ using Shaolin36.Core.Combat;
 using Shaolin36.Core.Data;
 using Shaolin36.Core.Feel;
 using Shaolin36.Core.Fighters;
+using Shaolin36.Core.Looks;
 using Shaolin36.Core.Poses;
 using Shaolin36.Core.Runs;
 using Side = Shaolin36.Core.Combat.Side;
@@ -131,6 +132,11 @@ public partial class Arena : Node3D
     private Side? _comboBy;
 
     private Mannequin _player = null!, _opponent = null!;
+    // The hero as a 3D model (null if it didn't load), shown instead of the player's stick figure while _modelOn (F5).
+    private FighterModel? _playerModel;
+    private readonly HandSheet? _hands;
+    private readonly FaceSheet? _face;
+    private bool _modelOn;
     private MeshInstance3D _playerReach = null!, _opponentReach = null!;
     private RichTextLabel _status = null!, _event = null!, _menu = null!, _chainLabel = null!;
     private Label _help = null!, _pad = null!;
@@ -147,9 +153,13 @@ public partial class Arena : Node3D
     /// <param name="upgrades">The skill-level sheet: what each move's Lv1-3 options do in the run.</param>
     /// <param name="knacks">The 窍门 sheet: the passive knacks a run's Awakening doors offer.</param>
     /// <param name="runSeed">The run's seed (the game rolls one; the core's choices all follow from it).</param>
+    /// <param name="hands">The hand forms (hands.csv) the hero's 3D model shapes its fingers from.</param>
+    /// <param name="face">The face controls (face.csv) the hero's 3D model shapes its head by.</param>
     public Arena(Rules rules, IReadOnlyList<Technique> techniques, FeelSheet feel, BrainSheet brains, RunSheet runSheet, PoseSheet poses, UpgradeSheet upgrades,
-        KnackSheet knacks, int runSeed)
+        KnackSheet knacks, int runSeed, HandSheet? hands = null, FaceSheet? face = null)
     {
+        _hands = hands;
+        _face = face;
         _rules = rules;
         _poses = poses;
         _feel = feel;
@@ -196,6 +206,9 @@ public partial class Arena : Node3D
     private void NewDuel()
     {
         _lean[0] = _lean[1] = 0;
+        // A new fight: the guard hand starts from the stance's own, to be walked in again.
+        _player?.NewFight();
+        _opponent?.NewFight();
         _dodgeSlowTicks = 0;
         _cameraPlaced = false;
         _doubleTap?.Reset();
@@ -313,6 +326,14 @@ public partial class Arena : Node3D
 
         _player = Body("Player");
         _opponent = Body("Opponent");
+        _playerModel = FighterModel.Load(FighterModel.HeroPath, _hands, _face, out var modelProblem);
+        if (_playerModel != null)
+        {
+            _player.AddChild(_playerModel);
+            _player.Model = _playerModel;
+        }
+        else GD.PushWarning($"Hero model: {modelProblem}");
+        ShowModel(_modelOn);
         _playerReach = ReachBar();
         _opponentReach = ReachBar();
 
@@ -411,10 +432,24 @@ public partial class Arena : Node3D
         }
     }
 
+    /// <summary>Shows the player as the 3D model (if it loaded) or as the stick figure.</summary>
+    private void ShowModel(bool on)
+    {
+        _modelOn = on && _playerModel != null;
+        if (_playerModel != null) _playerModel.Visible = _modelOn;
+        _player.FigureVisible = !_modelOn;
+    }
+
     private Mannequin Body(string name)
     {
         // Jogging at ease plays the pose sheet's jog cycle, moved on by the distance covered (jog_stride per cycle; look only).
-        var m = new Mannequin { Name = name, JogStrideCm = _rules.JogStride };
+        // The guard hand's lock on the enemy's head (look only): only your fighter is given a head to lock on to (Place).
+        // The head's lock on the opponent (look only; the head_lock moves, 扫堂腿): both fighters look at each other (Place).
+        var m = new Mannequin
+        {
+            Name = name, JogStrideCm = _rules.JogStride, GuardLockSteps = _rules.GuardLockSteps, GuardLockTurn = _rules.GuardLockTurn,
+            HeadLockTurn = _rules.HeadLockTurn, HeadLockBehind = _rules.HeadLockBehind,
+        };
         AddChild(m);
         return m;
     }
@@ -513,6 +548,14 @@ public partial class Arena : Node3D
         if (command == Command.SlowMotion)
         {
             _slowMotion = !_slowMotion;
+            return;
+        }
+        if (command == Command.ModelToggle)
+        {
+            ShowModel(!_modelOn);
+            _event.Text = _playerModel == null ? "The hero's 3D model didn't load (see the Output panel)."
+                : _modelOn ? "3D model [b]on[/b]: you are 智诛, posed by poses.csv with hands.csv's hand shapes, the wind-up colours glowing on him. F5 goes back to the stick figure."
+                : "Stick figure. F5 shows the 3D model.";
             return;
         }
         if (command == Command.FeelKit)
@@ -1351,7 +1394,7 @@ public partial class Arena : Node3D
         _pad.Position = new Vector2(16, below + Mathf.Max(70f, _event.GetContentHeight()));
         _pad.Text = Controls.PadStatus() + (_lastPadInput.Length > 0 ? $"   ·   last pad input: {_lastPadInput}" : "");
         _help.Text =
-            (_runMode ? "Demo run (F4: practice arena)  ·  " : "Practice arena (F4: back to the demo run)  ·  ") + "Walk any way: W/A/S/D, arrows, D-pad or left stick (forward = toward your opponent)  ·  Quick step: double-tap a direction  ·  ✕ 轻功 (aim with a direction; the dash breaks combos, 纵云梯 jumps over)  ·  ○ 点穴  ·  R1 炼气  ·  R2 擒拿 (beats parry and guard; grabbed: press a grab to break out)  ·  L1 防身 (硬气功: hold)  ·  Knocked down: any button rises, a direction rolls  ·  " + (_runMode ? "Pause: Tab / Esc / pad Start  ·  " : "Pause menu (switch each category's move): Tab / Esc / pad Start  ·  Opponent still/fight: T / pad Select  ·  Restart: Enter  ·  ") + "Half speed: F1  ·  Floating text: F2  ·  Feel kit: F3\n" +
+            (_runMode ? "Demo run (F4: practice arena)  ·  " : "Practice arena (F4: back to the demo run)  ·  ") + "Walk any way: W/A/S/D, arrows, D-pad or left stick (forward = toward your opponent)  ·  Quick step: double-tap a direction  ·  ✕ 轻功 (aim with a direction; the dash breaks combos, 纵云梯 jumps over)  ·  ○ 点穴  ·  R1 炼气  ·  R2 擒拿 (beats parry and guard; grabbed: press a grab to break out)  ·  L1 防身 (硬气功: hold)  ·  Knocked down: any button rises, a direction rolls  ·  " + (_runMode ? "Pause: Tab / Esc / pad Start  ·  " : "Pause menu (switch each category's move): Tab / Esc / pad Start  ·  Opponent still/fight: T / pad Select  ·  Restart: Enter  ·  ") + "Half speed: F1  ·  Floating text: F2  ·  Feel kit: F3  ·  3D model: F5\n" +
             "Buttons: " + string.Join("   ", Slots.All.Where(s => PlayerLoadout[s] != null)
                 .Select(s => $"{Slots.Label(s)} {PlayerLoadout[s]!.Name}{UpgradeMark(PlayerLoadout, PlayerLoadout[s]!)} ({Controls.LabelOf(s)})"));
     }
@@ -1376,12 +1419,20 @@ public partial class Arena : Node3D
         // 瞬身术: a float through the dash's flight (dash_float_height; look only). Knocked down: the fall's arc (down_fall_height).
         lift.Y += (_duel.HeightCm(f) + _duel.DashLiftCm(f) + _duel.FallLiftCm(f)) / 100f;
         body.Transform = new Transform3D(basis, feet + lift);
-        body.Show(f, _poses);
+        // Chan's guard hand lock: as you walk in your stance, your guard hand slowly turns to point at the opponent's head.
+        body.Show(f, _poses, side == Side.One ? _opponent.HeadCentre : null, (side == Side.One ? _opponent : _player).HeadCentre);
         var cue = WindUpCues.Of(f);
         var color = cue != WindUpCue.None && !f.HasArmor ? CueColor(cue, _duel.Tick) : ColorOf(f, idle);
         // The wind-up glows brighter as the strike nears, so you can read when it lands as well as what it is.
         float glow = cue == WindUpCue.None ? 0f : 0.15f + 0.65f * WindUpCues.Progress(f) / 1000f;
         body.Paint(color, color, glow);
+        // The hero's 3D model (F5) can show the wind-up colour too: a glowing rim and a coloured outline (brief F). Off
+        // since 2026-12-08: Chan found it unnecessary and not good-looking on the ink model, so the model stays plain ink.
+        if (body.Model != null)
+        {
+            var (tell, amount) = ShowModelTells ? ModelTell(f, _duel.Tick) : (Colors.White, 0f);
+            body.Model.Tell(tell, amount);
+        }
 
         var t = f.Technique;
         bool show = t != null && t.ReachCm > 0 && !f.IsHolding && (f.State == FighterState.Startup || f.State == FighterState.Active);
@@ -1395,6 +1446,25 @@ public partial class Arena : Node3D
             f.State == FighterState.Active ? new Color(ActiveColor, 0.6f)
             : WindUpCues.Of(f) != WindUpCue.None ? new Color(CueColor(WindUpCues.Of(f), _duel.Tick), 0.4f)
             : new Color(StartupColor, 0.35f);
+    }
+
+    /// <summary>
+    /// Whether the hero's 3D model shows the wind-up colours (brief F). Off: Chan's ruling of 2026-12-08 ("kinda unnecessary
+    /// and not good looking after some test ... remove it for now"). The stick figures keep theirs. `pose-shots.bat tells
+    /// --model` still films the look.
+    /// </summary>
+    private static readonly bool ShowModelTells = false;
+
+    /// <summary>
+    /// The wind-up tell the 3D model can show (brief F): the stick figure's wind-up colour (the cue's, or the armour's) and how
+    /// strongly, building to the strike as the stick figure's glow does. Only the wind-up: the stick figure's other state
+    /// colours (recovery, hitstun and so on) stay off the model, so the ink stays ink. Amount 0 when it isn't winding up.
+    /// </summary>
+    internal static (Color color, float amount) ModelTell(Fighter f, long tick)
+    {
+        var cue = WindUpCues.Of(f);
+        if (cue == WindUpCue.None) return (Colors.White, 0f);
+        return (f.HasArmor ? ArmorColor : CueColor(cue, tick), 0.15f + 0.65f * WindUpCues.Progress(f) / 1000f);
     }
 
     /// <summary>The wind-up colour for a cue; a grab flashes, every <see cref="FlashTicks"/> ticks.</summary>

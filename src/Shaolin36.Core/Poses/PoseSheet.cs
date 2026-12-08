@@ -627,6 +627,18 @@ namespace Shaolin36.Core.Poses
             return turned;
         }
 
+        /// <summary>Problems with the hands against the hand sheet: a hand row naming a form hands.csv doesn't have.</summary>
+        public List<string> CheckHands(HandSheet hands)
+        {
+            var errors = new List<string>();
+            foreach (var pose in _poses.Values)
+                foreach (var h in new[] { Joint.HandR, Joint.HandL })
+                    foreach (var share in pose.Hand(h).Shares)
+                        if (hands.Find(share.Form) == null)
+                            errors.Add($"pose '{pose.Name}' {Joints.Name(h)}: no hand form '{share.Form}' in hands.csv");
+            return errors;
+        }
+
         /// <summary>
         /// Problems with the sheet against the techniques: a base pose missing, a move with no wind-up or strike pose,
         /// a move pose named after a technique or category that doesn't exist (a typo would be silently ignored), a bad
@@ -750,6 +762,20 @@ namespace Shaolin36.Core.Poses
         /// <paramref name="joinedAt"/>: the move's first frame shown, when it was joined part-way (a charge let go drops back into
         /// its kick's wind-up, <see cref="MoveTimeline.At(int, Pose, int)"/>); 0 otherwise.
         /// </summary>
+        /// <summary>
+        /// The move frame whose pose to show. A landed hit with hit_recovery (打穴冲指) ends the move early
+        /// (<see cref="Fighter.MoveEndFrame"/>): then the recovery's keys and its settle into the stance play over the frames
+        /// actually left, so it reaches the stance on its last frame instead of jumping into it. Otherwise the frame itself.
+        /// </summary>
+        private static int ShownFrame(Fighter f, Technique t)
+        {
+            int start = t.StartupFrames + t.ActiveFrames, full = t.RecoveryFrames;
+            int left = f.MoveEndFrame - start;
+            if (f.State != FighterState.Recovery || t.HitRecoveryFrames <= 0 || left <= 0 || left >= full || f.MoveFrame < start) return f.MoveFrame;
+            int r = f.MoveFrame - start;
+            return start + Math.Min(full - 1, ((r + 1) * full + left / 2) / left - 1);
+        }
+
         public Pose PoseAt(Fighter f, Pose? entry = null, int joinedAt = 0)
         {
             if (f.IsDown) return Lying;
@@ -772,7 +798,7 @@ namespace Shaolin36.Core.Poses
                             .At(f.MoveFrame, entry ?? Stance);
                     return joinedAt > 0
                         ? TimelineOf(t, DashWay.Of(f)).At(f.MoveFrame, entry ?? Stance, joinedAt)
-                        : MovePose(t, f.MoveFrame, entry, DashWay.Of(f));
+                        : MovePose(t, ShownFrame(f, t), entry, DashWay.Of(f));
                 }
                 case FighterState.Hitstun:
                     // The hit that broke their poise (Chan's stumble) has its own pose, if the sheet has one.

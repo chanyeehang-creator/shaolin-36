@@ -10,18 +10,33 @@ namespace Shaolin36.Core.Poses
     /// <item>roll: for arms and legs, swing out to the side, away from the body; for the hips, chest and head, tilt to the right.</item>
     /// </list>
     /// Left and right limbs use the same signs (a left arm with roll 30 swings out to the left), so poses mirror by swapping _l and _r.
+    /// Each hand also has a shape (<see cref="Hand"/>): hand forms from hands.csv, mixed while the pose blends between keys.
     /// </summary>
     public sealed class Pose
     {
         private readonly int[] _angles;
+        // The right hand's shape, then the left's.
+        private readonly HandMix[] _hands;
 
-        public Pose(string name) : this(name, new int[Joints.Count * 3]) { }
+        public Pose(string name) : this(name, new int[Joints.Count * 3], new[] { HandMix.Relaxed, HandMix.Relaxed }) { }
 
-        private Pose(string name, int[] angles)
+        private Pose(string name, int[] angles, HandMix[] hands)
         {
             Name = name;
             _angles = angles;
+            _hands = hands;
         }
+
+        private static int HandIndex(Joint hand) => hand == Joint.HandR ? 0 : hand == Joint.HandL ? 1
+            : throw new ArgumentException($"{hand} is not a hand", nameof(hand));
+
+        /// <summary>The shape of a hand (<see cref="Joint.HandR"/> or <see cref="Joint.HandL"/>): relaxed unless the pose gives a form.</summary>
+        public HandMix Hand(Joint hand) => _hands[HandIndex(hand)];
+
+        internal void SetHand(Joint hand, HandMix mix) => _hands[HandIndex(hand)] = mix;
+
+        /// <summary>True for the hands, which only the 3D model shows.</summary>
+        public static bool IsHand(Joint j) => j == Joint.HandR || j == Joint.HandL;
 
         public string Name { get; }
 
@@ -71,6 +86,11 @@ namespace Shaolin36.Core.Poses
             if (permille <= 0) return from;
             if (permille >= 1000) return to;
             var angles = new int[Joints.Count * 3];
+            var hands = new[]
+            {
+                HandMix.Blend(from._hands[0], to._hands[0], permille),
+                HandMix.Blend(from._hands[1], to._hands[1], permille),
+            };
             int body = (int)Joint.Body * 3;
             for (int i = 0; i < angles.Length; i++)
             {
@@ -83,7 +103,7 @@ namespace Shaolin36.Core.Poses
                 int d = (b - a) * permille;
                 angles[i] = a + (d >= 0 ? (d + 500) / 1000 : -((-d + 500) / 1000));
             }
-            return new Pose(to.Name, angles);
+            return new Pose(to.Name, angles, hands);
         }
 
         /// <summary>
@@ -98,12 +118,12 @@ namespace Shaolin36.Core.Poses
         }
 
         /// <summary>
-        /// This pose mirrored, left for right: the arms and legs swap sides (they use the same signs on both sides) and the turns
-        /// and tilts of the hips, chest, head and whole body go the other way.
+        /// This pose mirrored, left for right: the arms, legs and hands swap sides (they use the same signs on both sides) and the
+        /// turns and tilts of the hips, chest, head and whole body go the other way.
         /// </summary>
         public Pose Mirrored()
         {
-            var m = new Pose(Name);
+            var m = new Pose(Name, new int[Joints.Count * 3], new[] { _hands[1], _hands[0] });
             for (int i = 0; i < Joints.Count; i++)
             {
                 var j = (Joint)i;
@@ -126,6 +146,8 @@ namespace Shaolin36.Core.Poses
                 case Joint.LegL: return Joint.LegR;
                 case Joint.KneeR: return Joint.KneeL;
                 case Joint.KneeL: return Joint.KneeR;
+                case Joint.HandR: return Joint.HandL;
+                case Joint.HandL: return Joint.HandR;
                 default: return j;
             }
         }
@@ -145,7 +167,7 @@ namespace Shaolin36.Core.Poses
         /// <summary>This pose with the legs (<see cref="LegJoints"/>) of <paramref name="legs"/> and its name, the rest as they are.</summary>
         public Pose WithLegsOf(Pose legs)
         {
-            var p = new Pose(legs.Name, (int[])_angles.Clone());
+            var p = new Pose(legs.Name, (int[])_angles.Clone(), (HandMix[])_hands.Clone());
             foreach (var j in LegJoints) p.Set(j, legs.Pitch(j), legs.Yaw(j), legs.Roll(j));
             return p;
         }
@@ -156,15 +178,36 @@ namespace Shaolin36.Core.Poses
         /// <summary>This pose with joint <paramref name="j"/> set to these angles, the rest as they are.</summary>
         public Pose With(Joint j, int pitch, int yaw, int roll)
         {
-            var p = new Pose(Name, (int[])_angles.Clone());
+            var p = new Pose(Name, (int[])_angles.Clone(), (HandMix[])_hands.Clone());
             p.Set(j, pitch, yaw, roll);
             return p;
         }
 
+        /// <summary>This pose with hand <paramref name="hand"/> in <paramref name="mix"/> and its wrist at these angles, the rest as they are.</summary>
+        public Pose WithHand(Joint hand, HandMix mix, int pitch, int yaw, int roll)
+        {
+            var p = With(hand, pitch, yaw, roll);
+            p.SetHand(hand, mix);
+            return p;
+        }
+
+        /// <summary>
+        /// True if the body's angles match <paramref name="other"/>'s, the hands aside: a key that repeats the one before it
+        /// holds the body still even if the hands change shape meanwhile.
+        /// </summary>
         public bool SameAngles(Pose other)
         {
             for (int i = 0; i < _angles.Length; i++)
-                if (_angles[i] != other._angles[i]) return false;
+                if (!IsHand((Joint)(i / 3)) && _angles[i] != other._angles[i]) return false;
+            return true;
+        }
+
+        /// <summary>True if the hands' shapes and wrists match <paramref name="other"/>'s.</summary>
+        public bool SameHands(Pose other)
+        {
+            if (!_hands[0].SameAs(other._hands[0]) || !_hands[1].SameAs(other._hands[1])) return false;
+            foreach (var h in new[] { Joint.HandR, Joint.HandL })
+                if (Pitch(h) != other.Pitch(h) || Yaw(h) != other.Yaw(h) || Roll(h) != other.Roll(h)) return false;
             return true;
         }
 

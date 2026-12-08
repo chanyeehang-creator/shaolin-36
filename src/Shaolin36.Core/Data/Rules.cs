@@ -29,14 +29,14 @@ namespace Shaolin36.Core.Data
             "cripple_walk_pct", "grab_strike_gap", "grab_break_recoil", "grab_break_push", "relock_turn_frames", "quick_step_invincible",
             "side_step_lose_frames", "cpu_walk_back_pct", "jump_height", "strike_top", "dash_float_height", "dash_ease_frames",
             "brain_press_beyond", "down_fall_frames", "down_fall_height", "parry_guard_hold", "jump_cut_gravity_pct", "boss_arena_width",
-            "walk_step_distance", "walk_step_frames", "walk_step_pause", "jog_stride",
+            "walk_step_distance", "walk_step_frames", "walk_step_pause", "jog_stride", "guard_lock_steps", "guard_lock_turn",
             "attack_down_pct", "defense_down_pct", "haste_walk_pct",
             "guard_walk_pct", "guard_parry_frames", "wave_reach", "wave_stagger", "double_jump_pct",
             "dodge_cancel_pct", "down_hits_max",
             "poise_light", "poise_medium", "poise_heavy", "poise_damage_light", "poise_damage_medium", "poise_damage_heavy",
             "poise_refill_frames", "dizzy_frames",
             "wall_min_cut", "wall_stamina_pct", "wall_damage", "kneel_frames",
-            "swept_fall_height",
+            "swept_fall_height", "head_lock_turn", "head_lock_behind",
         };
 
         private readonly Dictionary<string, int> _values;
@@ -232,6 +232,15 @@ namespace Shaolin36.Core.Data
         /// </summary>
         public int JogStride => V("jog_stride");
 
+        /// <summary>
+        /// The guard hand's lock on the enemy's head (Chan, look only): how many steps (a step and its follow) of walking in the
+        /// stance it takes the guard hand to lock on fully. 0 = off.
+        /// </summary>
+        public int GuardLockSteps => V("guard_lock_steps");
+
+        /// <summary>The guard hand's lock (look only): the most it turns the guard arm at the shoulder, in degrees.</summary>
+        public int GuardLockTurn => V("guard_lock_turn");
+
         /// <summary>Attack down (a skill level's debuff, 狮吼功 and 龙爪手): the debuffed fighter's hits deal this % of their damage.</summary>
         public int AttackDownPct => V("attack_down_pct");
 
@@ -358,6 +367,18 @@ namespace Shaolin36.Core.Data
         /// </summary>
         public int SweptFallHeight => V("swept_fall_height");
 
+        /// <summary>
+        /// The head's lock on the opponent (Chan, look only; techniques.csv head_lock moves): the most the head turns from where
+        /// the pose points it, toward the opponent's head, in degrees.
+        /// </summary>
+        public int HeadLockTurn => V("head_lock_turn");
+
+        /// <summary>
+        /// The head's lock (look only): past this many degrees round from where the body faces (the opponent behind it), the head
+        /// doesn't look; it eases off over the last 30 degrees before.
+        /// </summary>
+        public int HeadLockBehind => V("head_lock_behind");
+
         /// <summary>The most frames from the first tap of a direction to the second that still makes a quick step.</summary>
         public int QuickStepTapWindow => V("quick_step_tap_window");
     }
@@ -481,6 +502,8 @@ namespace Shaolin36.Core.Data
                 Check(values["walk_step_frames"] >= 2 && values["walk_step_frames"] <= 60, "walk_step_frames", "must be between 2 and 60 frames");
                 Check(values["walk_step_pause"] <= 60, "walk_step_pause", "must be 60 frames or fewer");
                 Check(values["jog_stride"] >= 20 && values["jog_stride"] <= 300, "jog_stride", "must be between 20 and 300 cm");
+                Check(values["guard_lock_steps"] >= 0 && values["guard_lock_steps"] <= 20, "guard_lock_steps", "must be between 0 (off) and 20 steps");
+                Check(values["guard_lock_turn"] >= 0 && values["guard_lock_turn"] <= 60, "guard_lock_turn", "must be between 0 and 60 degrees");
                 Check(values["attack_down_pct"] >= 1 && values["attack_down_pct"] <= 100, "attack_down_pct", "must be between 1 and 100 (100 = no change)");
                 Check(values["defense_down_pct"] >= 100 && values["defense_down_pct"] <= 300, "defense_down_pct", "must be between 100 (no change) and 300");
                 Check(values["haste_walk_pct"] >= 100 && values["haste_walk_pct"] <= 400, "haste_walk_pct", "must be between 100 (no change) and 400");
@@ -496,6 +519,8 @@ namespace Shaolin36.Core.Data
                     $"({values["down_fall_frames"]}) cannot be more than 'down_min' ({values["down_min"]}): nobody gets up in mid-air");
                 Check(values["down_fall_height"] <= 200, "down_fall_height", "must be 200 cm or less");
                 Check(values["swept_fall_height"] <= 200, "swept_fall_height", "must be 200 cm or less");
+                Check(values["head_lock_turn"] >= 0 && values["head_lock_turn"] <= 120, "head_lock_turn", "must be between 0 (off) and 120 degrees");
+                Check(values["head_lock_behind"] >= 30 && values["head_lock_behind"] <= 180, "head_lock_behind", "must be between 30 and 180 degrees");
                 Check(values["down_hits_max"] <= 10, "down_hits_max", "must be 10 or fewer (0 = a fighter lying down can't be hit)");
                 foreach (var key in new[] { "poise_light", "poise_medium", "poise_heavy", "poise_damage_light", "poise_damage_medium", "poise_damage_heavy" })
                     Check(values[key] <= 100, key, "must be 100 or less");

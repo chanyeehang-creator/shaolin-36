@@ -36,7 +36,8 @@ public class RulesCsvTests
             ("poise_damage_light", "34"), ("poise_damage_medium", "35"), ("poise_damage_heavy", "36"), ("poise_refill_frames", "37"),
             ("dizzy_frames", "38"), // at most 300, and 60 by default in tests
             ("wall_min_cut", "41"), ("wall_stamina_pct", "42"), ("wall_damage", "43"), ("kneel_frames", "44"),
-            ("swept_fall_height", "46"))).Rules!; // capped, and as the sheet (no walls) in tests
+            ("swept_fall_height", "46"), // capped, and as the sheet (no walls) in tests
+            ("head_lock_turn", "47"), ("head_lock_behind", "48"))).Rules!; // the head's lock: capped, as the sheet in tests
         var values = typeof(Rules).GetProperties()
             .Where(p => p.PropertyType == typeof(int))
             .Select(p => (int)p.GetValue(rules)!)
@@ -79,6 +80,10 @@ public class RulesCsvTests
     [InlineData("walk_step_frames", "1", "between 2 and 60 frames")]
     [InlineData("walk_step_pause", "61", "60 frames or fewer")]
     [InlineData("jog_stride", "19", "between 20 and 300 cm")]
+    [InlineData("guard_lock_steps", "21", "between 0 (off) and 20 steps")]
+    [InlineData("guard_lock_turn", "61", "between 0 and 60 degrees")]
+    [InlineData("head_lock_turn", "121", "between 0 (off) and 120 degrees")]
+    [InlineData("head_lock_behind", "29", "between 30 and 180 degrees")]
     [InlineData("min_distance", "0", "must be at least 1")]
     [InlineData("start_distance", "10", "cannot be less than 'min_distance'")]
     [InlineData("start_distance", "100000", "cannot be more than 'arena_width'")]

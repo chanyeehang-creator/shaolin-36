@@ -80,6 +80,10 @@ internal static class Make
                 : key == "wall_min_cut" ? "0" : key == "wall_stamina_pct" ? "30" : key == "wall_damage" ? "3" : key == "kneel_frames" ? "45"
                 // No swept fall arc, like down_fall_height (look only).
                 : key == "swept_fall_height" ? "0"
+                // The head's lock (look only), as the sheet.
+                : key == "head_lock_turn" ? "80" : key == "head_lock_behind" ? "150"
+                // The guard hand's lock as the sheet (look only; capped at 20 steps and 60 degrees).
+                : key == "guard_lock_steps" ? "4" : key == "guard_lock_turn" ? "25"
                 : (101 + i).ToString();
             foreach (var (k, v) in overrides) if (k == key) value = v;
             sb.Append(key).Append(',').Append(value).Append(",test\n");

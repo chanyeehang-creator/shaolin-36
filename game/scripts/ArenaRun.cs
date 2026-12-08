@@ -91,8 +91,8 @@ public partial class Arena
     /// </summary>
     private bool RunInput(InputEvent e, Command command, Slot? slot)
     {
-        // The F1 / F2 / F3 toggles work everywhere.
-        if (command == Command.SlowMotion || command == Command.FloatingText || command == Command.FeelKit) return false;
+        // The F1 / F2 / F3 / F5 toggles work everywhere.
+        if (command == Command.SlowMotion || command == Command.FloatingText || command == Command.FeelKit || command == Command.ModelToggle) return false;
 
         if (_runFighting || RunRoaming)
         {

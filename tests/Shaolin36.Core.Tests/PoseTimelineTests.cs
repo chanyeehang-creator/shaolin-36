@@ -429,7 +429,8 @@ public class PoseTimelineTests
         Assert.Equal(30, strike);
         int reached = s.FindIndex(x => x.pose.SameAngles(ready));
         for (int i = 1; i < reached; i++) Assert.False(s[i].pose.SameAngles(s[i - 1].pose), $"wind-up frame {i + 1}: frozen before the ready pose");
-        Assert.Equal(8, strike - 1 - reached); // held still for the last 8 wind-up frames (0.13 s): reached at @75, eased into
+        // held still for the last 8 wind-up frames (0.13 s): reached on @75's frame (or a frame early, as the ease rounds), eased into
+        Assert.InRange(strike - reached, 8, 9);
         for (int i = reached; i < strike; i++) Assert.True(s[i].pose.SameAngles(ready), $"wind-up frame {i + 1}: not holding");
         Assert.True(ready.Pitch(Joint.ElbowR) >= 120, "the right hand cocked back");
         Assert.True(ready.Pitch(Joint.ElbowL) >= 90, "the left forearm bent in front");
@@ -440,22 +441,33 @@ public class PoseTimelineTests
     }
 
     [Fact]
-    public void Luohan_quan_2_hooks_the_fist_out_round_the_right_onto_the_same_spot()
+    public void Luohan_quan_2_sweeps_the_straight_open_hand_round_from_the_side_as_the_waist_uncoils()
     {
-        // Chan's 'hit 2 edit': not a straight punch. At the end of the wind-up the fist swings out to the right of the shoulder
-        // and comes round in an arc, the chest turning into it, onto the spot the punch always hit.
+        // Chan, 8 Dec 2026: not a punch but a swinging open-hand strike. At the end of the wind-up the arm reaches straight
+        // out to the right with the chest coiled away (windup@90), and the waist uncoils over the last frames, carrying the
+        // straight arm round onto the target (@100 halfway, then the strike), palm up all the way.
         var s = PlayString("luohan_quan_1", 4);
         var sheet = PoseCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("poses.csv"))).Sheet!;
         int strike = FirstIndex(s, 2, FighterState.Active);
-        var swung = s[strike - 1].pose;
-        Assert.True(swung.Roll(Joint.ArmR) >= 90, $"the arm should be out wide to the side ({swung.Roll(Joint.ArmR)})");
-        for (int i = strike - 3; i <= strike; i++)
-            Assert.True(s[i].pose.Yaw(Joint.Chest) > s[i - 1].pose.Yaw(Joint.Chest), $"tick {i}: the chest should turn into the hook");
+        static int Turn(Pose p) => p.Yaw(Joint.Hips) + p.Yaw(Joint.Chest);
+        var wide = s[strike - 2].pose;
         var hit = s[strike].pose;
+        Assert.True(Turn(hit) - Turn(wide) >= 40, $"the waist should uncoil into the strike ({Turn(wide)} to {Turn(hit)})");
+        for (int i = strike - 3; i <= strike; i++)
+            Assert.True(s[i].pose.Yaw(Joint.Chest) > s[i - 1].pose.Yaw(Joint.Chest), $"tick {i}: the chest should turn into the sweep");
+        for (int i = strike - 2; i <= strike; i++)
+        {
+            var p = s[i].pose;
+            Assert.True(p.Pitch(Joint.ElbowR) <= 30, $"tick {i}: the arm should stay nearly straight through the sweep ({p.Pitch(Joint.ElbowR)})");
+            // Written the plain way (79,-132,-133 is the same arm as 101,48,47), so the frames between turn the short way.
+            Assert.True(System.Math.Abs(p.Yaw(Joint.ArmR)) <= 90 && System.Math.Abs(p.Roll(Joint.ArmR)) <= 90,
+                $"tick {i}: the arm is written the long way round ({p.Pitch(Joint.ArmR)},{p.Yaw(Joint.ArmR)},{p.Roll(Joint.ArmR)})");
+            Assert.NotEqual("fist", p.Hand(Joint.HandR).Main);
+        }
         var target = sheet.Find("luohan_quan_2.strike")!;
         Assert.Equal(target.Pitch(Joint.ArmR), hit.Pitch(Joint.ArmR));
+        Assert.Equal(target.Yaw(Joint.ArmR), hit.Yaw(Joint.ArmR));
         Assert.Equal(target.Roll(Joint.ArmR), hit.Roll(Joint.ArmR));
-        Assert.Equal(0, hit.Pitch(Joint.ElbowR));
     }
 
     [Fact]
@@ -1070,15 +1082,40 @@ public class PoseTimelineTests
         Assert.True(s[hit2].pose.Pitch(Joint.Hips) >= 45, "bent down to its hands");
         // Chan (4th round): once the kick is done it just stands up smoothly into the stance, nothing else on the way (no seat, no
         // crossed legs, no hands doing anything of their own): from the sweep's last frame every joint heads straight for the stance.
+        // Chan (2026-12-08, 3rd look): but first the sweep's momentum carries the turn on to its end, square to them, while it
+        // stays low in the drop (recovery@14, then @36 on recovery frame 18), it stops a moment (@36 to @46, frames 18-23), and
+        // only then does it stand up, slow off the mark, into the stance on the recovery's last frame.
         static int Off(Pose a, Pose b) => Enum.GetValues<Joint>().Sum(j => Math.Abs(a.Pitch(j) - b.Pitch(j)) + Math.Abs(a.Roll(j) - b.Roll(j))
             + Math.Abs(((a.Yaw(j) - b.Yaw(j)) % 360 + 540) % 360 - 180));
-        Assert.DoesNotContain(sheet.Names, n => n.StartsWith("saotang_tui_2.recovery"));
+        Assert.Equal(new[] { "saotang_tui_2.recovery@14", "saotang_tui_2.recovery@36", "saotang_tui_2.recovery@46" },
+            sheet.Names.Where(n => n.StartsWith("saotang_tui_2.recovery")).OrderBy(n => n).ToArray());
         var finish = s[recovery2 - 1].pose;
         Assert.True(finish.SameAngles(sheet.Find("saotang_tui_2.strike@100")!));
+        int turnDone = recovery2 + 17, held = recovery2 + 22;     // recovery frames 18 and 23
+        Assert.True(s[turnDone].pose.SameAngles(sheet.Find("saotang_tui_2.recovery@36")!), "the turn ends on recovery frame 18");
+        Assert.True(s[held].pose.SameAngles(sheet.Find("saotang_tui_2.recovery@46")!), "the stop ends on recovery frame 23");
+        // square to them: the turn is done, the stance's own way round
+        Assert.Equal(sheet.Stance.Yaw(Joint.Hips), s[turnDone].pose.Yaw(Joint.Hips));
+        for (int i = recovery2; i <= held; i++)
+        {
+            Assert.True(s[i].pose.Pitch(Joint.KneeL) >= 130, $"recovery frame {i - recovery2}: it should still be low in the drop");
+            Assert.True(s[i].pose.Yaw(Joint.Hips) <= s[i - 1].pose.Yaw(Joint.Hips), $"recovery frame {i - recovery2}: the turn should carry on clockwise");
+        }
+        // no break in the turn: from the hit's last frames into the recovery it keeps going, at no less than its hit-frame pace
+        int hitPace = Math.Abs(Turn(s[recovery2 - 3].pose, s[recovery2 - 1].pose)) / 2;
+        for (int i = recovery2; i <= recovery2 + 6; i++)
+            Assert.True(-Turn(s[i - 1].pose, s[i].pose) >= hitPace, $"recovery frame {i - recovery2}: the turn slows too soon");
+        for (int i = turnDone + 1; i <= held; i++) Assert.True(s[i].pose.SameAngles(s[turnDone].pose), $"recovery frame {i - recovery2}: it should stop still");
+        Assert.True(Off(s[held + 13].pose, s[held].pose) > 100, "after the stop it stands up");
+        // The body and legs head straight for the stance; the arms and hands are Chan's own on the recovery keys (Chan
+        // 2026-12-08 tunes them in the hand studio), so they aren't held to that.
+        var body = new[] { Joint.Hips, Joint.Chest, Joint.Head, Joint.LegR, Joint.KneeR, Joint.LegL, Joint.KneeL, Joint.Body };
+        int BodyOff(Pose a, Pose b) => body.Sum(j => Math.Abs(a.Pitch(j) - b.Pitch(j)) + Math.Abs(a.Roll(j) - b.Roll(j))
+            + Math.Abs(((a.Yaw(j) - b.Yaw(j)) % 360 + 540) % 360 - 180));
         for (int i = recovery2; i < s.Count; i++)
         {
-            Assert.True(Off(s[i].pose, sheet.Stance) <= Off(s[i - 1].pose, sheet.Stance), $"recovery frame {i - recovery2}");
-            foreach (var j in Enum.GetValues<Joint>())
+            Assert.True(BodyOff(s[i].pose, sheet.Stance) <= BodyOff(s[i - 1].pose, sheet.Stance), $"recovery frame {i - recovery2}");
+            foreach (var j in body)
             {
                 // Each angle stays between where the kick left it and the stance's (it never overshoots or turns aside).
                 int from = finish.Pitch(j), to = sheet.Stance.Pitch(j), now = s[i].pose.Pitch(j);

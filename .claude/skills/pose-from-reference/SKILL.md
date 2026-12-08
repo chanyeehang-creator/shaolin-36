@@ -38,6 +38,7 @@ Use it with:
 | Timing of keys | `src/Shaolin36.Core/Poses/MoveTimeline.cs`, `Pose.Blend` / `Pose.Ease` |
 | The figure's geometry | `game/scripts/Mannequin.cs`. `scripts/pose_fk.py` copies it, so if one changes, change the other. |
 | Pictures | `scripts\pose-shots.bat`, which writes to the git-ignored `pose-shots/` folder |
+| Hand forms | `game/data/hands.csv` (finger shapes); each key's `hand_r` / `hand_l` rows in poses.csv; `scripts\hand-studio.bat [key]` to shape and save them on the 3D model; `scripts\hand-sheets.bat` to see a move's hands at once |
 | Rhythm tests | `tests/Shaolin36.Core.Tests/PoseTimelineTests.cs` (`PlayString`; `PlayGrab` for both fighters of a grab), `PoseTests.cs` (which keys lift a foot) |
 
 ## The pose system in brief (the things that bite)
@@ -47,6 +48,12 @@ Use it with:
   - pitch swings forward (limbs) or bends forward (hips, chest, head);
   - for hips, chest and head, yaw + turns the right shoulder forward;
   - roll is out to the side, with the same sign on both sides, so you mirror a pose by swapping `_l` and `_r`.
+- **Hands (the 3D model only):** each key has a `hand_r` and a `hand_l` row; the `hand` column names a form from hands.csv and the angles bend the wrist (pitch toward the palm, minus bends it back for 立掌; yaw 0 palm in, 90 palm down / 平拳, -90 palm up; roll toward the little finger). A hand a key leaves out is relaxed, and forms blend between keys like angles do.
+  - Chan wants every visible moment's hand detailed: stance, wind-up keys, strike, recovery. 点穴 moves use `sword` (剑指).
+  - The wrist angles depend on where the forearm points, so judge them on the model (`scripts\hand-sheets.bat <move>`), not in your head.
+  - Chan shapes hands in the **hand studio** (`scripts\hand-studio.bat [key]`): the model frozen in any key, five modes (拳 fist: grip, thumb; 掌 palm: spread, bend, thumb; 剑指: the two fingers' bend and parting, the other fingers' grip, the thumb; 爪 claw: 龙爪 / 虎爪, knuckles, joints, spread, thumb; 自由 free: every joint), the wrist on every mode, the arm (where the hand is: forward, up, out in cm from the shoulder, and the elbow's swing round the shoulder-to-hand line, 0 low, + out, 180 top; or the arm and elbow angles themselves; Ctrl+drag moves the hand, Alt+drag swings the elbow), and the numbers on screen. Copy (Ctrl+C) and Paste (Ctrl+V: the whole hand, its shape, wrist, arm and elbow; Ctrl+Shift+V or "Shape only" keeps the key's own arm and elbow; changed 8 Dec 2026, Paste used to leave the arm behind) move a hand between keys and hands (right onto left comes out mirrored), in the mode and settings that made it. Save writes the key's hand row (and its arm and elbow rows when the arm changed), plus a form named `<key>_r` / `<key>_l` with a `# hand studio:` line above it when the shape isn't one of hands.csv's own forms. If Chan sends a screenshot or pasted numbers instead, copy them in as they are. Keys that copy another key's arms (`step` has the stance's) don't follow a change: say so and offer to copy it across.
+  - Check the studio without a mouse: `"$GODOT" --path game -- --hand-studio <key> --do "hand l; mode fist; set grip 90; shot <file.png>; print; quit"` (commands: pose, hand, mode, set <setting> <value>, view hand|body, orbit <yaw> <pitch>, zoom <m>, shot, save, undo, copy, paste [arm], print, armcheck, quit; copy and paste use the system clipboard, so keep and put back Chan's; the arm settings are forward, up, out, elbow_swing, arm_pitch, arm_roll, arm_yaw, elbow). `armcheck` solves every key's arms back from their hands and reports the worst drift (0.9 cm when written). Back up the sheets before a scripted `save`.
+  - **Arms written the long way.** Every arm turn has two spellings: pitch, yaw, roll and 180-pitch, yaw+180, roll+180 (78,179,180 is the arm 102,-1,0). Limbs blend angle by angle with no wrap (`Pose.Blend`), so a key in the long spelling next to plain keys swings the arm through a wrong place between them. The studio's arm sliders (twist ±180, out to the side to 180) can write one without any sign, and Paste (which carries the arm) takes it to the next key. After the user edits arms, look for rows whose yaw and roll are both near ±180 or ±130 and rewrite them the plain way (same pose, so the keys look the same); 罗汉拳 2's @90 and strike had this (8 Dec 2026).
 - **Hips yaw turns the legs too,** so where the feet point changes with it.
   - To face the opponent, hips + chest + head yaw should add up to about 0.
   - If the hips yaw changes a lot between the wind-up and the strike, the feet swivel at the snap.
@@ -111,7 +118,7 @@ Use it with:
    - Note what each joint does. Name the stance (马步 horse, 弓步 bow, 虚步, 仆步...), where each hand is relative to the head, chest and hip, and which side faces the opponent.
    - Decide the keys and their percentages from the pictures' order and Chan's words, for example "1-8 is the wind-up, 13-16 the recovery".
 2. **Write rough keys.**
-   - Copy the nearest existing move's rows as a start.
+   - Copy the nearest existing move's rows as a start, hand rows included (form and wrist for both hands).
    - Put a comment block above them that says what the move is, in Chan's words and the reference's.
 3. **Get the numbers right with FK** (no Godot needed). Run it with `python -B` so no bytecode is left behind.
    ```
@@ -131,7 +138,8 @@ Use it with:
    - A grab's strip films the opponent too (orange), from further back, until it has fallen: the labels give the hold frame and how far apart they are. 龙爪手 taps 18 frames into each window. `<id>!break` (`qinna_shou!break`) has the opponent break out 10 frames into the hold.
    - A 防身 strip against an opponent's 罗汉拳: `yingqi_gong!block` holds the guard through hit 1; `timed_parry!block` blocks hits 1 and 2 in the window's plain part (re-pressed between); `timed_parry!perfect` parries hit 1. Labels give BLOCK n / PARRY and the frames since.
    - To put strip frames on a comparison sheet, crop the 220 px cells (10 to a row) into their own PNGs first.
-   - Without the .bat: `"$GODOT" --path game -- --pose-shots "<absolute folder>" <names...>`, after `dotnet build game/Shaolin36.csproj`.
+   - `scripts\hand-sheets.bat <move> ...` films the 3D model at every key of those moves and makes one sheet per move in `pose-shots\hands`, each key labelled with both hands' form and wrist (pitch/yaw/roll). Check the hands there.
+   - Without the .bat: `"$GODOT" --path game -- --pose-shots "<absolute folder>" <names...> [--model]`, after `dotnet build game/Shaolin36.csproj`.
    - Keep a `_before` set when you polish an existing move.
 5. **Compare.** `python -B .claude/skills/pose-from-reference/scripts/compare_sheet.py sheet.json` puts the references on the left and the game on the right; the spec format is in the script's docstring.
    - For frames that need motion or both fighters (a grab), `scripts/strip_sheet.py sheet.json` takes the frames straight from a strip by their labels.

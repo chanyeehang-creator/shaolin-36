@@ -5,6 +5,7 @@ using Shaolin36.Core;
 using Shaolin36.Core.Combat;
 using Shaolin36.Core.Data;
 using Shaolin36.Core.Fighters;
+using Shaolin36.Core.Looks;
 using Shaolin36.Core.Poses;
 
 namespace Shaolin36.Game;
@@ -31,11 +32,15 @@ namespace Shaolin36.Game;
 /// A move that charges when held (扫堂腿): "saotang_tui_1!charge" holds the button through the wind-up until the charge commits,
 /// and films the opponent too (orange), until it has fallen; "saotang_tui_1!tell" does the same as an opponent does it, its
 /// charge shown from the first wind-up frame (the tell keys).
-/// Run with "-- --pose-shots &lt;folder&gt; [pose or technique names...]"; with no names it renders every pose.
+/// Run with "-- --pose-shots &lt;folder&gt; [pose or technique names...]"; with no names it renders every pose. Add "--model" to film
+/// the hero's 3D model (<see cref="FighterModel"/>) in place of the fighter's stick figure.
 /// </summary>
 public partial class PoseShots : Node3D
 {
     private const int Size = 400;
+    // The 3D model's pictures are bigger, so its hands and fingers can be judged: each view is this square, filmed from a window
+    // this tall (with no shrinking).
+    private const int ModelSize = 900;
     private const int StripSize = 220;
     private const int StripColumns = 10;
 
@@ -63,6 +68,8 @@ public partial class PoseShots : Node3D
     private readonly List<Technique> _techniques = new();
     private readonly string _folder = "";
     private readonly List<string> _names = new();
+    private readonly HandSheet? _hands;
+    private readonly FaceSheet? _face;
     private readonly Mannequin _body = new();
     private readonly Mannequin _foe = new() { Visible = false };
     private readonly Camera3D _camera = new() { Fov = 28, Current = true };
@@ -78,8 +85,13 @@ public partial class PoseShots : Node3D
 
     public PoseShots() { }
 
-    public PoseShots(PoseSheet sheet, Rules rules, IEnumerable<Technique> techniques, string folder, IEnumerable<string> names)
+    /// <param name="modelHands">Film the hero's 3D model with these hand forms (hands.csv) in place of the stick figure; null for the stick figure.</param>
+    /// <param name="modelFace">The face controls (face.csv) the model's head is shaped by.</param>
+    public PoseShots(PoseSheet sheet, Rules rules, IEnumerable<Technique> techniques, string folder, IEnumerable<string> names, HandSheet? modelHands = null,
+        FaceSheet? modelFace = null)
     {
+        _hands = modelHands;
+        _face = modelFace;
         _sheet = sheet;
         _rules = rules;
         _techniques.AddRange(techniques);
@@ -92,10 +104,10 @@ public partial class PoseShots : Node3D
     {
         AddChild(new WorldEnvironment
         {
-            Environment = new Environment
+            Environment = _environment = new Environment
             {
                 BackgroundMode = Environment.BGMode.Color,
-                BackgroundColor = new Color(0.82f, 0.82f, 0.80f),
+                BackgroundColor = PaperSky,
                 AmbientLightSource = Environment.AmbientSource.Color,
                 AmbientLightColor = new Color(1, 1, 1),
                 AmbientLightEnergy = 0.45f,
@@ -105,7 +117,7 @@ public partial class PoseShots : Node3D
         AddChild(new MeshInstance3D
         {
             Mesh = new PlaneMesh { Size = new Vector2(60, 60) },
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.62f, 0.62f, 0.60f) },
+            MaterialOverride = _ground = new StandardMaterial3D { AlbedoColor = PaperGround },
         });
         AddChild(new MeshInstance3D
         {
@@ -115,6 +127,20 @@ public partial class PoseShots : Node3D
         });
         AddChild(_body);
         _body.Paint(new Color(0.30f, 0.62f, 0.50f), Colors.Black, 0);
+        if (_hands != null)
+        {
+            var model = FighterModel.Load(FighterModel.HeroPath, _hands, _face, out var problem);
+            if (model == null)
+            {
+                GD.PushError($"pose shots: {problem}");
+                GetTree().Quit(1);
+                return;
+            }
+            _body.AddChild(model);
+            _body.Model = model;
+            _body.FigureVisible = false;
+            DisplayServer.WindowSetSize(new Vector2I(ModelSize, ModelSize));
+        }
         AddChild(_foe);
         _foe.Paint(new Color(0.85f, 0.50f, 0.25f), Colors.Black, 0);
         AddChild(_camera);
@@ -150,6 +176,24 @@ public partial class PoseShots : Node3D
             int colon = bare.IndexOf(':');
             int hits = colon > 0 && int.TryParse(bare[(colon + 1)..], out int n) && n > 0 ? n : int.MaxValue;
             var id = colon > 0 ? bare[..colon] : bare;
+            // "tells": the wind-up colours on the hero (see TellStrip).
+            if (pose == null && bare == "tells")
+            {
+                var tells = await TellStrip();
+                var tellsAt = System.IO.Path.Combine(_folder, "tells.strip.png");
+                if (tells != null && tells.SavePng(tellsAt) == Error.Ok) saved++;
+                else GD.PushError($"pose shots: couldn't make {tellsAt}");
+                continue;
+            }
+            // "lock": the guard hand locking on to the opponent's head as the fighter walks (see LockStrip).
+            if (pose == null && bare == "lock")
+            {
+                var locking = await LockStrip();
+                var lockAt = System.IO.Path.Combine(_folder, "lock.strip.png");
+                if (locking.SavePng(lockAt) == Error.Ok) saved++;
+                else GD.PushError($"pose shots: couldn't save {lockAt}");
+                continue;
+            }
             // "walk+forward", "step+left/front", "jog+forward": walking, a quick step or jogging at ease that way (see MoveStrip).
             if (pose == null && plus > 0 && (id == "walk" || id == "step" || id == "jog") && view >= 0)
             {
@@ -182,9 +226,10 @@ public partial class PoseShots : Node3D
     {
         _label.Visible = false;
         _body.Apply(pose, plantFeet: name != "down");
-        var sheet = Image.CreateEmpty(Size * Views.Length, Size, false, Image.Format.Rgb8);
+        int size = _hands != null ? ModelSize : Size;
+        var sheet = Image.CreateEmpty(size * Views.Length, size, false, Image.Format.Rgb8);
         for (int v = 0; v < Views.Length; v++)
-            sheet.BlitRect(await Shot(Views[v], Size), new Rect2I(0, 0, Size, Size), new Vector2I(v * Size, 0));
+            sheet.BlitRect(await Shot(Views[v], size), new Rect2I(0, 0, size, size), new Vector2I(v * size, 0));
         return sheet;
     }
 
@@ -479,41 +524,202 @@ public partial class PoseShots : Node3D
     }
 
     /// <summary>What a strip frame's label says: the hit, the part of the move, how far through it, and how far it has moved.</summary>
-    private static string Label(Fighter me, Duel duel, bool apart = false)
-    {
-        var t = me.Technique;
-        string moved = $"{me.XCm:+0;-0;+0} cm" + (me.ZCm != 0 ? $" side {me.ZCm:+0;-0}" : "");
-        int up = duel.HeightCm(me) + duel.DashLiftCm(me);
-        if (up > 0) moved += $" up {up}";
-        if (t != null && t.IsGrab || apart) moved = $"{duel.DistanceCm} cm apart";
-        if (t == null) return me.SteppingBack ? $"step back\n{moved}" : $"done\n{moved}";
-        string part;
-        int at, of;
-        int start = t.StartupFrames + t.ActiveFrames;
-        if (me.IsHolding)
-        {
-            part = me.GrabHitsDone == 0 ? "hold" : $"strike {me.GrabHitsDone}";
-            at = me.HoldFrame;
-            of = t.HoldFrames;
-        }
-        else if (me.AfterHold != HoldEnd.None && me.State == FighterState.Recovery)
-        {
-            part = me.AfterHold == HoldEnd.Thrown ? "THROW" : me.AfterHold == HoldEnd.LastStrike ? $"strike {t.GrabHits}" : "let go";
-            at = me.MoveFrame - start;
-            of = t.RecoveryFrames;
-        }
-        else
-        {
-            part = me.State == FighterState.Startup ? "wind-up" : me.State == FighterState.Active ? "HIT" : "recovery";
-            of = me.State == FighterState.Startup ? t.StartupFrames : me.State == FighterState.Active ? t.ActiveFrames : t.RecoveryFrames;
-            at = me.State == FighterState.Startup ? me.MoveFrame : me.State == FighterState.Active ? me.MoveFrame - t.StartupFrames : me.MoveFrame - start;
-            if (!t.IsGrab) part = $"hit {me.StringHit} {part}";
-            if (me.ChargedFrom != null) part = $"charged {part}";
-        }
-        return $"{part} {at + 1}/{of}\n{moved}";
-    }
+    private static string Label(Fighter me, Duel duel, bool apart = false) => MoveReplay.Label(me, duel, apart);
 
     /// <summary>A square picture from <paramref name="from"/>, <paramref name="size"/> pixels across, raised <paramref name="up"/> metres.</summary>
+    // The guard hand lock's strip: each moment filmed from the fighter's left and from behind it (camera, then where it looks,
+    // in the fighter's own frame: it faces -Z, the opponent ahead).
+    private static readonly (Vector3 eye, Vector3 aim)[] LockViews =
+    {
+        (new Vector3(-5.2f, 1.6f, -0.3f), new Vector3(0, 1.3f, -0.2f)),
+        (new Vector3(-1.5f, 3.0f, 5.0f), new Vector3(0, 1.2f, -1.0f)),
+    };
+
+    private const int LockShotSize = 360;
+
+    // The pictures' light floor and sky, and the arena's (Arena.BuildFloor, its environment), which the tells are filmed on.
+    private static readonly Color PaperGround = new(0.62f, 0.62f, 0.60f), PaperSky = new(0.82f, 0.82f, 0.80f);
+    private static readonly Color ArenaGround = new(0.45f, 0.38f, 0.30f), ArenaSky = new(0.16f, 0.17f, 0.20f);
+    private Environment? _environment;
+    private StandardMaterial3D? _ground;
+
+    /// <summary>
+    /// The guard hand's lock on the enemy's head (Chan; rules.csv guard_lock_steps, guard_lock_turn): the fighter stands in its
+    /// stance 4 m from a standing opponent (orange), walks toward it step by step while its guard (left) arm turns to point at
+    /// the opponent's head, stands, quick steps left (the lock holds), throws 罗汉拳 (it lets go at once), stands in the stance
+    /// again (the stance's own arm: it has to walk to lock on again) and walks one step. Filmed live (the turn isn't in the
+    /// pose) at each moment, from the fighter's left (top row) and from behind (bottom row); prints how far the arm is turned
+    /// and how far off the head it points.
+    /// </summary>
+    private async System.Threading.Tasks.Task<Image> LockStrip()
+    {
+        var book = new TechniqueBook(_techniques);
+        var mine = new Loadout(book);
+        var punch = book.Find("luohan_quan_1");
+        if (punch != null) mine.Assign(Slot.Square, punch);
+        var duel = new Duel(_rules, mine, new Loadout(book), 0, 400);
+        var me = duel.One;
+        var them = duel.Two;
+        _body.GuardLockSteps = _rules.GuardLockSteps;
+        _body.GuardLockTurn = _rules.GuardLockTurn;
+        _body.NewFight();
+        _foe.Visible = true;
+        _label.Visible = true;
+        _label.Modulate = Colors.Black;
+        var shots = new List<Image>();
+
+        void Tick(SlotInput press, MoveInput move)
+        {
+            duel.Step(press, SlotInput.None, move, MoveInput.None);
+            Stand(_foe, them);
+            _foe.Show(them, _sheet);
+            Stand(_body, me);
+            _body.Show(me, _sheet, _foe.HeadCentre);
+        }
+
+        void Wait(int ticks)
+        {
+            for (int i = 0; i < ticks; i++) Tick(SlotInput.None, MoveInput.None);
+        }
+
+        void Settle()
+        {
+            for (int i = 0; i < 300 && me.State != FighterState.Idle; i++) Tick(SlotInput.None, MoveInput.None);
+        }
+
+        async System.Threading.Tasks.Task Film(string what)
+        {
+            var head = _foe.HeadCentre;
+            GD.Print($"pose shots: lock: {what}: locked {_body.GuardLock / 10}%, arm turned {_body.GuardTurnDegrees:0.0}°, "
+                + $"pointing {_body.GuardAimOff(head):0.0}° off the head ({(head - _body.GlobalPosition).Length():0.00} m away)");
+            var at = _body.GlobalPosition;
+            var basis = _body.GlobalBasis;
+            _label.Position = at + new Vector3(0, 2.3f, 0);
+            _label.Text = $"{what}\nlock {_body.GuardLock / 10}%  arm {_body.GuardTurnDegrees:0}°";
+            foreach (var (eye, aim) in LockViews)
+                shots.Add(await Shot(at + basis * eye, LockShotSize, 0, at + basis * aim));
+        }
+
+        async System.Threading.Tasks.Task Walk(MoveInput way, int steps, string name)
+        {
+            int done = 0, last = -1;
+            for (int tick = 0; tick < 2000 && done < steps; tick++)
+            {
+                Tick(SlotInput.None, way);
+                int now = me.WalkStepPermille;
+                if (now >= 1000 && last < 1000)
+                {
+                    done++;
+                    await Film($"{name} {done}");
+                }
+                last = now;
+            }
+        }
+
+        Wait(30);
+        await Film("stance");
+        await Walk(MoveInput.WalkForward, _rules.GuardLockSteps, "step");
+        Wait(40);
+        await Film("standing");
+        Tick(SlotInput.None, MoveInput.Step(StepDirection.Left));
+        Wait(5);
+        await Film("quick step");
+        Settle();
+        Wait(20);
+        await Film("after it");
+        Tick(SlotInput.Press(Slot.Square), MoveInput.None);
+        Wait(4);
+        await Film("罗汉拳");
+        Settle();
+        Wait(40);
+        await Film("stance again");
+        await Walk(MoveInput.WalkLeft, 1, "walk");
+
+        int moments = shots.Count / LockViews.Length;
+        var strip = Image.CreateEmpty(LockShotSize * moments, LockShotSize * LockViews.Length, false, Image.Format.Rgb8);
+        for (int i = 0; i < shots.Count; i++)
+            strip.BlitRect(shots[i], new Rect2I(0, 0, LockShotSize, LockShotSize),
+                new Vector2I(i / LockViews.Length * LockShotSize, i % LockViews.Length * LockShotSize));
+
+        _foe.Visible = false;
+        _body.GuardLockSteps = 0;
+        _body.NewFight();
+        _body.Transform = Transform3D.Identity;
+        _label.Position = new Vector3(0, 2.0f, 0);
+        return strip;
+    }
+
+    /// <summary>
+    /// The wind-up tells (brief F; Arena.ModelTell): for each wind-up colour (light, medium, heavy, energy, grab), the first
+    /// move that has it, wound up from the stance and filmed live as you see an opponent on its first, middle and last startup
+    /// frame (the colour builds up to the strike), one row per colour. The hero's model with --model; else the stick figure,
+    /// painted as the arena paints it.
+    /// </summary>
+    private async System.Threading.Tasks.Task<Image?> TellStrip()
+    {
+        var book = new TechniqueBook(_techniques);
+        var shots = new List<Image>();
+        int rows = 0;
+        // On the arena's colours, as the player sees them (a white flash reads against its dark sky, not against paper).
+        if (_environment != null) _environment.BackgroundColor = ArenaSky;
+        if (_ground != null) _ground.AlbedoColor = ArenaGround;
+        _label.Visible = true;
+        _label.Modulate = Colors.Black;
+        foreach (var cue in new[] { WindUpCue.Light, WindUpCue.Medium, WindUpCue.Heavy, WindUpCue.Energy, WindUpCue.Grab })
+        {
+            var t = _techniques.FirstOrDefault(x => WindUpCues.Of(x) == cue && x.StartupFrames >= 3);
+            if (t == null) continue;
+            var mine = new Loadout(book);
+            mine.Assign(Slot.Square, t);
+            // Qi only for the energy move, which needs it: a full bar would empower the others (铁砂掌 armoured: amber).
+            var duel = new Duel(_rules, mine, new Loadout(book), 0, 400, cue == WindUpCue.Energy ? _rules.QiMax : null, null);
+            var me = duel.One;
+            _body.NewFight();
+            int[] film = { 0, t.StartupFrames / 2, t.StartupFrames - 1 };
+            int filmed = 0;
+            for (int tick = 0; tick < t.StartupFrames + 2 && filmed < film.Length; tick++)
+            {
+                duel.Step(tick == 0 ? SlotInput.Press(Slot.Square) : SlotInput.None, SlotInput.None);
+                Stand(_body, me);
+                _body.Show(me, _sheet);
+                var (color, amount) = Arena.ModelTell(me, duel.Tick);
+                _body.Model?.Tell(color, amount);
+                _body.Paint(amount > 0 ? color : new Color(0.30f, 0.62f, 0.50f), amount > 0 ? color : Colors.Black, amount);
+                if (me.State != FighterState.Startup || me.MoveFrame != film[filmed]) continue;
+                filmed++;
+                var at = _body.GlobalPosition;
+                _label.Position = at + new Vector3(0, 2.3f, 0);
+                _label.Text = $"{t.Name}\n{cue}  frame {me.MoveFrame + 1}/{t.StartupFrames}  {amount:0.00}";
+                shots.Add(await Shot(at + _body.GlobalBasis * Views[0], LockShotSize, 0, at + Aim));
+            }
+            if (filmed < film.Length)
+            {
+                GD.PushError($"pose shots: tells: {t.Id} ({cue}) didn't wind up");
+                shots.RemoveRange(shots.Count - filmed, filmed);
+                continue;
+            }
+            GD.Print($"pose shots: tells: {cue}: {t.Id}, {t.StartupFrames} startup frames");
+            rows++;
+        }
+        _body.Model?.Tell(Colors.White, 0);
+        _body.Paint(new Color(0.30f, 0.62f, 0.50f), Colors.Black, 0);
+        if (_environment != null) _environment.BackgroundColor = PaperSky;
+        if (_ground != null) _ground.AlbedoColor = PaperGround;
+        _body.NewFight();
+        _body.Transform = Transform3D.Identity;
+        _label.Position = new Vector3(0, 2.0f, 0);
+        if (rows == 0) return null;
+        var strip = Image.CreateEmpty(LockShotSize * 3, LockShotSize * rows, false, Image.Format.Rgb8);
+        for (int i = 0; i < shots.Count; i++)
+            strip.BlitRect(shots[i], new Rect2I(0, 0, LockShotSize, LockShotSize), new Vector2I(i % 3 * LockShotSize, i / 3 * LockShotSize));
+        return strip;
+    }
+
+    /// <summary>Puts a mannequin where <paramref name="f"/> stands, facing its way (as the arena does: the core's X and Z in metres).</summary>
+    private static void Stand(Mannequin body, Fighter f) =>
+        body.Transform = new Transform3D(new Basis(Vector3.Up, Mathf.Atan2(-f.Facing.X, -f.Facing.Z)),
+            new Vector3(f.Position.X / (100f * FloorPoint.UnitsPerCm), 0, f.Position.Z / (100f * FloorPoint.UnitsPerCm)));
+
     private async System.Threading.Tasks.Task<Image> Shot(Vector3 from, int size, float up = 0, Vector3? aim = null)
     {
         var rise = new Vector3(0, up, 0);

@@ -16,7 +16,7 @@ public partial class Mannequin : Node3D
     // Body sizes in metres (about 1.78 m tall).
     private const float HipHeight = 0.96f;
     private const float ThighLength = 0.44f, ShinLength = 0.44f, FootDrop = 0.05f;
-    private const float UpperArmLength = 0.29f, ForearmLength = 0.27f;
+    public const float UpperArmLength = 0.29f, ForearmLength = 0.27f;
     private const float ShoulderWidth = 0.20f, ShoulderHeight = 0.44f, HipWidth = 0.10f;
 
     private readonly Node3D _hips = NewJoint("hips"), _waist = NewJoint("waist"), _chest = NewJoint("chest"), _head = NewJoint("head");
@@ -79,7 +79,7 @@ public partial class Mannequin : Node3D
     private void Leg(Node3D hip, Node3D knee, int side)
     {
         _hips.AddChild(hip);
-        hip.Position = new Vector3(side * HipWidth, -0.03f, 0);
+        hip.Position = new Vector3(side * HipWidth, -HipJointDrop, 0);
         Part(hip, new Vector3(0, -ThighLength / 2, 0), 0.075f, ThighLength + 0.1f);
         hip.AddChild(knee);
         knee.Position = new Vector3(0, -ThighLength, 0);
@@ -112,6 +112,48 @@ public partial class Mannequin : Node3D
         _skin.EmissionEnergyMultiplier = glowEnergy;
     }
 
+    /// <summary>The mannequin's joints, for a <see cref="FighterModel"/> to copy.</summary>
+    public enum Segment { Hips, Waist, Chest, Head, ArmR, ElbowR, ArmL, ElbowL, LegR, KneeR, LegL, KneeL }
+
+    /// <summary>How high the legs' joints stand at rest (the hips' height less the drop to the hip joints).</summary>
+    public const float LegRootHeight = HipHeight - HipJointDrop;
+
+    private const float HipJointDrop = 0.03f;
+
+    /// <summary>A 3D model that copies every pose this mannequin takes (add it as the mannequin's child).</summary>
+    public FighterModel? Model { get; set; }
+
+    /// <summary>The chest's turn in the world, as posed now (the frame the arms' angles turn in).</summary>
+    public Basis ChestBasis => _chest.GlobalBasis;
+
+    private Node3D NodeOf(Segment p) => p switch
+    {
+        Segment.Hips => _hips, Segment.Waist => _waist, Segment.Chest => _chest, Segment.Head => _head,
+        Segment.ArmR => _armR, Segment.ElbowR => _elbowR, Segment.ArmL => _armL, Segment.ElbowL => _elbowL,
+        Segment.LegR => _legR, Segment.KneeR => _kneeR, Segment.LegL => _legL, _ => _kneeL,
+    };
+
+    /// <summary>A joint's turn relative to the mannequin's origin (all of them are none at rest: arms and legs straight down, facing -Z).</summary>
+    public Basis Orientation(Segment p)
+    {
+        var b = Basis.Identity;
+        for (var n = NodeOf(p); n != this && n != null; n = n.GetParent() as Node3D) b = n.Basis * b;
+        return b;
+    }
+
+    /// <summary>A joint's turn relative to the joint it hangs from.</summary>
+    public Basis LocalOrientation(Segment p) => NodeOf(p).Basis;
+
+    /// <summary>How far the hips have moved from their standing place (a crouch lowers them; a roll lifts them).</summary>
+    public Vector3 HipsOffset => _hips.Position - new Vector3(0, HipHeight, 0);
+
+    /// <summary>Whether the stick figure itself shows (a <see cref="FighterModel"/> added as a child shows on its own).</summary>
+    public bool FigureVisible
+    {
+        get => _hips.Visible;
+        set => _hips.Visible = value;
+    }
+
     /// <summary>The pose <see cref="Show"/> last put the mannequin in.</summary>
     public Pose? LastPose => _tracker.Last;
 
@@ -122,8 +164,64 @@ public partial class Mannequin : Node3D
         set => _tracker.JogStrideCm = value;
     }
 
-    /// <summary>Poses the mannequin for this tick: what <paramref name="f"/> is doing, from the pose sheet.</summary>
-    public void Show(Fighter f, PoseSheet sheet)
+    /// <summary>
+    /// The guard hand's lock on the enemy's head (Chan, look only; rules.csv guard_lock_steps): how many walking steps it takes
+    /// to lock on fully (0 = off). See <see cref="PoseTracker.GuardLock"/> and <see cref="Show"/>.
+    /// </summary>
+    public int GuardLockSteps
+    {
+        get => _tracker.GuardLockSteps;
+        set => _tracker.GuardLockSteps = value;
+    }
+
+    /// <summary>The guard hand's lock (rules.csv guard_lock_turn): the most it turns the guard arm at the shoulder, in degrees.</summary>
+    public int GuardLockTurn { get; set; }
+
+    /// <summary>How far the guard hand has locked on: 0 (the stance's own) to 1000.</summary>
+    public int GuardLock => _tracker.GuardLock;
+
+    /// <summary>
+    /// The head's lock on the opponent (rules.csv head_lock_turn; techniques.csv head_lock moves): the most the head turns from
+    /// the pose's own toward the opponent's head, in degrees. 0 = off.
+    /// </summary>
+    public int HeadLockTurn { get; set; }
+
+    /// <summary>The head's lock (rules.csv head_lock_behind): past this many degrees round from where the body faces, it doesn't look.</summary>
+    public int HeadLockBehind { get; set; } = 150;
+
+    /// <summary>How far the head has locked on to the opponent now: 0 (the pose's own head) to 1000.</summary>
+    public int HeadLock => _tracker.HeadLock;
+
+    /// <summary>How far the head is turned from the pose's own now, in degrees (look only).</summary>
+    public float HeadTurnDegrees { get; private set; }
+
+    /// <summary>How far the guard arm is turned toward the enemy's head now, in degrees (0: the pose's own arm).</summary>
+    public float GuardTurnDegrees => Mathf.RadToDeg(_guardTurn.GetAngle());
+
+    /// <summary>The middle of the head: where the other fighter's guard hand locks on.</summary>
+    public Vector3 HeadCentre => _head.GlobalTransform * new Vector3(0, 0.13f, 0);
+
+    /// <summary>How far off <paramref name="head"/> the guard (left) arm points, shoulder to hand, in degrees.</summary>
+    public float GuardAimOff(Vector3 head)
+    {
+        var shoulder = _armL.GlobalPosition;
+        return Mathf.RadToDeg((GuardHand - shoulder).AngleTo(head - shoulder));
+    }
+
+    /// <summary>A new fight: the guard hand starts from the stance's own again.</summary>
+    public void NewFight()
+    {
+        _tracker.NewFight();
+        _guardTurn = Quaternion.Identity;
+        Model?.ResetSprings();
+    }
+
+    /// <summary>
+    /// Poses the mannequin for this tick: what <paramref name="f"/> is doing, from the pose sheet. Given
+    /// <paramref name="lockOn"/>, the enemy's head, the guard (left) arm turns toward it as far as the guard hand has locked on
+    /// (<see cref="PoseTracker.GuardLock"/>; look only, the pose itself unchanged).
+    /// </summary>
+    public void Show(Fighter f, PoseSheet sheet, Vector3? lockOn = null, Vector3? lookAt = null)
     {
         // A new move winds up from whatever was showing when it started (a string's next hit from the last hit); a fighter
         // grabbed, knocked down or stepping back starts from the pose it was in.
@@ -131,7 +229,83 @@ public partial class Mannequin : Node3D
         // 瞬身术 flies: it turns over around its hips instead of resting on the floor.
         bool flying = f.IsInDashFlight;
         LastFooting = (!f.IsAirborne && !flying && !f.IsDown && !f.State.IsGroundState(), !flying);
-        Apply(pose, LastFooting.plantFeet, LastFooting.restOnFloor);
+        ApplyFigure(pose, LastFooting.plantFeet, LastFooting.restOnFloor);
+        AimGuard(lockOn);
+        AimHead(lookAt, _tracker.HeadLock);
+        if (Model != null && Model.Visible) Model.Follow(this, pose, LastFooting.plantFeet);
+    }
+
+    /// <summary>
+    /// Turns the head toward <paramref name="target"/> (the opponent's head), <paramref name="share"/>/1000 of the way the lock
+    /// allows (Chan, look only; the pose sheet's head unchanged): the shortest turn from where the pose points the face to the
+    /// target, at most <see cref="HeadLockTurn"/> degrees. When the target is round behind the body (more than
+    /// <see cref="HeadLockBehind"/> degrees from where the chest faces, seen from above) it doesn't look, easing off over the 30
+    /// degrees before, so the head never whips round.
+    /// </summary>
+    private void AimHead(Vector3? target, int share)
+    {
+        HeadTurnDegrees = 0;
+        if (target is not Vector3 at || share <= 0 || HeadLockTurn <= 0) return;
+        var eye = HeadCentre;
+        var faces = -_chest.GlobalBasis.Z;
+        var to = at - eye;
+        var flatFaces = new Vector3(faces.X, 0, faces.Z);
+        var flatTo = new Vector3(to.X, 0, to.Z);
+        if (flatFaces.LengthSquared() < 1e-6f || flatTo.LengthSquared() < 1e-6f || to.LengthSquared() < 1e-6f) return;
+        float round = Mathf.RadToDeg(flatFaces.AngleTo(flatTo));
+        float behind = Mathf.Clamp((HeadLockBehind - round) / 30f, 0, 1);
+        float s = share / 1000f;
+        s = s * s * (3 - 2 * s) * behind * behind * (3 - 2 * behind);
+        if (s <= 0) return;
+        // in the frame the head turns in (the chest's), from the face's way as posed to the target
+        var toChest = _chest.GlobalBasis.Orthonormalized().Inverse();
+        var from = toChest * -_head.GlobalBasis.Z;
+        var want = toChest * to;
+        var axis = from.Cross(want);
+        if (axis.LengthSquared() < 1e-10f) return;
+        float angle = Mathf.Min(from.AngleTo(want), Mathf.DegToRad(HeadLockTurn)) * s;
+        _head.Basis = new Basis(axis.Normalized(), angle) * _head.Basis;
+        HeadTurnDegrees = Mathf.RadToDeg(angle);
+    }
+
+    // The guard arm follows the enemy's head gently: this share of the way each tick while locking on or locked (it moves on
+    // with the steps, so this only smooths it and lets a moving head be followed without a jerk)...
+    private const float GuardFollowRate = 0.08f;
+
+    // ...and lets go quicker when something drops the lock (a move, a hit), so the move soon plays with its own arm.
+    private const float GuardDropRate = 0.3f;
+
+    // The guard arm's turn as shown, about the shoulder in the chest's frame.
+    private Quaternion _guardTurn = Quaternion.Identity;
+
+    private Vector3 GuardHand => _elbowL.GlobalTransform * new Vector3(0, -ForearmLength, 0);
+
+    /// <summary>
+    /// Turns the guard (left) arm at the shoulder, whole (elbow and wrist as the pose has them), toward
+    /// <paramref name="head"/>: the turn from where the pose points it (shoulder to hand) to the head, at most guard_lock_turn,
+    /// eased in by how far the guard hand has locked on.
+    /// </summary>
+    private void AimGuard(Vector3? head)
+    {
+        int share = _tracker.GuardLock;
+        var want = Quaternion.Identity;
+        if (head is Vector3 target && share > 0 && GuardLockTurn > 0)
+        {
+            var toChest = _chest.GlobalBasis.Orthonormalized().Inverse();
+            var shoulder = _armL.GlobalPosition;
+            var from = toChest * (GuardHand - shoulder);
+            var to = toChest * (target - shoulder);
+            var axis = from.Cross(to);
+            if (from.LengthSquared() > 1e-6f && to.LengthSquared() > 1e-6f && axis.LengthSquared() > 1e-10f)
+            {
+                float t = share / 1000f;
+                float angle = Mathf.Min(from.AngleTo(to), Mathf.DegToRad(GuardLockTurn)) * t * t * (3 - 2 * t);
+                want = new Quaternion(axis.Normalized(), angle);
+            }
+        }
+        _guardTurn = _guardTurn.Slerp(want, share > 0 ? GuardFollowRate : GuardDropRate).Normalized();
+        if (_guardTurn.GetAngle() < 1e-4f) return;
+        _armL.Basis = new Basis(_guardTurn) * _armL.Basis;
     }
 
     /// <summary>How <see cref="Show"/> last stood the mannequin (the <see cref="Apply"/> flags), to show that pose again.</summary>
@@ -146,7 +320,14 @@ public partial class Mannequin : Node3D
     /// lowest part of the body rests on the floor; without <paramref name="restOnFloor"/> (瞬身术's flight) it turns over around
     /// its hips at their standing height instead, never dipping below the floor.
     /// </summary>
-    public void Apply(Pose p, bool plantFeet = true, bool restOnFloor = true)
+    public void Apply(Pose p, bool plantFeet = true, bool restOnFloor = true, Vector3? lookAt = null, int lookShare = 0)
+    {
+        ApplyFigure(p, plantFeet, restOnFloor);
+        AimHead(lookAt, lookShare);
+        if (Model != null && Model.Visible) Model.Follow(this, p, plantFeet);
+    }
+
+    private void ApplyFigure(Pose p, bool plantFeet, bool restOnFloor)
     {
         // The whole figure turns over around the hips (a roll, a flip), then the hips turn it left or right as usual.
         var body = Basis.FromEuler(new Vector3(

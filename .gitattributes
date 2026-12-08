@@ -8,3 +8,5 @@
 *.wav binary
 *.ogg binary
 *.xlsx binary
+game/art/**/*.glb filter=lfs diff=lfs merge=lfs -text
+game/art/**/*.png filter=lfs diff=lfs merge=lfs -text

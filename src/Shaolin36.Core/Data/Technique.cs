@@ -85,10 +85,12 @@ namespace Shaolin36.Core.Data
             string charge = "",
             int chargeFrames = 0,
             int chargeAt = 0,
-            int chainAt = 0)
+            int chainAt = 0,
+            bool headLock = false)
         {
             _chargeAt = chargeAt;
             ChainAt = chainAt;
+            HeadLock = headLock;
             Dizzy = dizzy;
             Sweep = sweep;
             Charge = charge ?? "";
@@ -386,6 +388,12 @@ namespace Shaolin36.Core.Data
         /// next hit starts at once as usual.
         /// </summary>
         public int ChainAt { get; }
+
+        /// <summary>
+        /// Look only (Chan, 2026-12-08: 扫堂腿 for now): through the move the head turns to look at the opponent, unless they are
+        /// behind (rules.csv head_lock_turn, head_lock_behind). The game turns the head; the pose sheet is unchanged.
+        /// </summary>
+        public bool HeadLock { get; }
 
         /// <summary>True if holding the button through this hit's wind-up charges it (see <see cref="Charge"/>).</summary>
         public bool HasCharge => Charge.Length > 0;

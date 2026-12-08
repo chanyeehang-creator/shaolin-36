@@ -235,7 +235,8 @@ namespace Shaolin36.Core.Data
                 charge: t.Charge,
                 chargeFrames: chargeFrames,
                 chargeAt: chargeAt,
-                chainAt: t.ChainAt);
+                chainAt: t.ChainAt,
+                headLock: t.HeadLock);
             copy.Level = level;
             return copy;
         }

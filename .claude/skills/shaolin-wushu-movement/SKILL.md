@@ -36,7 +36,13 @@ These come from the standard's definition of Shaolin wushu (§3.1, §4) and comm
 
 ## Hand forms (手型)
 
-The stick figure has no hands; the 3D model will (finger bones needed, so the model must have separated fingers). Each key pose will need a hand form for each hand: a new data field, to design with Chan when the model arrives. The exact finger positions are in `references/db4101-t73-2023.md` §5.1.
+Built 7 Dec 2026. The stick figure has no hands; the 3D model shapes its fingers from each key's `hand_r` / `hand_l` rows in `game/data/poses.csv`: the `hand` column names a form from `game/data/hands.csv`, and the angles bend the wrist (pitch toward the palm, minus for 立掌; yaw turns the forearm: 0 palm in, 90 palm down as in 平拳, -90 palm up as a fist chambered at the waist; roll toward the little finger). The exact finger positions are in `references/db4101-t73-2023.md` §5.1.
+
+Chan's rulings (7 Dec 2026): every visible moment gets its hand posture, not only the hit: the stance, each wind-up key, the strike and the recovery ("I will want to be very detailed on all moves' all visible moment's hand posture"). Moves with 点穴 use 剑指, not a palm or fist ("usually use index finger and middle finger to point and stab opponent").
+
+hands.csv's forms so far: `fist` (平拳 and 立拳 are the same fist; the wrist's yaw makes the difference), `palm` (柳叶掌), `open` (fingers straight and a little spread: 立掌 with the wrist bent back, the floor palm of 扫堂腿, open hands in 轻功), `sword` (剑指), `dragon` (龙爪), `tiger` (虎爪), `relaxed` (loose; the default). Still to add if Chan wants them: 勾 hook, 钳子手 / 鹰爪 grip for 小擒拿手, 一指禅 for 无相劫指 (金剪指 is the hand studio's 剑指 mode with the two fingers parted). 合十 is two `palm` hands with the wrists bent back.
+
+Chan shapes the hands key by key in the hand studio (`scripts\hand-studio.bat [key]`), starting with the stance (7 Dec 2026).
 
 | Form | Shape in short | Fits in the game |
 |---|---|---|
@@ -131,7 +137,7 @@ These follow from the principles above, plus how Sifu's animators worked: they p
 
 ## The game's moves at a glance
 
-Suggestions for Chan to confirm, not decisions. Hand forms apply once the model has hands.
+Suggestions for Chan to confirm, not decisions. The first pass of hand rows (7 Dec 2026) follows this table, for Chan to refine key by key (`scripts\hand-sheets.bat <move>`).
 
 | Move | Real or story reference | Hand form | 力达 (effect anchor) |
 |---|---|---|---|

@@ -29,6 +29,14 @@ namespace Shaolin36.Core.Poses
     /// At ease (no enemy about, <see cref="Fighter.AtEase"/>): standing, the fighter eases into the sheet's "rest" pose over
     /// <see cref="RestEaseFrames"/> frames; moving, it jogs (<see cref="PoseSheet.JogPose"/>, the whole body, moved on by the
     /// distance covered, <see cref="JogStrideCm"/> per cycle). With an enemy back, it eases into its stance as long.
+    ///
+    /// The guard hand's lock on the enemy's head (Chan, look only): <see cref="GuardLock"/> builds step by step while the
+    /// fighter walks in its stance and drops back the moment anything takes it out of the stance; the game turns the guard arm
+    /// by it.
+    ///
+    /// The head's lock on the opponent (Chan, look only): <see cref="HeadLock"/> eases in through a move marked head_lock
+    /// (techniques.csv; a chain into another such move keeps it) and out over its last recovery frames; the game turns the head
+    /// toward the opponent by it.
     /// </summary>
     public sealed class PoseTracker
     {
@@ -61,12 +69,53 @@ namespace Shaolin36.Core.Poses
         private int _easeIn;           // 0 (in its stance) to RestEaseFrames (at ease)
         private int _jogIn;            // 0 (standing at ease) to JogEaseFrames (jogging)
         private long _jogUnits;        // floor units jogged since the jog started
+        private int _lockPermille;     // the guard hand's lock: thousandths of a step walked toward it (up to GuardLockSteps x 1000)
+        private int _lockStep = -1;    // the fighter's WalkStepPermille when the lock last looked
+        private int _headLock;         // the head's lock on the opponent, 0-1000
 
         /// <summary>
         /// Jogging at ease: the body travels this many cm per jog cycle (rules.csv jog_stride, look only; the game sets it).
         /// 0 = no jog: moving at ease shows the rest pose.
         /// </summary>
         public int JogStrideCm { get; set; }
+
+        /// <summary>
+        /// The guard hand's lock on the enemy's head (rules.csv guard_lock_steps, look only; the game sets it): how many steps
+        /// (a step and its follow) of walking in the stance it takes to lock on fully. 0 = off.
+        /// </summary>
+        public int GuardLockSteps { get; set; }
+
+        /// <summary>
+        /// How far the guard hand has locked on to the enemy's head (Chan): 0, the stance's own hand as poses.csv has it, to 1000,
+        /// locked on. It builds only while the fighter walks in its stance in a fight, by how far its feet have stepped (so a
+        /// paused game or a slow walk doesn't change how many steps it takes), and holds while it stands still or quick steps.
+        /// Anything else (a move, 轻功 included, a hit, a fall, being grabbed, a parry's guard, standing at ease with no enemy
+        /// about) drops it back to 0, and it has to walk to lock on again. The game turns the guard arm by it (look only).
+        /// </summary>
+        public int GuardLock => GuardLockSteps <= 0 ? 0 : Math.Min(1000, _lockPermille / GuardLockSteps);
+
+        /// <summary>
+        /// How far the head has locked on to the opponent (Chan, look only): 0, the pose's own head, to 1000, turned toward
+        /// them as far as the game allows (rules.csv head_lock_turn). It eases in over <see cref="HeadLockEaseIn"/> frames through a
+        /// move marked head_lock (techniques.csv), stays on when one such move chains into another, and eases out over the move's
+        /// last <see cref="HeadLockEaseOut"/> recovery frames (as the body settles into the stance) or as soon as anything else
+        /// happens (a hit, a fall). The game turns the head by it.
+        /// </summary>
+        public int HeadLock => _headLock;
+
+        /// <summary>Frames the head's lock takes to turn on fully.</summary>
+        public const int HeadLockEaseIn = 8;
+
+        /// <summary>Frames the head's lock takes to let go, at the end of the move or when it's cut short.</summary>
+        public const int HeadLockEaseOut = 12;
+
+        /// <summary>A new fight: the guard hand starts from the stance's own again, and so does the head.</summary>
+        public void NewFight()
+        {
+            _lockPermille = 0;
+            _lockStep = -1;
+            _headLock = 0;
+        }
 
         /// <summary>Frames the legs take to settle back into the stance when it stops mid-step.</summary>
         public const int WalkEaseFrames = 6;
@@ -127,7 +176,42 @@ namespace Shaolin36.Core.Poses
             _state = f.State;
             var shown = Walk(f, sheet, guard ?? sheet.PoseAt(f, _entry, _joinedAt));
             Last = AtEase(f, sheet, shown);
+            LockOn(f, guard != null);
+            LookAt(f);
             return Last;
+        }
+
+        /// <summary>Keeps <see cref="HeadLock"/>: on through a head_lock move, off over its last recovery frames and after.</summary>
+        private void LookAt(Fighter f)
+        {
+            var t = f.Technique;
+            bool on = f.State.IsInMove() && t != null && t.HeadLock;
+            if (on && f.State == FighterState.Recovery)
+                on = t!.RecoveryFrames - (f.MoveFrame - t.StartupFrames - t.ActiveFrames) > HeadLockEaseOut;
+            _headLock = on
+                ? Math.Min(1000, _headLock + (1000 + HeadLockEaseIn - 1) / HeadLockEaseIn)
+                : Math.Max(0, _headLock - (1000 + HeadLockEaseOut - 1) / HeadLockEaseOut);
+        }
+
+        /// <summary>
+        /// Keeps <see cref="GuardLock"/>: built by the steps walked in the stance, kept standing still or quick stepping, dropped
+        /// by anything else.
+        /// </summary>
+        private void LockOn(Fighter f, bool guarding)
+        {
+            int now = f.WalkStepPermille, was = _lockStep;
+            _lockStep = now;
+            if (f.State == FighterState.QuickStep) return;
+            if (f.State != FighterState.Idle || f.IsAirborne || f.IsDown || f.AtEase || guarding)
+            {
+                _lockPermille = 0;
+                return;
+            }
+            // WalkStepPermille: 0-999 through a step and its follow, 1000 standing between steps, -1 not walking. Only the feet
+            // stepping count, each tick by how far they went (a fresh step, or one that turned round, from its start).
+            if (now < 0 || now >= 1000 && was >= 1000) return;
+            int from = was < 0 || was >= 1000 || now < was ? 0 : was;
+            _lockPermille = Math.Min(GuardLockSteps * 1000, _lockPermille + Math.Min(now, 1000) - from);
         }
 
         /// <summary>
