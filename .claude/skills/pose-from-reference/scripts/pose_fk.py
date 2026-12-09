@@ -183,7 +183,15 @@ def solve(p, plant=True):
         hi, lo = ("r", "l") if right > left else ("l", "r")
         hi_bend, lo_bend = knees[hi], knees[lo]
         high, hi_fit = _fit(p, knees, hi, hi_bend, min(right, left) + up[hi], 0)
-        _, lo_fit = _fit(p, knees, lo, lo_bend, high - up[hi] + up[lo], lo_bend)
+        # Mannequin.HangRaisedFoot (8 Dec 2026): a raised leg over a standing leg whose foot can't reach the floor keeps it
+        # up instead of the standing leg crouching to meet it (a knee raise or kick on its way up or down).
+        floor = min(right, left)
+        high -= up[hi]
+        raise_ = lambda s_: max(abs(_g(p, "leg_" + s_)[0]), abs(_g(p, "leg_" + s_)[2]))
+        hang = 0.0
+        if high - floor > 0.005:
+            hang = min(1.0, max(0.0, (35 - raise_(lo)) / 15)) * min(1.0, max(0.0, (raise_(hi) - 40) / 15))
+        _, lo_fit = _fit(p, knees, lo, lo_bend, high + (floor - high) * hang + up[lo], lo_bend)
         if lift > 0:
             knees[hi] = hi_fit + (hi_bend - hi_fit) * lift / 1000
             knees[lo] = lo_fit + (lo_bend - lo_fit) * lift / 1000

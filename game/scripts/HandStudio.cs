@@ -1556,6 +1556,8 @@ public partial class HandStudio : Node3D
                 case "endreplay": EndReplay(true); break;
                 case "headlock": _noHeadLock = Arg(1) == "off"; if (Replaying) ShowReplayFrame(); break;
                 case "floorcheck": EndReplay(false); FloorCheck(); break;
+                case "levelcheck": EndReplay(false); LevelCheck(); break;
+                case "hangfoot": Mannequin.HangRaisedFoot = Arg(1) != "off"; if (Replaying) ShowReplayFrame(); else Refresh(); break;
                 case "feetlog":
                     if (Replaying && _model != null && int.TryParse(Arg(1), out var fa) && int.TryParse(Arg(2), out var fb))
                         for (int fr2 = fa; fr2 <= fb && fr2 <= _replay!.Count; fr2++)

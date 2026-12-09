@@ -370,6 +370,51 @@ public partial class HandStudio
         Refresh();
     }
 
+    /// <summary>
+    /// Prints every key and every replay frame whose stick figure changes with the raised-foot rule (Mannequin.HangRaisedFoot):
+    /// how far its hips and feet move, so the rule touches only what it should. Look only; changes nothing.
+    /// </summary>
+    private void LevelCheck()
+    {
+        bool was = Mannequin.HangRaisedFoot;
+        (float hips, float right, float left) Measure(System.Action show, bool on)
+        {
+            Mannequin.HangRaisedFoot = on;
+            show();
+            return _body.Heights;
+        }
+        float Diff((float hips, float right, float left) a, (float hips, float right, float left) b) =>
+            Mathf.Max(Mathf.Abs(a.hips - b.hips), Mathf.Max(Mathf.Abs(a.right - b.right), Mathf.Abs(a.left - b.left)));
+        int keysChanged = 0;
+        foreach (var key in _keys)
+        {
+            var pose = _poses.Find(key)!;
+            bool plant = key != "down";
+            var off = Measure(() => _body.Apply(pose, plant), false);
+            var on = Measure(() => _body.Apply(pose, plant), true);
+            if (Diff(off, on) <= 0.01f) continue;
+            keysChanged++;
+            GD.Print($"levelcheck key {key}: hips {off.hips * 100:0} -> {on.hips * 100:0} cm, feet r {off.right * 100:0} -> {on.right * 100:0}, l {off.left * 100:0} -> {on.left * 100:0}");
+        }
+        GD.Print($"levelcheck keys changed: {keysChanged} of {_keys.Count}");
+        var sheet = EditedSheet();
+        foreach (var move in _replayMoves)
+        {
+            var frames = MoveReplay.Record(_rules!, _techniques, move, sheet, 0);
+            var changed = new List<string>();
+            for (int i = 0; i < frames.Count; i++)
+            {
+                var f = frames[i];
+                var off = Measure(() => _body.Apply(f.Pose, f.PlantFeet, f.RestOnFloor), false);
+                var on = Measure(() => _body.Apply(f.Pose, f.PlantFeet, f.RestOnFloor), true);
+                if (Diff(off, on) > 0.01f) changed.Add($"{i + 1}: hips {off.hips * 100:0}->{on.hips * 100:0} r {off.right * 100:0}->{on.right * 100:0} l {off.left * 100:0}->{on.left * 100:0}");
+            }
+            if (changed.Count > 0) GD.Print($"levelcheck move {move.Id}: {changed.Count} frames: " + string.Join("; ", changed));
+        }
+        Mannequin.HangRaisedFoot = was;
+        Refresh();
+    }
+
     // ---------------------------------------------------------------- the sheet with the studio's edits
 
     /// <summary>The pose sheet with every unsaved hand, wrist, arm and elbow edit of the studio put in (the sheet itself if none).</summary>

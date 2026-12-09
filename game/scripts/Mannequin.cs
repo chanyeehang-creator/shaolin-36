@@ -367,7 +367,16 @@ public partial class Mannequin : Node3D
             var (hiHip, hiKnee, hiBend, hiUp) = rightHigher ? (_legR, _kneeR, kneeR, upR) : (_legL, _kneeL, kneeL, upL);
             var (loHip, loKnee, loBend, loUp) = rightHigher ? (_legL, _kneeL, kneeL, upL) : (_legR, _kneeR, kneeR, upR);
             float high = Fit(hiHip, hiKnee, hiBend, Mathf.Min(right, left) + hiUp, 0, out int hiFit) - hiUp;
-            Fit(loHip, loKnee, loBend, high + loUp, loBend, out int loFit);
+            // A raised leg over a standing leg (coming down from a knee raise or a kick, or on its way up into one) whose foot
+            // can't reach the floor yet keeps it in the air, instead of the standing leg crouching to meet it (Chan,
+            // 2026-12-08: 无相劫指 2's knee raise dropped the whole body for a frame as it came down). Only over a standing
+            // leg (near straight down: fully up to 20 degrees, none from 35) with the raised leg up 40-55 degrees or more; a
+            // stance with both legs spread (a bow stance, a horse stance) still stands both feet on the floor.
+            float floor = Mathf.Min(right, left);
+            int hiRaise = FootLift.Raise(p, rightHigher ? PoseJoint.LegR : PoseJoint.LegL), loRaise = FootLift.Raise(p, rightHigher ? PoseJoint.LegL : PoseJoint.LegR);
+            float hang = HangRaisedFoot && high - floor > 0.005f
+                ? Mathf.Clamp((35 - loRaise) / 15f, 0, 1) * Mathf.Clamp((hiRaise - 40) / 15f, 0, 1) : 0;
+            Fit(loHip, loKnee, loBend, Mathf.Lerp(high, floor, hang) + loUp, loBend, out int loFit);
             // A leg on its way up (a blend into a kick) lets its foot leave the floor gradually.
             if (lift > 0)
             {
@@ -381,6 +390,12 @@ public partial class Mannequin : Node3D
     }
 
     private const int MaxKneeBend = 150;
+
+    /// <summary>A raised leg that can't reach the floor keeps its foot up instead of crouching the standing leg (see ApplyFigure). On by default; off to compare.</summary>
+    public static bool HangRaisedFoot { get; set; } = true;
+
+    /// <summary>The hips' height and each sole's height after the last pose, in metres (for checks).</summary>
+    public (float hips, float right, float left) Heights => (_hips.Position.Y, FootY(_legR, _kneeR), FootY(_legL, _kneeL));
 
     /// <summary>
     /// Sets the knee to the bend (from <paramref name="least"/> to <see cref="MaxKneeBend"/> degrees) that brings the foot

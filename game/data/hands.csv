@@ -500,3 +500,43 @@ fengxue_recovery_35_r,pinky,-4,0,0,0,,,
 fengxue_recovery_35_r,thumb1,,,,,0.958,0.051,-0.283
 fengxue_recovery_35_r,thumb2,,,,,0.756,0.201,0.623
 fengxue_recovery_35_r,thumb3,,,,,0.359,0.351,0.865
+# hand studio: free
+wuxiang_zhi_1_strike_r,index,8,0,-30,0,,,
+wuxiang_zhi_1_strike_r,middle,-2,0,-26,-3,,,
+wuxiang_zhi_1_strike_r,ring,-3,0,-30,-6,,,
+wuxiang_zhi_1_strike_r,pinky,-6,0,-13,-17,,,
+wuxiang_zhi_1_strike_r,thumb1,,,,,0.96,0.05,-0.28
+wuxiang_zhi_1_strike_r,thumb2,,,,,0.75,0.2,0.63
+wuxiang_zhi_1_strike_r,thumb3,,,,,0.35,0.35,0.87
+# hand studio: free
+wuxiang_zhi_1_strike_l,index,2,43,-4,-9,,,
+wuxiang_zhi_1_strike_l,middle,0,67,-30,14,,,
+wuxiang_zhi_1_strike_l,ring,-12,65,-26,1,,,
+wuxiang_zhi_1_strike_l,pinky,-23,62,-9,-15,,,
+wuxiang_zhi_1_strike_l,thumb1,,,,,0.951,0.309,0
+wuxiang_zhi_1_strike_l,thumb2,,,,,0.698,0.707,-0.111
+wuxiang_zhi_1_strike_l,thumb3,,,,,0.798,0.602,0.042
+# hand studio: free
+wuxiang_zhi_1_strike_100_r,index,8,0,-30,0,,,
+wuxiang_zhi_1_strike_100_r,middle,-2,0,-26,-3,,,
+wuxiang_zhi_1_strike_100_r,ring,-3,0,-30,-6,,,
+wuxiang_zhi_1_strike_100_r,pinky,-6,0,-13,-17,,,
+wuxiang_zhi_1_strike_100_r,thumb1,,,,,0.96,0.05,-0.28
+wuxiang_zhi_1_strike_100_r,thumb2,,,,,0.75,0.2,0.63
+wuxiang_zhi_1_strike_100_r,thumb3,,,,,0.35,0.35,0.87
+# hand studio: free
+wuxiang_zhi_1_strike_100_l,index,2,43,-4,-9,,,
+wuxiang_zhi_1_strike_100_l,middle,0,67,-30,14,,,
+wuxiang_zhi_1_strike_100_l,ring,-12,65,-26,1,,,
+wuxiang_zhi_1_strike_100_l,pinky,-23,62,-9,-15,,,
+wuxiang_zhi_1_strike_100_l,thumb1,,,,,0.951,0.309,0
+wuxiang_zhi_1_strike_100_l,thumb2,,,,,0.698,0.707,-0.111
+wuxiang_zhi_1_strike_100_l,thumb3,,,,,0.798,0.602,0.042
+# hand studio: free
+wuxiang_zhi_2_strike_l,index,3,0,-30,0,,,
+wuxiang_zhi_2_strike_l,middle,-1,0,-30,0,,,
+wuxiang_zhi_2_strike_l,ring,-3,90,100,50,,,
+wuxiang_zhi_2_strike_l,pinky,-6,90,100,50,,,
+wuxiang_zhi_2_strike_l,thumb1,,,,,0.88,0.38,-0.28
+wuxiang_zhi_2_strike_l,thumb2,,,,,0.62,0.26,0.74
+wuxiang_zhi_2_strike_l,thumb3,,,,,0.12,0.18,0.98
