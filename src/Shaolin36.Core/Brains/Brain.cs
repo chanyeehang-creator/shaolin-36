@@ -894,8 +894,8 @@ namespace Shaolin36.Core.Brains
             }
             var toMe = me.Position - foe.Position;
             double length = toMe.Length;
-            // Walking in steps (rules walk_step_*), the body barely moves at the start and end of each step and stands still
-            // between them: still coming in, so a steady walk in gets one pause, not one every step.
+            // Walking in (rules walk_stride, fight_walk_speed): still coming in while it walks toward me, so a steady walk in
+            // gets one pause, not one every step.
             bool steppingIn = foe.WalkStepPermille >= 0 && foe.WalkStepForward > 0;
             bool comingIn = steppingIn || (length > 0 && FloorPoint.Dot(foe.Position - last.Value, toMe) / length >= FloorPoint.UnitsPerCm);
             if (!comingIn)
@@ -1157,8 +1157,12 @@ namespace Shaolin36.Core.Brains
         /// <summary>It compares where it saw you this many ticks apart to see you step in (<see cref="SeesYouStepIn"/>).</summary>
         private const int StepInTicks = 3;
 
-        /// <summary>Coming at least this many cm closer over <see cref="StepInTicks"/> ticks is stepping in (a walk covers 10).</summary>
-        private const int StepInCm = 3;
+        /// <summary>
+        /// Coming at least this many cm closer over <see cref="StepInTicks"/> ticks is stepping in: the fight walk covers 9.7 at
+        /// fight_walk_speed 194, 4.9 at half a stick (it walks steadily since 2026-12-14; the old step-and-follow came in bursts),
+        /// and 1 still catches a slow creep.
+        /// </summary>
+        private const int StepInCm = 1;
 
         /// <summary>
         /// As it sees you now (<see cref="BrainStyle.Reaction"/> ticks late): you are coming at it, walking or quick-stepping in,

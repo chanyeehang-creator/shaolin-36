@@ -200,11 +200,10 @@ public class StepInPauseTests
     [InlineData(MoveInput.Full / 2)]
     public void Walking_in_in_steps_gets_one_pause_not_one_every_step(int stick)
     {
-        // The game's stepping walk (walk_step_*): the body barely moves at each step's start and end and stands still between
-        // steps, longer than a pause at half a stick; it is still coming in.
+        // The game's fight walk (walk_stride, fight_walk_speed): walking in steadily, even at half a stick, it is still coming in.
         var rules = RulesCsv.Parse(string.Join("\n", File.ReadAllLines(GameDataTests.SheetPath("rules.csv"))
             .Select(l => l.StartsWith("opponent_ready,") ? "opponent_ready,0,test" : l))).Rules!;
-        Assert.True(rules.WalkStepDistance > 0);
+        Assert.True(rules.WalkStride > 0);
         var d = new Duel(rules, Fists(), Fists(), 0, 300);
         var brain = new Brain(new BrainStyle("test", "test", 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, stepInPause: 20), 1);
         int pauses = 0, attacked = -1;

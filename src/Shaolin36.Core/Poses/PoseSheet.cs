@@ -29,8 +29,8 @@ namespace Shaolin36.Core.Poses
     /// follow-through, "&lt;id&gt;.parry" (snapped into on the parry) and ".parry@p", timed over the attacker's stagger.
     ///
     /// Walking in a fight (<see cref="WalkPose"/>) plays leg keys, "walk.&lt;way&gt;@p" for each of the eight <see cref="WalkWays"/>,
-    /// p the share (0-99%) of one step and its follow (@0 the stance, the foot on the side it walks to stepping out over 0-50 and
-    /// the other following over 50-100), timed by the duel's steps (rules walk_step_*). A quick step plays
+    /// p the share (0-99%) of one walk cycle (a step of each foot: one foot lifting at @0 and swinging over 0-50, the other over
+    /// 50-100), turned by the distance the duel walks (rules walk_stride, walk_back_stride, walk_right_stride, walk_left_stride). A quick step plays
     /// "step.&lt;forward|back|left|right&gt;@p" (1-99%) through its slide and recovery into the stance (without keys for its way,
     /// the base "step" pose). Walk and step keys pose the legs only: the rest of the body keeps the stance. With no enemy about,
     /// the fighter stands at ease ("rest") and jogs ("jog@p", the whole body, p the share of a jog cycle: a stride of each foot).
@@ -47,12 +47,21 @@ namespace Shaolin36.Core.Poses
         public const string WalkPrefix = "walk.";
         public const string StepPrefix = "step.";
 
+        /// <summary>
+        /// "walkstart.&lt;way&gt;@p": where round its cycle a fresh walk that way starts (p%, in that way's own keys), the moment
+        /// its planted foot is nearest the stance's, so easing out of the stance into the walk hardly slides it (Chan,
+        /// 2026-12-14: the body moves only as the legs do). Its rows are the walk's legs there. None: it starts at 0.
+        /// </summary>
+        public const string WalkStartPrefix = "walkstart.";
+
         /// <summary>True for a walk or quick step key's name ("walk.forward@25", "step.left@40"): it poses the legs only.</summary>
         public static bool IsLegsOnlyKey(string name) =>
-            name.StartsWith(WalkPrefix, StringComparison.OrdinalIgnoreCase) || name.StartsWith(StepPrefix, StringComparison.OrdinalIgnoreCase);
+            name.StartsWith(WalkPrefix, StringComparison.OrdinalIgnoreCase) || name.StartsWith(StepPrefix, StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith(WalkStartPrefix, StringComparison.OrdinalIgnoreCase);
 
         // Walk keys by way (WalkWays order) and quick step keys by way (StepWays order), the legs on the stance, in order of percent.
         private readonly List<MoveKey>[] _walk = new List<MoveKey>[8];
+        private readonly int[] _walkStart = new int[8]; // permille, by way (walkstart.<way>@p)
         private readonly List<MoveKey>[] _step = new List<MoveKey>[4];
 
         /// <summary>Poses every sheet must have, for the states that aren't moves.</summary>
@@ -222,6 +231,11 @@ namespace Shaolin36.Core.Poses
                 if (TryParseCycleKey(p.Name, KneelPrefix, out int kneelAt) == KeyName.Ok)
                 {
                     _kneel.Add(new MoveKey(p, MovePhase.Strike, kneelAt));
+                    continue;
+                }
+                if (TryParseWalkStart(p.Name, out int startWay, out int startAt, out _) == KeyName.Ok)
+                {
+                    _walkStart[startWay] = startAt * 10;
                     continue;
                 }
                 if (TryParseLegsKey(p.Name, out bool walk, out int way, out int legsAt, out _) == KeyName.Ok)
@@ -416,6 +430,36 @@ namespace Shaolin36.Core.Poses
             return KeyName.Ok;
         }
 
+        /// <summary>Reads "walkstart.&lt;way&gt;@p" (<see cref="WalkStartPrefix"/>): one of the <see cref="WalkWays"/>, p 0-99.</summary>
+        private static KeyName TryParseWalkStart(string name, out int way, out int percent, out string why)
+        {
+            way = -1;
+            percent = 0;
+            why = "";
+            if (!name.StartsWith(WalkStartPrefix, StringComparison.OrdinalIgnoreCase)) return KeyName.NotAMoveKey;
+            var rest = name.Substring(WalkStartPrefix.Length);
+            int sign = rest.IndexOf('@');
+            way = Array.IndexOf(WalkWays, (sign >= 0 ? rest.Substring(0, sign) : rest).ToLowerInvariant());
+            if (way < 0)
+            {
+                why = $"a walk start goes {string.Join(", ", WalkWays)}, like 'walkstart.forward@90'";
+                return KeyName.BadPercent;
+            }
+            if (sign < 0 || !int.TryParse(rest.Substring(sign + 1), NumberStyles.None, CultureInfo.InvariantCulture, out percent)
+                || percent > 99)
+            {
+                why = "a walk start needs its share of the cycle, @0 to @99, like 'walkstart.forward@90'";
+                return KeyName.BadPercent;
+            }
+            return KeyName.Ok;
+        }
+
+        /// <summary>
+        /// Where round the cycle (permille, in the keys of the way nearest <paramref name="degrees"/>) a fresh walk that way
+        /// starts: its "walkstart.&lt;way&gt;@p" (<see cref="WalkStartPrefix"/>), or 0.
+        /// </summary>
+        public int WalkStartPermille(int degrees) => _walkStart[((degrees % 360 + 360) % 360 + 22) / 45 % 8];
+
         /// <summary>True if the sheet has walk keys: then walking plays the cycle (see <see cref="WalkPose"/>).</summary>
         public bool HasWalk => _walk[0].Count > 0;
 
@@ -433,6 +477,40 @@ namespace Shaolin36.Core.Poses
             var from = Cycle(_walk[a], permille) ?? Stance;
             var to = Cycle(_walk[b], permille) ?? Stance;
             return Pose.Blend(from, to, degrees % 45 * 1000 / 45);
+        }
+
+        /// <summary>
+        /// The walking pose, as <see cref="WalkPose(int, int)"/>, of a walk whose first foot was the right
+        /// (<paramref name="rightLeads"/>) or the left: a way whose keys start on the other foot is played half a cycle on, so
+        /// its feet swing just as this walk's do and neighbouring ways blend foot for foot.
+        /// </summary>
+        public Pose WalkPose(int degrees, int permille, bool rightLeads)
+        {
+            if (!HasWalk) return Stance;
+            degrees = (degrees % 360 + 360) % 360;
+            permille = (permille % 1000 + 1000) % 1000;
+            int a = degrees / 45, b = (a + 1) % 8;
+            var from = Cycle(_walk[a], WayLeadsRight(a) == rightLeads ? permille : (permille + 500) % 1000) ?? Stance;
+            var to = Cycle(_walk[b], WayLeadsRight(b) == rightLeads ? permille : (permille + 500) % 1000) ?? Stance;
+            return Pose.Blend(from, to, degrees % 45 * 1000 / 45);
+        }
+
+        /// <summary>
+        /// True if the walk keys nearest <paramref name="degrees"/> (clockwise from forward) start on the right foot: the one
+        /// that lifts more over the first half of the cycle (a knee's step lift). A fresh walk that way starts on it.
+        /// </summary>
+        public bool WalkLeadsRight(int degrees) => WayLeadsRight(((degrees % 360 + 360) % 360 + 22) / 45 % 8);
+
+        private bool WayLeadsRight(int way)
+        {
+            int right = 0, left = 0;
+            foreach (var k in _walk[way])
+                if (k.Percent < 50)
+                {
+                    right += k.Pose.StepLift(Joint.KneeR);
+                    left += k.Pose.StepLift(Joint.KneeL);
+                }
+            return right > left;
         }
 
         /// <summary>A looping cycle's pose <paramref name="permille"/>/1000 round, straight between its keys; null with no keys.</summary>
@@ -828,6 +906,9 @@ namespace Shaolin36.Core.Poses
                 var kneelKey = TryParseCycleKey(name, KneelPrefix, out _);
                 if (kneelKey == KeyName.BadPercent) errors.Add($"pose '{name}': a kneel key needs its share of the breath, @0 to @99, like 'kneel@50'");
                 if (kneelKey != KeyName.NotAMoveKey) continue;
+                var startKey = TryParseWalkStart(name, out _, out _, out var startWhy);
+                if (startKey == KeyName.BadPercent) errors.Add($"pose '{name}': {startWhy}");
+                if (startKey != KeyName.NotAMoveKey) continue;
                 var legsKey = TryParseLegsKey(name, out _, out _, out _, out var legsWhy);
                 if (legsKey == KeyName.BadPercent) errors.Add($"pose '{name}': {legsWhy}");
                 if (legsKey != KeyName.NotAMoveKey) continue;

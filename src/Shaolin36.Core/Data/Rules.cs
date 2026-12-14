@@ -29,7 +29,7 @@ namespace Shaolin36.Core.Data
             "cripple_walk_pct", "grab_strike_gap", "grab_break_recoil", "grab_break_push", "relock_turn_frames", "quick_step_invincible",
             "side_step_lose_frames", "cpu_walk_back_pct", "jump_height", "strike_top", "dash_float_height", "dash_ease_frames", "dash_drift_frames",
             "brain_press_beyond", "down_fall_frames", "down_fall_height", "parry_guard_hold", "jump_cut_gravity_pct", "boss_arena_width",
-            "walk_step_distance", "walk_step_frames", "walk_step_pause", "jog_stride", "guard_lock_steps", "guard_lock_turn",
+            "walk_stride", "walk_back_stride", "walk_right_stride", "walk_left_stride", "fight_walk_speed", "jog_stride", "guard_lock_steps", "guard_lock_turn",
             "attack_down_pct", "defense_down_pct", "haste_walk_pct",
             "guard_walk_pct", "guard_parry_frames", "wave_reach", "wave_stagger", "double_jump_pct",
             "dodge_cancel_pct", "down_hits_max",
@@ -222,17 +222,27 @@ namespace Shaolin36.Core.Data
         public int DashFloatHeight => V("dash_float_height");
 
         /// <summary>
-        /// Walking in a fight steps (Chan): a step and its follow carry the body this many cm, then it stands still
-        /// <see cref="WalkStepPause"/> frames, so the feet move just as the body does. 0 = a steady walk at walk_speed. The pose
-        /// sheet's walk keys are made for it (locomotion_keys.py), so the planted foot stays put.
+        /// Walking in a fight (Chan, 2026-12-14: the legs of Mixamo's fighting walks): one walk cycle (a step of each foot)
+        /// forward carries the body this many cm, the clip's own stride; the pose sheet's walk keys are made for it
+        /// (mixamo_keys.py block), so the body walking steadily keeps the planted foot put. 0 = a steady walk at walk_speed
+        /// with the legs still.
         /// </summary>
-        public int WalkStepDistance => V("walk_step_distance");
+        public int WalkStride => V("walk_stride");
 
-        /// <summary>Frames a step takes, and its follow the same (see <see cref="WalkStepDistance"/>).</summary>
-        public int WalkStepFrames => V("walk_step_frames");
+        /// <summary>Walking backwards in a fight: one walk cycle's cm (see <see cref="WalkStride"/>).</summary>
+        public int WalkBackStride => V("walk_back_stride");
 
-        /// <summary>Frames it stands still between one step and follow and the next (see <see cref="WalkStepDistance"/>).</summary>
-        public int WalkStepPause => V("walk_step_pause");
+        /// <summary>Walking right in a fight: one walk cycle's cm (see <see cref="WalkStride"/>).</summary>
+        public int WalkRightStride => V("walk_right_stride");
+
+        /// <summary>Walking left in a fight: one walk cycle's cm (see <see cref="WalkStride"/>).</summary>
+        public int WalkLeftStride => V("walk_left_stride");
+
+        /// <summary>
+        /// Walking in a fight: the body's speed in cm per second, every way (the cycle turns faster where its stride is
+        /// shorter). The opponents walk back at cpu_walk_back_pct of it.
+        /// </summary>
+        public int FightWalkSpeed => V("fight_walk_speed");
 
         /// <summary>
         /// Jogging (look only): with no enemy about, the fighter jogs; how far in cm one jog cycle (a stride of each foot)
@@ -553,9 +563,11 @@ namespace Shaolin36.Core.Data
                     "must be between 100 (letting go changes nothing) and 1000");
                 Check(values["strike_top"] >= 1, "strike_top", "must be at least 1 cm");
                 Check(values["dash_float_height"] <= 300, "dash_float_height", "must be 300 cm or less");
-                Check(values["walk_step_distance"] <= 150, "walk_step_distance", "must be 150 cm or less (0 = a steady walk)");
-                Check(values["walk_step_frames"] >= 2 && values["walk_step_frames"] <= 60, "walk_step_frames", "must be between 2 and 60 frames");
-                Check(values["walk_step_pause"] <= 60, "walk_step_pause", "must be 60 frames or fewer");
+                Check(values["walk_stride"] <= 250, "walk_stride", "must be 250 cm or less (0 = a steady walk)");
+                Check(values["walk_back_stride"] >= 10 && values["walk_back_stride"] <= 250, "walk_back_stride", "must be between 10 and 250 cm");
+                Check(values["walk_right_stride"] >= 10 && values["walk_right_stride"] <= 250, "walk_right_stride", "must be between 10 and 250 cm");
+                Check(values["walk_left_stride"] >= 10 && values["walk_left_stride"] <= 250, "walk_left_stride", "must be between 10 and 250 cm");
+                Check(values["fight_walk_speed"] >= 10 && values["fight_walk_speed"] <= 600, "fight_walk_speed", "must be between 10 and 600 cm per second");
                 Check(values["jog_stride"] >= 20 && values["jog_stride"] <= 300, "jog_stride", "must be between 20 and 300 cm");
                 Check(values["guard_lock_steps"] >= 0 && values["guard_lock_steps"] <= 20, "guard_lock_steps", "must be between 0 (off) and 20 steps");
                 Check(values["guard_lock_turn"] >= 0 && values["guard_lock_turn"] <= 60, "guard_lock_turn", "must be between 0 and 60 degrees");

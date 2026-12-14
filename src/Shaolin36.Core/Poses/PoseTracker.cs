@@ -21,10 +21,12 @@ namespace Shaolin36.Core.Poses
     /// <item>Then it eases back into the stance over the parry's recovery frames.</item>
     /// </list>
     ///
-    /// Walking in a fight (Chan's stance walk, pose only): the duel moves the body in steps (<see cref="Fighter.WalkStepPermille"/>),
-    /// and the legs play the sheet's walk keys (<see cref="PoseSheet.WalkPose"/>) right with them: the foot on the side it walks to
-    /// steps out, the other closes in, the stance through the pause. Let go mid-step, the legs settle back into the stance over
-    /// <see cref="WalkEaseFrames"/> frames.
+    /// Walking in a fight (pose only; Chan 2026-12-14: the legs of Mixamo's Standing Walk clips): the duel moves the body
+    /// steadily and turns its walk cycle by the distance (<see cref="Fighter.WalkStepPermille"/>), and the legs play the sheet's
+    /// walk keys (<see cref="PoseSheet.WalkPose(int, int, bool)"/>) right with it, from where that way's walk starts
+    /// (<see cref="PoseSheet.WalkStartPermille"/>: a planted foot near the stance's), easing in from the stance over
+    /// <see cref="WalkEaseFrames"/> frames. Let go, the body stops and the legs step back into the stance one foot after the
+    /// other (<see cref="WalkSettleFrames"/>), lifted, so the feet don't slide.
     ///
     /// At ease (no enemy about, <see cref="Fighter.AtEase"/>): standing, the fighter eases into the sheet's "rest" pose over
     /// <see cref="RestEaseFrames"/> frames; moving, it jogs (<see cref="PoseSheet.JogPose"/>, the whole body, moved on by the
@@ -61,10 +63,17 @@ namespace Shaolin36.Core.Poses
 
         private FloorPoint _lastAt;    // where the fighter was last frame
         private bool _seen;
-        private int _walkPermille;     // how far through the step and follow the legs show (0-999)
+        private int _walkPermille;     // how far round the walk cycle the legs show (0-999)
+        private int _walkStart;        // this walk: where round its cycle it started (the sheet's walkstart), added to the fighter's
         private int _lastStep = -1;    // the fighter's WalkStepPermille last frame
-        private bool _rightLeads;      // this step: the right foot steps out first
+        private bool _rightLeads;      // this walk: its cycle started on the right foot
         private int _walkIn;           // 0 (standing) to WalkEaseFrames (walking)
+        private Pose? _walkFrom;       // easing into a walk from these legs (it walked again while settling), else the stance's
+        private Pose? _walkShown;      // the legs the walk showed last frame
+        private int _settle = -1;      // frames into stepping back into the stance after letting go, -1 not settling
+        private Pose? _settleFrom;     // the legs it let go in
+        private bool _settleRightFirst;
+        private int _settleLiftR, _settleLiftL; // cm each foot's step back lifts at most
         private int _walkWay;          // the way it walks, degrees clockwise from forward
         private int _easeIn;           // 0 (in its stance) to RestEaseFrames (at ease)
         private int _jogIn;            // 0 (standing at ease) to JogEaseFrames (jogging)
@@ -150,10 +159,21 @@ namespace Shaolin36.Core.Poses
             _lockPermille = 0;
             _lockStep = -1;
             _headLock = 0;
+            _settle = -1;
+            _walkFrom = null;
         }
 
-        /// <summary>Frames the legs take to settle back into the stance when it stops mid-step.</summary>
+        /// <summary>Frames a fresh walk's legs take to ease out of the stance into the cycle.</summary>
         public const int WalkEaseFrames = 6;
+
+        /// <summary>
+        /// Frames the legs take to step back into the stance after letting go mid-walk (the body stops at once): one foot, then
+        /// the other, half each, each lifted as it goes so neither slides over the floor (Chan, 2026-12-14: long strides).
+        /// </summary>
+        public const int WalkSettleFrames = 12;
+
+        /// <summary>The most a foot lifts stepping back into the stance (cm).</summary>
+        public const int MaxSettleLift = 12;
 
         /// <summary>Frames it takes to ease from its stance into standing at ease (no enemy about), and back.</summary>
         public const int RestEaseFrames = 15;
@@ -170,10 +190,10 @@ namespace Shaolin36.Core.Poses
         /// <summary>How far into the walk the legs are: 0 standing, <see cref="WalkEaseFrames"/> stepping (settling in between).</summary>
         public int WalkIn => _walkIn;
 
-        /// <summary>How far through the step and its follow the legs show (0-999; 0 is the stance).</summary>
+        /// <summary>How far round the walk cycle the legs show (0-999): the fighter's, from where this walk started (walkstart).</summary>
         public int WalkPermille => _walkPermille;
 
-        /// <summary>True if the current (or last) step leads with the right foot.</summary>
+        /// <summary>True if the current (or last) walk's cycle started on the right foot.</summary>
         public bool RightLeads => _rightLeads;
 
         /// <summary>How far into standing at ease the fighter is: 0 in its stance, <see cref="RestEaseFrames"/> at ease.</summary>
@@ -245,11 +265,11 @@ namespace Shaolin36.Core.Poses
                 _lockPermille = 0;
                 return;
             }
-            // WalkStepPermille: 0-999 through a step and its follow, 1000 standing between steps, -1 not walking. Only the feet
-            // stepping count, each tick by how far they went (a fresh step, or one that turned round, from its start).
-            if (now < 0 || now >= 1000 && was >= 1000) return;
-            int from = was < 0 || was >= 1000 || now < was ? 0 : was;
-            _lockPermille = Math.Min(GuardLockSteps * 1000, _lockPermille + Math.Min(now, 1000) - from);
+            // WalkStepPermille: 0-999 round the walk cycle (a step of each foot), -1 not walking. Only walking counts, each tick
+            // by how far round it went (from 0 on a fresh walk, past 999 back to 0), two steps a cycle.
+            if (now < 0) return;
+            int went = was < 0 ? now : now >= was ? now - was : now + 1000 - was;
+            _lockPermille = Math.Min(GuardLockSteps * 1000, _lockPermille + 2 * went);
         }
 
         /// <summary>
@@ -264,55 +284,102 @@ namespace Shaolin36.Core.Poses
             {
                 _walkIn = 0;
                 _lastStep = -1;
+                _settle = -1;
+                _walkFrom = null;
                 return pose;
             }
             if (step >= 0)
             {
+                // Walking again while it steps back into the stance: it eases into the walk from where its legs are.
+                if (_lastStep < 0 && _settle >= 0)
+                {
+                    _walkFrom = _walkShown;
+                    _settle = -1;
+                    _walkIn = 0;
+                }
                 double fwd = f.WalkStepForward, right = f.WalkStepRight;
                 int way = ((int)Math.Round(Math.Atan2(right, fwd) * 180 / Math.PI) + 360) % 360;
-                // A fresh step (the last one ended, or it starts walking): the foot on the side it walks to steps out first,
-                // the left walking forward or left, the right walking back or right (and on the right-hand diagonals).
-                if (_lastStep < 0 || step < _lastStep)
+                // A fresh walk starts on the foot the sheet's walk that way starts on (its start nearest the stance); turning
+                // as it walks keeps that foot's rhythm, each way blended in step with it.
+                // It starts where that way's planted foot is nearest the stance's (walkstart), so easing in hardly slides it.
+                if (_lastStep < 0)
                 {
-                    _rightLeads = 2 * right > fwd;
+                    _rightLeads = sheet.WalkLeadsRight(way);
+                    _walkStart = sheet.WalkStartPermille(way);
                     _walkWay = way;
                 }
                 else _walkWay = TurnToward(_walkWay, way, WalkTurnPerFrame);
+                // Into the walk over WalkEaseFrames (its cycle starts away from the stance), a frame each tick it walks.
+                if (step != _lastStep && _walkIn < WalkEaseFrames) _walkIn++;
                 _lastStep = step;
-                _walkIn = WalkEaseFrames;
-                // Between steps it stands in its stance.
-                if (step >= 1000) return pose;
-                _walkPermille = step;
+                _walkPermille = (step + _walkStart) % 1000;
+                // Only the legs walk: the upper body keeps whatever it shows (the stance, or a parry still held).
+                var legs = sheet.WalkPose(_walkWay, _walkPermille, _rightLeads);
+                var from = _walkFrom != null ? pose.WithLegsOf(_walkFrom) : pose;
+                if (_walkIn >= WalkEaseFrames) _walkFrom = null;
+                _walkShown = pose.WithLegsOf(Pose.Blend(from, legs, Pose.Ease(_walkIn * 1000 / WalkEaseFrames)));
+                return _walkShown;
             }
-            else
-            {
-                _lastStep = -1;
-                if (_walkIn > 0) _walkIn--;
-            }
-            if (_walkIn == 0) return pose;
-            // Only the legs walk: the upper body keeps whatever it shows (the stance, or a parry still held).
-            var legs = sheet.WalkPose(LeadWay(_walkWay, _rightLeads), _walkPermille);
-            return pose.WithLegsOf(Pose.Blend(pose, legs, Pose.Ease(_walkIn * 1000 / WalkEaseFrames)));
+            // Let go: the body stops at once, and the legs step back into the stance.
+            if (_lastStep >= 0 && _walkIn > 0 && _walkShown != null) StartSettle(_walkShown, pose);
+            _lastStep = -1;
+            _walkIn = 0;
+            _walkFrom = null;
+            if (_settle < 0) return pose;
+            _walkShown = Settle(pose);
+            return _walkShown;
         }
 
         /// <summary>
-        /// The way to blend the walk keys at: <paramref name="degrees"/>, unless it falls between two of the sheet's ways that
-        /// step out with different feet (forward and forward-right, back and back-left), when it's the one of the two that leads
-        /// with the foot this step does, so one foot steps and the other follows.
+        /// Starts stepping back from <paramref name="from"/> (the legs it let go in) into <paramref name="stance"/>'s: first the
+        /// foot already off the floor (or, both down, the one further from its place), then the other.
         /// </summary>
-        private static int LeadWay(int degrees, bool rightLeads)
+        private void StartSettle(Pose from, Pose stance)
         {
-            int a = degrees / 45 % 8, b = (a + 1) % 8;
-            bool ra = RightLeadsWay(a), rb = RightLeadsWay(b);
-            if (ra == rb) return degrees;
-            return ra == rightLeads ? a * 45 : b * 45;
+            int liftR = from.StepLift(Joint.KneeR), liftL = from.StepLift(Joint.KneeL);
+            int farR = LegsApart(from, stance, Joint.LegR, Joint.KneeR), farL = LegsApart(from, stance, Joint.LegL, Joint.KneeL);
+            _settleRightFirst = liftR != liftL ? liftR > liftL : farR >= farL;
+            // A leg some 36 degrees off its place (a long stride's foot) lifts the most; a foot nearly there just slides in.
+            _settleLiftR = farR < 6 ? 0 : Math.Min(MaxSettleLift, farR / 3);
+            _settleLiftL = farL < 6 ? 0 : Math.Min(MaxSettleLift, farL / 3);
+            _settleFrom = from;
+            _settle = 0;
         }
 
-        private static bool RightLeadsWay(int way)
+        /// <summary>How far <paramref name="a"/>'s leg is turned from <paramref name="b"/>'s (degrees, roughly).</summary>
+        private static int LegsApart(Pose a, Pose b, Joint leg, Joint knee) =>
+            Math.Abs(a.Pitch(leg) - b.Pitch(leg)) + Math.Abs(a.Roll(leg) - b.Roll(leg)) + Math.Abs(a.Yaw(leg) - b.Yaw(leg)) / 2
+            + Math.Abs(a.Pitch(knee) - b.Pitch(knee)) / 2;
+
+        /// <summary>A frame of stepping back into the stance (<see cref="WalkSettleFrames"/>): <paramref name="pose"/>'s legs reached.</summary>
+        private Pose Settle(Pose pose)
         {
-            double r = way * Math.PI / 4;
-            return 2 * Math.Sin(r) > Math.Cos(r) + 1e-9;
+            _settle++;
+            int half = WalkSettleFrames / 2;
+            var from = _settleFrom!;
+            var (firstLeg, firstKnee, firstLift) = _settleRightFirst ? (Joint.LegR, Joint.KneeR, _settleLiftR) : (Joint.LegL, Joint.KneeL, _settleLiftL);
+            var (nextLeg, nextKnee, nextLift) = _settleRightFirst ? (Joint.LegL, Joint.KneeL, _settleLiftL) : (Joint.LegR, Joint.KneeR, _settleLiftR);
+            var shown = StepLeg(pose, from, firstLeg, firstKnee, _settle * 1000 / half, firstLift);
+            shown = StepLeg(shown, from, nextLeg, nextKnee, (_settle - half) * 1000 / half, nextLift);
+            if (_settle >= WalkSettleFrames) _settle = -1;
+            return shown;
         }
+
+        /// <summary>
+        /// <paramref name="pose"/> with one leg <paramref name="permille"/> of its step from <paramref name="from"/>'s back to
+        /// <paramref name="pose"/>'s own (eased), its foot lifted in an arc up to <paramref name="lift"/> cm on the way.
+        /// </summary>
+        private static Pose StepLeg(Pose pose, Pose from, Joint leg, Joint knee, int permille, int lift)
+        {
+            int u = Math.Max(0, Math.Min(1000, permille));
+            var mid = Pose.Blend(from, pose, Pose.Ease(u));
+            int arc = (int)((long)lift * 4 * u * (1000 - u) / 1_000_000);
+            return pose.With(leg, mid.Pitch(leg), mid.Yaw(leg), mid.Roll(leg))
+                .With(knee, mid.Pitch(knee), mid.Yaw(knee), Math.Max(mid.Roll(knee), arc));
+        }
+
+        /// <summary>True while the legs step back into the stance after letting go of a walk (<see cref="WalkSettleFrames"/>).</summary>
+        public bool Settling => _settle >= 0;
 
         /// <summary>
         /// With no enemy about, <paramref name="pose"/> eased into standing at ease (the sheet's "rest") or, moving, a jog;

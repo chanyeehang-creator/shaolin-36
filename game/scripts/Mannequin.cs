@@ -237,6 +237,35 @@ public partial class Mannequin : Node3D
     }
 
     /// <summary>
+    /// Gliding between ticks (the knockout's slowdown, Chan 2026-12-14; look only): the count of ticks shown so far, set by the
+    /// arena each frame, or -1 not gliding. A new count starts a glide from what was showing toward the latest tick.
+    /// </summary>
+    public int StepStamp { get; set; } = -1;
+
+    /// <summary>How far through the glide this frame is, 0 to 1 (1: the latest tick as it is).</summary>
+    public float Tween { get; set; } = 1f;
+
+    private int _poseStamp = -1, _placeStamp = -1;
+    private Pose? _glideFrom, _shownPose;
+    private Vector3 _placeFrom, _placeShown;
+
+    /// <summary>Where to stand the body this frame: <paramref name="at"/>, or on the glide toward it (<see cref="StepStamp"/>).</summary>
+    public Vector3 Glided(Vector3 at)
+    {
+        if (StepStamp < 0)
+        {
+            _placeStamp = -1;
+            return _placeShown = at;
+        }
+        if (StepStamp != _placeStamp)
+        {
+            _placeFrom = _placeShown;
+            _placeStamp = StepStamp;
+        }
+        return _placeShown = Tween >= 1f ? at : _placeFrom.Lerp(at, Tween);
+    }
+
+    /// <summary>
     /// Poses the mannequin for this tick: what <paramref name="f"/> is doing, from the pose sheet. Given
     /// <paramref name="lockOn"/>, the enemy's head, the guard (left) arm turns toward it as far as the guard hand has locked on
     /// (<see cref="PoseTracker.GuardLock"/>; look only, the pose itself unchanged).
@@ -246,6 +275,18 @@ public partial class Mannequin : Node3D
         // A new move winds up from whatever was showing when it started (a string's next hit from the last hit); a fighter
         // grabbed, knocked down or stepping back starts from the pose it was in.
         var pose = _tracker.Next(f, sheet);
+        // Gliding (the knockout's slowdown): from what was showing toward this tick's pose.
+        if (StepStamp >= 0 && _shownPose != null)
+        {
+            if (StepStamp != _poseStamp)
+            {
+                _glideFrom = _shownPose;
+                _poseStamp = StepStamp;
+            }
+            if (Tween < 1f && _glideFrom != null) pose = Pose.Blend(_glideFrom, pose, (int)(Tween * 1000));
+        }
+        else _poseStamp = -1;
+        _shownPose = pose;
         // 瞬身术 flies: it turns over around its hips instead of resting on the floor.
         bool flying = f.IsInDashFlight;
         LastFooting = (!f.IsAirborne && !flying && !f.IsDown && !f.State.IsGroundState(), !flying);

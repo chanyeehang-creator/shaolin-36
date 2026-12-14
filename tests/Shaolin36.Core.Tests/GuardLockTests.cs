@@ -37,21 +37,27 @@ public class GuardLockTests
         return loadout;
     }
 
-    /// <summary>Walks whole steps (each a step and its follow), the tracker watching every tick; ends as the last one lands.</summary>
+    /// <summary>
+    /// Walks whole steps (each one foot's: half a walk cycle), the tracker watching every tick; ends on the tick the last one
+    /// is done (the walk cycle past 500, or round past 999 to 0).
+    /// </summary>
     private static void Walk(Duel duel, PoseTracker tracker, PoseSheet sheet, MoveInput way, int steps, Action? eachTick = null)
     {
-        int done = 0, last = -1;
+        int done = 0, last = duel.One.WalkStepPermille;
         for (int tick = 0; tick < 2000 && done < steps; tick++)
         {
             duel.Step(SlotInput.None, SlotInput.None, way, MoveInput.None);
             tracker.Next(duel.One, sheet);
             eachTick?.Invoke();
             int now = duel.One.WalkStepPermille;
-            if (now >= 1000 && last < 1000) done++;
+            if (last >= 0 && (now < last || last < 500 && now >= 500)) done++;
             last = now;
         }
         Assert.Equal(steps, done);
     }
+
+    /// <summary>The lock after <paramref name="steps"/> of <paramref name="of"/> steps: the last tick may go a little past.</summary>
+    private static void AssertLock(int steps, int of, int actual) => Assert.InRange(actual, steps * 1000 / of - 2, steps * 1000 / of + 12);
 
     private static void Stand(Duel duel, PoseTracker tracker, PoseSheet sheet, int ticks)
     {
@@ -86,9 +92,10 @@ public class GuardLockTests
         for (int k = 1; k <= steps; k++)
         {
             int before = tracker.GuardLock;
-            int moved = 0;
+            int moved = 0, ticks = 0;
             Walk(duel, tracker, sheet, k % 2 == 1 ? MoveInput.WalkLeft : MoveInput.WalkRight, 1, () =>
             {
+                ticks++;
                 Assert.True(tracker.GuardLock >= before, "the lock never slips back while walking");
                 if (tracker.GuardLock > before) moved++;
                 before = tracker.GuardLock;
@@ -96,8 +103,8 @@ public class GuardLockTests
                 tracker.Next(duel.One, sheet);
                 Assert.Equal(before, tracker.GuardLock);
             });
-            Assert.True(moved >= rules.WalkStepFrames, $"step {k}: the lock moved on only {moved} ticks, not smoothly with the feet");
-            Assert.Equal(k * 1000 / steps, tracker.GuardLock);
+            Assert.True(moved >= ticks - 2, $"step {k}: the lock moved on only {moved} of {ticks} ticks, not smoothly with the feet");
+            if (k < steps) AssertLock(k, steps, tracker.GuardLock);
         }
         Assert.Equal(1000, tracker.GuardLock);
         Walk(duel, tracker, sheet, MoveInput.WalkLeft, 2);
@@ -116,7 +123,7 @@ public class GuardLockTests
         // Half the stick: half the pace, so each step takes twice the ticks, but it's still one step.
         var slow = new MoveInput(0, -MoveInput.Full / 2);
         Walk(duel, tracker, sheet, slow, 1);
-        Assert.Equal(1000 / rules.GuardLockSteps, tracker.GuardLock);
+        AssertLock(1, rules.GuardLockSteps, tracker.GuardLock);
     }
 
     [Fact]
@@ -166,7 +173,7 @@ public class GuardLockTests
         Assert.Equal(0, tracker.GuardLock);
 
         Walk(duel, tracker, sheet, MoveInput.WalkRight, 1);
-        Assert.Equal(1000 / rules.GuardLockSteps, tracker.GuardLock);
+        AssertLock(1, rules.GuardLockSteps, tracker.GuardLock);
     }
 
     [Fact]

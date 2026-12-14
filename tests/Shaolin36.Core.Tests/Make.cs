@@ -60,8 +60,10 @@ internal static class Make
                 : key == "down_fall_frames" ? "0" : key == "down_fall_height" ? "0"
                 // The big floor must be at least arena_width, which tests set as they like (up to the cap).
                 : key == "boss_arena_width" ? "10000"
-                // A steady walk at walk_speed, as the tests were written for (stepping is asked for by the tests that test it).
-                : key == "walk_step_distance" ? "0" : key == "walk_step_frames" ? "15" : key == "walk_step_pause" ? "9"
+                // A steady walk at walk_speed, as the tests were written for (the fight walk is asked for by the tests that test it).
+                : key == "walk_stride" ? "0" : key == "walk_back_stride" ? "70" : key == "walk_right_stride" ? "105"
+                : key == "walk_left_stride" ? "105"
+                : key == "fight_walk_speed" ? "72"
                 // Attack down is a cut (capped at 100).
                 : key == "attack_down_pct" ? "70"
                 // Capped percentages and frames of the new actions.

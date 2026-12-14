@@ -30,7 +30,7 @@ public class RulesCsvTests
             ("brain_press_beyond", "11"), // at most 100, and 0 by default in tests
             ("down_fall_frames", "13"), ("down_fall_height", "14"), // at most down_min and 200, and 0 by default in tests
             ("quick_step_invincible", "7"), // at most quick_step_frames, so not its distinct default
-            ("walk_step_distance", "16"), // 0 by default in tests
+            ("walk_stride", "16"), ("walk_back_stride", "19"), ("walk_right_stride", "21"), ("walk_left_stride", "22"), ("fight_walk_speed", "23"), // 0 / as the sheet in tests
             // Poise: at most 100 and going up from light to heavy.
             ("poise_light", "31"), ("poise_medium", "32"), ("poise_heavy", "33"),
             ("poise_damage_light", "34"), ("poise_damage_medium", "35"), ("poise_damage_heavy", "36"), ("poise_refill_frames", "37"),
@@ -80,9 +80,11 @@ public class RulesCsvTests
     [InlineData("exhausted_damage_pct", "80", "must be 100 or more")]
     [InlineData("input_buffer", "31", "must be 30 frames or fewer")]
     [InlineData("walk_speed", "2001", "2000 cm per second or less")]
-    [InlineData("walk_step_distance", "151", "150 cm or less")]
-    [InlineData("walk_step_frames", "1", "between 2 and 60 frames")]
-    [InlineData("walk_step_pause", "61", "60 frames or fewer")]
+    [InlineData("walk_stride", "251", "250 cm or less")]
+    [InlineData("walk_back_stride", "9", "between 10 and 250 cm")]
+    [InlineData("walk_right_stride", "251", "between 10 and 250 cm")]
+    [InlineData("walk_left_stride", "9", "between 10 and 250 cm")]
+    [InlineData("fight_walk_speed", "9", "between 10 and 600 cm per second")]
     [InlineData("jog_stride", "19", "between 20 and 300 cm")]
     [InlineData("guard_lock_steps", "21", "between 0 (off) and 20 steps")]
     [InlineData("guard_lock_turn", "61", "between 0 and 60 degrees")]

@@ -10,8 +10,9 @@ and turns don't depend on reading pictures.
                                                                        poses.csv rows for those frames, named as given
 
   python -B scripts/mixamo_keys.py block game/data/poses.csv [--write]
-                                                                       the jog, the run, its stop and the natural rise (BLOCKS
-                                                                       below): print them, or replace their block in poses.csv
+                                                                       the fight walk (WALK_CLIPS below), the jog, the run, its
+                                                                       stop and the natural rise (BLOCKS): print them, or replace
+                                                                       their block in poses.csv
 
   --face: which way the clip's "forward" is taken from: the pelvis at its last frame (default: a get-up ends facing the
   opponent), its first, or the way the hips travel (runs). --mirror swaps left and right.
@@ -191,10 +192,12 @@ def _limb_turn(upper, lower, bend, sign, plane_from=None, knee=False):
     return best[1:]
 
 
-def solve(f, prev=None, level_head=False):
+def solve(f, prev=None, level_head=False, legs_yaw=None):
     """
     One clip frame (game axes, turned to face -z) -> {joint: [pitch, yaw, roll]} in poses.csv's terms. level_head: the head
-    looks straight ahead, level (its turn and tilt as the clip's), whatever the lean of the body under it.
+    looks straight ahead, level (its turn and tilt as the clip's), whatever the lean of the body under it. legs_yaw (upright
+    only): the legs hang from a hips turned this far (degrees, the game's own hips yaw) instead of the clip's pelvis, so they
+    keep the clip's own directions under another upper body (the fight walk on the stance).
     """
     pos, rot = f["pos"], f["rot"]
     P = rot["Hips"]
@@ -246,15 +249,16 @@ def solve(f, prev=None, level_head=False):
     hx, hy, hz = min(yxz(mm(tr(C), Hd_t)), key=lambda e: abs(e[0]) + abs(e[1]) + abs(e[2]))
     out["head"] = [-hx, hy, -hz]
     Ct = tr(C)
+    Lt = tr(ry(D(legs_yaw))) if legs_yaw is not None and tilt < UPRIGHT else Ht
     for s, sign, side in (("r", 1, "Right"), ("l", -1, "Left")):
         u = mv(Ct, sub(pos[side + "ForeArm"], pos[side + "Arm"]))
         fa = mv(Ct, sub(pos[side + "Hand"], pos[side + "ForeArm"]))
         e = angle(u, fa)
         out["arm_" + s] = list(_limb_turn(u, fa, e, sign))
         out["elbow_" + s] = [e, 0, 0]
-        t = mv(Ht, sub(pos[side + "Leg"], pos[side + "UpLeg"]))
-        sh = mv(Ht, sub(pos[side + "Foot"], pos[side + "Leg"]))
-        toe = mv(Ht, sub(pos[side + "ToeBase"], pos[side + "Foot"]))
+        t = mv(Lt, sub(pos[side + "Leg"], pos[side + "UpLeg"]))
+        sh = mv(Lt, sub(pos[side + "Foot"], pos[side + "Leg"]))
+        toe = mv(Lt, sub(pos[side + "ToeBase"], pos[side + "Foot"]))
         k = angle(t, sh)
         out["leg_" + s] = list(_limb_turn(t, sh, k, sign, plane_from=toe, knee=True))
         out["knee_" + s] = [k, 0, 0]
@@ -358,6 +362,266 @@ def sheet(d, frames, out, face="last", mirror=False):
     return out
 
 
+# ---- the fight walk (Chan, 2026-12-14): the legs of four Mixamo clips, the upper body kept in the stance ----
+# way: (clip, played backwards?). Chan's second pick, the Standing Walk clips: an upright walk with long strides forward and
+# back, and sideways a bladed walk crossing over with the left foot ahead, as our stance. Mixamo's Standing Walk Left walks
+# with the right foot ahead (Standing Walk Right mirrored): starting it from our stance, the feet swap, the planted one sliding
+# some 34 cm. So walking left plays Standing Walk Right backwards (left foot still ahead); set "left" to
+# ("standing_walk_left", False) and walk_left_stride to 181 to try the real one.
+# Each way's cycle starts as one foot lifts, the one whose start is nearest the stance (PoseSheet.WalkLeadsRight reads it back
+# from the keys). The first pick (Walking, Walking Backwards and Walk Strafe Right, left played backwards; strides 62, 70 and
+# 105 cm at 72 cm/s) was set aside the same day; the walk before both is git tag default-walk.
+WALK_CLIPS = {"forward": ("standing_walk_forward", False), "back": ("standing_walk_back", False),
+              "right": ("standing_walk_right", False), "left": ("standing_walk_right", True)}
+WALK_NAMES = {"forward": "Standing Walk Forward", "back": "Standing Walk Back", "right": "Standing Walk Right",
+              "left": "Standing Walk Right played backwards"}
+WALK_STRIDE_RULES = {"forward": "walk_stride", "back": "walk_back_stride", "right": "walk_right_stride", "left": "walk_left_stride"}
+WALK_WAYS = ["forward", "forwardright", "right", "backright", "back", "backleft", "left", "forwardleft"]  # PoseSheet.WalkWays
+WALK_KEYS = 16
+LEGS = ("leg_r", "knee_r", "leg_l", "knee_l")
+
+
+class WalkCycle:
+    """A looping Mixamo walk resampled by distance: at(q) is where the feet are q (0-1) of a stride on from the lead foot's
+    lift-off, q the share of the stride the hips have gone, each sole (fwd, side, lift) cm from a body moving steadily along
+    the way (so a planted foot stays put), the legs' twist (yaw) as the clip's, and the hips' height."""
+
+    def __init__(self, clip, lead, hips_yaw, backwards=False):
+        d = load(clip)
+        if backwards:
+            d["frames"] = d["frames"][::-1]
+        n = len(d["frames"])
+        self.period = P = n - 1  # the last frame is the first again, a stride on
+        # The scene's own forward (-z), toward the opponent: these walkers keep a bladed stance, the pelvis turned some 30
+        # degrees from it, so the pelvis isn't the way they face (the forward and back walks travel straight along -z).
+        fr = [turned(f, 0.0) for f in d["frames"]]
+        self.fr, self.scale = fr, d["scale"]
+        s = d["scale"] * 100
+        h0, h1 = fr[0]["pos"]["Hips"], fr[P]["pos"]["Hips"]
+        v = [h1[0] - h0[0], h1[2] - h0[2]]
+        self.stride = math.hypot(v[0], v[1]) * s
+        u = [v[0] / math.hypot(*v), v[1] / math.hypot(*v)]
+        self.travel_deg = R2D(math.atan2(u[0], -u[1]))  # clockwise from forward (90 = right)
+        along = lambda q_: ((q_[0] - h0[0]) * u[0] + (q_[2] - h0[2]) * u[1]) * s
+        across = lambda q_: ((q_[0] - h0[0]) * -u[1] + (q_[2] - h0[2]) * u[0]) * s
+        self.prog = [along(f["pos"]["Hips"]) for f in fr]
+        sway = sum(across(f["pos"]["Hips"]) for f in fr[:P]) / P  # the body's line: the hips' average, side to side
+        ankle0 = min(f["pos"][k + "Foot"][1] for f in fr for k in ("Left", "Right"))
+        sole0 = {k: min(min(f["pos"][k + "Foot"][1], f["pos"][k + "ToeBase"][1]) for f in fr) for k in ("Left", "Right")}
+        self.frames = []
+        prev = None
+        for i in range(P):
+            f = fr[i]
+            p = solve(f, prev, legs_yaw=hips_yaw)
+            prev = p
+            body_along = self.prog[i]
+            feet = {}
+            for sd, k in (("r", "Right"), ("l", "Left")):
+                a_ = f["pos"][k + "Foot"]
+                da, dc = along(a_) - body_along, across(a_) - sway
+                # (along, across) back to the game's (fwd, side): along is u, across is u turned a right angle clockwise.
+                ux, uz = u
+                x = da * ux + dc * -uz  # world x (side, right +)
+                z = da * uz + dc * ux   # world z (back +)
+                sole = min(f["pos"][k + "Foot"][1], f["pos"][k + "ToeBase"][1]) - sole0[k]
+                feet[sd] = (-z, x, max(0.0, sole * s))
+            self.frames.append({"feet": feet, "yaw": {sd: p["leg_" + sd][1] for sd in "rl"},
+                                "hips": (f["pos"]["Hips"][1] - ankle0) * s + pose_fk.FOOT_DROP * 100})
+        side = "Right" if lead == "r" else "Left"
+        foot = [f["pos"][side + "Foot"] for f in fr]
+        speed = [math.hypot(foot[i + 1][0] - foot[i][0], foot[i + 1][2] - foot[i][2]) * s for i in range(P)]
+        planted = [v_ < 0.6 for v_ in speed]
+        # The lift-off: the end of the lead foot's longest planted stretch (round the loop).
+        best, start = -1, 0
+        for i in range(P):
+            if planted[i] and not planted[i - 1]:
+                k = 0
+                while k < P and planted[(i + k) % P]:
+                    k += 1
+                if k > best:
+                    best, start = k, i
+        self.lift_off = (start + best) % P
+        # On to its last frame on the floor: in a brisk walk the heel rolls up a while before the foot leaves the floor (its sole
+        # up 1 cm), the other foot still landing; from there each foot swings in its own half of the cycle.
+        k = self.lift_off
+        while k < self.lift_off + P and self.frames[(k + 1) % P]["feet"][lead][2] <= 1.0:
+            k += 1
+        self.lift_off = k % P
+
+    def _prog(self, t):
+        j = math.floor(t)
+        a = self.prog[j % self.period] + self.stride * (j // self.period)
+        b = self.prog[(j + 1) % self.period] + self.stride * ((j + 1) // self.period)
+        return a + (b - a) * (t - j)
+
+    def time_at(self, q):
+        """The clip time (frames, from 0) at which the hips are q of a stride on from the lift-off."""
+        t0 = self.lift_off
+        target = self._prog(t0) + q * self.stride
+        j = t0
+        while self._prog(j + 1) <= target:
+            j += 1
+        a, b = self._prog(j), self._prog(j + 1)
+        return j + (target - a) / (b - a)
+
+    def at(self, q):
+        """{"feet": {s: (fwd, side, lift)}, "yaw": {s: deg}, "hips": cm} q of a stride on, straight between the clip's frames."""
+        t = self.time_at(q % 1.0)
+        j = math.floor(t)
+        a, b = self.frames[j % self.period], self.frames[(j + 1) % self.period]
+        w = t - j
+        mix = lambda x, y: x + (y - x) * w
+        feet = {}
+        for sd in "rl":
+            fa, fb = a["feet"][sd], b["feet"][sd]
+            feet[sd] = tuple(mix(fa[i], fb[i]) for i in range(3))
+        return {"feet": feet, "yaw": {sd: mix(a["yaw"][sd], b["yaw"][sd]) for sd in "rl"}, "hips": mix(a["hips"], b["hips"])}
+
+
+def blend_at(a, b, w):
+    """Two cycles' feet, twists and hips mixed, w of the way to b."""
+    mix = lambda x, y: x + (y - x) * w
+    return {"feet": {sd: tuple(mix(a["feet"][sd][i], b["feet"][sd][i]) for i in range(3)) for sd in "rl"},
+            "yaw": {sd: mix(a["yaw"][sd], b["yaw"][sd]) for sd in "rl"}, "hips": mix(a["hips"], b["hips"])}
+
+
+def legs_to(stance, at):
+    """The stance with its legs reaching the cycle's feet (locomotion_keys.legs_at: the hips lowered where a leg can't reach),
+    each leg twisted as the clip's; a knee's roll is its foot's lift (cm)."""
+    import locomotion_keys as lk
+    p = {j: list(a_) for j, a_ in stance.items()}
+    for sd in "rl":
+        p["leg_" + sd] = [0, int(round(at["yaw"][sd])), 0]
+    targets = {sd: (at["feet"][sd][0], at["feet"][sd][1], int(round(at["feet"][sd][2]))) for sd in "rl"}
+    legs, _ = lk.legs_at(p, targets, at["hips"])
+    for sd in "rl":
+        pi, ro, kn, lift = legs[sd]
+        p["leg_" + sd] = [pi, p["leg_" + sd][1], ro]
+        p["knee_" + sd] = [kn, 0, max(0, min(pose_fk.MAX_STEP_LIFT, lift))]
+    return p
+
+
+def stance_of(path):
+    out = {}
+    for line in open(path, encoding="utf-8-sig"):
+        c = line.strip().split(",")
+        if len(c) >= 5 and c[0] == "stance":
+            out[c[1]] = [int(c[2]), int(c[3]), int(c[4])]
+    return out
+
+
+def walk_poses(stance):
+    """{way: [(percent, pose)]}, the leads {way: "r"/"l"} and the cycles: the eight ways' keys. A diagonal blends its two
+    neighbours, both started on the same foot, weighted so the feet travel along it (the strides differ by way). Each way starts on the foot whose start puts the feet nearest the stance's."""
+    hips_yaw = stance.get("hips", [0, 0, 0])[1]
+    cyc = {(w, lead): WalkCycle(c, lead, hips_yaw, back) for w, (c, back) in WALK_CLIPS.items() for lead in "rl"}
+    m = pose_fk.marks(stance)
+    home = {s_: (m["foot_" + s_][0], m["foot_" + s_][2]) for s_ in "rl"}
+
+    def mixed(way, lead, q):
+        if way in WALK_CLIPS:
+            return cyc[(way, lead)].at(q)
+        fb = "forward" if way.startswith("forward") else "back"
+        sd = "right" if way.endswith("right") else "left"
+        F, S = cyc[(fb, lead)].stride, cyc[(sd, lead)].stride
+        return blend_at(cyc[(fb, lead)].at(q), cyc[(sd, lead)].at(q), F / (F + S))
+
+    def off(at):
+        return sum(math.hypot(at["feet"][s_][0] - home[s_][0], at["feet"][s_][1] - home[s_][1]) for s_ in "rl")
+    out, leads = {}, {}
+    for way in WALK_WAYS:
+        lead = min("rl", key=lambda l_: off(mixed(way, l_, 0)))
+        leads[way] = lead
+        out[way] = [(round(100 * k / WALK_KEYS), legs_to(stance, mixed(way, lead, k / WALK_KEYS))) for k in range(WALK_KEYS)]
+    return out, leads, {w: cyc[(w, "r")] for w in WALK_CLIPS}
+
+
+def played_at(keys, pct):
+    """A looping way's legs pct% round, straight between its keys and rounded, as PoseSheet plays them."""
+    i = max(m for m in range(len(keys)) if keys[m][0] <= pct)
+    a, b = keys[i], keys[(i + 1) % len(keys)]
+    tb = b[0] if i + 1 < len(keys) else 100
+    w = (pct - a[0]) / (tb - a[0])
+    return {j: [int(round(a[1][j][x] + (b[1][j][x] - a[1][j][x]) * w)) for x in range(3)] for j in a[1]}
+
+
+WALK_EASE_FRAMES = 6  # PoseTracker.WalkEaseFrames: a fresh walk's legs blend out of the stance over these ticks
+
+
+def walk_start(stance, keys, stride, speed, way_deg):
+    """(pct, legs, cm): where round a way's cycle a fresh walk starts (Chan, 2026-12-14: the body moves only as the legs do).
+    Played as the game does (the body walking at speed from the first tick, the legs' angles blending out of the stance over
+    WALK_EASE_FRAMES, the cycle going round by the distance over the stride), each start is scored by how far a foot on the
+    floor moves over the ease and as long again (blending the angles bows a foot's path; walking on, the feet hold as the
+    cycle does), until it lifts (1 cm): the start where that's least, and the cm. Every 2%, then the best's neighbours."""
+    def slide(pct):
+        down = {s_: True for s_ in "rl"}
+        spot, worst = {}, 0.0
+        for tick in range(2 * WALK_EASE_FRAMES + 1):
+            d = per * tick
+            w = Ease(min(tick, WALK_EASE_FRAMES) * 1000 // WALK_EASE_FRAMES) / 1000.0
+            wp = played_at(keys, (pct + d / stride * 100) % 100)
+            p = {j: [int(round(stance[j][x] + (wp[j][x] - stance[j][x]) * w)) if j in LEGS else stance[j][x] for x in range(3)]
+                 for j in stance}
+            m = pose_fk.marks(p)
+            for s_ in "rl":
+                if not down[s_]:
+                    continue
+                if p["knee_" + s_][2] > 1:
+                    down[s_] = False
+                    continue
+                at = (d * fx + m["foot_" + s_][0], d * fz + m["foot_" + s_][2])
+                spot.setdefault(s_, at)
+                worst = max(worst, math.hypot(at[0] - spot[s_][0], at[1] - spot[s_][1]))
+            if not any(down.values()):
+                break
+        return worst
+    per = speed / 60.0
+    fx, fz = math.cos(math.radians(way_deg)), math.sin(math.radians(way_deg))  # forward, right
+    best = min((slide(p_), p_) for p_ in range(0, 100, 2))
+    best = min([best] + [(slide(p_ % 100), p_ % 100) for p_ in (best[1] - 1, best[1] + 1)])
+    return best[1], played_at(keys, best[1]), best[0]
+
+
+def Ease(permille):
+    """Pose.Ease: smoothstep in permille."""
+    x = max(0, min(1000, permille))
+    return x * x * (3000 - 2 * x) // 1_000_000
+
+
+def walk_lines(stance, rl):
+    poses, leads, cyc = walk_poses(stance)
+    for w, rule in WALK_STRIDE_RULES.items():
+        if round(cyc[w].stride) != rl.get(rule):
+            raise SystemExit(f"{w}: the clip's stride is {cyc[w].stride:.0f} cm but rules.csv {rule} is {rl.get(rule)}: set it")
+    out = [f"# walk.<way>@p: walking in a fight, the legs only, p% round a stride (a step of each foot) from a foot's lift-off,"
+           " the % the hips have gone: " + ", ".join(f"{w} ({WALK_STRIDE_RULES[w]}, {rl[WALK_STRIDE_RULES[w]]} cm) from"
+                                                    f" {WALK_NAMES[w]}" for w in WALK_CLIPS) + ";",
+           "# the diagonals blend their two neighbours. So the body moving steadily keeps the planted foot put.",
+           "# Each way starts as the foot whose start is nearest the stance lifts: " +
+           ", ".join(f"{w} the {'right' if leads[w] == 'r' else 'left'}" for w in WALK_WAYS) + "."]
+    for way in WALK_WAYS:
+        for at, p in poses[way]:
+            for j in LEGS:
+                a = p[j]
+                out.append(f"walk.{way}@{at},{j},{a[0]},{a[1]},{a[2]}")
+    stride = {w: rl[WALK_STRIDE_RULES[w]] for w in WALK_CLIPS}
+    for w in WALK_WAYS:
+        if w not in stride:  # a diagonal: its keys blend its neighbours so their feet travel along it (Duel.WalkStrideOf)
+            a, s_ = stride["forward" if w.startswith("forward") else "back"], stride["right" if w.endswith("right") else "left"]
+            stride[w] = math.sqrt(2) * a * s_ / (a + s_)
+    starts = {way: walk_start(stance, poses[way], stride[way], rl["fight_walk_speed"], 45 * WALK_WAYS.index(way))
+              for way in WALK_WAYS}
+    out.append("# walkstart.<way>@p: where a fresh walk that way starts round its cycle: played as the game does (fight_walk_speed,"
+               f" {rl['fight_walk_speed']} cm/s; the legs easing out of the stance), where a foot on the floor moves least before"
+               " it lifts (Chan: the body moves only as the legs do): " + ", ".join(f"{w} {starts[w][2]:.0f}" for w in WALK_WAYS) + " cm.")
+    for way in WALK_WAYS:
+        pct, p, _ = starts[way]
+        for j in LEGS:
+            out.append(f"walkstart.{way}@{pct},{j},{p[j][0]},{p[j][1]},{p[j][2]}")
+    return out
+
+
 # ---- the generated block in poses.csv: (family, clip, face, [(frame, percent)], what it is) ----
 # Chan, 2026-12-14: the jog from "Jog Forward" (its poses and speed), the run from "Fast Run", braking from "Run To Stop" and
 # the natural rise from "Getting Up (2)", sped up to rise_natural_frames. A cycle's frames wrap round its length.
@@ -378,8 +642,11 @@ BLOCKS = [
 # Chan (2026-12-14): in the jog and the run the clips' runners look down at the floor ahead (20 to 38 degrees); ours look
 # straight ahead, the body still leaning into it. The stop too, so the head doesn't dip as the run brakes. Not the rise.
 LEVEL_HEAD = {"jog", "run", "stop"}
-BLOCK_BEGIN = "# ---- the jog, the run, its stop and the natural rise (generated by scripts/mixamo_keys.py block from the Mixamo clips: rerun it, don't edit by hand)"
-BLOCK_END = "# ---- end of the jog, the run, its stop and the natural rise"
+BLOCK_BEGIN = "# ---- the fight walk, the jog, the run, its stop and the natural rise (generated by scripts/mixamo_keys.py block from the Mixamo clips: rerun it, don't edit by hand)"
+BLOCK_END = "# ---- end of the fight walk, the jog, the run, its stop and the natural rise"
+# The block's markers before it made the walk too (2026-12-14): replaced by the ones above.
+OLD_BLOCK_BEGIN = "# ---- the jog, the run, its stop and the natural rise (generated"
+OLD_BLOCK_END = "# ---- end of the jog, the run, its stop and the natural rise"
 
 
 def rules_of(path):
@@ -391,8 +658,8 @@ def rules_of(path):
     return out
 
 
-def block_lines(rl):
-    out = [BLOCK_BEGIN,
+def block_lines(rl, stance):
+    out = [BLOCK_BEGIN] + walk_lines(stance, rl) + [
            f"# The jog: p% round a stride of each foot (jog_stride, {rl['jog_stride']} cm) from Jog Forward; the run: p% round"
            f" (run_stride, {rl['run_stride']} cm) from Fast Run.",
            "# Each cycle: the left foot lands at 0 and the right at 50. stop@p: braking out of a run over run_stop_frames"
@@ -415,6 +682,10 @@ def block_lines(rl):
 def write_block(path, lines):
     text = open(path, encoding="utf-8", newline="").read()
     nl = "\r\n" if "\r\n" in text else "\n"
+    if BLOCK_BEGIN not in text and OLD_BLOCK_BEGIN in text:
+        a = text.index(OLD_BLOCK_BEGIN)
+        b = text.index(OLD_BLOCK_END, a) + len(OLD_BLOCK_END)
+        text = text[:a] + BLOCK_BEGIN + nl + BLOCK_END + text[b:]
     if BLOCK_BEGIN in text:
         a = text.index(BLOCK_BEGIN)
         b = text.index(BLOCK_END, a) + len(BLOCK_END)
@@ -431,7 +702,7 @@ def main(argv):
     cmd, clip = argv[1], argv[2]
     if cmd == "block":
         path = clip
-        lines = block_lines(rules_of(os.path.join(os.path.dirname(os.path.abspath(path)), "rules.csv")))
+        lines = block_lines(rules_of(os.path.join(os.path.dirname(os.path.abspath(path)), "rules.csv")), stance_of(path))
         if "--write" in argv:
             write_block(path, lines)
             print(f"wrote {len(lines)} lines into {path}")

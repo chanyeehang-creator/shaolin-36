@@ -347,8 +347,8 @@ public partial class PoseShots : Node3D
 
     /// <summary>
     /// Walking, a quick step or jogging, frame by frame, the way <paramref name="stick"/> points, filmed from
-    /// <see cref="Views"/>[<paramref name="view"/>]. A walk ("walk") holds the stick for two steps and their pauses (rules.csv
-    /// walk_step_*), then lets go; a quick step ("step": forward, back, left or right only) taps it once; a jog ("jog") roams
+    /// <see cref="Views"/>[<paramref name="view"/>]. A walk ("walk") holds the stick for two walk cycles the longest way
+    /// (rules.csv walk_stride, walk_back_stride, walk_right_stride, walk_left_stride at fight_walk_speed), then lets go; a quick step ("step": forward, back, left or right only) taps it once; a jog ("jog") roams
     /// (no enemy about: standing at ease first, unfilmed), holds the stick for one and a half jog cycles (jog_stride), then lets
     /// go. The camera follows the body over a floor marked every 10 cm (the line through the start darker), so a planted foot
     /// shows standing still on its mark.
@@ -365,7 +365,9 @@ public partial class PoseShots : Node3D
             return null;
         }
         var book = new TechniqueBook(_techniques);
-        var duel = new Duel(_rules, new Loadout(book), new Loadout(book), 0, 400);
+        // Walking forward two long strides (the Standing Walk's 220 cm) needs room: start from the floor's edge, the foe at the other.
+        bool ahead = walk && !jog && stick.Forward > 0;
+        var duel = new Duel(_rules, new Loadout(book), new Loadout(book), ahead ? -450 : 0, ahead ? 450 : 400);
         var me = duel.One;
         me.SetSize(FilmSizePct);
         var shown = new Mannequin { JogStrideCm = _rules.JogStride, Visible = false };
@@ -381,9 +383,11 @@ public partial class PoseShots : Node3D
                 shown.Show(me, _sheet);
             }
         }
-        int cycle = 2 * _rules.WalkStepFrames + _rules.WalkStepPause;
-        int walkTicks = jog ? _rules.JogStride * 3 * Shaolin36.Core.Sim.TicksPerSecond / (2 * _rules.WalkSpeed) : walk ? 2 * cycle : 0;
-        int settle = jog ? PoseTracker.JogEaseFrames + 3 : PoseTracker.WalkEaseFrames + 3;
+        // Two walk cycles the longest way (a step of each foot each; the body at fight_walk_speed), or a jog and a half.
+        int stride = System.Math.Max(System.Math.Max(_rules.WalkStride, _rules.WalkBackStride), System.Math.Max(_rules.WalkRightStride, _rules.WalkLeftStride));
+        int walkTicks = jog ? _rules.JogStride * 3 * Shaolin36.Core.Sim.TicksPerSecond / (2 * _rules.WalkSpeed)
+            : walk ? 2 * stride * Shaolin36.Core.Sim.TicksPerSecond / System.Math.Max(1, _rules.FightWalkSpeed) : 0;
+        int settle = jog ? PoseTracker.JogEaseFrames + 3 : PoseTracker.WalkSettleFrames + 3;
         var frames = new List<(Pose pose, string label, (bool plant, bool rest) footing, Vector3 at)>();
         int still = 0;
         for (int tick = 0; tick < 200 && still < settle; tick++)
@@ -393,9 +397,8 @@ public partial class PoseShots : Node3D
             shown.Show(me, _sheet);
             bool moving = walk ? tick < walkTicks : me.State == FighterState.QuickStep;
             if (!moving) still++;
-            // Frames into this step, its follow and the pause (1 to cycle).
-            int r = tick % cycle + 1, n = _rules.WalkStepFrames;
-            string doing = jog ? $"jog {tick + 1}" : r <= n ? $"step {r}" : r <= 2 * n ? $"follow {r - n}" : $"pause {r - 2 * n}";
+            // How far round the walk cycle (a step of each foot), in %.
+            string doing = jog ? $"jog {tick + 1}" : $"walk {System.Math.Max(0, me.WalkStepPermille) / 10}%";
             string label = walk ? (moving ? doing : $"stop {still}") : moving ? $"step {me.QuickStepFrame + 1}/{me.QuickStepRules!.TotalFrames}" : $"stance {still}";
             frames.Add((shown.LastPose!, $"{label}\n{me.XCm},{me.ZCm} cm", shown.LastFooting, new Vector3(me.ZCm / 100f, 0, -me.XCm / 100f)));
         }
@@ -673,8 +676,9 @@ public partial class PoseShots : Node3D
             for (int tick = 0; tick < 2000 && done < steps; tick++)
             {
                 Tick(SlotInput.None, way);
+                // A step of one foot: half the walk cycle (past 500, or round past 999 to 0).
                 int now = me.WalkStepPermille;
-                if (now >= 1000 && last < 1000)
+                if (last >= 0 && now >= 0 && (now < last || last < 500 && now >= 500))
                 {
                     done++;
                     await Film($"{name} {done}");

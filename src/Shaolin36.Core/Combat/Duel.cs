@@ -630,7 +630,8 @@ namespace Shaolin36.Core.Combat
         /// <summary>
         /// One frame after the duel is over (the game calls it each frame it shows the end; look only): a fighter knocked out
         /// counts on through its fall and landing (<see cref="Fighter.KoFrame"/>), and the knockout's push carries them on
-        /// back along the floor. Nothing else moves.
+        /// back along the floor. The winner (Chan, 2026-12-14) isn't stopped mid-move: what it was doing plays out, its hit,
+        /// its recovery, a step or a jump's landing, moving as the move says, then it stands in its stance. Nothing hits.
         /// </summary>
         public void TickOver()
         {
@@ -638,12 +639,34 @@ namespace Shaolin36.Core.Combat
             foreach (var side in new[] { Side.One, Side.Two })
             {
                 var f = this[side];
-                if (!f.IsDown) continue;
+                if (!f.IsDown)
+                {
+                    PlayOut(side);
+                    continue;
+                }
                 f.TickKnockedOut();
                 var push = PushStep(side);
                 _wallNow[(int)side] = false;
                 if (!push.IsZero) f.Position = ClampToArena(f.Position + push);
             }
+        }
+
+        /// <summary>The winner's frame after the end (<see cref="TickOver"/>): its move on, and the steps it takes.</summary>
+        private void PlayOut(Side side)
+        {
+            var f = this[side];
+            if (Roaming) return;
+            int high = HeightCm(f);
+            f.TickPlayOut();
+            if (f.AirMoveStartedThisTick) _airBase[(int)side] = high;
+            TouchDownEarly(f);
+            f.StopStepping();
+            Run(side, MoveInput.None); // running, it brakes
+            var step = RunStep(f) + AdvanceStep(side) + LungeStep(side) + RecoveryAdvanceStep(side) + DashStep(side)
+                + QuickStepStep(side) + PushStep(side);
+            _wallNow[(int)side] = false;
+            if (!step.IsZero) f.Position = ClampToArena(f.Position + step);
+            LandJump(side);
         }
 
         /// <summary>True while <paramref name="f"/> is high enough in a 纵云梯 leap (feet at strike_top or above) that no strike or grab reaches.</summary>
@@ -1941,9 +1964,11 @@ namespace Shaolin36.Core.Combat
         }
 
         /// <summary>
-        /// The floor units <paramref name="f"/> walks this tick (zero unless idle and told to walk). In a fight it steps (Chan):
-        /// the body moves only while a foot does, walk_step_distance over a step and its follow, then stands still a moment
-        /// (rules walk_step_*). Roaming, or with walk_step_distance 0, it walks steadily at walk_speed.
+        /// The floor units <paramref name="f"/> walks this tick (zero unless idle and told to walk). In a fight (Chan,
+        /// 2026-12-14: the legs of Mixamo's Standing Walk clips) it walks steadily at fight_walk_speed and its walk cycle goes round
+        /// by the distance over the stride that way (rules walk_stride, walk_back_stride, walk_right_stride, walk_left_stride; the
+        /// keys are made for them), so a planted foot stays put and the body moves only as the legs do. Roaming, or with walk_stride 0, it walks
+        /// steadily at walk_speed.
         /// </summary>
         private FloorPoint WalkStep(Fighter f, Fighter other, MoveInput input)
         {
@@ -1972,7 +1997,7 @@ namespace Shaolin36.Core.Combat
             double rx = -fz, rz = fx;                          // right
             double wx = (input.Forward * fx + input.Right * rx) / tilt, wz = (input.Forward * fz + input.Right * rz) / tilt;
             double units;
-            if (Roaming || Rules.WalkStepDistance == 0)
+            if (Roaming || Rules.WalkStride == 0)
             {
                 // Speeds are cm per second, which is exactly floor units per tick.
                 f.StopStepping();
@@ -1980,11 +2005,40 @@ namespace Shaolin36.Core.Combat
             }
             else
             {
-                // A bigger body (SizePct) takes longer steps that take as much longer: the same speed, its feet keeping pace.
-                units = f.StepWalk(input.Forward, input.Right, (int)Math.Round(pct), f.Sized(Rules.WalkStepFrames), f.Sized(Rules.WalkStepPause))
-                    * f.Sized(Rules.WalkStepDistance) * FloorPoint.UnitsPerCm;
+                // A bigger body (SizePct) takes longer strides at the same speed, its feet keeping pace.
+                double cm = Rules.FightWalkSpeed * pct / 100.0 / Sim.TicksPerSecond;
+                f.StepWalk(input.Forward, input.Right, cm,
+                    WalkStrideOf(input.Forward, input.Right, f.Sized(Rules.WalkStride), f.Sized(Rules.WalkBackStride),
+                    f.Sized(Rules.WalkRightStride), f.Sized(Rules.WalkLeftStride)));
+                units = cm * FloorPoint.UnitsPerCm;
             }
             return new FloorPoint(FloorPoint.Round(wx * units), FloorPoint.Round(wz * units));
+        }
+
+        /// <summary>
+        /// The walk cycle's stride (cm) walking (<paramref name="forward"/>, <paramref name="right"/>), as the pose sheet's walk
+        /// keys travel: forward, back, right and left their own (<paramref name="ahead"/>, <paramref name="back"/>,
+        /// <paramref name="rightStride"/>, <paramref name="leftStride"/>), a diagonal's keys blending its two neighbours so its feet
+        /// travel along it (sqrt 2 x a x s / (a + s)), and between the eight ways the two nearest's travel mixed as the keys are.
+        /// </summary>
+        public static double WalkStrideOf(int forward, int right, double ahead, double back, double rightStride, double leftStride)
+        {
+            double degrees = (Math.Atan2(right, forward) * 180 / Math.PI + 360) % 360;
+            int a = (int)(degrees / 45) % 8, b = (a + 1) % 8;
+            double t = degrees / 45 - Math.Floor(degrees / 45);
+            double ax = WayStride(a, ahead, back, rightStride, leftStride), bx = WayStride(b, ahead, back, rightStride, leftStride);
+            double ra = a * Math.PI / 4, rb = b * Math.PI / 4;
+            double x = ax * Math.Cos(ra) * (1 - t) + bx * Math.Cos(rb) * t, y = ax * Math.Sin(ra) * (1 - t) + bx * Math.Sin(rb) * t;
+            return Math.Sqrt(x * x + y * y);
+        }
+
+        private static double WayStride(int way, double ahead, double back, double rightStride, double leftStride)
+        {
+            double along = way == 0 || way == 1 || way == 7 ? ahead : back;
+            double side = way <= 4 ? rightStride : leftStride; // 1-3 lean right, 5-7 left
+            if (way == 2 || way == 6) return side;
+            if (way == 0 || way == 4) return along;
+            return Math.Sqrt(2) * along * side / (along + side);
         }
 
         /// <summary>

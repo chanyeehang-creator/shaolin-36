@@ -21,11 +21,10 @@ public class SizeTests
         new("strike", "strike", Category.Waigong, Weight.Medium, false, 6, 3, 12, 0, 0, 0, 0, 5, true, 20, reach,
             advanceCm: advance, lungeCm: lunge);
 
-    private static Rules RulesWith(int minDistance = 80, int stepDistance = 0, int stepFrames = 15, int stepPause = 9) =>
+    private static Rules RulesWith(int minDistance = 80, int stride = 0, int speed = 72) =>
         RulesCsv.Parse(Make.RulesText(("exhausted_until", "50"), ("qi_start", "0"), ("input_buffer", "6"), ("hp_max", "1000"),
             ("min_distance", minDistance.ToString()), ("start_distance", "300"), ("arena_width", "2000"), ("knockback_frames", "8"),
-            ("walk_step_distance", stepDistance.ToString()), ("walk_step_frames", stepFrames.ToString()),
-            ("walk_step_pause", stepPause.ToString()))).Rules!;
+            ("walk_stride", stride.ToString()), ("fight_walk_speed", speed.ToString()))).Rules!;
 
     private static Loadout Holding(Technique t)
     {
@@ -79,31 +78,25 @@ public class SizeTests
     }
 
     [Fact]
-    public void Its_walking_steps_are_longer_and_slower_at_the_same_speed()
+    public void Its_walking_strides_are_longer_and_slower_at_the_same_speed()
     {
-        const int distance = 44, frames = 15, pause = 9;
-        int Walked(int size, int ticks, out int firstStepEnds)
+        const int stride = 60, speed = 60; // a cycle a second at your size
+        int Walked(int size, out int permille)
         {
             var book = new TechniqueBook(new[] { Make.Move() });
-            var d = new Duel(RulesWith(minDistance: 60, stepDistance: distance, stepFrames: frames, stepPause: pause),
-                new Loadout(book), new Loadout(book), 0, 1200);
+            var d = new Duel(RulesWith(minDistance: 60, stride: stride, speed: speed), new Loadout(book), new Loadout(book), 0, 1200);
             d.One.SetSize(size);
-            firstStepEnds = -1;
-            for (int i = 0; i < ticks; i++)
-            {
-                d.Step(None, None, MoveInput.WalkForward, MoveInput.None);
-                if (firstStepEnds < 0 && d.One.WalkStepPermille >= 1000) firstStepEnds = i;
-            }
+            for (int i = 0; i < Sim.TicksPerSecond / 2; i++) d.Step(None, None, MoveInput.WalkForward, MoveInput.None);
+            permille = d.One.WalkStepPermille;
             return d.One.XCm;
         }
-        // Two whole cycles each (step, follow and pause): the big body's are 120% as long and go 120% as far.
-        int bigCycle = 2 * 18 + 11, yourCycle = 2 * frames + pause;
-        int big = Walked(120, 2 * bigCycle, out int bigStep);
-        int you = Walked(100, 2 * yourCycle, out int yourStep);
-        Assert.InRange(big, 2 * 53 - 2, 2 * 53 + 2); // two steps of 44 cm, 120% each
-        Assert.InRange(you, 2 * distance - 2, 2 * distance + 2);
-        Assert.InRange(big / (double)(2 * bigCycle), 0.98 * you / (2.0 * yourCycle), 1.02 * you / (2.0 * yourCycle)); // the same speed
-        Assert.True(bigStep > yourStep, $"its step and follow end later ({bigStep} against your {yourStep})");
+        // Half a second: both walk 30 cm, but the big body's strides are 120% as long, so its legs are only 500 / 1.2 round.
+        int big = Walked(120, out int bigRound);
+        int you = Walked(100, out int yourRound);
+        Assert.InRange(you, speed / 2 - 1, speed / 2 + 1);
+        Assert.InRange(big, you - 1, you + 1); // the same speed
+        Assert.InRange(yourRound, 495, 505);
+        Assert.InRange(bigRound, 412, 422);
     }
 
     [Fact]

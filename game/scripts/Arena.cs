@@ -125,9 +125,16 @@ public partial class Arena : Node3D
     private bool _menuOpen;
     private int _menuRow;
     private bool _slowMotion;
-    /// <summary>Sim ticks still to play at half speed after your just dodge (feel.csv just_dodge slow).</summary>
-    private int _dodgeSlowTicks;
+    /// <summary>
+    /// Sim ticks still to play slowed (feel.csv slow): after your just dodge (half speed), or the knockout (Chan, 2026-12-14:
+    /// a second at quarter speed as the winner plays its move out).
+    /// </summary>
+    private int _feelSlowTicks;
+    /// <summary>In that slowdown, a tick every this many frames (feel.csv slow_pct: 50% = every 2).</summary>
+    private int _feelSlowEvery = 1;
     private int _physicsFrame;
+    /// <summary>Ticks shown so far, and frames since the last: in the knockout's slowdown the bodies glide between ticks.</summary>
+    private int _stepStamp, _framesSinceStep;
     private int _combo;
     private Side? _comboBy;
 
@@ -143,6 +150,11 @@ public partial class Arena : Node3D
     private readonly FaceSheet? _face;
     private bool _modelOn;
     private MeshInstance3D _playerReach = null!, _opponentReach = null!;
+    /// <summary>
+    /// Whether a strike's hit area shows on the floor (the coloured wedge of its reach through the wind-up and the hit). Off:
+    /// Chan (2026-12-14) wants to feel the fight without them. F8 brings them back.
+    /// </summary>
+    private bool _showHitboxes;
     private RichTextLabel _status = null!, _event = null!, _menu = null!, _chainLabel = null!;
     private Label _help = null!, _pad = null!;
     private ColorRect _menuBack = null!;
@@ -215,7 +227,7 @@ public partial class Arena : Node3D
         // A new fight: the guard hand starts from the stance's own, to be walked in again.
         _player?.NewFight();
         _opponent?.NewFight();
-        _dodgeSlowTicks = 0;
+        _feelSlowTicks = 0;
         _cameraPlaced = false;
         _doubleTap?.Reset();
         _overFrames = 0;
@@ -675,6 +687,14 @@ public partial class Arena : Node3D
                 : "The plain floor. F6 shows the test chamber.";
             return;
         }
+        if (command == Command.HitboxToggle)
+        {
+            _showHitboxes = !_showHitboxes;
+            _event.Text = _showHitboxes
+                ? "Hit areas [b]on[/b]: a strike's reach shows as a coloured wedge on the floor through its wind-up and hit. F8 hides them."
+                : "Hit areas [b]off[/b]: no coloured wedges on the floor. F8 shows them.";
+            return;
+        }
         if (command == Command.InkToggle)
         {
             _inkOn = !_inkOn;
@@ -856,13 +876,26 @@ public partial class Arena : Node3D
     public override void _PhysicsProcess(double delta)
     {
         _physicsFrame++;
-        bool halfSpeed = _slowMotion || _dodgeSlowTicks > 0;
+        // A tick every frame; every second frame at half speed (F1); slower in a feel slowdown (a just dodge, the knockout).
+        int every = _feelSlowTicks > 0 ? _feelSlowEvery : _slowMotion ? 2 : 1;
         if (_duel.IsOver) _overFrames++;
-        if (!_menuOpen && !RunScreenUp && !(halfSpeed && _physicsFrame % 2 == 1))
+        if (!_menuOpen && !RunScreenUp && _framesSinceStep + 1 >= every)
         {
-            if (_dodgeSlowTicks > 0) _dodgeSlowTicks--;
+            if (_feelSlowTicks > 0) _feelSlowTicks--;
             Step();
             LandingThuds();
+            _stepStamp++;
+            _framesSinceStep = 0;
+        }
+        else _framesSinceStep++;
+        // The knockout's slowdown: each body glides from what it showed toward the latest tick (look only), so a quarter
+        // speed plays smoothly instead of in jumps. Otherwise each frame shows the latest tick as it is.
+        bool glide = _duel.IsOver && _feelSlowTicks > 0 && _feelSlowEvery > 1;
+        float tween = glide ? System.Math.Min(1f, (_framesSinceStep + 1f) / _feelSlowEvery) : 1f;
+        foreach (var body in new[] { _player, _opponent })
+        {
+            body.StepStamp = glide ? _stepStamp : -1;
+            body.Tween = tween;
         }
         Draw();
     }
@@ -906,7 +939,15 @@ public partial class Arena : Node3D
         if (_feelOn) foreach (var cue in _clock.Cues) PlayCue(cue);
         // Your own just dodge slows the screen for a moment (only the screen: the rules still run tick by tick).
         foreach (var cue in _clock.Cues)
-            if (_feelOn && cue.Hit.JustDodged && cue.Hit.Defender == Side.One) _dodgeSlowTicks = System.Math.Max(_dodgeSlowTicks, cue.Row.SlowFrames);
+        {
+            // The knockout (Chan, 2026-12-14): a second's dramatic slowdown, whoever fell; your own just dodge: half a second.
+            bool slows = cue.Row.Event == FeelEvent.Ko || cue.Hit.JustDodged && cue.Hit.Defender == Side.One;
+            if (_feelOn && slows && cue.Row.SlowFrames > 0)
+            {
+                _feelSlowTicks = System.Math.Max(_feelSlowTicks, cue.Row.SlowFrames);
+                _feelSlowEvery = System.Math.Max(1, (int)System.Math.Round(100.0 / cue.Row.SlowPct));
+            }
+        }
         EscapeStarted(Side.One, oneWasStunned);
         EscapeStarted(Side.Two, twoWasStunned);
         foreach (var hit in hits)
@@ -1532,7 +1573,7 @@ public partial class Arena : Node3D
         _pad.Position = new Vector2(16, below + Mathf.Max(70f, _event.GetContentHeight()));
         _pad.Text = Controls.PadStatus() + (_lastPadInput.Length > 0 ? $"   ·   last pad input: {_lastPadInput}" : "");
         _help.Text =
-            (_runMode ? "Demo run (F4: practice arena)  ·  " : "Practice arena (F4: back to the demo run)  ·  ") + "Walk any way: W/A/S/D, arrows, D-pad or left stick (forward = toward your opponent)  ·  Quick step: double-tap a direction  ·  ✕ 轻功 (aim with a direction; the dash breaks combos, 纵云梯 jumps over)  ·  ○ 点穴  ·  R1 炼气  ·  R2 擒拿 (beats parry and guard; grabbed: press a grab to break out)  ·  L1 防身 (硬气功: hold)  ·  Knocked down: any button rises, a direction rolls  ·  " + (_runMode ? "Pause: Tab / Esc / pad Start  ·  " : "Pause menu (switch each category's move): Tab / Esc / pad Start  ·  Opponent still/fight: T / pad Select  ·  Restart: Enter  ·  ") + "Half speed: F1  ·  Floating text: F2  ·  Feel kit: F3  ·  3D model: F5  ·  Chamber: F6  ·  Ink paint: F7\n" +
+            (_runMode ? "Demo run (F4: practice arena)  ·  " : "Practice arena (F4: back to the demo run)  ·  ") + "Walk any way: W/A/S/D, arrows, D-pad or left stick (forward = toward your opponent)  ·  Quick step: double-tap a direction  ·  ✕ 轻功 (aim with a direction; the dash breaks combos, 纵云梯 jumps over)  ·  ○ 点穴  ·  R1 炼气  ·  R2 擒拿 (beats parry and guard; grabbed: press a grab to break out)  ·  L1 防身 (硬气功: hold)  ·  Knocked down: any button rises, a direction rolls  ·  " + (_runMode ? "Pause: Tab / Esc / pad Start  ·  " : "Pause menu (switch each category's move): Tab / Esc / pad Start  ·  Opponent still/fight: T / pad Select  ·  Restart: Enter  ·  ") + "Half speed: F1  ·  Floating text: F2  ·  Feel kit: F3  ·  3D model: F5  ·  Chamber: F6  ·  Ink paint: F7  ·  Hit areas: F8\n" +
             "Buttons: " + string.Join("   ", Slots.All.Where(s => PlayerLoadout[s] != null)
                 .Select(s => $"{Slots.Label(s)} {PlayerLoadout[s]!.Name}{UpgradeMark(PlayerLoadout, PlayerLoadout[s]!)} ({Controls.LabelOf(s)})"));
     }
@@ -1559,7 +1600,7 @@ public partial class Arena : Node3D
         // 纵云梯: up and over on the rules' own curve (jump_height at the top; above strike_top nothing can reach you).
         // 瞬身术: a float through the dash's flight (dash_float_height; look only). Knocked down: the fall's arc (down_fall_height).
         lift.Y += (_duel.HeightCm(f) + _duel.DashLiftCm(f) + _duel.FallLiftCm(f)) / 100f;
-        body.Transform = new Transform3D(basis, feet + lift);
+        body.Transform = new Transform3D(basis, body.Glided(feet + lift));
         // Held by the forearm (小擒拿手's grip, look only): the held arm reaches into the grabber's hand (as shown this frame).
         var grip = GripHold.Of(f, _duel[side == Side.One ? Side.Two : Side.One]);
         var other = side == Side.One ? _opponent : _player;
@@ -1580,7 +1621,7 @@ public partial class Arena : Node3D
         }
 
         var t = f.Technique;
-        bool show = t != null && t.ReachCm > 0 && !f.IsHolding && (f.State == FighterState.Startup || f.State == FighterState.Active);
+        bool show = _showHitboxes && t != null && t.ReachCm > 0 && !f.IsHolding && (f.State == FighterState.Startup || f.State == FighterState.Active);
         reach.Visible = show;
         if (!show) return;
         float length = f.Sized(t!.ReachCm) / 100f;

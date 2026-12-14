@@ -80,9 +80,11 @@ namespace Shaolin36.Core.Feel
     /// <summary>One row of the feel sheet: what one kind of strike looks, sounds and feels like.</summary>
     public sealed class FeelRow
     {
-        public FeelRow(FeelEvent @event, int hitStopFrames, int shakeCm, int pushCm, int sparkCm, FeelSound sound, int slowFrames = 0)
+        public FeelRow(FeelEvent @event, int hitStopFrames, int shakeCm, int pushCm, int sparkCm, FeelSound sound, int slowFrames = 0,
+            int slowPct = FeelSheet.DefaultSlowPct)
         {
             SlowFrames = slowFrames;
+            SlowPct = slowPct;
             Event = @event;
             HitStopFrames = hitStopFrames;
             ShakeCm = shakeCm;
@@ -108,10 +110,16 @@ namespace Shaolin36.Core.Feel
         public FeelSound Sound { get; }
 
         /// <summary>
-        /// Sim ticks the game then plays at half speed (a slowdown). Only the screen slows: the rules still run tick by
-        /// tick, so frame data and stamina are unchanged. The playtest slows only for your own just dodge.
+        /// Sim ticks the game then plays slowed (at <see cref="SlowPct"/>). Only the screen slows: the rules still run tick by
+        /// tick, so frame data and stamina are unchanged. The playtest slows for your own just dodge and for the knockout.
         /// </summary>
         public int SlowFrames { get; }
+
+        /// <summary>
+        /// How fast the slowdown plays, % of normal speed (50 = half): the screen shows a tick every 100 / SlowPct frames.
+        /// <see cref="SlowFrames"/> x 100 / SlowPct frames is how long it lasts (15 ticks at 25 = 60 frames, a second).
+        /// </summary>
+        public int SlowPct { get; }
     }
 
     /// <summary>The feel sheet (game/data/feel.csv): one row per <see cref="FeelEvent"/>.</summary>
@@ -122,6 +130,7 @@ namespace Shaolin36.Core.Feel
         public const int MaxPush = 100;
         public const int MaxSpark = 200;
         public const int MaxSlow = 120;
+        public const int DefaultSlowPct = 50;
 
         /// <summary>The sheet name of every event, in sheet order.</summary>
         public static readonly IReadOnlyDictionary<string, FeelEvent> EventNames = new Dictionary<string, FeelEvent>(StringComparer.Ordinal)
@@ -241,6 +250,16 @@ namespace Shaolin36.Core.Feel
                 int push = Number("push", FeelSheet.MaxPush);
                 int spark = Number("spark", FeelSheet.MaxSpark);
                 int slow = col.ContainsKey("slow") && Cell("slow").Length > 0 ? Number("slow", FeelSheet.MaxSlow) : 0;
+                int slowPct = FeelSheet.DefaultSlowPct;
+                if (col.ContainsKey("slow_pct") && Cell("slow_pct").Length > 0)
+                {
+                    slowPct = Number("slow_pct", 100);
+                    if (ok && slowPct < 10)
+                    {
+                        errors.Add($"line {lineNo} ({eventName}, slow_pct): must be from 10 to 100 (% of normal speed), got '{Cell("slow_pct")}'");
+                        ok = false;
+                    }
+                }
 
                 var soundRaw = Cell("sound");
                 if (!Enum.TryParse<FeelSound>(soundRaw, true, out var sound) || !Enum.IsDefined(typeof(FeelSound), sound)
@@ -250,7 +269,7 @@ namespace Shaolin36.Core.Feel
                     ok = false;
                 }
 
-                if (ok) rows[e] = new FeelRow(e, hitStop, shake, push, spark, sound, slow);
+                if (ok) rows[e] = new FeelRow(e, hitStop, shake, push, spark, sound, slow, slowPct);
             }
 
             foreach (var pair in FeelSheet.EventNames)

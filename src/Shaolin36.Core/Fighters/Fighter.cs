@@ -321,61 +321,43 @@ namespace Shaolin36.Core.Fighters
         public int WalkBackPct { get; set; } = 100;
 
         /// <summary>
-        /// Stepping (walking in a fight, rules walk_step_*): how far through the current step and its follow, 0 to 1000 (1000
-        /// while it stands still between steps), or -1 when it isn't stepping. The pose follows it, so the feet move just as the
-        /// body does.
+        /// Walking in a fight (rules walk_stride and fight_walk_speed): how far round the walk cycle (a step of each foot) it is,
+        /// 0 to 999, going round by the distance walked over the stride that way; -1 when it isn't walking so. The pose follows
+        /// it, so the feet move just as the body does.
         /// </summary>
         public int WalkStepPermille { get; private set; } = -1;
 
-        /// <summary>While stepping: the stick's way forward (toward the other fighter) and to the right, which way the steps go.</summary>
+        /// <summary>While walking: the stick's way forward (toward the other fighter) and to the right, which way it walks.</summary>
         public int WalkStepForward { get; private set; }
 
-        /// <summary>While stepping: the stick's way to the right (see <see cref="WalkStepForward"/>).</summary>
+        /// <summary>While walking: the stick's way to the right (see <see cref="WalkStepForward"/>).</summary>
         public int WalkStepRight { get; private set; }
 
         /// <summary>No enemy here (roaming): the fighter stands and moves at ease, not in its stance (look only; set by the duel).</summary>
         public bool AtEase { get; set; }
 
-        private int _walkRhythm = -1; // hundredths of a frame through the current step, follow and pause
+        private const int CycleUnits = 1_000_000;
+        private int _walkCycle = -1; // millionths of the walk cycle round, or -1 not walking
 
         /// <summary>
-        /// One tick of stepping at <paramref name="ratePct"/>% of the full pace, the stick held (<paramref name="forward"/>,
-        /// <paramref name="right"/>): the share (0 to 1) of walk_step_distance the body moves this tick. A step and its follow
-        /// (<paramref name="stepFrames"/> each) move it smoothly, slow, fast, slow; then it stands still
-        /// <paramref name="pauseFrames"/>; then the next step. Turning more than a right angle starts a fresh step.
+        /// One tick of walking in a fight, the stick held (<paramref name="forward"/>, <paramref name="right"/>): the body goes
+        /// <paramref name="cm"/>, and the walk cycle round by that over <paramref name="strideCm"/>, the stride that way, so the
+        /// legs keep pace with the body. A fresh walk starts the cycle from 0, its first foot lifting.
         /// </summary>
-        internal double StepWalk(int forward, int right, int ratePct, int stepFrames, int pauseFrames)
+        internal void StepWalk(int forward, int right, double cm, double strideCm)
         {
-            int moving = 2 * stepFrames * 100, cycle = moving + pauseFrames * 100;
-            if (_walkRhythm < 0 || (long)forward * WalkStepForward + (long)right * WalkStepRight < 0) _walkRhythm = 0;
+            if (_walkCycle < 0) _walkCycle = 0;
             WalkStepForward = forward;
             WalkStepRight = right;
-            int from = _walkRhythm, to = from + Math.Max(1, ratePct);
-            double moved;
-            if (to >= cycle)
-            {
-                to -= cycle;
-                moved = 1 - StepShare(from, moving) + StepShare(to, moving);
-            }
-            else moved = StepShare(to, moving) - StepShare(from, moving);
-            _walkRhythm = to;
-            WalkStepPermille = to >= moving ? 1000 : (int)(to * 1000L / moving);
-            return moved;
+            _walkCycle = (int)((_walkCycle + (long)Math.Round(cm * CycleUnits / Math.Max(1.0, strideCm))) % CycleUnits);
+            WalkStepPermille = _walkCycle / (CycleUnits / 1000);
         }
 
-        /// <summary>Not stepping (let go, busy, or walking at ease): the next walk starts with a fresh step.</summary>
+        /// <summary>Not walking in steps (let go, busy, or walking at ease): the next walk starts the cycle afresh.</summary>
         internal void StopStepping()
         {
-            _walkRhythm = -1;
+            _walkCycle = -1;
             WalkStepPermille = -1;
-        }
-
-        /// <summary>The share of a step and follow's distance covered <paramref name="at"/> hundredths of a frame in: smooth in and out.</summary>
-        private static double StepShare(int at, int moving)
-        {
-            if (at >= moving) return 1;
-            double x = (double)at / moving;
-            return x * x * (3 - 2 * x);
         }
 
         /// <summary>True once a 外功 or 点穴 hit of the current string has connected with the other fighter (even blocked).</summary>
@@ -1455,9 +1437,35 @@ namespace Shaolin36.Core.Fighters
             return InChainWindow ? new SlotInput((byte)(input.Bits | back.Bits), input.HeldBits) : input;
         }
 
+        /// <summary>
+        /// One frame of the winner after the fight is over (Chan, 2026-12-14): its current move plays on, through its hit and
+        /// recovery, back into its stance (a reel, a step or a landing likewise), acting on nothing new: no press, buffered or
+        /// kept for a chain, no quick step, no auto-chained next hit. The duel moves it as the move says, and nothing it does
+        /// hits.
+        /// </summary>
+        internal void TickPlayOut()
+        {
+            ClearBuffer();
+            _keptChain = SlotInput.None;
+            BufferedStep = StepDirection.None;
+            _bufferedStepTicksLeft = 0;
+            _playingOut = true;
+            try
+            {
+                Tick(SlotInput.None);
+            }
+            finally
+            {
+                _playingOut = false;
+            }
+        }
+
+        private bool _playingOut; // TickPlayOut: no next hit starts by itself
+
         /// <summary>无相劫指: on the first chain frame of an auto-chained hit, the next hit starts by itself.</summary>
         private void TryAutoChain()
         {
+            if (_playingOut) return;
             if (State != FighterState.Recovery || !Technique!.AutoChain || !Technique.HasNext) return;
             if (MoveFrame != Technique.StartupFrames + Technique.ActiveFrames || Loadout.Book == null) return;
             var next = Loadout.Book.NextOf(Technique);

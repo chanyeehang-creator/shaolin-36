@@ -32,6 +32,8 @@ public enum Command
     RoomToggle,
     /// <summary>The test chamber in its ink paint, or the grey blocks it was laid out with (F7).</summary>
     InkToggle,
+    /// <summary>The strikes' coloured hit areas on the floor on and off (F8; off since Chan's 2026-12-14 try).</summary>
+    HitboxToggle,
 }
 
 /// <summary>
@@ -171,6 +173,7 @@ public static class Controls
                     case Key.F5: return key.Echo ? Command.None : Command.ModelToggle;
                     case Key.F6: return key.Echo ? Command.None : Command.RoomToggle;
                     case Key.F7: return key.Echo ? Command.None : Command.InkToggle;
+                    case Key.F8: return key.Echo ? Command.None : Command.HitboxToggle;
                     case Key.T: return key.Echo ? Command.None : Command.DummyToggle;
                     case Key.W:
                     case Key.Up: return Command.MenuUp;
