@@ -233,4 +233,5 @@ def main():
     print("sheets written to", d)
 
 
-main()
+if __name__ == "__main__":
+    main()

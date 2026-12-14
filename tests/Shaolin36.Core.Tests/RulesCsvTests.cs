@@ -26,7 +26,7 @@ public class RulesCsvTests
             ("clash_recoil_push", Make.RuleValue("clash_recoil_push").ToString()),
             ("grab_break_push", Make.RuleValue("grab_break_push").ToString()),
             ("jump_height", Make.RuleValue("jump_height").ToString()),
-            ("dash_ease_frames", "5"), // at most 60, and 0 by default in tests
+            ("dash_ease_frames", "5"), ("dash_drift_frames", "49"), // at most 60, and 0 by default in tests
             ("brain_press_beyond", "11"), // at most 100, and 0 by default in tests
             ("down_fall_frames", "13"), ("down_fall_height", "14"), // at most down_min and 200, and 0 by default in tests
             ("quick_step_invincible", "7"), // at most quick_step_frames, so not its distinct default
@@ -37,7 +37,11 @@ public class RulesCsvTests
             ("dizzy_frames", "38"), // at most 300, and 60 by default in tests
             ("wall_min_cut", "41"), ("wall_stamina_pct", "42"), ("wall_damage", "43"), ("kneel_frames", "44"),
             ("swept_fall_height", "46"), // capped, and as the sheet (no walls) in tests
-            ("head_lock_turn", "47"), ("head_lock_behind", "48"))).Rules!; // the head's lock: capped, as the sheet in tests
+            ("head_lock_turn", "47"), ("head_lock_behind", "48"), // the head's lock: capped, as the sheet in tests
+            // The run (0 / capped in tests), the natural rise (rise_frames in tests), the landing and the push-back stumble (0).
+            ("run_speed", "1501"), ("run_stride", "501"), ("run_stamina", "94"), ("run_stop_frames", "96"), ("run_stop_slide", "93"),
+            ("run_turn", "92"), ("rise_natural_frames", "297"), ("down_land_frames", "59"), ("down_bounce_height", "91"),
+            ("pushback_min", "497"), ("roll_slide_frames", "89"))).Rules!;
         var values = typeof(Rules).GetProperties()
             .Where(p => p.PropertyType == typeof(int))
             .Select(p => (int)p.GetValue(rules)!)
@@ -84,6 +88,17 @@ public class RulesCsvTests
     [InlineData("guard_lock_turn", "61", "between 0 and 60 degrees")]
     [InlineData("head_lock_turn", "121", "between 0 (off) and 120 degrees")]
     [InlineData("head_lock_behind", "29", "between 30 and 180 degrees")]
+    [InlineData("run_speed", "2001", "2000 cm a second or less")]
+    [InlineData("run_stride", "19", "between 20 and 600 cm")]
+    [InlineData("run_stamina", "101", "100 a second or less")]
+    [InlineData("run_stop_frames", "121", "between 1 and 120 frames")]
+    [InlineData("run_stop_slide", "31", "cannot be more than 'run_stop_frames'")]
+    [InlineData("run_turn", "0", "between 1 and 180 degrees")]
+    [InlineData("rise_natural_frames", "301", "between 1 and 300 frames")]
+    [InlineData("roll_slide_frames", "0", "between 1 and 'roll_frames'")]
+    [InlineData("down_land_frames", "61", "60 frames (1 s) or fewer")]
+    [InlineData("down_bounce_height", "101", "100 cm or less")]
+    [InlineData("pushback_min", "501", "500 cm or less")]
     [InlineData("min_distance", "0", "must be at least 1")]
     [InlineData("start_distance", "10", "cannot be less than 'min_distance'")]
     [InlineData("start_distance", "100000", "cannot be more than 'arena_width'")]

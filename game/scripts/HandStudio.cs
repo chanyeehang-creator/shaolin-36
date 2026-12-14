@@ -11,12 +11,14 @@ namespace Shaolin36.Game;
 /// <summary>
 /// Hand studio (手型工作室): the hero's 3D model frozen in any key of any move, with each hand's shape and wrist adjustable by
 /// mouse, keys or gamepad. Modes: fist, palm, sword fingers (剑指), claw, and free (every finger joint); the arm and elbow too,
-/// by where the hand is (ArmReach works the angles out) or by their angles. The panel shows the numbers as they would go into
+/// by where the hand is (ArmReach works the angles out) or by their angles; and the leg and knee on the same side (Chan,
+/// 2026-12-10). A key the game shows in the air (a 轻功's leap or jump) is frozen in the air as the game holds it at that
+/// moment, not stood on the floor. The panel shows the numbers as they would go into
 /// poses.csv and hands.csv; Save writes them there (a shape that isn't one of the sheet's own
 /// forms becomes a form of its own, named after the key and hand, with the studio's settings in a comment above it so it
 /// reopens in the same mode).
 /// Run with "-- --hand-studio [pose]" (scripts\hand-studio.bat). "--do "cmd; cmd..."" runs commands first (pose, hand, mode,
-/// set, view [hand|face|body], orbit, zoom, numbers [on|off], replay [move], speed, frame, play, pause, opponent, endreplay,
+/// set, view [hand|face|body], orbit, zoom, numbers [on|off], panels [on|off], grip [on|off], replay [move], speed, frame, play, pause, opponent, endreplay,
 /// wait [seconds], shot, save, quit), for checks without a mouse. The replay is in HandStudioReplay.cs.
 /// </summary>
 public partial class HandStudio : Node3D
@@ -75,6 +77,9 @@ public partial class HandStudio : Node3D
         /// <summary>Changes the arm and elbow (the key's arm rows).</summary>
         public bool Arm { get; init; }
 
+        /// <summary>Changes the leg and knee (the key's leg rows).</summary>
+        public bool Leg { get; init; }
+
         /// <summary>How far one press of a key or the D-pad moves it.</summary>
         public int Step { get; init; } = 1;
 
@@ -96,9 +101,12 @@ public partial class HandStudio : Node3D
         public HandForm Free = new("studio");
         public int[] Arm = new int[3], DataArm = new int[3];
         public int Elbow, DataElbow;
-        public bool ShapeEdited, WristEdited, ArmEdited;
+        // The leg on this hand's side (Chan, 2026-12-10: legs too, to shape 瞬身术's keys): its pitch, yaw and roll, and the knee's bend.
+        public int[] Leg = new int[3], DataLeg = new int[3];
+        public int Knee, DataKnee;
+        public bool ShapeEdited, WristEdited, ArmEdited, LegEdited;
         public int FreeFinger = 1, ThumbBone;
-        public bool Edited => ShapeEdited || WristEdited || ArmEdited;
+        public bool Edited => ShapeEdited || WristEdited || ArmEdited || LegEdited;
 
         /// <summary>+1 for the right arm, -1 for the left (ArmReach's side).</summary>
         public int Sign => Side == 0 ? 1 : -1;
@@ -140,6 +148,7 @@ public partial class HandStudio : Node3D
     private readonly Button[] _sideButtons = new Button[2];
     private Label _heading = null!, _numbers = null!, _status = null!;
     private PanelContainer _numbersBox = null!;
+    private PanelContainer _sidePanel = null!;
     private ScrollContainer _scroll = null!;
     private readonly List<Control> _rowBoxes = new();
     private Vector3 _dragHand;
@@ -167,6 +176,16 @@ public partial class HandStudio : Node3D
         foreach (var t in _techniques) _titles[t.Id] = t.Name;
         _titles["states"] = "站架与受击 stance and states";
         _titles["jog"] = "慢跑 jog";
+        // Chan's reaction polish (Dec 2026): the state timelines and the hit reactions, each in its own group.
+        _titles["run"] = "快跑 run (Fast Run clip)";
+        _titles["stop"] = "急停 run stop (Run To Stop clip)";
+        _titles["rise"] = "自然起身 natural rise (Getting Up (2) clip)";
+        _titles["kipup"] = "鲤鱼打挺 kip-up (quick rise on a button)";
+        _titles["roll"] = "翻滚 rolls: back and forward";
+        _titles["land"] = "落地 landing thud after a fall";
+        _titles["react"] = "受击 hit reactions: react.<上中下路 high/mid/low>.<light/medium/heavy>.<side/middle>";
+        _titles["pushback"] = "击退踉跄 push-back stumble";
+        _titles["wall"] = "撞墙 wall slam";
         // A category's keys ("dianxue.windup") are its default poses: a move of that category with no keys of its own for a
         // part (wind-up, strike, recovery...) shows them. The list says which moves use them, if any.
         foreach (var (c, zh) in CategoryNames)
@@ -177,6 +196,14 @@ public partial class HandStudio : Node3D
         foreach (var name in BaseForms)
             if (hands.Find(name) is { } f) _base[name] = f;
         ListKeys();
+        // ...said again now the keys are known (before, every category read "no move uses it now"): which moves show them.
+        foreach (var (c, zh) in CategoryNames)
+        {
+            var users = _techniques.Where(t => PoseSheet.CategoryName(t.Category) == c && UsesDefault(t, null)).Select(t => t.Name).ToList();
+            _titles[c] = $"{zh} {c}: category default · " + (users.Count == 0 ? "no move uses it now" : "used by " + string.Join(", ", users));
+            int at = _moves.FindIndex(m => m.id == c);
+            if (at >= 0) _moves[at] = (c, _titles[c], _moves[at].keys);
+        }
         _edit.Pose = _keys.Contains(startPose) ? startPose : "stance";
     }
 
@@ -279,6 +306,10 @@ public partial class HandStudio : Node3D
 
     private static PoseJoint ElbowOf(int side) => side == 0 ? PoseJoint.ElbowR : PoseJoint.ElbowL;
 
+    private static PoseJoint LegOf(int side) => side == 0 ? PoseJoint.LegR : PoseJoint.LegL;
+
+    private static PoseJoint KneeOf(int side) => side == 0 ? PoseJoint.KneeR : PoseJoint.KneeL;
+
     // ---------------------------------------------------------------- one hand's edit
 
     /// <summary>Shows key <paramref name="pose"/>'s hand <paramref name="side"/> (0 right, 1 left), with any edits not yet saved.</summary>
@@ -320,7 +351,8 @@ public partial class HandStudio : Node3D
         Refresh();
         _model?.ResetSprings();     // another key: the cloth hangs from the new pose instead of whipping across to it
         _snapFrames = 2;
-        _frameIn = 2;
+        // (with a grab's other fighter showing in the body view, the camera stays side on with both in shot)
+        _frameIn = _partnerShown && !_handView ? 0 : 2;
         // A category's default key that no move shows: say so, so changes aren't made where the game never looks.
         var owner = MoveOf(pose);
         if (CategoryNames.Any(c => c.id == owner))
@@ -367,6 +399,9 @@ public partial class HandStudio : Node3D
         e.DataArm = new[] { p.Pitch(ArmOf(side)), p.Yaw(ArmOf(side)), p.Roll(ArmOf(side)) };
         e.Arm = (int[])e.DataArm.Clone();
         e.DataElbow = e.Elbow = p.Pitch(ElbowOf(side));
+        e.DataLeg = new[] { p.Pitch(LegOf(side)), p.Yaw(LegOf(side)), p.Roll(LegOf(side)) };
+        e.Leg = (int[])e.DataLeg.Clone();
+        e.DataKnee = e.Knee = p.Pitch(KneeOf(side));
         e.Mode = Mode.Free;
         var note = HandSheetEdits.NoteOf(_handsText, e.DataForm);
         if (note != null) ReadNote(e, note);
@@ -615,14 +650,25 @@ public partial class HandStudio : Node3D
             { Group = Where, Arm = true, Step = 2 });
         list.Add(new Param("elbow_swing", "肘位 Elbow: 0 low, + out, 180 top", -180, 180, h => ArmReach.Swivel(h.Sign, h.Arm, h.Elbow),
             (h, x) => Place(h, HandAt(h), x), Deg, shape: false) { Group = Where, Arm = true, Step = 5 });
-        list.Add(new Param("arm_pitch", "肩前后 Arm swing: back − / forward +", -90, 180, h => h.Arm[0], (h, x) => h.Arm[0] = x, Deg, shape: false)
+        list.Add(new Param("arm_pitch", "肩前后 Arm swing: back − / forward +", -180, 180, h => h.Arm[0], (h, x) => h.Arm[0] = x, Deg, shape: false)
             { Group = Angles, Arm = true });
-        list.Add(new Param("arm_roll", "肩外展 Arm out to the side", -90, 180, h => h.Arm[2], (h, x) => h.Arm[2] = x, Deg, shape: false)
+        list.Add(new Param("arm_roll", "肩外展 Arm out to the side", -180, 180, h => h.Arm[2], (h, x) => h.Arm[2] = x, Deg, shape: false)
             { Group = Angles, Arm = true });
         list.Add(new Param("arm_yaw", "上臂旋 Arm twist", -180, 180, h => h.Arm[1], (h, x) => h.Arm[1] = x, Deg, shape: false)
             { Group = Angles, Arm = true });
         list.Add(new Param("elbow", "肘弯 Elbow bend", 0, 160, h => h.Elbow, (h, x) => h.Elbow = x, Deg, shape: false)
             { Group = Angles, Arm = true });
+        // The leg on the same side (Chan, 2026-12-10). Standing keys still have their feet levelled as the game does it (the
+        // higher foot's knee bends or straightens to reach the floor), so a knee there can show other than written.
+        string legs = e.Side == 0 ? "右腿 Right leg (Tab: the left)" : "左腿 Left leg (Tab: the right)";
+        list.Add(new Param("leg_pitch", "腿前后 Leg swing: back − / forward +", -180, 180, h => h.Leg[0], (h, x) => h.Leg[0] = x, Deg, shape: false)
+            { Group = legs, Leg = true });
+        list.Add(new Param("leg_roll", "腿外展 Leg out to the side (− across)", -180, 180, h => h.Leg[2], (h, x) => h.Leg[2] = x, Deg, shape: false)
+            { Group = legs, Leg = true });
+        list.Add(new Param("leg_yaw", "腿旋 Leg twist (turns the foot)", -180, 180, h => h.Leg[1], (h, x) => h.Leg[1] = x, Deg, shape: false)
+            { Group = legs, Leg = true });
+        list.Add(new Param("knee", "膝弯 Knee bend", 0, 150, h => h.Knee, (h, x) => h.Knee = x, Deg, shape: false)
+            { Group = legs, Leg = true });
         return list;
     }
 
@@ -692,6 +738,10 @@ public partial class HandStudio : Node3D
         else if (p.Arm)
         {
             ArmChanged();
+        }
+        else if (p.Leg)
+        {
+            _edit.LegEdited = !_edit.Leg.SequenceEqual(_edit.DataLeg) || _edit.Knee != _edit.DataKnee;
         }
         else if (p.Shape)
         {
@@ -771,7 +821,7 @@ public partial class HandStudio : Node3D
         var e = _edit;
         if (!e.Edited)
         {
-            Status("Nothing to save: this hand and arm are as the sheets have them.");
+            Status("Nothing to save: this hand, arm and leg are as the sheets have them.");
             return;
         }
         if (!Reload(out var unread))
@@ -784,12 +834,22 @@ public partial class HandStudio : Node3D
         try
         {
             hands = custom != null ? HandSheetEdits.PutForm(_handsText, custom, note) : _handsText;
-            poses = HandSheetEdits.PutHand(_posesText, e.Pose, JointOf(e.Side), e.Wrist[0], e.Wrist[1], e.Wrist[2], form);
+            // (a leg alone leaves the hand's row as it is)
+            poses = e.ShapeEdited || e.WristEdited || e.ArmEdited
+                ? HandSheetEdits.PutHand(_posesText, e.Pose, JointOf(e.Side), e.Wrist[0], e.Wrist[1], e.Wrist[2], form) : _posesText;
+            var old = _poses.Find(e.Pose)!;
+            // (an angle past 180 is the same turn written the other way round: the sheet takes -180 to 180)
+            e.Arm = e.Arm.Select(ArmReach.Wrap).ToArray();
+            e.Leg = e.Leg.Select(ArmReach.Wrap).ToArray();
             if (e.ArmEdited)
             {
-                var old = _poses.Find(e.Pose)!;
                 poses = HandSheetEdits.PutJoint(poses, e.Pose, ArmOf(e.Side), e.Arm[0], e.Arm[1], e.Arm[2]);
                 poses = HandSheetEdits.PutJoint(poses, e.Pose, ElbowOf(e.Side), e.Elbow, old.Yaw(ElbowOf(e.Side)), old.Roll(ElbowOf(e.Side)));
+            }
+            if (e.LegEdited)
+            {
+                poses = HandSheetEdits.PutJoint(poses, e.Pose, LegOf(e.Side), e.Leg[0], e.Leg[1], e.Leg[2]);
+                poses = HandSheetEdits.PutJoint(poses, e.Pose, KneeOf(e.Side), e.Knee, old.Yaw(KneeOf(e.Side)), old.Roll(KneeOf(e.Side)));
             }
         }
         catch (System.Exception ex)
@@ -821,12 +881,18 @@ public partial class HandStudio : Node3D
         if (custom != null) _model?.SetForm(custom);
         e.DataForm = form;
         e.DataWrist = (int[])e.Wrist.Clone();
-        bool arm = e.ArmEdited;
+        bool arm = e.ArmEdited, leg = e.LegEdited, hand = e.ShapeEdited || e.WristEdited;
         e.DataArm = (int[])e.Arm.Clone();
         e.DataElbow = e.Elbow;
-        e.ShapeEdited = e.WristEdited = e.ArmEdited = false;
+        e.DataLeg = (int[])e.Leg.Clone();
+        e.DataKnee = e.Knee;
+        e.ShapeEdited = e.WristEdited = e.ArmEdited = e.LegEdited = false;
         Refresh();
-        Status($"Saved {e.Pose} {SideTitles[e.Side]} ({form}{(arm ? ", with its arm and elbow" : "")}) to poses.csv{(custom != null ? " and hands.csv" : "")}.");
+        var what = new List<string>();
+        if (hand || arm) what.Add($"{SideTitles[e.Side]} ({form})");
+        if (arm) what.Add("its arm and elbow");
+        if (leg) what.Add(e.Side == 0 ? "the right leg and knee" : "the left leg and knee");
+        Status($"Saved {e.Pose}: {string.Join(", ", what)} to poses.csv{(custom != null ? " and hands.csv" : "")}.");
     }
 
     /// <summary>
@@ -877,6 +943,8 @@ public partial class HandStudio : Node3D
         public string? Note;
         public int[]? Arm;
         public int? Elbow;
+        public int[]? Leg;
+        public int? Knee;
     }
 
     private static readonly string[] FingerNames = { "thumb1", "thumb2", "thumb3", "index", "middle", "ring", "pinky" };
@@ -909,6 +977,12 @@ public partial class HandStudio : Node3D
                 if (int.TryParse(c[2], out arm[0]) && int.TryParse(c[3], out arm[1]) && int.TryParse(c[4], out arm[2])) copy.Arm = arm;
             }
             else if ((c[1] == "elbow_r" || c[1] == "elbow_l") && int.TryParse(c[2], out var elbow)) copy.Elbow = elbow;
+            else if (c[1] == "leg_r" || c[1] == "leg_l")
+            {
+                var leg = new int[3];
+                if (int.TryParse(c[2], out leg[0]) && int.TryParse(c[3], out leg[1]) && int.TryParse(c[4], out leg[2])) copy.Leg = leg;
+            }
+            else if ((c[1] == "knee_r" || c[1] == "knee_l") && int.TryParse(c[2], out var knee)) copy.Knee = knee;
         }
         // The form, from its rows in the copy (read as hands.csv reads them), else the sheet's own by name.
         var formName = copy.FormName;
@@ -970,10 +1044,18 @@ public partial class HandStudio : Node3D
             _edit.Elbow = copy.Elbow!.Value;
             ArmChanged();
         }
+        // ...and the leg on that side, if the copy has it (copies made since 2026-12-10 do)
+        bool leg = withArm && copy.Leg != null && copy.Knee != null;
+        if (leg)
+        {
+            _edit.Leg = (int[])copy.Leg!.Clone();
+            _edit.Knee = copy.Knee!.Value;
+            _edit.LegEdited = !_edit.Leg.SequenceEqual(_edit.DataLeg) || _edit.Knee != _edit.DataKnee;
+        }
         _selected = 0;
         RebuildRows();
         Refresh();
-        Status($"Pasted {(arm ? "the whole hand (shape, wrist, arm and elbow)" : "the hand's shape and wrist (this key's arm kept)")} of {copy.From} "
+        Status($"Pasted {(arm ? "the whole hand (shape, wrist, arm and elbow" + (leg ? ", and the leg and knee)" : ")") : "the hand's shape and wrist (this key's arm kept)")} of {copy.From} "
             + $"({ModeTitles[(int)e.Mode]}): not saved yet (Save, Ctrl+S)." + (withArm && !arm ? " The copy had no arm rows, so this key's arm is kept." : ""));
     }
 
@@ -1006,7 +1088,12 @@ public partial class HandStudio : Node3D
             if (!_edits.TryGetValue(Key(_edit.Pose, side), out var e) || !e.Edited) continue;
             pose = WithEdit(pose, e);
         }
-        _body.Apply(pose, plantFeet: _edit.Pose != "down");
+        _body.Grip = null;
+        // A key the game shows in the air (a 轻功's leap or jump) is frozen there as the game holds it, not stood on the floor.
+        var air = AirOf(_edit.Pose);
+        _body.Transform = air is { up: > 0 } a ? new Transform3D(Basis.Identity, new Vector3(0, a.up / 100f, 0)) : Transform3D.Identity;
+        _body.Apply(pose, plantFeet: (air?.plant ?? true) && _edit.Pose != "down", restOnFloor: air?.rest ?? true);
+        ShowPartner(pose);
         SyncPanel();
     }
 
@@ -1026,6 +1113,9 @@ public partial class HandStudio : Node3D
         if (e.ArmEdited)
             pose = pose.With(ArmOf(e.Side), e.Arm[0], e.Arm[1], e.Arm[2])
                 .With(ElbowOf(e.Side), e.Elbow, pose.Yaw(ElbowOf(e.Side)), pose.Roll(ElbowOf(e.Side)));
+        if (e.LegEdited)
+            pose = pose.With(LegOf(e.Side), e.Leg[0], e.Leg[1], e.Leg[2])
+                .With(KneeOf(e.Side), e.Knee, pose.Yaw(KneeOf(e.Side)), pose.Roll(KneeOf(e.Side)));
         return pose;
     }
 
@@ -1059,15 +1149,19 @@ public partial class HandStudio : Node3D
         var (form, custom, note) = Planned(e);
         var settings = e.Mode == Mode.Free ? "every joint by hand" : NoteOf(e)[(ModeKeys[(int)e.Mode].Length + 1)..].Replace("=", " ");
         int unsaved = _edits.Values.Count(x => x.Edited);
+        var air = Replaying ? null : AirOf(e.Pose);
         _heading.Text = $"{_moves[move].title} · {e.Pose} · {SideTitles[e.Side]}\n{ModeTitles[(int)e.Mode]}: {settings}\n"
+            + (air is { } a ? $"in the air as the game holds it: {a.where}, {a.up} cm up\n" : "")
             + (e.Edited ? "● not saved" : "✓ as in the sheets") + (unsaved > (e.Edited ? 1 : 0) ? $"   (not saved in all: {unsaved} hand{(unsaved == 1 ? "" : "s")})" : "");
         _heading.AddThemeColorOverride("font_color", e.Edited ? new Color(1f, 0.75f, 0.35f) : new Color(0.7f, 0.95f, 0.7f));
         var lines = new List<string>
         {
-            "poses.csv" + (e.ArmEdited ? " (the arm changed too)" : ""),
+            "poses.csv" + (e.ArmEdited && e.LegEdited ? " (the arm and leg changed too)" : e.ArmEdited ? " (the arm changed too)" : e.LegEdited ? " (the leg changed)" : ""),
             $"{e.Pose},{Joints.Name(ArmOf(e.Side))},{e.Arm[0]},{e.Arm[1]},{e.Arm[2]}",
             $"{e.Pose},{Joints.Name(ElbowOf(e.Side))},{e.Elbow},{_poses.Find(e.Pose)!.Yaw(ElbowOf(e.Side))},{_poses.Find(e.Pose)!.Roll(ElbowOf(e.Side))}",
             $"{e.Pose},{Joints.Name(JointOf(e.Side))},{e.Wrist[0]},{e.Wrist[1]},{e.Wrist[2]},{form}",
+            $"{e.Pose},{Joints.Name(LegOf(e.Side))},{e.Leg[0]},{e.Leg[1]},{e.Leg[2]}",
+            $"{e.Pose},{Joints.Name(KneeOf(e.Side))},{e.Knee},{_poses.Find(e.Pose)!.Yaw(KneeOf(e.Side))},{_poses.Find(e.Pose)!.Roll(KneeOf(e.Side))}",
         };
         var shown = custom ?? _hands.Find(form);
         if (shown != null)
@@ -1103,7 +1197,7 @@ public partial class HandStudio : Node3D
         root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         layer.AddChild(root);
 
-        var panel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
+        var panel = _sidePanel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
         panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
         {
             BgColor = new Color(0.10f, 0.10f, 0.11f, 0.92f),
@@ -1111,6 +1205,9 @@ public partial class HandStudio : Node3D
         });
         panel.SetAnchorsPreset(Control.LayoutPreset.RightWide);
         panel.OffsetLeft = -PanelWidth;
+        // Something too wide for the panel widens it to the left, over the 3D view, never off the window's right edge (Chan,
+        // 2026-12-10: a long move title pushed the free mode and the sliders' right ends out of reach).
+        panel.GrowHorizontal = Control.GrowDirection.Begin;
         root.AddChild(panel);
         // The top (move, key, hand, mode) and the bottom (buttons, status) stay put; the settings between them scroll.
         var outer = new VBoxContainer();
@@ -1124,12 +1221,17 @@ public partial class HandStudio : Node3D
         title.AddThemeFontSizeOverride("font_size", 24);
         box.AddChild(title);
 
-        _moveList = new OptionButton { FocusMode = Control.FocusModeEnum.None, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, FitToLongestItem = false };
+        // (long titles end in "…" here instead of widening the panel; the list itself shows them whole)
+        _moveList = new OptionButton { FocusMode = Control.FocusModeEnum.None, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, FitToLongestItem = false,
+            ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
         foreach (var m in _moves) _moveList.AddItem(m.title);
         _moveList.ItemSelected += i => Open(_moves[(int)i].keys[0], _edit.Side);
         box.AddChild(Row(Text("招式 Move", 90), _moveList));
 
-        _keyList = new OptionButton { FocusMode = Control.FocusModeEnum.None, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, FitToLongestItem = false };
+        // (most of its row: the ◀ ▶ buttons beside it stay small)
+        _keyList = new OptionButton { FocusMode = Control.FocusModeEnum.None, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, FitToLongestItem = false,
+            SizeFlagsStretchRatio = 5,
+            ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
         _keyList.ItemSelected += i => Open(_moves[_moveList.Selected].keys[(int)i], _edit.Side);
         box.AddChild(Row(Text("关键帧 Key", 90), Small("◀", () => StepKey(-1)), _keyList, Small("▶", () => StepKey(1))));
 
@@ -1195,7 +1297,8 @@ public partial class HandStudio : Node3D
 
         foot.AddChild(Row(Tip(Small("复制 Copy", Copy), "Copy this hand's numbers (Ctrl+C): paste them on another hand, or in a message"),
             Tip(Small("粘贴 Paste", () => Paste(true)), "Paste the whole copied hand here: its shape, wrist, arm and elbow (Ctrl+V)"),
-            Tip(Small("保存 Save", Save), "Save this hand to the sheets (Ctrl+S)")));
+            Tip(Small("保存 Save", Save), "Save this hand to the sheets (Ctrl+S)"),
+            Tip(Small("数字 Numbers", () => _numbersBox.Visible = !_numbersBox.Visible), "Hide or show the numbers box over the bottom left (N)")));
         foot.AddChild(Row(Tip(Small("还原 Undo", Undo), "Back to the hand as the sheets have it (Ctrl+Z)"),
             Tip(Small("只粘手型 Shape only", () => Paste(false)), "Paste only the copied hand's shape and wrist, keeping this key's arm and elbow (Ctrl+Shift+V)"),
             Tip(Small("截图 Shot", () => Screenshot()), "Screenshot (F12)")));
@@ -1207,6 +1310,8 @@ public partial class HandStudio : Node3D
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             CustomMinimumSize = new Vector2(PanelWidth - 40, 0),
             Text = "Mouse: drag on the figure = turn the wrist (Shift: tilt) · Ctrl+drag = move the hand · Alt+drag = swing the elbow · right-drag = look around · wheel = zoom · wheel over a slider = change it\n"
+                + "Legs: the leg rows at the bottom shape the leg on the same side as the hand (Tab for the other); F shows the whole body. "
+                + "A 轻功 key the game shows in the air stays up in the air here, as the game holds it at that moment.\n"
                 + "Keys: ↑↓ pick a setting · ←→ change it (Shift ×5) · 1-5 mode · Tab other hand · PgUp/PgDn key · F hand/body view · H face view · N numbers · Home camera · "
                 + "Ctrl+C copy · Ctrl+V paste the whole hand (Ctrl+Shift+V the shape and wrist only) · Ctrl+S save · Ctrl+Z undo\n"
                 + "Gamepad: D-pad ↑↓ pick, ←→ change · left stick wrist · right stick look · LT/RT zoom · LB/RB mode · Y other hand · X view · Back/Start key\n"
@@ -1538,6 +1643,8 @@ public partial class HandStudio : Node3D
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                     break;
                 case "numbers": _numbersBox.Visible = Arg(1) != "off"; break;
+                // panels off|on: the side panel and the replay bar (pictures of the model alone)
+                case "panels": _sidePanel.Visible = _replayBox.Visible = Arg(1) != "off"; break;
                 // replay [technique id]: play the key's move (or that one); speed 1|0.5|0.25|0.1; frame N (paused there, 1 = first);
                 // play; pause; opponent on|off; endreplay
                 case "replay":
@@ -1555,6 +1662,9 @@ public partial class HandStudio : Node3D
                 case "opponent": _foeButton.ButtonPressed = Arg(1) != "off"; break;
                 case "endreplay": EndReplay(true); break;
                 case "headlock": _noHeadLock = Arg(1) == "off"; if (Replaying) ShowReplayFrame(); break;
+                // grip on|off: the held opponent's forearm in the hero's hand (小擒拿手, look only)
+                case "grip": _gripOn = Arg(1) != "off"; if (Replaying) ShowReplayFrame(); else Refresh(); break;
+                case "gripcheck": GripCheck(Arg(1)); break;
                 case "floorcheck": EndReplay(false); FloorCheck(); break;
                 case "levelcheck": EndReplay(false); LevelCheck(); break;
                 case "hangfoot": Mannequin.HangRaisedFoot = Arg(1) != "off"; if (Replaying) ShowReplayFrame(); else Refresh(); break;

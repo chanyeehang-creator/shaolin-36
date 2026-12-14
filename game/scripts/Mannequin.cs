@@ -164,6 +164,20 @@ public partial class Mannequin : Node3D
         set => _tracker.JogStrideCm = value;
     }
 
+    /// <summary>Running: cm per run cycle (rules.csv run_stride).</summary>
+    public int RunStrideCm
+    {
+        get => _tracker.RunStrideCm;
+        set => _tracker.RunStrideCm = value;
+    }
+
+    /// <summary>Braking out of a run: frames the stop keys play over (rules.csv run_stop_frames).</summary>
+    public int RunStopFrames
+    {
+        get => _tracker.RunStopFrames;
+        set => _tracker.RunStopFrames = value;
+    }
+
     /// <summary>
     /// The guard hand's lock on the enemy's head (Chan, look only; rules.csv guard_lock_steps): how many walking steps it takes
     /// to lock on fully (0 = off). See <see cref="PoseTracker.GuardLock"/> and <see cref="Show"/>.
@@ -191,6 +205,12 @@ public partial class Mannequin : Node3D
 
     /// <summary>How far the head has locked on to the opponent now: 0 (the pose's own head) to 1000.</summary>
     public int HeadLock => _tracker.HeadLock;
+
+    /// <summary>Footsteps (sounds.csv jog_steps): jogging at ease, the steps jogged in thousandths (a foot lands on each whole one); -1 when not.</summary>
+    public long JogSteps => _tracker.JogSteps;
+
+    /// <summary>Footsteps (sounds.csv run_steps): running, the steps run in thousandths; -1 when not (the stop is silent).</summary>
+    public long RunSteps => _tracker.RunSteps;
 
     /// <summary>How far the head is turned from the pose's own now, in degrees (look only).</summary>
     public float HeadTurnDegrees { get; private set; }
@@ -232,13 +252,91 @@ public partial class Mannequin : Node3D
         ApplyFigure(pose, LastFooting.plantFeet, LastFooting.restOnFloor);
         AimGuard(lockOn);
         AimHead(lookAt, _tracker.HeadLock);
-        if (Model != null && Model.Visible) Model.Follow(this, pose, LastFooting.plantFeet);
+        ApplyGrip(pose);
+        if (Model != null && Model.Visible) Model.Follow(this, pose, LastFooting.plantFeet, LastFooting.restOnFloor);
+    }
+
+    // ---------------------------------------------------------------- held by the forearm (techniques.csv grip)
+
+    /// <summary>
+    /// Held by a grab with a grip (Chan, 2026-12-10, 小擒拿手): the place of the grabber's holding hand, the arm of this
+    /// fighter it holds (+1 right, -1 left) and how far the grip has taken hold (0-1, eased in at the catch). Set by the arena
+    /// (and the studios) before each <see cref="Show"/> or <see cref="Apply"/>; null = not held by the forearm. Look only.
+    /// </summary>
+    public (Vector3 at, int arm, float share)? Grip { get; set; }
+
+    /// <summary>How far the grip drew this fighter toward the grabber this frame, metres (look only).</summary>
+    public Vector3 GripPulled { get; private set; }
+
+    /// <summary>How far the gripped arm's wrist is from where the grip puts it after the reach, metres (0: in the hand).</summary>
+    public float GripGap { get; private set; }
+
+    // The most the held fighter is drawn toward the grip when its arm can't reach (along the floor), metres.
+    private const float GripPull = 0.30f;
+
+    // The wrist ends this far past the holding hand, so the hand closes on the forearm just behind the wrist.
+    private const float GripPast = 0.05f;
+
+    /// <summary>
+    /// Where this fighter's grip holds the other's forearm now: in <paramref name="hand"/>, or on its way to
+    /// <paramref name="toHand"/> (<paramref name="to"/> 0-1 of the way: 小擒拿手 passes it from the right hand to the left).
+    /// </summary>
+    public Vector3 GripPoint(int hand, int toHand, float to) =>
+        toHand == 0 || to <= 0 ? HandPoint(hand) : to >= 1 ? HandPoint(toHand) : HandPoint(hand).Lerp(HandPoint(toHand), to);
+
+    /// <summary>Where this fighter's <paramref name="side"/> hand (+1 right, -1 left) holds: the 3D model's palm if it shows, else the stick figure's hand.</summary>
+    public Vector3 HandPoint(int side)
+    {
+        if (Model != null && Model.Visible) return Model.HandCentre(side > 0 ? 0 : 1);
+        return (side > 0 ? _elbowR : _elbowL).GlobalTransform * new Vector3(0, -ForearmLength, 0);
     }
 
     /// <summary>
-    /// Turns the head toward <paramref name="target"/> (the opponent's head), <paramref name="share"/>/1000 of the way the lock
-    /// allows (Chan, look only; the pose sheet's head unchanged): the shortest turn from where the pose points the face to the
-    /// target, at most <see cref="HeadLockTurn"/> degrees. When the target is round behind the body (more than
+    /// Puts the gripped arm's forearm in the grabber's hand (<see cref="Grip"/>): the arm reaches there (two-bone reach, the
+    /// elbow swung as the pose has it), and when it can't, the whole figure is drawn toward the grip along the floor (at most
+    /// <see cref="GripPull"/>). Eased by the grip's share. The pose sheet is unchanged.
+    /// </summary>
+    private void ApplyGrip(Pose pose)
+    {
+        GripPulled = Vector3.Zero;
+        GripGap = 0;
+        if (Grip is not (Vector3 at, int arm, float share) || arm == 0 || share <= 0) return;
+        share = Mathf.Clamp(share, 0, 1);
+        var armNode = arm > 0 ? _armR : _armL;
+        var elbowNode = arm > 0 ? _elbowR : _elbowL;
+        var shoulder = armNode.GlobalPosition;
+        var to = at - shoulder;
+        // A bigger body (the Arena draws it scaled, brains.csv size) has a longer arm.
+        float size = GlobalBasis.Scale.Y;
+        // Out of reach: drawn toward the grabber (Chan: pulled forward and down; the held poses bow and kneel).
+        float over = to.Length() + GripPast * size - (UpperArmLength + ForearmLength) * size * 0.98f;
+        var flat = new Vector3(to.X, 0, to.Z);
+        if (over > 0 && flat.LengthSquared() > 1e-6f)
+        {
+            GripPulled = flat.Normalized() * Mathf.Min(over, GripPull) * share;
+            GlobalPosition += GripPulled;
+            shoulder = armNode.GlobalPosition;
+            to = at - shoulder;
+        }
+        if (to.LengthSquared() < 1e-6f) return;
+        var wrist = at + to.Normalized() * GripPast * size;
+        var local = _chest.GlobalBasis.Orthonormalized().Inverse() * (wrist - shoulder) / size;
+        var armJoint = arm > 0 ? PoseJoint.ArmR : PoseJoint.ArmL;
+        var now = new[] { pose.Pitch(armJoint), pose.Yaw(armJoint), pose.Roll(armJoint) };
+        int elbowNow = pose.Pitch(arm > 0 ? PoseJoint.ElbowR : PoseJoint.ElbowL);
+        var (solved, elbow) = ArmReach.Solve(arm, local, ArmReach.Swivel(arm, now, elbowNow), now);
+        var armWant = ArmReach.ArmBasis(arm, solved[0], solved[1], solved[2]);
+        var elbowWant = new Basis(Vector3.Right, Mathf.DegToRad(elbow));
+        armNode.Basis = new Basis(armNode.Basis.GetRotationQuaternion().Slerp(armWant.GetRotationQuaternion(), share));
+        elbowNode.Basis = new Basis(elbowNode.Basis.GetRotationQuaternion().Slerp(elbowWant.GetRotationQuaternion(), share));
+        GripGap = (elbowNode.GlobalTransform * new Vector3(0, -ForearmLength, 0) - wrist).Length();
+    }
+
+    /// <summary>
+    /// Turns the head to look <paramref name="target"/>'s way (the opponent's head), <paramref name="share"/>/1000 of the way the
+    /// lock allows (Chan, look only; the pose sheet's head unchanged): the shortest turn from where the pose points the face to
+    /// level toward the target, at most <see cref="HeadLockTurn"/> degrees. Level (Chan, 2026-12-14): it looks the opponent's
+    /// way at its own head height, never up or down at their head (so not down at someone lying on the floor). When the target is round behind the body (more than
     /// <see cref="HeadLockBehind"/> degrees from where the chest faces, seen from above) it doesn't look, easing off over the 30
     /// degrees before, so the head never whips round.
     /// </summary>
@@ -260,7 +358,8 @@ public partial class Mannequin : Node3D
         // in the frame the head turns in (the chest's), from the face's way as posed to the target
         var toChest = _chest.GlobalBasis.Orthonormalized().Inverse();
         var from = toChest * -_head.GlobalBasis.Z;
-        var want = toChest * to;
+        // Level: the opponent's way across the floor, at the head's own height.
+        var want = toChest * flatTo;
         var axis = from.Cross(want);
         if (axis.LengthSquared() < 1e-10f) return;
         float angle = Mathf.Min(from.AngleTo(want), Mathf.DegToRad(HeadLockTurn)) * s;
@@ -324,7 +423,8 @@ public partial class Mannequin : Node3D
     {
         ApplyFigure(p, plantFeet, restOnFloor);
         AimHead(lookAt, lookShare);
-        if (Model != null && Model.Visible) Model.Follow(this, p, plantFeet);
+        ApplyGrip(p);
+        if (Model != null && Model.Visible) Model.Follow(this, p, plantFeet, restOnFloor);
     }
 
     private void ApplyFigure(Pose p, bool plantFeet, bool restOnFloor)

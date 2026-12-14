@@ -19,7 +19,7 @@ namespace Shaolin36.Core.Data
         };
 
         /// <summary>Columns a sheet may leave out; an empty cell means the default (no empowered version).</summary>
-        public static readonly string[] OptionalColumns = { "empower_qi", "empower_damage_pct", "empower_armor", "knockback", "hit_angle", "advance", "dash", "invincible", "escape", "seal", "heal", "lunge", "hold", "knockdown", "hits_down", "early_block", "hit_recovery", "jump", "cripple", "auto_chain", "guard", "grab_hits", "buff", "buff_damage_pct", "lunge_stops", "recovery_advance", "evade_cancel", "hold_distance", "break_frames", "hold_drag", "drag_from", "dodge_window_pct", "double_jump", "dive_kick", "air", "chain", "dodge_cancel", "height", "dizzy", "sweep", "charge", "charge_frames", "charge_at", "chain_at", "head_lock" };
+        public static readonly string[] OptionalColumns = { "empower_qi", "empower_damage_pct", "empower_armor", "knockback", "hit_angle", "advance", "dash", "invincible", "escape", "seal", "heal", "lunge", "hold", "knockdown", "hits_down", "early_block", "hit_recovery", "jump", "cripple", "auto_chain", "guard", "grab_hits", "buff", "buff_damage_pct", "lunge_stops", "recovery_advance", "evade_cancel", "hold_distance", "break_frames", "hold_drag", "drag_from", "dodge_window_pct", "double_jump", "dive_kick", "air", "chain", "dodge_cancel", "height", "dizzy", "sweep", "charge", "charge_frames", "charge_at", "chain_at", "head_lock", "grip", "dash_from", "side" };
 
         /// <summary>Most a hit can push the defender back, in centimetres.</summary>
         public const int MaxKnockback = 500;
@@ -72,6 +72,17 @@ namespace Shaolin36.Core.Data
                 ["mid"] = HitHeight.Mid, ["中"] = HitHeight.Mid, ["中路"] = HitHeight.Mid,
                 ["low"] = HitHeight.Low, ["下"] = HitHeight.Low, ["下路"] = HitHeight.Low,
             };
+
+        private static readonly Dictionary<string, HitSide> SideNames =
+            new Dictionary<string, HitSide>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["r"] = HitSide.Right, ["right"] = HitSide.Right, ["右"] = HitSide.Right,
+                ["l"] = HitSide.Left, ["left"] = HitSide.Left, ["左"] = HitSide.Left,
+                ["m"] = HitSide.Middle, ["middle"] = HitSide.Middle, ["中"] = HitSide.Middle,
+            };
+
+        /// <summary>A hit side as the sheet writes it (r / l / m, right / left / middle or 右 / 左 / 中), any case.</summary>
+        public static bool TryParseSide(string name, out HitSide side) => SideNames.TryGetValue((name ?? "").Trim(), out side);
 
         /// <summary>A hit height as the sheet writes it (high / mid / low, 上 / 中 / 下 or 上路 / 中路 / 下路), any case.</summary>
         public static bool TryParseHeight(string name, out HitHeight height) => HeightNames.TryGetValue((name ?? "").Trim(), out height);
@@ -192,6 +203,7 @@ namespace Shaolin36.Core.Data
                 int hitAngle = Cell("hit_angle").Length == 0 ? Technique.FullCircle : Int("hit_angle");
                 int advance = Cell("advance").Length == 0 ? 0 : Int("advance");
                 int dash = Cell("dash").Length == 0 ? 0 : Int("dash");
+                int dashFrom = Cell("dash_from").Length == 0 ? 0 : Int("dash_from");
                 int invincible = Cell("invincible").Length == 0 ? 0 : Int("invincible");
                 bool escape = Cell("escape").Length != 0 && Bool("escape");
                 int seal = Cell("seal").Length == 0 ? 0 : Int("seal");
@@ -201,6 +213,29 @@ namespace Shaolin36.Core.Data
                 int recoveryAdvance = Cell("recovery_advance").Length == 0 ? 0 : Int("recovery_advance");
                 bool evadeCancel = Cell("evade_cancel").Length != 0 && Bool("evade_cancel");
                 bool headLock = Cell("head_lock").Length != 0 && Bool("head_lock");
+                // grip: "r>l" = the grabber's right hand holds the held fighter's left forearm; ";l@15-37" passes it to the left
+                // hand from 15% to 37% of the hold (look only)
+                string grip = Cell("grip").Trim().ToLowerInvariant();
+                int gripHand = 0, grippedArm = 0, handoverHand = 0, handoverFrom = 0, handoverTo = 0;
+                if (grip.Length > 0)
+                {
+                    var parts = grip.Split(';');
+                    var g = parts[0].Split('>');
+                    int SideOf(string x) => x.Trim() == "r" ? 1 : x.Trim() == "l" ? -1 : 0;
+                    if (g.Length == 2) { gripHand = SideOf(g[0]); grippedArm = SideOf(g[1]); }
+                    if (gripHand == 0 || grippedArm == 0 || parts.Length > 2)
+                        rowErrors.Add($"'grip' ({grip}) must be the grabber's hand > the held fighter's arm, each r or l (\"r>l\"), optionally then ;hand@from-to (\"r>l;l@15-37\"), or empty");
+                    else if (parts.Length == 2)
+                    {
+                        var h = parts[1].Split('@');
+                        var span = h.Length == 2 ? h[1].Split('-') : new string[0];
+                        handoverHand = h.Length == 2 ? SideOf(h[0]) : 0;
+                        bool ok = handoverHand != 0 && span.Length >= 1 && span.Length <= 2
+                            && int.TryParse(span[0], out handoverFrom) && int.TryParse(span[span.Length - 1], out handoverTo);
+                        if (!ok || handoverHand == gripHand || handoverFrom < 0 || handoverTo > 100 || handoverTo < handoverFrom)
+                            rowErrors.Add($"'grip' ({grip}): the handover must be the other hand @ the hold's percent it starts at, and optionally - the percent it is done by (\"l@15-37\", 0-100)");
+                    }
+                }
                 int hold = Cell("hold").Length == 0 ? 0 : Int("hold");
                 int holdDistance = Cell("hold_distance").Length == 0 ? 0 : Int("hold_distance");
                 int breakFrames = Cell("break_frames").Length == 0 ? 0 : Int("break_frames");
@@ -238,6 +273,15 @@ namespace Shaolin36.Core.Data
                     if (part.Trim().Length == 0) continue;
                     if (TryParseHeight(part, out var h)) heights.Add(h);
                     else rowErrors.Add($"unknown height '{part.Trim()}' in 'height' (上路 high, 中路 mid or 下路 low)");
+                }
+
+                // Chan's hit sides (look only): which hand or foot each strike comes from, one for all or one per strike like 'height'.
+                var sides = new List<HitSide>();
+                foreach (var part in Cell("side").Split(';'))
+                {
+                    if (part.Trim().Length == 0) continue;
+                    if (TryParseSide(part, out var sd)) sides.Add(sd);
+                    else rowErrors.Add($"unknown side '{part.Trim()}' in 'side' (r right, l left or m middle: the attacker's hand or foot)");
                 }
 
                 if (startup < 1) rowErrors.Add("'startup' must be at least 1 frame");
@@ -327,6 +371,9 @@ namespace Shaolin36.Core.Data
                 if (hold > 0 && empowerQi > 0) rowErrors.Add("a grab has no empowered version yet: leave 'empower_qi' 0");
                 if (empowerQi > 0 && empowerPct == 0) rowErrors.Add("'empower_damage_pct' must be above 0");
                 if (jump && dash == 0) rowErrors.Add("'jump' is set but 'dash' is 0: a jump is a dash that leaps, so it needs a distance");
+                if (dashFrom != 0 && (dash == 0 || jump)) rowErrors.Add("'dash_from' is set, but only a 轻功 dash that isn't a jump slides from a later frame");
+                if (dashFrom < 0 || dashFrom >= startup + active)
+                    rowErrors.Add($"'dash_from' ({dashFrom}) must be a frame before the end of the flight: 0 to {startup + active - 1}");
                 if (jump && escape) rowErrors.Add("a jump can't 'escape' a combo");
                 if (cripple > MaxSeal) rowErrors.Add($"'cripple' ({cripple}) must be {MaxSeal} frames or less");
                 if (cripple > 0 && category != Category.Dianxue) rowErrors.Add("only 点穴 (dianxue) techniques can have 'cripple'");
@@ -338,6 +385,7 @@ namespace Shaolin36.Core.Data
                 if (grabHits > 10) rowErrors.Add($"'grab_hits' ({grabHits}) must be 10 or fewer");
                 if (grabHits > 0 && hold == 0) rowErrors.Add("'grab_hits' is set but 'hold' is 0: only a grab can strike while it holds");
                 if (holdDistance > 0 && hold == 0) rowErrors.Add("'hold_distance' is set but 'hold' is 0: only a grab holds anyone");
+                if (grip.Length > 0 && hold == 0) rowErrors.Add("'grip' is set but 'hold' is 0: only a grab holds anyone by the forearm");
                 if (holdDistance > MaxKnockback) rowErrors.Add($"'hold_distance' ({holdDistance}) must be {MaxKnockback} cm or less");
                 if (breakFrames > 0 && hold == 0) rowErrors.Add("'break_frames' is set but 'hold' is 0: only a grab's hold can be broken");
                 if (breakFrames > 0 && grabHits > 0) rowErrors.Add("'break_frames' doesn't apply to a multi-strike grab: it can be broken before its last strike");
@@ -362,6 +410,11 @@ namespace Shaolin36.Core.Data
                 if (chainNumber > 0 && (reach == 0 || air || category == Category.Qinggong || category == Category.Fangshen || category == Category.Lianqi))
                     rowErrors.Add("only an attack (外功, 内功, 点穴 or 擒拿 with a 'reach') can have a 'chain' number");
                 if (heights.Count > 0 && reach == 0) rowErrors.Add("'height' is set but 'reach' is 0, so the move never hits");
+                if (sides.Count > 0 && reach == 0) rowErrors.Add("'side' is set but 'reach' is 0, so the move never hits");
+                if (sides.Count > 1 && sides.Count != grabHits)
+                    rowErrors.Add(grabHits > 1
+                        ? $"'side' gives {sides.Count} sides but the grab strikes {grabHits} times: give one for all, or one per strike"
+                        : $"'side' gives {sides.Count} sides: only a multi-strike grab ('grab_hits') can have one per strike");
                 if (heights.Count > 1 && heights.Count != grabHits)
                     rowErrors.Add(grabHits > 0
                         ? $"'height' gives {heights.Count} heights but the grab strikes {grabHits} times: give one for all, or one per strike"
@@ -379,7 +432,7 @@ namespace Shaolin36.Core.Data
                     startup, active, recovery, window, perfect, stamina, qi, damage, clashable,
                     hitstun, reach, next, chain, perfectParry, empowerQi, empowerPct, empowerArmor, knockback, hitAngle, advance, dash, invincible, escape, seal, heal, lunge, hold, knockdown, hitsDown, earlyBlock, hitRecovery,
                     jump, cripple, autoChain, guard, grabHits, buff, buffPct, lungeStops, recoveryAdvance, evadeCancel, holdDistance, breakFrames, holdDrag, dragFrom, dodgeWindowPct,
-                    doubleJump, diveKick, air, chainNumber, dodgeCancel, heights, dizzy, sweep, charge, chargeFrames, chargeAt, chainAt, headLock));
+                    doubleJump, diveKick, air, chainNumber, dodgeCancel, heights, dizzy, sweep, charge, chargeFrames, chargeAt, chainAt, headLock, gripHand, grippedArm, handoverHand, handoverFrom, handoverTo, dashFrom, sides));
             }
 
             foreach (var (line, id, next) in chains)

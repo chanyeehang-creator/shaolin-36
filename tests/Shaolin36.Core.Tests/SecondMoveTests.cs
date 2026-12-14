@@ -78,10 +78,12 @@ public class SecondMoveTests
         // Chan, Dec 2026: the pounce is medium, the roll and the stamp light.
         Assert.Equal(new[] { Weight.Medium, Weight.Light, Weight.Light }, huxing.Select(h => h.Weight));
         Assert.True(huxing.Sum(h => h.Damage) < luohan.Sum(l => l.Damage), "虎形拳 deals less in all than 罗汉拳");
-        Assert.True(huxing.Min(h => h.AdvanceCm + h.LungeCm) > luohan.Max(l => l.AdvanceCm + l.LungeCm), "each 虎形拳 hit leaps farther than any 罗汉拳 step");
+        foreach (var h in new[] { huxing[0], huxing[2] })
+            Assert.True(h.AdvanceCm + h.LungeCm > luohan.Max(l => l.AdvanceCm + l.LungeCm), $"{h.Id} leaps farther than any 罗汉拳 step");
         Assert.True(huxing[0].StartupFrames > luohan[0].StartupFrames, "hit 1 winds up a little longer");
         Assert.True(huxing[2].StartupFrames < huxing[0].StartupFrames, "hit 3 winds up quicker");
-        Assert.True(huxing[1].StartupFrames > huxing[2].StartupFrames, "hit 2's wind-up is the forward roll: slower than hit 3's");
+        // Chan, 2026-12-10: the roll is hit 1's recovery, and hit 2 is a quick connector: the shortest wind-up of the three.
+        Assert.True(huxing[1].StartupFrames < huxing[2].StartupFrames, "hit 2 winds up quickest");
 
         var roar = T("shihou_gong");
         Assert.Equal(Category.Neigong, roar.Category);
@@ -235,10 +237,11 @@ public class SecondMoveTests
     public void Shihou_gongs_ring_stays_live_long_enough_to_catch_someone_who_steps_in_just_after_it_goes_off()
     {
         // Chan: a roar a little early is still safe. The opponent is just outside the ring when it goes off and walks in;
-        // the ring (12 frames, was 6) still catches them after its first 6 frames.
+        // the ring (12 frames, was 6) still catches them after its first 6 frames (35 cm out: over 6 frames' walk at walk_speed).
         var roar = T("shihou_gong");
         Assert.Equal(12, roar.ActiveFrames);
-        var d = DuelOf(Second(), Second(), roar.ReachCm + 30, oneQi: 15);
+        Assert.True(Rules.WalkSpeed * 6 / 60 < 35, "6 frames' walk must fall short of the 35 cm");
+        var d = DuelOf(Second(), Second(), roar.ReachCm + 35, oneQi: 15);
         var hits = new List<HitEvent>();
         while (d.Tick < roar.TotalFrames && !d.IsOver)
         {

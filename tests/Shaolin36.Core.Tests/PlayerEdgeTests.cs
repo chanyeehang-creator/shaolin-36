@@ -1,3 +1,4 @@
+using System;
 using Shaolin36.Core.Runs;
 using System.IO;
 using System.Linq;
@@ -135,7 +136,7 @@ public class PlayerEdgeTests
         var d = Favoured(200);
         Idle(d, 60, MoveInput.WalkForward, MoveInput.WalkBack);
         Assert.Equal(Rules.WalkSpeed, d.One.XCm);
-        Assert.Equal(200 + Rules.WalkSpeed * Rules.CpuWalkBackPct / 100, d.Two.XCm);
+        Assert.Equal(200 + (int)Math.Round(Rules.WalkSpeed * Rules.CpuWalkBackPct / 100.0), d.Two.XCm);
         Assert.True(d.DistanceCm < 200, "you close the gap");
     }
 
@@ -413,8 +414,9 @@ public class RoamingTests
         var d = Roam();
         d.One.Facing = new FloorPoint(0, -1);
         d.Step(SlotInput.Press(Slot.Cross), SlotInput.None);
-        for (int i = 0; i < 30; i++) d.Step(SlotInput.None, SlotInput.None);
-        Assert.Equal(-Book.Find("qinggong_dash")!.DashCm, d.One.ZCm);
+        var dash = Book.Find("qinggong_dash")!;
+        for (int i = 0; i < dash.DashFrames + 2; i++) d.Step(SlotInput.None, SlotInput.None);
+        Assert.InRange(-d.One.ZCm, dash.DashCm, dash.DashCm * 4 / 3); // the whole slide, and its drift on the floor begun
     }
 
     [Fact]

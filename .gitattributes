@@ -7,6 +7,9 @@
 *.fbx binary
 *.wav binary
 *.ogg binary
+*.mp3 binary
 *.xlsx binary
 game/art/**/*.glb filter=lfs diff=lfs merge=lfs -text
 game/art/**/*.png filter=lfs diff=lfs merge=lfs -text
+game/audio/**/*.mp3 filter=lfs diff=lfs merge=lfs -text
+game/audio/**/*.ogg filter=lfs diff=lfs merge=lfs -text

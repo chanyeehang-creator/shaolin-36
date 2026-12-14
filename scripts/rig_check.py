@@ -3,9 +3,10 @@
   D:\\Tools\\Blender\\blender.cmd -b -P scripts/rig_check.py -- <rigged.fbx or assembled.glb> <out_dir>
 
 Writes rig.json (bones, skinning, the head piece's bones) and renders a few test poses in the ink
-preview: the rest T-pose, fists at the hips with the head turned, a front kick, and a horse stance
-with a punch, plus close-ups of the neck join and a fist. The poses are set bone by bone in the
-T-pose frame (children first, then parents), so no animation file is needed.
+preview: the rest T-pose, fists at the hips with the head turned, a front kick, a horse stance
+with a punch, both arms down, and one arm overhead with a guard, plus close-ups of the neck join and
+a fist. The poses are set bone by bone in the T-pose frame (children first, then parents), so no
+animation file is needed. Sleeve chains (enemy_assemble.py --sleeves) are hung as the game hangs them.
 Mixamo's 65-bone skeleton is assumed (mixamorig:Hips ... LeftHandIndex1-4); any prefix works.
 """
 import json
@@ -26,6 +27,7 @@ HEAD_OUTLINE = 0.84      # head_swap's head scale: the head's outline width (see
 
 
 EXTRA = []      # other meshes on the rig (the sash strips of an assembled file)
+HANG_UP_KEEP = 0.5   # a sleeve on an arm pointing straight up keeps half its own turn (see Poser.hang; FighterModel)
 
 
 def load(path):
@@ -130,6 +132,30 @@ class Poser:
         pb.matrix = Matrix.Translation(p) @ Matrix.Rotation(math.radians(deg), 4, a) @ Matrix.Translation(-p) @ m
         bpy.context.view_layer.update()
 
+    def hang(self):
+        """Wide sleeves' chains (SleeveL0_1 ..., enemy_assemble.py) turned at their root, the shortest way, to hang
+        down from where they hang on the arm, as the game does before swinging them (FighterModel.HangSleeves). With the
+        arm bone it hangs from pointing up, the chain keeps up to HANG_UP_KEEP of its own turn, so a raised arm's sleeve
+        falls off the arm outward instead of straight down along it."""
+        mw = self.arm.matrix_world
+        down = Vector((0, 0, -1))
+        for pb in self.arm.pose.bones:
+            short = pb.name.split(":")[-1]
+            if not (short.startswith("Sleeve") and short.endswith("_1")):
+                continue
+            d = ((mw @ pb.tail) - (mw @ pb.head)).normalized()
+            par = pb.parent
+            up = max(0.0, ((mw @ par.tail) - (mw @ par.head)).normalized().z)
+            axis, ang = d.rotation_difference(down).to_axis_angle()
+            ang *= 1 - HANG_UP_KEEP * up
+            if ang < 1e-5:
+                continue
+            a = self.rot.inverted() @ axis
+            m = pb.matrix.copy()
+            p = m.translation.copy()
+            pb.matrix = Matrix.Translation(p) @ Matrix.Rotation(ang, 4, a) @ Matrix.Translation(-p) @ m
+            bpy.context.view_layer.update()
+
     def lift(self, short, dz):
         pb = self.B(short)
         mw = self.arm.matrix_world
@@ -146,7 +172,10 @@ class Poser:
     def fist(self, side):
         """平拳, from hand_forms.py (the hand's own frame, so it is right on either hand)."""
         import hand_forms
-        hand_forms.apply_form(self, side, "fist")
+        try:
+            hand_forms.apply_form(self, side, "fist")
+        except KeyError as e:               # a rig without all the finger bones (Mixamo's smaller skeletons)
+            print("FIST skipped: no bone", e)
 
     def chamber(self, side):
         """Fist at the hip: forearm forward, upper arm down by the side."""
@@ -194,6 +223,22 @@ def pose(p, name):
         p.punch(+1)
         p.chamber(-1)
         p.turn("Head", "Z", 20)
+    elif name == "arms_down":                   # standing at ease: both arms down by the sides
+        for side in (+1, -1):
+            s = "Left" if side > 0 else "Right"
+            p.turn(f"{s}Arm", "Y", 80, side)
+            p.turn(f"{s}Arm", "Z", -10, side)
+    elif name == "overhead_guard":              # 铁砂掌's raised hand on the right, a guard on the left
+        p.turn("RightArm", "Y", -75, -1)
+        p.turn("RightForeArm", "Y", -20, -1)
+        p.turn("LeftArm", "Y", 35)
+        p.turn("LeftArm", "Z", -60)
+        p.turn("LeftForeArm", "Z", -70)
+        p.turn("Head", "Z", 15)
+    p.hang()
+
+
+POSES = ("rest", "fists_head_turn", "front_kick", "horse_punch", "arms_down", "overhead_guard")
 
 
 def main():
@@ -227,7 +272,7 @@ def main():
     three_q = dict(loc=(2.4, -4.4, 1.55), target=(0, 0, 0.93), lens=85)
     rest = world_verts(mesh)
     moved = {}
-    for name in ("rest", "fists_head_turn", "front_kick", "horse_punch"):
+    for name in POSES:
         pose(p, name)
         moved[name] = round(float(np.linalg.norm(world_verts(mesh) - rest, axis=1).max()), 3)
         mg.shoot(P(f"pose_{name}_front.png"), 900, (0, -10, 0.5 * H), rot=(90, 0, 0), ortho=1.12 * H)

@@ -59,15 +59,23 @@ def load_donor():
     return me
 
 
-def arm_line(v, side, wrist, tip_z, back=0.16):
+def arm_line(v, side, wrist, tip_z, back=0.16, ahead=0.0, min_points=16):
     """His forearm's axis (unit, pointing to the hand) and its centre point at the wrist, from a line
-    fitted through the centres of 1 cm slices between `back` and the wrist."""
+    fitted through the centres of 1 cm slices from `back` before the wrist to `ahead` past it (a forearm hidden in a
+    wide sleeve or a bracelet: fit through the bare wrist and the palm instead, back ~0, ahead ~0.05). A slice counts
+    with min_points points (fewer on a reduced mesh's hand). back = ahead = 0: level (the T-pose arm straight out)
+    through the middle of the wrist's own slice."""
     out = side * v[:, 0]
     near = (v[:, 2] > 1.0) & (np.abs(v[:, 2] - tip_z) < 0.25)
+    if back <= 0 and ahead <= 0:
+        # level: the T-pose's arm straight out, through the middle of the bare wrist (back = ahead = 0)
+        p = v[near & (np.abs(out - wrist) < 0.005)]
+        return np.array([float(side), 0.0, 0.0]), np.array([side * wrist, 0.5 * (p[:, 1].min() + p[:, 1].max()),
+                                                           0.5 * (p[:, 2].min() + p[:, 2].max())])
     ds, cy, cz = [], [], []
-    for d in np.arange(wrist - back, wrist + 0.001, 0.01):
+    for d in np.arange(wrist - back, wrist + ahead + 0.001, 0.01):
         p = v[near & (out >= d - 0.005) & (out < d + 0.005)]
-        if len(p) >= 16:
+        if len(p) >= min_points:
             ds.append(d)
             cy.append(0.5 * (p[:, 1].min() + p[:, 1].max()))
             cz.append(0.5 * (p[:, 2].min() + p[:, 2].max()))
@@ -160,9 +168,12 @@ def hand_material(rgb):
     return mat
 
 
-def attach(body, scale=1.0, thick=THICK):
+def attach(body, scale=1.0, thick=THICK, seam_back=None, fit=(0.16, 0.0, 16)):
     """Replace both hands of `body` (normalised, T-pose, facing -Y) with the donor's; returns a record.
-    The hands are joined into `body` with their own material slot (HAND_MATERIAL)."""
+    The hands are joined into `body` with their own material slot (HAND_MATERIAL). seam_back: the join this far up the
+    forearm from the wrist (SEAM_BACK; the boss's sleeve and bracelet leave only the bare wrist); fit: arm_line's
+    (back, ahead, min_points)."""
+    seam_back = SEAM_BACK if seam_back is None else seam_back
     v = mg.verts(body.data)
     arms = {s: mg.arm(v, s) for s in (+1, -1)}
     his_len = float(np.mean([a["hand_length"] for a in arms.values()]))
@@ -176,7 +187,7 @@ def attach(body, scale=1.0, thick=THICK):
     hands = []
     for side, name in ((+1, "left"), (-1, "right")):
         a = arms[side]
-        axis, wrist_c = arm_line(v, side, a["wrist_reach"], a["fingertip_z"])
+        axis, wrist_c = arm_line(v, side, a["wrist_reach"], a["fingertip_z"], *fit)
         R = target_frame(axis, side) @ D.T          # det -1 for his left hand: a mirrored right hand
         # measure the turned donor the same way as him: its wrist and hand length
         dv = dv0 @ R.T
@@ -194,7 +205,7 @@ def attach(body, scale=1.0, thick=THICK):
         hs.set_verts(hand, dv)
         if np.linalg.det(R) < 0:
             flip(hand.data)
-        seam = wrist_c - SEAM_BACK * axis
+        seam = wrist_c - seam_back * axis
         if mat is None:
             mat = hand_material(skin_colour(body, seam, axis))
             rec["skin_rgb"] = [round(float(x), 3) for x in mat.node_tree.nodes["Image Texture"].image.pixels[:3]]
@@ -215,10 +226,10 @@ def attach(body, scale=1.0, thick=THICK):
         rh[:, :2] += cb - ch
         tb, th = hs.radius_by_angle(rb, cb), hs.radius_by_angle(rh, cb)
         ratio = hs.circular_smooth((tb - INSET) / th, 6)
-        low = qh[:, 2] < SEAM_BACK
+        low = qh[:, 2] < seam_back
         d = qh[low, :2] - cb
         ang = np.arctan2(d[:, 1], d[:, 0])
-        t = np.clip((qh[low, 2] + OVERLAP) / (SEAM_BACK + OVERLAP), 0, 1)
+        t = np.clip((qh[low, 2] + OVERLAP) / (seam_back + OVERLAP), 0, 1)
         wgt = 1 - t * t * (3 - 2 * t)
         qh[low, :2] = cb + d * (1 + wgt * (hs.lookup(ratio, ang) - 1))[:, None]
         hs.set_verts(hand, seam + qh @ basis.T)

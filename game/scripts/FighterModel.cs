@@ -28,14 +28,36 @@ namespace Shaolin36.Game;
 /// sole point (its own foot and toe vertices) touches the floor; in the air, lying or turned over it is only ever lifted out of
 /// the floor. Look only: the mannequin and the rules are unchanged.
 /// Secondary motion: the sash strips' bone chains (Strip0_1...) swing on Godot's spring bones, lagging behind the body and
-/// settling after each move; capsules on the thighs and shins keep them out of the legs.
+/// settling after each move; capsules on the thighs and shins keep them out of the legs. A model with wide sleeves (the
+/// boss: SleeveL0_1..., SleeveR0_1...) has each sleeve's chains turned to hang down from the arm every pose, then swung on
+/// the springs too, with the body as one more capsule. A long robe (the boss: Robe0_1...) hangs from the hips on chains
+/// that clear the legs and floor and, at the sides, follow the legs (<see cref="HangRobe"/>); it has no springs. A model
+/// with cloth on chains is drawn on both sides of each face (ink_cloth.gdshader), its cloth's outline sunk behind it.
+/// Enemies (Chan, 2026-12-11: easy, medium, and one for the mini boss and boss) use the same class: <see cref="EnemyPath"/>.
 /// </summary>
 public partial class FighterModel : Node3D
 {
-    /// <summary>The hero, 智诛 (art-source/work/20261207_char_zhizhu_10_assembled.glb).</summary>
-    public const string HeroPath = "res://art/characters/zhizhu/zhizhu.glb";
+    /// <summary>The hero, 智诛, as the game has him (a copy of the newest art-source/work/..._body.glb).</summary>
+    public const string DefaultHeroPath = "res://art/characters/zhizhu/zhizhu.glb";
+
+    /// <summary>
+    /// The hero's model: the game's own, or a file given with "-- --hero &lt;file.glb&gt;" (a model being tried, such as a new
+    /// head from art-source/work, loaded straight from the file without importing it, so it stays out of the game).
+    /// </summary>
+    public static string HeroPath { get; set; } = DefaultHeroPath;
+
+    /// <summary>The enemies' models by tier: easy (弟子), medium (武僧), boss (方丈, and any mini boss or boss).</summary>
+    public static readonly string[] EnemyTiers = { "easy", "medium", "boss" };
+
+    /// <summary>An enemy tier's model (<see cref="EnemyTiers"/>), from art-source/work/..._enemy_&lt;tier&gt;_5_assembled.glb.</summary>
+    public static string EnemyPath(string tier) => $"res://art/characters/enemy_{tier}/enemy_{tier}.glb";
 
     private const string InkShaderPath = "res://art/shaders/ink.gdshader";
+    // Both sides of each face, for a model with cloth on chains (a robe, wide sleeves): its inside shows when lifted.
+    private const string InkClothShaderPath = "res://art/shaders/ink_cloth.gdshader";
+    // ...and its cloth's outline shell sunk this far behind it along the line of sight (as far as the cloth's UV2 asks, see
+    // enemy_assemble.py's sink_cloth): its outer wall and lining lie 1-2 cm apart, and bent hard, one's shell showed through the other.
+    private const float ClothSink = 0.03f;
     private const string OutlineShaderPath = "res://art/shaders/ink_outline.gdshader";
 
     /// <summary>The fewest bones a model can have: Mixamo's standard skeleton with fingers has 65.</summary>
@@ -107,8 +129,81 @@ public partial class FighterModel : Node3D
     private const float SkirtStiffness = 2.2f, SkirtDrag = 0.65f, SkirtGravity = 0.9f;
     private const float ThighRadius = 0.09f, ShinRadius = 0.065f;
 
-    /// <summary>The springs that swing the strips (null if the model has none).</summary>
+    // Wide sleeves (the boss: enemy_assemble.py's chains SleeveL0_1..., SleeveR0_1..., hanging from the arm bones): each chain
+    // is first turned at its root to hang down (HangSleeves), then swung on a spring like the strips. Long, heavy cloth: stiff
+    // and slow like the skirt. With the arm bone pointing straight up a chain keeps SleeveUpKeep of its own turn, so a raised
+    // arm's sleeve falls off it outward instead of straight down along it (scripts/rig_check.py hangs them the same way).
+    private const float SleeveStiffness = 2.0f, SleeveDrag = 0.6f, SleeveGravity = 0.5f, SleeveRadius = 0.04f, SleeveUpKeep = 0.5f;
+    // With sleeves, the body is an obstacle too (a capsule from the hips to the neck), so a drape doesn't swing through it.
+    private const float TorsoRadius = 0.12f;
+    private static readonly string[] SleeveChains = { "SleeveL", "SleeveR" };
+
+    // Each sleeve chain's root bone: its own line (to its child, in its frame) and its arm bone's line (in the arm bone's frame).
+    private readonly List<(int bone, Vector3 line, Vector3 armLine)> _sleeves = new();
+    private bool[] _isSleeveRoot = System.Array.Empty<bool>();
+
+    /// <summary>The model's wide-sleeve chains (0 for a model without them).</summary>
+    public int SleeveCount => _sleeves.Count;
+
+    // A long robe (the boss: enemy_assemble.py's chains Robe0_1..., round the waist from the hips, all of its cloth on them but
+    // the bare shins below its hem). There are no thighs inside it, so every pose (HangRobe) each chain is hung straight down at
+    // its own flare, each bone, the root's first, swung out (away from the hips' middle) just far enough to clear the legs and
+    // stay above the floor, and the chains at the sides follow the legs (see RobeFollowFull): a raised knee lifts the cloth
+    // and it drapes from the leg, a deep horse stance tents it over the thighs. No springs: on chains this long they overshot
+    // every quick turn and flared out like a board (Godot's springs follow the hips' place, not their turn); the robe's
+    // look comes from the pose alone, the same at any frame rate.
+    // How thick the legs are to the robe (thigh, shin, foot: they stand in for the legs it hasn't got), how far clear of them
+    // it stays (a chain hanging nearer a leg at rest takes its rest distance less RobeGap instead), and how far above the floor.
+    private const float RobeThigh = 0.10f, RobeShin = 0.075f, RobeFoot = 0.05f, RobeGap = 0.01f, RobeFloor = 0.01f;
+    // A bone swings out at most this far from hanging (radians: a little above level; a thigh rising in front of a chain would
+    // otherwise flip it up over itself into a fin, and the thighs under the robe aren't there to be seen through), tried in
+    // RobeSteps steps and then narrowed down; only the part of a bone past RobeFrom of its length counts (the root's head is on
+    // the waist, where a thigh may pass close).
+    private const float RobeMaxSwing = 1.75f, RobeFrom = 0.25f;
+    private const int RobeSteps = 32;
+    // Turned upside down (the hips' up pointing down) a chain keeps this much of its turn with the hips instead of hanging.
+    private const float RobeUpKeep = 0.5f;
+    private static readonly (string from, string to, float radius)[] RobeLegs =
+    {
+        ("RightUpLeg", "RightLeg", RobeThigh), ("RightLeg", "RightFoot", RobeShin), ("RightFoot", "RightToeBase", RobeFoot),
+        ("LeftUpLeg", "LeftLeg", RobeThigh), ("LeftLeg", "LeftFoot", RobeShin), ("LeftFoot", "LeftToeBase", RobeFoot),
+    };
+
+    // The robe's sides follow the legs (there are no thighs inside it, and its lining is fused to the shins at the sides): a
+    // chain whose way out from the hips is within RobeFollowFull of a leg's follows that leg fully, fading out by RobeFollowNone
+    // (radians). Following, each joint aims for where the leg carries its rest point: with the thigh above the knee, the shin
+    // below (blended over RobeKnee either side of it).
+    private const float RobeFollowFull = 0.55f, RobeFollowNone = 1.3f, RobeKnee = 0.06f;
+
+    private sealed class RobeChain
+    {
+        public int[] Bones = System.Array.Empty<int>();
+        public Vector3[] Lines = System.Array.Empty<Vector3>();     // each bone's line to the next joint, in its own frame
+        public float[] Lengths = System.Array.Empty<float>();
+        public Vector3 Outward;                                     // away from the hips' middle, in the hips' frame
+        public float Flare;                                         // its rest angle out from straight down (radians)
+        public float[] Radius = System.Array.Empty<float>();        // each RobeLegs capsule's radius for this chain
+        public int Leg;                                             // the leg it follows: its thigh's index in RobeLegs
+        public float Follow;                                        // how much it follows that leg (0 hangs, 1 follows)
+        public Vector3[] Joints = System.Array.Empty<Vector3>();    // its joints at rest (skeleton space), the last one past its end
+        public float[] ShinShare = System.Array.Empty<float>();     // each joint's share carried by the shin (the rest by the thigh)
+    }
+    private readonly List<RobeChain> _robe = new();
+    private readonly (int from, int to)[] _robeLeg = new (int, int)[RobeLegs.Length];
+    private readonly Vector3[] _robeA = new Vector3[RobeLegs.Length], _robeB = new Vector3[RobeLegs.Length];
+    // Each leg capsule's bone from its rest to its pose now (skeleton space): what carries a following chain's rest points.
+    private readonly Transform3D[] _robeLegRestInverse = new Transform3D[RobeLegs.Length], _robeLegMove = new Transform3D[RobeLegs.Length];
+    private Vector3 _hipsUp;    // the hips' up, in their own frame
+
+    /// <summary>The model's long-robe chains (0 for a model without them).</summary>
+    public int RobeCount => _robe.Count;
+
+    /// <summary>The springs that swing the strips and sleeves (null if the model has none).</summary>
     public SpringBoneSimulator3D? Springs { get; private set; }
+
+    /// <summary>The body's mesh (the art pipeline names it &lt;name&gt;_game: zhizhu_game, enemy_boss_game...), not a strip.</summary>
+    private static bool IsMainMesh(MeshInstance3D m) =>
+        m.Name.ToString().Contains("_game") || m.Mesh?.ResourceName.Contains("_game") == true;
 
     // The face: the mesh holding the head piece (the points whose outline width, UV2.x, is under 1), every surface's arrays,
     // material and format as the model was made, the head's points and normals then, and the height of its lowest ring (where
@@ -129,6 +224,10 @@ public partial class FighterModel : Node3D
     private readonly int[] _foot = { -1, -1 };
     private readonly Vector3[] _footUp = new Vector3[2];
     private (int bone, Vector3 local)[] _sole = System.Array.Empty<(int, Vector3)>();
+    // Points spread over the whole body's skin (every few vertices of the main mesh, each in its main bone's frame at rest):
+    // turned over or off its feet (a roll, a dive, lying down) the model keeps all of them out of the floor, not just the soles.
+    private (int bone, Vector3 local)[] _bodyPoints = System.Array.Empty<(int, Vector3)>();
+    private const int BodyPointEvery = 5;
 
     /// <summary>A foot this close to the floor (its ankle, metres) lies flat; from here up to <see cref="FlatUntil"/> it follows the shin more and more.</summary>
     private const float FlatBelow = 0.16f, FlatUntil = 0.30f;
@@ -136,11 +235,17 @@ public partial class FighterModel : Node3D
     /// <summary>Keeps the feet out of the floor (levelled and lifted, see the class notes). On by default; off to compare.</summary>
     public static bool KeepFeetOnFloor { get; set; } = true;
 
+    /// <summary>Also keeps the whole body out of the floor when turned over or off its feet. On by default; off to compare.</summary>
+    public static bool KeepBodyOutOfFloor { get; set; } = true;
+
     /// <summary>The lowest sole point below the floor before the last <see cref="Follow"/> put it right, in metres (0: none).</summary>
     public float SankBy { get; private set; }
 
     /// <summary>The lowest sole point's height after the last <see cref="Follow"/>, in metres (0: on the floor).</summary>
     public float SoleHeight { get; private set; }
+
+    /// <summary>The lowest point of the body's skin after the last <see cref="Follow"/>, in metres (0: on the floor).</summary>
+    public float BodyHeight { get; private set; }
 
     /// <summary>The model's skeleton (bones named as Mixamo names them, "mixamorig_Hips"...).</summary>
     public Skeleton3D Skeleton { get; private set; } = null!;
@@ -160,18 +265,9 @@ public partial class FighterModel : Node3D
     public static FighterModel? Load(string path, HandSheet? hands, FaceSheet? face, out string problem)
     {
         problem = "";
-        if (!ResourceLoader.Exists(path))
-        {
-            problem = $"{path} is missing";
-            return null;
-        }
-        if (ResourceLoader.Load(path) is not PackedScene scene)
-        {
-            problem = $"{path} is not a model";
-            return null;
-        }
+        var root = path.StartsWith("res://") ? Imported(path, out problem) : FromFile(path, out problem);
+        if (root == null) return null;
         var model = new FighterModel { Name = "Model" };
-        var root = scene.Instantiate<Node3D>();
         // The art pipeline exports the model facing +Z (glTF's front); the fighter faces -Z.
         root.RotationDegrees = new Vector3(0, 180, 0);
         model.AddChild(root);
@@ -200,13 +296,51 @@ public partial class FighterModel : Node3D
             model.Free();
             return null;
         }
-        if (face != null && face.Edited > 0 && !model.ShapeFace(new FaceShape(face.Controls), out problem))
+        // face.csv's areas were measured on the game's own head: a model being tried is shown as it was made.
+        if (face != null && face.Edited > 0 && path == DefaultHeroPath && !model.ShapeFace(new FaceShape(face.Controls), out problem))
         {
             problem = $"{path}: {problem}";
             model.Free();
             return null;
         }
         return model;
+    }
+
+    /// <summary>A model the project has imported (res://).</summary>
+    private static Node3D? Imported(string path, out string problem)
+    {
+        problem = "";
+        if (!ResourceLoader.Exists(path))
+        {
+            problem = $"{path} is missing";
+            return null;
+        }
+        if (ResourceLoader.Load(path) is not PackedScene scene)
+        {
+            problem = $"{path} is not a model";
+            return null;
+        }
+        return scene.Instantiate<Node3D>();
+    }
+
+    /// <summary>A glTF file read at run time (--hero), with no import into the project.</summary>
+    private static Node3D? FromFile(string path, out string problem)
+    {
+        problem = "";
+        if (!FileAccess.FileExists(path))
+        {
+            problem = $"{path} is missing";
+            return null;
+        }
+        var doc = new GltfDocument();
+        var state = new GltfState();
+        var error = doc.AppendFromFile(path, state);
+        if (error != Error.Ok || doc.GenerateScene(state) is not Node3D root)
+        {
+            problem = $"{path} didn't load ({error})";
+            return null;
+        }
+        return root;
     }
 
     private int Bone(string name)
@@ -276,8 +410,10 @@ public partial class FighterModel : Node3D
             _source[b] = source;
             _rest[b] = (turn * q * Skeleton.GetBoneGlobalRest(b).Basis).Orthonormalized();
         }
+        FindSleeves();
         _hips = Bone("Hips");
         _hipsRest = Skeleton.GetBoneRest(_hips).Origin;
+        FindRobe();
         // The model's legs are longer or shorter than the mannequin's: a crouch lowers its hips by as much more or less.
         float legRoot = (At(Bone("RightUpLeg")).Y + At(Bone("LeftUpLeg")).Y) / 2;
         _legScale = legRoot / Mannequin.LegRootHeight;
@@ -296,8 +432,10 @@ public partial class FighterModel : Node3D
             if (b >= 0) _footUp[side] = (Skeleton.GetBoneGlobalRest(b).Basis.Inverse() * Vector3.Up).Normalized();
         }
         var sole = new List<(int, Vector3)>();
+        var body = new List<(int, Vector3)>();
         foreach (var m in Meshes)
         {
+            bool main = IsMainMesh(m);
             if (m.Skin is not Skin skin || m.Mesh is not ArrayMesh mesh) continue;
             var boneOf = new int[skin.GetBindCount()];
             for (int k = 0; k < boneOf.Length; k++)
@@ -320,12 +458,16 @@ public partial class FighterModel : Node3D
                     int bind = bones[i * per + best];
                     if (bind < 0 || bind >= boneOf.Length || boneOf[bind] < 0) continue;
                     var name = Skeleton.GetBoneName(boneOf[bind]);
+                    // Cloth on its own chains (a robe's hem, a sleeve) doesn't hold the body up off the floor.
+                    bool cloth = name.StartsWith("Robe") || name.StartsWith("Sleeve");
+                    if (main && !cloth && i % BodyPointEvery == 0) body.Add((boneOf[bind], skin.GetBindPose(bind) * verts[i]));
                     if (!name.Contains("Foot") && !name.Contains("Toe")) continue;
                     sole.Add((boneOf[bind], skin.GetBindPose(bind) * verts[i]));
                 }
             }
         }
         _sole = sole.ToArray();
+        _bodyPoints = body.ToArray();
     }
 
     /// <summary>Each foot's ankle height in the world now, metres (right, left), for checks.</summary>
@@ -346,15 +488,36 @@ public partial class FighterModel : Node3D
         return low;
     }
 
+    /// <summary>The lowest of the body's skin points (<see cref="_bodyPoints"/>) in the world now, in metres.</summary>
+    public float BodyLowest()
+    {
+        if (_bodyPoints.Length == 0) return SoleLowest();
+        var at = Skeleton.GlobalTransform;
+        var pose = new Dictionary<int, Transform3D>();
+        float low = float.MaxValue;
+        foreach (var (bone, local) in _bodyPoints)
+        {
+            if (!pose.TryGetValue(bone, out var g)) pose[bone] = g = at * Skeleton.GetBoneGlobalPose(bone);
+            low = Mathf.Min(low, (g * local).Y);
+        }
+        return low;
+    }
+
     /// <summary>
     /// Levels the feet near the floor and keeps the soles out of it (see the class notes). <paramref name="planted"/>: the
     /// mannequin stands on its feet, so the lowest sole goes onto the floor, up or down; else it is only lifted out of it.
+    /// Turned over or off its feet (Chan, 虎形拳's dive and roll sank into the floor: the model's longer body reaches lower than
+    /// the stick figure's), the whole body's skin is kept out of the floor too, so the head, back and hands roll on it.
+    /// Turned over and resting on the floor (<paramref name="restOnFloor"/>: a roll, lying, a fall; not 瞬身术's flight), its
+    /// lowest skin goes onto the floor, down as well as up (Chan, 2026-12-14: the tucked roll floated, the model's ball sitting
+    /// higher than the stick figure's).
     /// </summary>
-    private void FeetOnFloor(Pose pose, bool planted)
+    private void FeetOnFloor(Pose pose, bool planted, bool restOnFloor = false)
     {
         Position = Vector3.Zero;
         SankBy = 0;
         SoleHeight = SoleLowest();
+        BodyHeight = BodyLowest();
         if (!KeepFeetOnFloor || _sole.Length == 0) return;
         if (planted && !pose.IsTurnedOver)
         {
@@ -381,8 +544,18 @@ public partial class FighterModel : Node3D
         float low = SoleLowest();
         SankBy = Mathf.Max(0, -low);
         float lift = planted ? -low : Mathf.Max(0, -low);
-        Position = new Vector3(0, lift, 0);
+        float bodyLow = BodyLowest();
+        if (KeepBodyOutOfFloor && (pose.IsTurnedOver || !planted))
+        {
+            SankBy = Mathf.Max(SankBy, -bodyLow);
+            lift = Mathf.Max(lift, -bodyLow);
+            if (restOnFloor && pose.IsTurnedOver) lift = -bodyLow;
+        }
+        // The lift is in the world's metres; the mannequin it stands on may be drawn bigger (brains.csv size).
+        float scale = GetParent() is Node3D stand ? Mathf.Max(stand.GlobalBasis.Scale.Y, 1e-3f) : 1;
+        Position = new Vector3(0, lift / scale, 0);
         SoleHeight = low + lift;
+        BodyHeight = bodyLow + lift;
     }
 
     /// <summary>The wrist's turn for bone <paramref name="b"/> if it is a hand or forearm bone (a forearm takes part of the twist).</summary>
@@ -395,6 +568,294 @@ public partial class FighterModel : Node3D
         return Basis.Identity;
     }
 
+    /// <summary>The sleeve chains' roots (SleeveL0_1, SleeveL1_1..., SleeveR0_1...), each with its own line and its arm bone's.</summary>
+    private void FindSleeves()
+    {
+        _sleeves.Clear();
+        _isSleeveRoot = new bool[Skeleton.GetBoneCount()];
+        foreach (var chain in SleeveChains)
+            for (int c = 0; ; c++)
+            {
+                int b = Skeleton.FindBone($"{chain}{c}_1");
+                if (b < 0) break;
+                int p = Skeleton.GetBoneParent(b);
+                var kids = Skeleton.GetBoneChildren(b);
+                if (p < 0 || kids.Length == 0) continue;
+                // The arm bone's line: to its own child on the arm (the forearm or the hand), not to a sleeve chain.
+                var armLine = Vector3.Zero;
+                foreach (int k in Skeleton.GetBoneChildren(p))
+                    if (!Skeleton.GetBoneName(k).Contains("Sleeve")) armLine = Skeleton.GetBoneRest(k).Origin;
+                if (armLine.LengthSquared() < 1e-10f) continue;
+                _sleeves.Add((b, Skeleton.GetBoneRest(kids[0]).Origin.Normalized(), armLine.Normalized()));
+                _isSleeveRoot[b] = true;
+            }
+    }
+
+    /// <summary>
+    /// A sleeve chain's root turned to hang: from its turn as its arm carries it (<paramref name="g"/>, skeleton space), the
+    /// shortest way toward the world's down; all the way while its arm bone is level or points down, half way with it pointing
+    /// straight up (<see cref="SleeveUpKeep"/>).
+    /// </summary>
+    private Basis Hang(int b, Basis g, int parent, Vector3 down)
+    {
+        foreach (var (bone, line, armLine) in _sleeves)
+        {
+            if (bone != b) continue;
+            var now = (g * line).Normalized();
+            var arm = (_global[parent] * armLine).Normalized();
+            float up = Mathf.Max(0, -arm.Dot(down));
+            if (now.Dot(down) > 0.99999f) return g;
+            var turn = Quaternion.Identity.Slerp(new Quaternion(now, down), 1 - SleeveUpKeep * up);
+            return (new Basis(turn) * g).Orthonormalized();
+        }
+        return g;
+    }
+
+    /// <summary>
+    /// The robe's chains (Robe0_1, Robe1_1...): each bone's line and length, which way is out from the hips' middle, the chain's
+    /// flare, and how close each leg capsule may come (its RobeLegs radius, or less if the chain hangs nearer that leg at rest).
+    /// </summary>
+    private void FindRobe()
+    {
+        _robe.Clear();
+        if (Skeleton.FindBone("Robe0_1") < 0) return;
+        for (int k = 0; k < RobeLegs.Length; k++)
+        {
+            _robeLeg[k] = (Bone(RobeLegs[k].from), Bone(RobeLegs[k].to));
+            if (_robeLeg[k].from < 0 || _robeLeg[k].to < 0) return;
+            _robeA[k] = Skeleton.GetBoneGlobalRest(_robeLeg[k].from).Origin;
+            _robeB[k] = Skeleton.GetBoneGlobalRest(_robeLeg[k].to).Origin;
+            _robeLegRestInverse[k] = Skeleton.GetBoneGlobalRest(_robeLeg[k].from).AffineInverse();
+        }
+        var restDown = (_toSkeleton * Vector3.Down).Normalized();
+        float Height(Vector3 p) => -p.Dot(restDown);
+        var hips = Skeleton.GetBoneGlobalRest(_hips);
+        var hipsBasis = hips.Basis.Orthonormalized();
+        _hipsUp = (hipsBasis.Inverse() * -restDown).Normalized();
+        for (int c = 0; ; c++)
+        {
+            int b = Skeleton.FindBone($"Robe{c}_1");
+            if (b < 0) break;
+            var bones = new List<int>();
+            for (int x = b; ; x = Skeleton.GetBoneChildren(x)[0])
+            {
+                bones.Add(x);
+                if (Skeleton.GetBoneChildren(x).Length == 0) break;
+            }
+            if (bones.Count < 2) continue;
+            // The joints at rest: each bone's head, and past the last one more bone's length on the same line.
+            var joints = new Vector3[bones.Count + 1];
+            for (int i = 0; i < bones.Count; i++) joints[i] = Skeleton.GetBoneGlobalRest(bones[i]).Origin;
+            joints[^1] = joints[^2] + (joints[^2] - joints[^3]);
+            var chain = new RobeChain
+            {
+                Bones = bones.ToArray(),
+                Lines = new Vector3[bones.Count],
+                Lengths = new float[bones.Count],
+                Radius = new float[RobeLegs.Length],
+            };
+            for (int i = 0; i < bones.Count; i++)
+            {
+                var line = joints[i + 1] - joints[i];
+                chain.Lengths[i] = line.Length();
+                chain.Lines[i] = (Skeleton.GetBoneGlobalRest(bones[i]).Basis.Orthonormalized().Inverse() * line).Normalized();
+            }
+            var outward = joints[0] - hips.Origin;
+            outward = (outward - restDown * outward.Dot(restDown)).Normalized();
+            chain.Outward = hipsBasis.Inverse() * outward;
+            var along = (joints[^1] - joints[0]).Normalized();
+            chain.Flare = Mathf.Atan2(along.Dot(outward), along.Dot(restDown));
+            for (int k = 0; k < RobeLegs.Length; k++)
+            {
+                float clear = float.MaxValue;
+                for (int i = 0; i < bones.Count; i++)
+                    clear = Mathf.Min(clear, SegmentDistance(joints[i].Lerp(joints[i + 1], RobeFrom), joints[i + 1], _robeA[k], _robeB[k]));
+                chain.Radius[k] = Mathf.Clamp(clear - RobeGap, 0, RobeLegs[k].radius);
+            }
+            // The leg it follows: the one whose hip joint is nearest its way out from the hips, by angle.
+            for (int leg = 0; leg < RobeLegs.Length; leg += 3)
+            {
+                var legOut = _robeA[leg] - hips.Origin;
+                legOut = (legOut - restDown * legOut.Dot(restDown)).Normalized();
+                float angle = outward.AngleTo(legOut);
+                float t = Mathf.Clamp((angle - RobeFollowFull) / (RobeFollowNone - RobeFollowFull), 0, 1);
+                float follow = 1 - t * t * (3 - 2 * t);
+                if (follow <= chain.Follow) continue;
+                chain.Follow = follow;
+                chain.Leg = leg;
+            }
+            chain.Joints = joints;
+            chain.ShinShare = new float[joints.Length];
+            float knee = Height(_robeA[chain.Leg + 1]);
+            for (int i = 0; i < joints.Length; i++)
+            {
+                float t = Mathf.Clamp((knee + RobeKnee - Height(joints[i])) / (2 * RobeKnee), 0, 1);
+                chain.ShinShare[i] = t * t * (3 - 2 * t);
+            }
+            _robe.Add(chain);
+        }
+    }
+
+    /// <summary>The point of segment ab nearest p.</summary>
+    private static Vector3 ClosestOnSegment(Vector3 p, Vector3 a, Vector3 b)
+    {
+        var ab = b - a;
+        float len = ab.LengthSquared();
+        return len < 1e-12f ? a : a + ab * Mathf.Clamp((p - a).Dot(ab) / len, 0, 1);
+    }
+
+    /// <summary>The shortest distance between segments pq and ab.</summary>
+    private static float SegmentDistance(Vector3 p, Vector3 q, Vector3 a, Vector3 b)
+    {
+        Vector3 d1 = q - p, d2 = b - a, r = p - a;
+        float aa = d1.Dot(d1), ee = d2.Dot(d2), f = d2.Dot(r);
+        float s, t;
+        if (aa < 1e-12f && ee < 1e-12f) return r.Length();
+        if (aa < 1e-12f)
+        {
+            s = 0;
+            t = Mathf.Clamp(f / ee, 0, 1);
+        }
+        else
+        {
+            float c = d1.Dot(r);
+            if (ee < 1e-12f)
+            {
+                t = 0;
+                s = Mathf.Clamp(-c / aa, 0, 1);
+            }
+            else
+            {
+                float bb = d1.Dot(d2), den = aa * ee - bb * bb;
+                s = den > 1e-12f ? Mathf.Clamp((bb * f - c * ee) / den, 0, 1) : 0;
+                t = (bb * s + f) / ee;
+                if (t < 0)
+                {
+                    t = 0;
+                    s = Mathf.Clamp(-c / aa, 0, 1);
+                }
+                else if (t > 1)
+                {
+                    t = 1;
+                    s = Mathf.Clamp((bb - c) / aa, 0, 1);
+                }
+            }
+        }
+        return (p + d1 * s - (a + d2 * t)).Length();
+    }
+
+    /// <summary>
+    /// Hangs the robe for the pose now (after the body and feet are posed): each chain, root first, each bone hung straight
+    /// down at the chain's flare, then swung out in the plane of down and out-from-the-hips just far enough that its lower part
+    /// clears every leg capsule and its end stays above the floor (or, if no swing clears, as far as clears most); then, as far
+    /// as the chain follows a leg, turned to aim its end where that leg carries it (settled onto the leg, not held above it).
+    /// Turned over, the chain keeps <see cref="RobeUpKeep"/> of its turn with the hips.
+    /// </summary>
+    private void HangRobe(Vector3 down)
+    {
+        if (_robe.Count == 0) return;
+        for (int k = 0; k < RobeLegs.Length; k++)
+        {
+            var pose = Skeleton.GetBoneGlobalPose(_robeLeg[k].from);
+            _robeA[k] = pose.Origin;
+            _robeB[k] = Skeleton.GetBoneGlobalPose(_robeLeg[k].to).Origin;
+            _robeLegMove[k] = pose.Orthonormalized() * _robeLegRestInverse[k];
+        }
+        var at = Skeleton.GlobalTransform;
+        var hips = Skeleton.GetBoneGlobalPose(_hips);
+        var hipsBasis = hips.Basis.Orthonormalized();
+        float keep = 1 - RobeUpKeep * Mathf.Max(0, (hipsBasis * _hipsUp).Dot(down));
+        foreach (var chain in _robe)
+        {
+            int root = chain.Bones[0];
+            var outward = hipsBasis * chain.Outward;
+            outward -= down * outward.Dot(down);
+            // Lying on its side with this chain straight above or below the hips: it stays as the hips carry it.
+            if (outward.LengthSquared() < 0.04f) continue;
+            outward = outward.Normalized();
+            var head = hips * Skeleton.GetBoneRest(root).Origin;
+            var g = hipsBasis;
+            for (int i = 0; i < chain.Bones.Length; i++)
+            {
+                int b = chain.Bones[i];
+                var mine = (g * _restLocal[b]).Orthonormalized();
+                var now = (mine * chain.Lines[i]).Normalized();
+                var want = Swing(chain, i, head, down, outward, at);
+                if (chain.Follow > 0)
+                {
+                    // where the leg carries this bone's end: by the thigh above the knee, the shin below
+                    var end = chain.Joints[i + 1];
+                    float shin = chain.ShinShare[i + 1];
+                    var carried = (_robeLegMove[chain.Leg] * end).Lerp(_robeLegMove[chain.Leg + 1] * end, shin);
+                    // Loose cloth doesn't stay its rest distance above a raised leg (the cloth in front of a thigh, with the knee
+                    // up): it settles onto the leg, no higher above its line than the leg is thick.
+                    int k = shin < 0.5f ? chain.Leg : chain.Leg + 1;
+                    var on = ClosestOnSegment(carried, _robeA[k], _robeB[k]);
+                    float above = (carried - on).Dot(-down);
+                    if (above > RobeLegs[k].radius) carried += down * (above - RobeLegs[k].radius);
+                    var follow = carried - head;
+                    if (follow.LengthSquared() > 1e-8f)
+                    {
+                        follow = follow.Normalized();
+                        var bend = want.Dot(follow) > 0.99999f ? Quaternion.Identity
+                            : want.Dot(follow) < -0.9999f ? new Quaternion(outward, Mathf.Pi) : new Quaternion(want, follow);
+                        want = (Quaternion.Identity.Slerp(bend, chain.Follow) * want).Normalized();
+                    }
+                }
+                var turn = now.Dot(want) > 0.99999f ? Quaternion.Identity
+                    : now.Dot(want) < -0.9999f ? new Quaternion(outward, Mathf.Pi) : new Quaternion(now, want);
+                if (keep < 1) turn = Quaternion.Identity.Slerp(turn, keep);
+                var turned = (new Basis(turn) * mine).Orthonormalized();
+                Skeleton.SetBonePoseRotation(b, (g.Inverse() * turned).Orthonormalized().GetRotationQuaternion());
+                head += (turned * chain.Lines[i]).Normalized() * chain.Lengths[i];
+                g = turned;
+            }
+        }
+    }
+
+    /// <summary>Bone <paramref name="i"/> of the chain, its head at <paramref name="head"/>: the way it hangs (see <see cref="HangRobe"/>).</summary>
+    private Vector3 Swing(RobeChain chain, int i, Vector3 head, Vector3 down, Vector3 outward, Transform3D at)
+    {
+        float length = chain.Lengths[i];
+        Vector3 Way(float a) => down * Mathf.Cos(a) + outward * Mathf.Sin(a);
+        float Clear(float a)
+        {
+            var tail = head + Way(a) * length;
+            float clear = (at * tail).Y - RobeFloor;
+            var from = head.Lerp(tail, RobeFrom);
+            for (int k = 0; k < RobeLegs.Length; k++)
+                if (chain.Radius[k] > 0) clear = Mathf.Min(clear, SegmentDistance(from, tail, _robeA[k], _robeB[k]) - chain.Radius[k]);
+            return clear;
+        }
+        float start = chain.Flare;
+        if (Clear(start) >= 0) return Way(start);
+        float best = start, bestClear = float.MinValue, last = start;
+        for (int s = 1; s <= RobeSteps; s++)
+        {
+            float a = start + (RobeMaxSwing - start) * s / RobeSteps;
+            float clear = Clear(a);
+            if (clear >= 0)
+            {
+                // the first clear swing, narrowed down between the last blocked step and this one
+                float lo = last, hi = a;
+                for (int r = 0; r < 5; r++)
+                {
+                    float mid = (lo + hi) / 2;
+                    if (Clear(mid) >= 0) hi = mid;
+                    else lo = mid;
+                }
+                return Way(hi);
+            }
+            if (clear > bestClear)
+            {
+                bestClear = clear;
+                best = a;
+            }
+            last = a;
+        }
+        return Way(best);
+    }
+
     /// <summary>Puts every strip chain (bones named Strip&lt;n&gt;_1, _2...) on a spring, with the legs as obstacles.</summary>
     private void AddSprings()
     {
@@ -405,6 +866,8 @@ public partial class FighterModel : Node3D
             if (b < 0) break;
             roots.Add(b);
         }
+        int strips = roots.Count;
+        foreach (var sleeve in _sleeves) roots.Add(sleeve.bone);
         if (roots.Count == 0) return;
         var springs = new SpringBoneSimulator3D { Name = "StripSprings", SettingCount = roots.Count };
         int hips = Bone("Hips");
@@ -423,11 +886,11 @@ public partial class FighterModel : Node3D
             springs.SetExtendEndBone(i, true);
             springs.SetEndBoneDirection(i, SkeletonModifier3D.BoneDirection.FromParent);
             springs.SetEndBoneLength(i, tail);
-            bool skirt = i >= SashChains;
-            springs.SetStiffness(i, skirt ? SkirtStiffness : StripStiffness);
-            springs.SetDrag(i, skirt ? SkirtDrag : StripDrag);
-            springs.SetGravity(i, skirt ? SkirtGravity : StripGravity);
-            springs.SetRadius(i, StripRadius);
+            bool sleeve = i >= strips, skirt = !sleeve && i >= SashChains;
+            springs.SetStiffness(i, sleeve ? SleeveStiffness : skirt ? SkirtStiffness : StripStiffness);
+            springs.SetDrag(i, sleeve ? SleeveDrag : skirt ? SkirtDrag : StripDrag);
+            springs.SetGravity(i, sleeve ? SleeveGravity : skirt ? SkirtGravity : StripGravity);
+            springs.SetRadius(i, sleeve ? SleeveRadius : StripRadius);
             springs.SetEnableAllChildCollisions(i, true);
             // Swing with the body's own movement (turns, kicks, the hips' sway), not with its travel across the floor: a lunge or
             // a dash slides the whole fighter metres in a few frames, and measured from the world the cloth flew out behind.
@@ -438,11 +901,13 @@ public partial class FighterModel : Node3D
             }
         }
         // The legs: a capsule along each thigh and shin, so the strips hang in front of the legs instead of through them.
-        foreach (var (from, to, radius) in new[]
+        var obstacles = new List<(string, string, float)>
         {
             ("RightUpLeg", "RightLeg", ThighRadius), ("RightLeg", "RightFoot", ShinRadius),
             ("LeftUpLeg", "LeftLeg", ThighRadius), ("LeftLeg", "LeftFoot", ShinRadius),
-        })
+        };
+        if (_sleeves.Count > 0) obstacles.Add(("Hips", "Neck", TorsoRadius));
+        foreach (var (from, to, radius) in obstacles)
         {
             int a = Bone(from), b = Bone(to);
             var rest = Skeleton.GetBoneGlobalRest(a);
@@ -629,8 +1094,12 @@ public partial class FighterModel : Node3D
     private static Basis Share(Basis turn, float share) =>
         new(Quaternion.Identity.Slerp(turn.GetRotationQuaternion(), share));
 
-    /// <summary>Poses the skeleton as the mannequin stands now, in pose <paramref name="pose"/> (it calls this after every pose).</summary>
-    public void Follow(Mannequin m, Pose pose, bool planted = true)
+    /// <summary>
+    /// Poses the skeleton as the mannequin stands now, in pose <paramref name="pose"/> (it calls this after every pose).
+    /// <paramref name="restOnFloor"/>: turned over, the mannequin rests its lowest part on the floor (a roll, lying, a fall),
+    /// and so does the model, its own lowest part.
+    /// </summary>
+    public void Follow(Mannequin m, Pose pose, bool planted = true, bool restOnFloor = false)
     {
         var waist = m.Orientation(Mannequin.Segment.Waist);
         var chest = m.Orientation(Mannequin.Segment.Chest);
@@ -651,6 +1120,9 @@ public partial class FighterModel : Node3D
 
         var rightTurns = Shaped(0, pose.Hand(PoseJoint.HandR));
         var leftTurns = Shaped(1, pose.Hand(PoseJoint.HandL));
+        // The world's down in the skeleton's space, for the sleeves and the robe to hang toward.
+        var down = _sleeves.Count > 0 || _robe.Count > 0
+            ? (Skeleton.GlobalBasis.Orthonormalized().Inverse() * Vector3.Down).Normalized() : Vector3.Down;
         foreach (int b in _order)
         {
             int p = _parent[b];
@@ -660,7 +1132,10 @@ public partial class FighterModel : Node3D
             if (turns != null)
                 g = _global[p] * new Basis(turns[slot % FingerBones.Length]);
             else if (_source[b] == Source.Rest)
+            {
                 g = p < 0 ? _restLocal[b] : _global[p] * _restLocal[b];
+                if (_isSleeveRoot[b]) g = Hang(b, g, p, down);
+            }
             else
                 g = _toSkeleton * _joint[(int)_source[b]] * WristOf(b, pose) * _rest[b];
             _global[b] = g;
@@ -668,7 +1143,8 @@ public partial class FighterModel : Node3D
             Skeleton.SetBonePoseRotation(b, local.GetRotationQuaternion());
         }
         Skeleton.SetBonePosePosition(_hips, _hipsRest + _toSkeleton * (m.HipsOffset * _legScale));
-        FeetOnFloor(pose, planted);
+        FeetOnFloor(pose, planted, restOnFloor);
+        HangRobe(down);
     }
 
     /// <summary>
@@ -786,25 +1262,37 @@ public partial class FighterModel : Node3D
             if (m.Mesh is ArrayMesh a)
                 for (int s = 0; s < a.GetSurfaceCount(); s++)
                     triangles += a.SurfaceGetArrayIndexLen(s) / 3;
-        return $"{Skeleton.GetBoneCount()} bones, {Meshes.Count} meshes, {triangles} triangles, {_sole.Length} sole points";
+        return $"{Skeleton.GetBoneCount()} bones, {Meshes.Count} meshes, {triangles} triangles, {_sole.Length} sole points"
+            + (_sleeves.Count > 0 ? $", {_sleeves.Count} sleeve chains" : "")
+            + (_robe.Count > 0 ? $", {_robe.Count} robe chains" : "");
     }
 
-    /// <summary>Gives every surface the ink shader (keeping its texture) with the outline as a second pass.</summary>
+    /// <summary>
+    /// Gives every surface the ink shader (keeping its texture) with the outline as a second pass. A model with cloth hanging on
+    /// chains (a long robe, wide sleeves) gets the two-sided ink, so where its cloth lifts or folds the inside is drawn as cloth
+    /// rather than the outline's black shell.
+    /// </summary>
     private void Ink()
     {
-        var ink = GD.Load<Shader>(InkShaderPath);
+        bool cloth = Skeleton.FindBone("Robe0_1") >= 0 || Skeleton.FindBone("SleeveL0_1") >= 0 || Skeleton.FindBone("SleeveR0_1") >= 0;
+        var ink = GD.Load<Shader>(cloth ? InkClothShaderPath : InkShaderPath);
         var outline = _outline = new ShaderMaterial { Shader = GD.Load<Shader>(OutlineShaderPath) };
+        if (cloth) outline.SetShaderParameter("sink_m", ClothSink);
         var byTexture = new Dictionary<Texture2D, ShaderMaterial>();
         foreach (var m in Meshes)
         {
             for (int s = 0; s < m.Mesh.GetSurfaceCount(); s++)
             {
-                var texture = (m.GetActiveMaterial(s) as BaseMaterial3D)?.AlbedoTexture;
+                var painted = m.GetActiveMaterial(s) as BaseMaterial3D;
+                var texture = painted?.AlbedoTexture;
                 if (texture == null) continue;
                 if (!byTexture.TryGetValue(texture, out var mat))
                 {
                     mat = new ShaderMaterial { Shader = ink, NextPass = outline };
                     mat.SetShaderParameter("tone", texture);
+                    // an emission texture marks what the light's step leaves alone (the eyes: ink.gdshader's unlit)
+                    if (painted!.EmissionEnabled && painted.EmissionTexture != null)
+                        mat.SetShaderParameter("unlit", painted.EmissionTexture);
                     byTexture[texture] = mat;
                     _inks.Add(mat);
                 }

@@ -595,8 +595,9 @@ namespace Shaolin36.Core.Combat
         {
             if (f == null) throw new ArgumentNullException(nameof(f));
             if (!f.IsInDashFlight) return 0;
-            int total = f.Technique!.DashFrames;
-            int p = f.MoveFrame + 1;
+            // over the flight (the active frames: 瞬身术's leap, Chan 2026-12-10), 0 at take-off and touchdown
+            int total = f.Technique!.ActiveFrames;
+            int p = f.MoveFrame - f.Technique.StartupFrames + 1;
             if (total <= 0 || p >= total) return 0;
             long q = 4000L * p * (total - p) / ((long)total * total); // 0 to 1000 and back
             return (int)(Rules.DashFloatHeight * (2000 - q) * q / 1_000_000);
@@ -610,10 +611,39 @@ namespace Shaolin36.Core.Combat
         {
             if (f == null) throw new ArgumentNullException(nameof(f));
             var down = f.DownRules;
-            if (down == null || !down.IsFalling(f)) return 0;
-            int total = down.FallFrames, p = f.DownFrame;
-            int height = f.Swept ? Rules.SweptFallHeight : Rules.DownFallHeight;
-            return (int)(4L * height * p * (total - p) / ((long)total * total));
+            if (down == null) return 0;
+            // Knocked down, or knocked out (Chan, Dec 2026: the KO falls and lands like a knockdown, counted by KoFrame).
+            int p = f.IsDown && f.KoFrame >= 0 ? f.KoFrame : f.State == FighterState.KnockedDown ? f.DownFrame : -1;
+            if (p < 0) return 0;
+            int total = down.FallFrames;
+            if (p < total)
+            {
+                int height = f.Swept && !f.IsDown ? Rules.SweptFallHeight : Rules.DownFallHeight;
+                return (int)(4L * height * p * (total - p) / ((long)total * total));
+            }
+            // The landing (down_land_frames): a small bounce off the floor (down_bounce_height) in its first half.
+            int t = p - total, hop = Math.Max(1, down.LandFrames / 2);
+            if (down.LandFrames == 0 || t >= hop || Rules.DownBounceHeight == 0) return 0;
+            return (int)(4L * Rules.DownBounceHeight * t * (hop - t) / ((long)hop * hop));
+        }
+
+        /// <summary>
+        /// One frame after the duel is over (the game calls it each frame it shows the end; look only): a fighter knocked out
+        /// counts on through its fall and landing (<see cref="Fighter.KoFrame"/>), and the knockout's push carries them on
+        /// back along the floor. Nothing else moves.
+        /// </summary>
+        public void TickOver()
+        {
+            if (!IsOver) return;
+            foreach (var side in new[] { Side.One, Side.Two })
+            {
+                var f = this[side];
+                if (!f.IsDown) continue;
+                f.TickKnockedOut();
+                var push = PushStep(side);
+                _wallNow[(int)side] = false;
+                if (!push.IsZero) f.Position = ClampToArena(f.Position + push);
+            }
         }
 
         /// <summary>True while <paramref name="f"/> is high enough in a 纵云梯 leap (feet at strike_top or above) that no strike or grab reaches.</summary>
@@ -684,6 +714,9 @@ namespace Shaolin36.Core.Combat
             SideStepLoseLock(Two, One);
             One.CountLost();
             Two.CountLost();
+            // Running (Chan): a quick step held on runs; steered by the stick; let go, it brakes and turns back to the opponent.
+            Run(Side.One, moveOne);
+            Run(Side.Two, moveTwo);
             if (!Roaming)
             {
                 Aim(One, Two);
@@ -692,8 +725,8 @@ namespace Shaolin36.Core.Combat
             // 瞬身术 pressed inside a strike's floor wedge in its dodge window: a just dodge now, before anyone moves this tick.
             EarlyDodge(Side.One, broken);
             EarlyDodge(Side.Two, broken);
-            var stepOne = WalkStep(One, Two, moveOne) + AdvanceStep(Side.One) + LungeStep(Side.One) + RecoveryAdvanceStep(Side.One) + DashStep(Side.One) + RollStep(Side.One) + QuickStepStep(Side.One) + PushStep(Side.One);
-            var stepTwo = WalkStep(Two, One, moveTwo) + AdvanceStep(Side.Two) + LungeStep(Side.Two) + RecoveryAdvanceStep(Side.Two) + DashStep(Side.Two) + RollStep(Side.Two) + QuickStepStep(Side.Two) + PushStep(Side.Two);
+            var stepOne = WalkStep(One, Two, moveOne) + RunStep(One) + AdvanceStep(Side.One) + LungeStep(Side.One) + RecoveryAdvanceStep(Side.One) + DashStep(Side.One) + RollStep(Side.One) + QuickStepStep(Side.One) + PushStep(Side.One);
+            var stepTwo = WalkStep(Two, One, moveTwo) + RunStep(Two) + AdvanceStep(Side.Two) + LungeStep(Side.Two) + RecoveryAdvanceStep(Side.Two) + DashStep(Side.Two) + RollStep(Side.Two) + QuickStepStep(Side.Two) + PushStep(Side.Two);
             Move(stepOne, stepTwo);
             LandJump(Side.One);
             LandJump(Side.Two);
@@ -805,8 +838,10 @@ namespace Shaolin36.Core.Combat
             grabber.Hold(move.HoldFrames);
             // A skill level's drain hits as the grab catches, even if they break out afterwards (Chan).
             Drain(move, defender);
-            // Drawn to the grab's hold distance, so the hands meet the same way wherever it caught (never inside min_distance).
-            if (move.HoldDistanceCm > 0) StartPush((Side)d, move.HoldDistanceCm - DistanceCm);
+            // Drawn to the grab's hold distance, so the hands meet the same way wherever it caught (never inside min_distance);
+            // the grabber's arm and the held forearm both come with their bodies' sizes, so it's at the two sizes averaged.
+            if (move.HoldDistanceCm > 0)
+                StartPush((Side)d, (int)(((long)move.HoldDistanceCm * (grabber.SizePct + defender.SizePct) + 100) / 200) - DistanceCm);
             return new HitEvent(Tick, attacker, move, 0, 0, defender.Hp, defenderMove, defenderFrame, grab: GrabPhase.Caught);
         }
 
@@ -841,7 +876,7 @@ namespace Shaolin36.Core.Combat
             if (!f.IsHolding) return;
             var move = f.Technique!;
             if (move.HoldDragCm <= 0 || f.HoldFrame != move.DragFrom) return;
-            StartPush(side, move.HoldDragCm, move.HoldFrames - move.DragFrom);
+            StartPush(side, f.Sized(move.HoldDragCm), move.HoldFrames - move.DragFrom);
         }
 
         /// <summary>
@@ -859,6 +894,8 @@ namespace Shaolin36.Core.Combat
             int dealt = defender.DamageTaken(grabber.Boost(move.Damage));
             bool down = last && move.Knockdown && dealt < defender.Hp;
             defender.MarkHitHeight(move.HeightOfStrike(grabber.GrabHitsDone - 1));
+            defender.MarkHitLook(move.Weight, move.SideOfStrike(grabber.GrabHitsDone - 1),
+                last && Rules.PushbackMin > 0 && move.KnockbackCm >= Rules.PushbackMin);
             // Chan: 龙爪手's strikes wear poise down (a grab that caught a staggered fighter with poise left), though the grab
             // plays out in full whatever is left.
             defender.TakePoiseDamage(Rules.PoiseDamage(move.Weight));
@@ -902,6 +939,7 @@ namespace Shaolin36.Core.Combat
             bool down = move.Knockdown && dealt < defender.Hp;
             int hitstun = down ? 0 : move.HitstunFrames;
             defender.MarkHitHeight(move.Height);
+            defender.MarkHitLook(move.Weight, move.Side, Rules.PushbackMin > 0 && move.KnockbackCm >= Rules.PushbackMin);
             defender.TakeComboHit();
             defender.TakeHit(dealt, hitstun);
             BreakQi(grabber, dealt, defender);
@@ -926,7 +964,8 @@ namespace Shaolin36.Core.Combat
 
         /// <summary>
         /// True if <paramref name="target"/> stands inside the reach wedge of <paramref name="attacker"/>'s move as it stands
-        /// now (the wedge drawn on the floor): within reach (centre to centre) and inside the hit angle around its aim.
+        /// now (the wedge drawn on the floor): within reach (centre to centre, at the attacker's size) and inside the hit angle
+        /// around its aim.
         /// </summary>
         public static bool InWedge(Fighter attacker, FloorPoint target)
         {
@@ -935,7 +974,7 @@ namespace Shaolin36.Core.Combat
             var offset = target - attacker.Position;
             // 铁砂掌 Lv3 B: empowered, the palm reaches further.
             int cm = attacker.Empowered && t.Level.EmpoweredReachPct != 100 ? (t.ReachCm * t.Level.EmpoweredReachPct + 50) / 100 : t.ReachCm;
-            long reach = (long)cm * FloorPoint.UnitsPerCm;
+            long reach = (long)attacker.Sized(cm) * FloorPoint.UnitsPerCm;
             return offset.LengthSquared <= reach * reach && t.Covers(attacker.Facing, offset);
         }
 
@@ -1098,7 +1137,13 @@ namespace Shaolin36.Core.Combat
             bool holds = steady && !defenderArmored && !stumbles && !staggers && !sweeps;
             bool stumbled = stumbles && !staggers && !sweeps;
             if (wasDown) defender.TakeDownHit();
-            else if (!holds && !defenderArmored) defender.MarkHitHeight(move.Height, stumbled);
+            else if (!holds && !defenderArmored)
+            {
+                defender.MarkHitHeight(move.Height, stumbled);
+                // Its reaction (look only): the weight, the hand or foot it came from, and a push of pushback_min or more.
+                defender.MarkHitLook(move.Weight, move.Side,
+                    !stumbled && Rules.PushbackMin > 0 && move.KnockbackCm >= Rules.PushbackMin);
+            }
             // Knockdown: on the floor instead of hitstun (not through hyper armor or poise, and not on the KO hit). A sweep goes
             // through poise.
             bool down = sweeps || !wasDown && !steady && move.Knockdown && !defenderArmored && dealt < defender.Hp;
@@ -1125,7 +1170,10 @@ namespace Shaolin36.Core.Combat
             // Hyper armor and poise hold their ground (so does the stumble), and a fighter lying down isn't pushed along the floor.
             // A sweep's push goes through poise with it.
             int knockback = defenderArmored || wasDown || steady && !sweeps ? 0 : move.KnockbackCm;
-            StartPush(OtherSide(attacker), knockback, down ? Rules.DownFallFrames : 0, move);
+            // The knockout flies back (Chan, Dec 2026): through poise and armor, at least pushback_min, over the fall.
+            bool knockedOut = defender.IsDown && !wasDown;
+            if (knockedOut) knockback = Math.Max(move.KnockbackCm, Rules.PushbackMin);
+            StartPush(OtherSide(attacker), knockback, down || knockedOut ? Rules.DownFallFrames : 0, move);
             // 点穴: the defender's 外功 is sealed, hyper armor or not.
             defender.Seal(move.SealFrames);
             int sealFrames = defender.PointDuration(move.SealFrames);
@@ -1338,6 +1386,7 @@ namespace Shaolin36.Core.Combat
             var move = _pushMove[i]!;
             int damage = Math.Min(f.Hp, Rules.WallDamage);
             f.TakeHit(Rules.WallDamage, 0);
+            f.MarkWall();
             int stamina = 0, kneel = 0;
             if (!f.IsDown)
             {
@@ -1355,6 +1404,12 @@ namespace Shaolin36.Core.Combat
             return new HitEvent(Tick, OtherSide(side), move, damage, kneel, f.Hp, f.Technique, f.MoveFrame,
                 defenderExhausted: f.IsExhausted, wall: true, knelt: kneel > 0, staminaLost: stamina);
         }
+
+        /// <summary>
+        /// The closest the two fighters' centres come (rules.csv min_distance, for two bodies of the stick figure's size), at their
+        /// sizes: min_distance times the two <see cref="Fighter.SizePct"/>s averaged, so a bigger body takes more room.
+        /// </summary>
+        public int MinApartCm => (int)(((long)Rules.MinDistance * (One.SizePct + Two.SizePct) + 100) / 200);
 
         /// <summary>Centimetres <paramref name="side"/>'s current move still has to step forward.</summary>
         public int AdvanceLeftCm(Side side) => _advanceLeft[(int)side];
@@ -1375,7 +1430,7 @@ namespace Shaolin36.Core.Combat
             }
             if (f.MoveFrame == 0)
             {
-                _advanceLeft[i] = f.Technique!.AdvanceCm;
+                _advanceLeft[i] = f.Sized(f.Technique!.AdvanceCm);
                 _advanceTicks[i] = f.Technique.StartupFrames;
             }
             if (_advanceLeft[i] <= 0 || _advanceTicks[i] <= 0) return FloorPoint.Zero;
@@ -1404,7 +1459,7 @@ namespace Shaolin36.Core.Combat
             }
             if (f.MoveFrame == f.Technique!.StartupFrames)
             {
-                _lungeLeft[i] = f.Technique.LungeCm;
+                _lungeLeft[i] = f.Sized(f.Technique.LungeCm);
                 _lungeTicks[i] = f.Technique.ActiveFrames;
             }
             if (_lungeLeft[i] <= 0 || _lungeTicks[i] <= 0) return FloorPoint.Zero;
@@ -1434,7 +1489,7 @@ namespace Shaolin36.Core.Combat
             var t = f.Technique!;
             if (f.MoveFrame == t.StartupFrames + t.ActiveFrames)
             {
-                _recoveryAdvanceLeft[i] = t.RecoveryAdvanceCm;
+                _recoveryAdvanceLeft[i] = f.Sized(t.RecoveryAdvanceCm);
                 _recoveryAdvanceTicks[i] = t.RecoveryFrames;
             }
             if (_recoveryAdvanceLeft[i] <= 0 || _recoveryAdvanceTicks[i] <= 0) return FloorPoint.Zero;
@@ -1449,26 +1504,28 @@ namespace Shaolin36.Core.Combat
 
         /// <summary>
         /// How far (whole cm, rounded up) a 瞬身术 dash of <paramref name="cm"/> over <paramref name="frames"/> has slid after
-        /// <paramref name="done"/> of them, when its last <paramref name="ease"/> frames slow down evenly to a gentle touchdown
-        /// (dash_ease_frames, Chan: it used to stop dead on landing). Each of those goes 1 / (ease + 1) slower than the one
-        /// before; the frames before them go at one full speed, so the whole distance still takes the same frames.
+        /// <paramref name="done"/> frames, when its last <paramref name="ease"/> frames in the air (dash_ease_frames, Chan: it
+        /// used to stop dead on landing) and <paramref name="drift"/> more on the floor after them (dash_drift_frames, Chan:
+        /// inertia) slow down evenly as one, each 1 / (ease + drift + 1) slower than the one before. The frames before them go
+        /// at one full speed, so <paramref name="cm"/> is still reached on the last of <paramref name="frames"/>; the drift
+        /// carries on past it (<paramref name="done"/> up to frames + drift) and comes to rest.
         /// </summary>
-        internal static int EasedDashCm(int cm, int frames, int ease, int done)
+        internal static int EasedDashCm(int cm, int frames, int ease, int drift, int done)
         {
-            int full = frames - ease;                       // frames at full speed, each worth ease + 1
-            long total = (long)full * (ease + 1) + (long)ease * (ease + 1) / 2;
-            long sofar = done <= full
-                ? (long)done * (ease + 1)
-                : (long)full * (ease + 1) + (long)(done - full) * ease - (long)(done - full) * (done - full - 1) / 2;
+            long n = ease + drift + 1;                      // a full-speed frame's worth; each slowing frame is one less
+            int full = frames - ease;                       // frames at full speed
+            long total = full * n + (long)ease * (ease + 2 * drift + 1) / 2;   // in the air: cm
+            int slowing = Math.Min(Math.Max(done - full, 0), ease + drift);
+            long sofar = (long)Math.Min(done, full) * n + slowing * n - (long)slowing * (slowing + 1) / 2;
             return (int)((cm * sofar + total - 1) / total);
         }
 
         /// <summary>
         /// This tick's share of <paramref name="side"/>'s 轻功 dash: its dash distance slid over its startup and active
         /// frames from the tick it starts (whole centimetres, larger steps first), the way it was aimed relative to where
-        /// the other fighter is now. A 瞬身术 slows down over its last dash_ease_frames to touch down gently (see
-        /// <see cref="EasedDashCm"/>); a 纵云梯 keeps one speed all through its arc. Being knocked out of the move stops it
-        /// where it is.
+        /// the other fighter is now. A 瞬身术 slows down over its last dash_ease_frames to touch down gently, and carries on
+        /// sliding, slowing on, for dash_drift_frames of its recovery (see <see cref="EasedDashCm"/>); a 纵云梯 keeps one
+        /// speed all through its arc. Being knocked out of the move (or dashing again) stops it where it is.
         /// </summary>
         private FloorPoint DashStep(Side side)
         {
@@ -1479,18 +1536,33 @@ namespace Shaolin36.Core.Combat
                 _dashLeft[i] = 0;
                 return FloorPoint.Zero;
             }
+            var t = f.Technique!;
             if (f.MoveFrame == 0)
             {
-                _dashLeft[i] = f.Technique!.DashCm;
-                _dashTicks[i] = f.Technique.DashFrames;
+                _dashLeft[i] = 0;
+                _dashTicks[i] = 0;
             }
-            if (f.Technique!.IsJump) return JumpStep(side);
+            // The slide starts on dash_from (瞬身术's run-up stays on the spot, Chan); a jump's carry starts on the press.
+            int frames = t.DashSlideFrames;
+            int ease = Math.Min(Rules.DashEaseFrames, frames);
+            int drift = t.IsJump ? 0 : Math.Min(Rules.DashDriftFrames, t.RecoveryFrames);
+            if (f.MoveFrame == (t.IsJump ? 0 : t.DashFromFrame))
+            {
+                _dashLeft[i] = t.IsJump ? t.DashCm : EasedDashCm(t.DashCm, frames, ease, drift, frames + drift);
+                _dashTicks[i] = t.IsJump ? t.DashFrames : frames + drift;
+            }
+            if (t.IsJump) return JumpStep(side);
             if (_dashLeft[i] <= 0 || _dashTicks[i] <= 0) return FloorPoint.Zero;
-            int ease = Math.Min(Rules.DashEaseFrames, f.Technique.DashFrames);
-            int step = ease == 0
+            int done = frames + drift - _dashTicks[i];
+            bool eased = ease > 0 || drift > 0;
+            int step = !eased
                 ? (_dashLeft[i] + _dashTicks[i] - 1) / _dashTicks[i]
-                : EasedDashCm(f.Technique.DashCm, f.Technique.DashFrames, ease, f.Technique.DashFrames - _dashTicks[i] + 1)
-                  - EasedDashCm(f.Technique.DashCm, f.Technique.DashFrames, ease, f.Technique.DashFrames - _dashTicks[i]);
+                : EasedDashCm(t.DashCm, frames, ease, drift, done + 1) - EasedDashCm(t.DashCm, frames, ease, drift, done);
+            // Eased, it moves in floor units, not whole cm, so the slow-down is smooth (it loses under 1 cm a frame).
+            long units = !eased
+                ? (long)step * FloorPoint.UnitsPerCm
+                : EasedDashCm(t.DashCm * FloorPoint.UnitsPerCm, frames, ease, drift, done + 1)
+                  - EasedDashCm(t.DashCm * FloorPoint.UnitsPerCm, frames, ease, drift, done);
             _dashLeft[i] -= step;
             _dashTicks[i]--;
 
@@ -1501,8 +1573,8 @@ namespace Shaolin36.Core.Combat
             double wx = f.DashForward * fx + f.DashRight * rx, wz = f.DashForward * fz + f.DashRight * rz;
             double wlen = Math.Sqrt(wx * wx + wz * wz);
             if (wlen == 0) return FloorPoint.Zero;
-            double units = step * (double)FloorPoint.UnitsPerCm / wlen;
-            return new FloorPoint(FloorPoint.Round(wx * units), FloorPoint.Round(wz * units));
+            double scale = units / wlen;
+            return new FloorPoint(FloorPoint.Round(wx * scale), FloorPoint.Round(wz * scale));
         }
 
         /// <summary>
@@ -1561,7 +1633,7 @@ namespace Shaolin36.Core.Combat
                 // Landed behind a fighter who can lose you (纵云梯 over their head): they lose the lock-on.
                 if (other.CanLoseLock && !other.IsDown && FloorPoint.Dot(other.Facing, f.Position - other.Position) < 0) other.LoseLock();
                 var apart = f.Position - other.Position;
-                long min = (long)Rules.MinDistance * FloorPoint.UnitsPerCm;
+                long min = (long)MinApartCm * FloorPoint.UnitsPerCm;
                 if (apart.LengthSquared < min * min)
                 {
                     if (apart.IsZero) apart = _jumpWay[i].IsZero ? f.Facing : _jumpWay[i];
@@ -1587,8 +1659,9 @@ namespace Shaolin36.Core.Combat
         public int RollLeftCm(Side side) => _rollLeft[(int)side];
 
         /// <summary>
-        /// This tick's share of <paramref name="side"/>'s roll away from a knockdown: roll_distance slid over roll_frames from the tick
-        /// it starts (whole centimetres, larger steps first), the way the stick was held relative to where the other fighter is now.
+        /// This tick's share of <paramref name="side"/>'s roll away from a knockdown: roll_distance over the roll's first
+        /// roll_slide_frames from the tick it starts, eased in and out (<see cref="DownRules.RollCmAfter"/>: slow rocking back, fast
+        /// going over, still as the feet plant), the way the stick was held relative to where the other fighter is now.
         /// </summary>
         private FloorPoint RollStep(Side side)
         {
@@ -1599,15 +1672,17 @@ namespace Shaolin36.Core.Combat
                 _rollLeft[i] = 0;
                 return FloorPoint.Zero;
             }
+            var rules = f.DownRules!;
             if (f.GetUpFrame == 0)
             {
-                _rollLeft[i] = f.DownRules!.RollDistanceCm;
-                _rollTicks[i] = f.DownRules.RollFrames;
+                _rollLeft[i] = rules.RollDistanceCm;
+                _rollTicks[i] = 0;
             }
-            if (_rollLeft[i] <= 0 || _rollTicks[i] <= 0) return FloorPoint.Zero;
-            int step = (_rollLeft[i] + _rollTicks[i] - 1) / _rollTicks[i];
+            if (_rollLeft[i] <= 0) return FloorPoint.Zero;
+            _rollTicks[i]++;
+            int step = Math.Max(0, rules.RollCmAfter(_rollTicks[i]) - (rules.RollDistanceCm - _rollLeft[i]));
             _rollLeft[i] -= step;
-            _rollTicks[i]--;
+            if (step == 0) return FloorPoint.Zero;
 
             var toward = Forward(f, this[OtherSide(side)]);
             double len = toward.Length;
@@ -1710,6 +1785,8 @@ namespace Shaolin36.Core.Combat
             // (Landing is settled after the move, so the tick they land counts as still in the air here.)
             bool otherInAir = other.IsAirborne || _airborne[other == One ? 0 : 1];
             if (!me.IsLockedOn || me.CanLoseLock && otherInAir) return;
+            // Running faces the way it goes; its stop turns it back round by itself (Run).
+            if (me.IsRunning || me.IsStoppingRun) return;
             // A dash keeps the lock-on: it has no strike to aim; so does a held guard that can walk (硬气功 Lv2 B), to keep you in its arc.
             // Once a hit of the string connected (FacesOnConnect: the player), the next hits keep turning to face you through their wind-up.
             bool tracking = me.FacesOnConnect && me.StringConnected && me.StringHit > 1 && me.State == FighterState.Startup;
@@ -1733,6 +1810,111 @@ namespace Shaolin36.Core.Combat
                 me.FinishTurning();
             }
             me.Facing = target;
+        }
+
+        /// <summary>
+        /// Running (Chan, Dec 2026; only a fighter that <see cref="Fighter.CanRun"/>, with run_speed above 0). A quick step whose
+        /// direction is still held when its slide ends runs on (its recovery skipped), facing the way it goes and steered by the
+        /// stick, at most run_turn degrees a tick, paying run_stamina a second. Let go (or out of stamina, or rooted), it brakes:
+        /// run_stop_frames, the first run_stop_slide still sliding; then it settles, turning back to face the opponent (in a
+        /// fight) by the stop's last frame. Holding the stick again while it settles walks off at once. Anything else the fighter
+        /// starts (a move, a step, a guard) or a hit ends it.
+        /// </summary>
+        private void Run(Side side, MoveInput input)
+        {
+            var f = this[side];
+            var other = this[OtherSide(side)];
+            if (!f.IsRunning && !f.IsStoppingRun)
+            {
+                if (!f.CanRun || Rules.RunSpeed <= 0 || f.State != FighterState.QuickStep) return;
+                if (f.QuickStepFrame < f.QuickStepRules!.MoveFrames || DoubleTap.Cardinal(input) != f.QuickStepDirection) return;
+                if (f.IsExhausted || f.IsRooted || f.UsesStamina && f.Stamina <= 0) return;
+                var start = StickWay(f, other, input);
+                if (start.IsZero) return;
+                f.StartRun(start);
+                f.Facing = start;
+                return;
+            }
+            if (f.State != FighterState.Idle || f.IsAirborne)
+            {
+                f.EndRun();
+                return;
+            }
+            if (f.IsRunning)
+            {
+                if (!input.IsWalking || f.IsExhausted || f.IsRooted)
+                {
+                    f.StopRunning();
+                    return;
+                }
+                var want = StickWay(f, other, input);
+                var way = want.IsZero ? f.RunWay : Turned(f.RunWay, want, Rules.RunTurn * Math.PI / 180);
+                f.KeepRunning(way, Rules.RunStamina);
+                f.Facing = way;
+                return;
+            }
+            // Stopping: count the frame (the first, 0, was the tick it let go).
+            f.AdvanceRunStop(Rules.RunStopFrames);
+            if (!f.IsStoppingRun) return;
+            if (f.RunStopFrame < Rules.RunStopSlide) return;
+            // Settling: a held stick walks off now.
+            if (input.IsWalking)
+            {
+                f.EndRun();
+                return;
+            }
+            // Turning back to the opponent, the same share of what's left each frame, so it faces them on the stop's last frame.
+            if (Roaming || !f.IsLockedOn) return;
+            var target = other.Position - f.Position;
+            if (target.IsZero) return;
+            int left = Rules.RunStopFrames - f.RunStopFrame;
+            double have = Math.Atan2(f.Facing.Z, f.Facing.X), aim = Math.Atan2(target.Z, target.X);
+            double diff = aim - have;
+            while (diff > Math.PI) diff -= 2 * Math.PI;
+            while (diff < -Math.PI) diff += 2 * Math.PI;
+            double a = have + diff / Math.Max(1, left);
+            f.Facing = new FloorPoint(FloorPoint.Round(Math.Cos(a) * 100000), FloorPoint.Round(Math.Sin(a) * 100000));
+        }
+
+        /// <summary>The way the stick points across the floor for <paramref name="f"/> (as walking reads it), long; zero if not held.</summary>
+        private FloorPoint StickWay(Fighter f, Fighter other, MoveInput input)
+        {
+            if (!input.IsWalking) return FloorPoint.Zero;
+            var toward = Forward(f, other);
+            double len = toward.Length;
+            if (len == 0) return FloorPoint.Zero;
+            double fx = toward.X / len, fz = toward.Z / len; // forward
+            double rx = -fz, rz = fx;                          // right
+            double wx = input.Forward * fx + input.Right * rx, wz = input.Forward * fz + input.Right * rz;
+            double wlen = Math.Sqrt(wx * wx + wz * wz);
+            return wlen == 0 ? FloorPoint.Zero : new FloorPoint(FloorPoint.Round(wx / wlen * 100000), FloorPoint.Round(wz / wlen * 100000));
+        }
+
+        /// <summary><paramref name="from"/> turned toward <paramref name="to"/> by at most <paramref name="most"/> radians, long.</summary>
+        private static FloorPoint Turned(FloorPoint from, FloorPoint to, double most)
+        {
+            if (from.IsZero) return to;
+            double have = Math.Atan2(from.Z, from.X), want = Math.Atan2(to.Z, to.X);
+            double diff = want - have;
+            while (diff > Math.PI) diff -= 2 * Math.PI;
+            while (diff < -Math.PI) diff += 2 * Math.PI;
+            double a = have + Math.Max(-most, Math.Min(most, diff));
+            return new FloorPoint(FloorPoint.Round(Math.Cos(a) * 100000), FloorPoint.Round(Math.Sin(a) * 100000));
+        }
+
+        /// <summary>
+        /// This tick's run: run_speed along the way it runs (crippled: slower, as walking is); braking, the speed falls away
+        /// evenly over run_stop_slide frames (run_speed x run_stop_slide / 2 in all).
+        /// </summary>
+        private FloorPoint RunStep(Fighter f)
+        {
+            if (f.RunWay.IsZero) return FloorPoint.Zero;
+            double speed = Rules.RunSpeed;
+            if (f.IsCrippled) speed = speed * Rules.CrippleWalkPct / 100.0;
+            if (f.IsRunning) return f.RunWay.WithLength(speed);
+            if (!f.IsStoppingRun || f.RunStopFrame >= Rules.RunStopSlide) return FloorPoint.Zero;
+            int slide = Rules.RunStopSlide;
+            return f.RunWay.WithLength(speed * (slide - f.RunStopFrame) / (slide + 1));
         }
 
         /// <summary>
@@ -1766,7 +1948,8 @@ namespace Shaolin36.Core.Combat
         private FloorPoint WalkStep(Fighter f, Fighter other, MoveInput input)
         {
             // Petrified (无相劫指 Lv3 B): no walking at all. A held 硬气功 guard with 硬气功 Lv2 B walks too, slower.
-            if (!input.IsWalking || !(f.CanAct || f.CanGuardWalk) || f.IsPetrified)
+            // Running (and braking out of a run) moves by RunStep instead.
+            if (!input.IsWalking || !(f.CanAct || f.CanGuardWalk) || f.IsPetrified || f.IsRunning || f.IsStoppingRun)
             {
                 f.StopStepping();
                 return FloorPoint.Zero;
@@ -1797,8 +1980,9 @@ namespace Shaolin36.Core.Combat
             }
             else
             {
-                units = f.StepWalk(input.Forward, input.Right, (int)Math.Round(pct), Rules.WalkStepFrames, Rules.WalkStepPause)
-                    * Rules.WalkStepDistance * FloorPoint.UnitsPerCm;
+                // A bigger body (SizePct) takes longer steps that take as much longer: the same speed, its feet keeping pace.
+                units = f.StepWalk(input.Forward, input.Right, (int)Math.Round(pct), f.Sized(Rules.WalkStepFrames), f.Sized(Rules.WalkStepPause))
+                    * f.Sized(Rules.WalkStepDistance) * FloorPoint.UnitsPerCm;
             }
             return new FloorPoint(FloorPoint.Round(wx * units), FloorPoint.Round(wz * units));
         }
@@ -1826,7 +2010,7 @@ namespace Shaolin36.Core.Combat
 
             double before = (a0 - b0).Length;
             double after = (a - b).Length;
-            double floor = Math.Min(Rules.MinDistance * (double)FloorPoint.UnitsPerCm, before);
+            double floor = Math.Min(MinApartCm * (double)FloorPoint.UnitsPerCm, before);
             // A fighter in the air (纵云梯) passes over the other: no min_distance until it lands.
             bool flying = One.IsAirborne || Two.IsAirborne;
             if (after < floor && !flying)

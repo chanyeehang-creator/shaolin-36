@@ -46,6 +46,12 @@ public class DashTests
         return d;
     }
 
+    /// <summary>
+    /// How far a whole dash takes you on an open floor: its slide (<see cref="Technique.DashCm"/>, by its last frame in the
+    /// air) and the drift after it (dash_drift_frames, Chan 2026-12-11: inertia).
+    /// </summary>
+    private static int Travel => StepsCm(DuelAt(1000), Dash.TotalFrames, Cross, MoveInput.WalkBack).Sum();
+
     // ---------- The sheet ----------
 
     [Fact]
@@ -65,8 +71,8 @@ public class DashTests
     public void With_no_direction_it_dashes_straight_at_the_opponent()
     {
         var d = DashFrom(400, MoveInput.None);
-        Assert.Equal(400 - Dash.DashCm, d.DistanceCm);
-        Assert.Equal(Dash.DashCm, d.One.XCm);
+        Assert.Equal(400 - Travel, d.DistanceCm);
+        Assert.Equal(Travel, d.One.XCm);
         Assert.Equal(0, d.One.ZCm);
     }
 
@@ -89,8 +95,8 @@ public class DashTests
     public void Held_back_it_dashes_away()
     {
         var d = DashFrom(200, MoveInput.WalkBack);
-        Assert.Equal(-Dash.DashCm, d.One.XCm);
-        Assert.Equal(200 + Dash.DashCm, d.DistanceCm);
+        Assert.Equal(-Travel, d.One.XCm);
+        Assert.Equal(200 + Travel, d.DistanceCm);
     }
 
     [Fact]
@@ -102,14 +108,27 @@ public class DashTests
     }
 
     [Fact]
-    public void The_slide_is_its_startup_and_active_frames_then_it_recovers_in_place()
+    public void The_slide_is_its_startup_and_active_frames_then_it_drifts_on_a_little_and_recovers_in_place()
     {
+        // Chan, 2026-12-11: as it spins on the floor it still slides on the way it dashed (inertia), not as far.
+        int drift = Rules.DashDriftFrames;
+        Assert.InRange(drift, 1, Dash.RecoveryFrames);
         var d = DuelAt(600);
         d.Step(Cross, None, MoveInput.WalkBack, MoveInput.None);
         for (int t = 1; t < Dash.DashFrames; t++) d.Step(None, None);
         int slid = d.One.XCm;
         Assert.Equal(-Dash.DashCm, slid);
-        for (int t = Dash.DashFrames; t < Dash.TotalFrames; t++)
+        for (int t = Dash.DashFrames; t < Dash.DashFrames + drift; t++)
+        {
+            int before = d.One.XCm;
+            d.Step(None, None);
+            Assert.True(d.One.XCm <= before, $"recovery frame {t - Dash.DashFrames + 1}: slid back toward the opponent");
+            Assert.True(d.One.IsDashing);
+        }
+        int drifted = slid - d.One.XCm;
+        Assert.InRange(drifted, Dash.DashCm / 10, Dash.DashCm / 3); // a little: well short of the dash itself
+        slid = d.One.XCm;
+        for (int t = Dash.DashFrames + drift; t < Dash.TotalFrames; t++)
         {
             d.Step(None, None);
             Assert.Equal(slid, d.One.XCm);
@@ -137,18 +156,37 @@ public class DashTests
     }
 
     [Fact]
-    public void It_slows_down_over_its_last_frames_to_touch_down_gently_instead_of_stopping_dead()
+    public void It_slows_down_over_its_last_frames_in_the_air_and_on_through_its_drift_instead_of_stopping_dead()
     {
         // Chan: the landing stopped dead. Full speed, then dash_ease_frames each slower than the last, the same distance in
-        // the same frames.
-        int ease = Rules.DashEaseFrames, full = Dash.DashFrames - ease;
-        Assert.InRange(ease, 3, Dash.DashFrames / 2);
-        var steps = StepsCm(DuelAt(600), Dash.DashFrames, Cross, MoveInput.WalkBack);
-        Assert.Equal(Dash.DashCm, steps.Sum());
-        Assert.True(steps.Take(full).Max() - steps.Take(full).Min() <= 1, string.Join(" ", steps)); // whole cm
-        for (int t = full; t < Dash.DashFrames; t++)
-            Assert.True(steps[t] < steps[t - 1], $"frame {t + 1}: {string.Join(" ", steps)}");
-        Assert.True(steps[^1] * 4 <= steps[0], $"touches down at {steps[^1]} cm a frame: {string.Join(" ", steps)}");
+        // the same frames. (A dash with a dash_from stays on the spot until then, then slides; 瞬身术 slides from the press.)
+        // Chan, 2026-12-11: then it carries on (inertia), slowing on, through dash_drift_frames of its recovery: one slow-down
+        // from the air to a stop on the floor, with no jolt at touchdown.
+        int from = Dash.DashFromFrame, slide = Dash.DashSlideFrames, land = Dash.DashFrames;
+        int ease = Rules.DashEaseFrames, drift = Rules.DashDriftFrames, full = from + slide - ease;
+        Assert.InRange(ease, 3, slide / 2);
+        // In floor units (1/60 cm): it slows by less than a centimetre a frame, too fine for whole centimetres.
+        var steps = new List<int>();
+        var d = DuelAt(600);
+        int at = d.One.Position.X;
+        for (int t = 0; t < Dash.TotalFrames; t++)
+        {
+            if (t == 0) d.Step(Cross, None, MoveInput.WalkBack, MoveInput.None);
+            else d.Step(None, None);
+            steps.Add(Math.Abs(d.One.Position.X - at));
+            at = d.One.Position.X;
+        }
+        string all = string.Join(" ", steps);
+        Assert.Equal(Dash.DashCm * FloorPoint.UnitsPerCm, steps.Take(land).Sum());
+        Assert.All(steps.Take(from), s => Assert.Equal(0, s));                       // the run-up, on the spot
+        var moving = steps.Skip(from).Take(full - from).ToList();
+        Assert.True(moving.Max() - moving.Min() <= 1, all); // one speed
+        for (int t = full; t < land + drift; t++)
+            Assert.True(steps[t] < steps[t - 1], $"frame {t + 1}: {all}");
+        int slowing = steps[full - 1] - steps[full];
+        Assert.True(steps[land - 1] - steps[land] <= slowing + 1, $"jolts at touchdown: {all}"); // slows no harder there
+        Assert.True(steps[land + drift - 1] * 4 <= steps[from], $"stops at {steps[land + drift - 1]} a frame: {all}");
+        Assert.All(steps.Skip(land + drift), s => Assert.Equal(0, s));               // at rest for the rest of the recovery
     }
 
     [Fact]
@@ -168,7 +206,7 @@ public class DashTests
         var d = DuelAt(400);
         d.Step(Cross, None, MoveInput.WalkBack, MoveInput.None);
         for (int t = 1; t < Dash.TotalFrames; t++) d.Step(None, None, MoveInput.WalkForward, MoveInput.None);
-        Assert.Equal(-Dash.DashCm, d.One.XCm);
+        Assert.Equal(-Travel, d.One.XCm);
     }
 
     // ---------- Cost ----------
@@ -477,23 +515,27 @@ public class DashTests
     [Fact]
     public void The_flash_step_floats_up_off_the_push_stays_up_through_its_flight_and_is_down_by_its_last_active_frame()
     {
+        // Chan 2026-12-10 (the 旋子): the run-up (the wind-up) is on the floor; the leap (the active frames) is the flight.
         Assert.InRange(Rules.DashFloatHeight, 1, 60); // a float, not a jump
         var d = DuelAt(300);
         d.Step(Cross, None, MoveInput.WalkBack, MoveInput.None);
         var lift = new List<int>();
         while (d.One.IsDashing)
         {
-            Assert.Equal(d.One.IsInDashFlight, d.One.MoveFrame < Dash.DashFrames);
+            Assert.Equal(d.One.IsInDashFlight, d.One.MoveFrame >= Dash.StartupFrames && d.One.MoveFrame < Dash.DashFrames);
             Assert.Equal(0, d.HeightCm(d.One)); // the rules' height (a 纵云梯's) never moves: hits work as on the floor
             lift.Add(d.DashLiftCm(d.One));
             d.Step(None, None);
         }
         Assert.Equal(Dash.TotalFrames, lift.Count);
-        Assert.True(lift[0] >= Rules.DashFloatHeight / 3, $"off the push: {lift[0]}");
-        Assert.InRange(lift.Max(), Rules.DashFloatHeight - 1, Rules.DashFloatHeight); // an odd flight has no middle frame
-        // Up through the middle of the flight (all but its first two and last three frames), then down on its last active
-        // frame and through the recovery.
-        Assert.All(lift.Skip(2).Take(Dash.DashFrames - 5), h => Assert.True(h >= Rules.DashFloatHeight * 3 / 4, $"sagged to {h}"));
+        int start = Dash.StartupFrames, flight = Dash.ActiveFrames;
+        Assert.All(lift.Take(start), h => Assert.Equal(0, h));                      // the run-up, on the floor
+        Assert.True(lift[start] >= Rules.DashFloatHeight / 4, $"off the push: {lift[start]}");
+        Assert.InRange(lift.Max(), Rules.DashFloatHeight - 1, Rules.DashFloatHeight);
+        // Up through the middle of the flight (all but its first seventh and last three fourteenths: 2 and 3 frames of a
+        // 14-frame flight), then down on its last active frame and through the recovery.
+        int rising = flight / 7, falling = flight * 3 / 14;
+        Assert.All(lift.Skip(start + rising).Take(flight - rising - falling), h => Assert.True(h >= Rules.DashFloatHeight * 3 / 4, $"sagged to {h}"));
         Assert.All(lift.Skip(Dash.DashFrames - 1), h => Assert.Equal(0, h));
         Assert.Equal(0, d.DashLiftCm(d.One));
     }

@@ -47,6 +47,7 @@ Where they disagree with this skill, this skill and Chan win.
   - It sees what the other fighter does only after its `reaction` frames, and it never reads inputs.
   - Its randomness comes from the seeded `Dice`, so a fight replays exactly.
 - **Brain numbers:** `game/data/brains.csv`. Every column is explained in the comments at the top.
+  - `size` (Chan, 14 Dec 2026: the medium enemy 武僧 bigger, 115): the body as a % of the player's. A bigger copy with the same timing (`Fighter.SizePct`): strikes and grabs reach further, step-ins, lunges and recovery steps go further, walking strides are longer and slower at the same speed, and it keeps more room (`min_distance` and grab hold distance at both sizes averaged). Quick steps, dashes, jumps and knockback stay as the player's. Its reach is a real difficulty knob: every reach test in the brain uses the fighter's own size. The game draws the figure and model that much bigger (`--size <pct>` films it with `--pose-shots`). A scaled model with spring cloth may misbehave (Godot warns against scaling a spring skeleton).
 - **Moves:** `game/data/techniques.csv`. Startup is the tell, active is the hit, and recovery is the punish window. The sheet also holds advance, lunge, reach and the rest.
 - **Wind-up poses:** `game/data/poses.csv`. The `<id>.windup@p` keys are what the player reads.
 - **The run:** `game/data/run.csv` sets the 10 chambers, enemy growth, the mini boss and the chamber-10 boss.

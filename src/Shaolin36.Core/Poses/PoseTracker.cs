@@ -72,12 +72,47 @@ namespace Shaolin36.Core.Poses
         private int _lockPermille;     // the guard hand's lock: thousandths of a step walked toward it (up to GuardLockSteps x 1000)
         private int _lockStep = -1;    // the fighter's WalkStepPermille when the lock last looked
         private int _headLock;         // the head's lock on the opponent, 0-1000
+        private bool _wasDown;         // knocked out last frame
+        private int _runIn;            // 0 (not running) to RunEaseFrames (running)
+        private long _runUnits;        // floor units run since the run started
+        private Pose? _stopFrom;       // the pose the run's stop started from
 
         /// <summary>
         /// Jogging at ease: the body travels this many cm per jog cycle (rules.csv jog_stride, look only; the game sets it).
         /// 0 = no jog: moving at ease shows the rest pose.
         /// </summary>
         public int JogStrideCm { get; set; }
+
+        /// <summary>Running (Chan, Dec 2026): the body travels this many cm per run cycle (rules.csv run_stride, look only; the game sets it).</summary>
+        public int RunStrideCm { get; set; } = 352;
+
+        /// <summary>Braking out of a run: frames the "stop@p" keys play over (rules.csv run_stop_frames, look only; the game sets it).</summary>
+        public int RunStopFrames { get; set; } = 30;
+
+        /// <summary>Frames it takes to break into the run cycle from the quick step.</summary>
+        public const int RunEaseFrames = 5;
+
+        /// <summary>How far into the run: 0 not running, <see cref="RunEaseFrames"/> running.</summary>
+        public int RunIn => _runIn;
+
+        /// <summary>
+        /// Footsteps (Chan, 2026-12-14): running this frame, the steps run since the run started, in thousandths (a foot lands on
+        /// each whole step: the left on even ones, the right on odd); -1 when not running (braking too: the stop is silent).
+        /// </summary>
+        public long RunSteps { get; private set; } = -1;
+
+        /// <summary>
+        /// Footsteps: jogging at ease (the jog shown, easing out too), the steps jogged since the jog started, in thousandths (as
+        /// <see cref="RunSteps"/>); -1 when not.
+        /// </summary>
+        public long JogSteps { get; private set; } = -1;
+
+        /// <summary>Thousandths of a step (half a cycle of <paramref name="strideCm"/>) in <paramref name="units"/> floor units.</summary>
+        private static long StepsOf(long units, int strideCm) =>
+            strideCm <= 0 ? -1 : units * 2000 / ((long)strideCm * FloorPoint.UnitsPerCm);
+
+        /// <summary>The run cycle's share (0-999) shown.</summary>
+        public int RunPermille => RunStrideCm <= 0 ? 0 : (int)(_runUnits * 1000 / ((long)RunStrideCm * FloorPoint.UnitsPerCm) % 1000);
 
         /// <summary>
         /// The guard hand's lock on the enemy's head (rules.csv guard_lock_steps, look only; the game sets it): how many steps
@@ -159,10 +194,13 @@ namespace Shaolin36.Core.Poses
         /// <summary>The pose to show for <paramref name="f"/> on this tick (call once per tick, after the duel steps).</summary>
         public Pose Next(Fighter f, PoseSheet sheet)
         {
-            bool inMove = f.State.IsInMove();
+            bool inMove = f.State.IsInMove() && !f.IsDown;
             bool fresh = inMove
                 ? !ReferenceEquals(f.Technique, _move) || f.MoveFrame < _frame
                 : f.State != _state;
+            // Knocked out: the fall starts from the pose it was hit in, whatever state it was in.
+            if (f.IsDown != _wasDown) fresh = true;
+            _wasDown = f.IsDown;
             if (fresh)
             {
                 _entry = Last ?? sheet.Stance;
@@ -175,7 +213,7 @@ namespace Shaolin36.Core.Poses
             _frame = inMove ? f.MoveFrame : -1;
             _state = f.State;
             var shown = Walk(f, sheet, guard ?? sheet.PoseAt(f, _entry, _joinedAt));
-            Last = AtEase(f, sheet, shown);
+            Last = Run(f, sheet, AtEase(f, sheet, shown));
             LockOn(f, guard != null);
             LookAt(f);
             return Last;
@@ -287,6 +325,7 @@ namespace Shaolin36.Core.Poses
             _seen = true;
             var rest = sheet.Rest;
             bool idle = f.State == FighterState.Idle && !f.IsAirborne;
+            JogSteps = -1;
             if (!idle || (rest == null && !sheet.HasJog))
             {
                 // A move plays from the pose it started in: it needs no easing out.
@@ -297,7 +336,8 @@ namespace Shaolin36.Core.Poses
             if (f.AtEase) { if (_easeIn < RestEaseFrames) _easeIn++; }
             else if (_easeIn > 0) _easeIn--;
             long most = (long)MaxJogStepCm * FloorPoint.UnitsPerCm;
-            bool jogging = f.AtEase && JogStrideCm > 0 && sheet.HasJog && !moved.IsZero && moved.LengthSquared <= most * most;
+            bool jogging = f.AtEase && JogStrideCm > 0 && sheet.HasJog && !moved.IsZero && moved.LengthSquared <= most * most
+                && !f.IsRunning && !f.IsStoppingRun;
             if (jogging)
             {
                 if (_jogIn == 0) _jogUnits = 0;
@@ -305,11 +345,55 @@ namespace Shaolin36.Core.Poses
                 if (_jogIn < JogEaseFrames) _jogIn++;
             }
             else if (_jogIn > 0) _jogIn--;
+            // Held through a frame it didn't move (half speed moves every other frame): its clock just doesn't move on.
+            if (_jogIn > 0) JogSteps = StepsOf(_jogUnits, JogStrideCm);
             if (_easeIn == 0) return pose;
             var easy = rest ?? sheet.Stance;
             if (_jogIn > 0) easy = Pose.Blend(easy, sheet.JogPose(JogPermille), Pose.Ease(_jogIn * 1000 / JogEaseFrames));
             return Pose.Blend(pose, easy, Pose.Ease(_easeIn * 1000 / RestEaseFrames));
         }
+
+        /// <summary>
+        /// Chan's run (Dec 2026): running, <paramref name="pose"/> eased into the run cycle (<see cref="PoseSheet.RunPose"/>, the
+        /// whole body, moved on by the distance covered, <see cref="RunStrideCm"/> per cycle); braking, the "stop@p" keys over
+        /// <see cref="RunStopFrames"/> from the pose it let go in, into the stance (at ease, the "rest" pose).
+        /// </summary>
+        private Pose Run(Fighter f, PoseSheet sheet, Pose pose)
+        {
+            bool idle = f.State == FighterState.Idle && !f.IsAirborne && !f.IsDown;
+            RunSteps = -1;
+            if (idle && f.IsRunning)
+            {
+                _stopFrom = null;
+                if (_runIn == 0) _runUnits = 0;
+                // Moved this frame: AtEase has already noted where it is now, so the step is the run's own speed.
+                long most = (long)MaxJogStepCm * FloorPoint.UnitsPerCm;
+                var step = f.Position - _runAt;
+                if (_runIn > 0 && !step.IsZero && step.LengthSquared <= most * most) _runUnits += (long)Math.Round(step.Length);
+                _runAt = f.Position;
+                if (_runIn < RunEaseFrames) _runIn++;
+                RunSteps = StepsOf(_runUnits, RunStrideCm);
+                var run = sheet.RunPose(RunPermille);
+                return _runIn >= RunEaseFrames ? run : Pose.Blend(pose, run, Pose.Ease(_runIn * 1000 / RunEaseFrames));
+            }
+            _runAt = f.Position;
+            if (idle && f.IsStoppingRun)
+            {
+                if (_stopFrom == null) _stopFrom = Last ?? pose;
+                _runIn = 0;
+                var end = f.AtEase ? sheet.Rest ?? sheet.Stance : sheet.Stance;
+                var keys = sheet.TimelineKeys("stop");
+                int total = Math.Max(1, RunStopFrames);
+                return keys.Count == 0
+                    ? Pose.Blend(_stopFrom, end, Pose.Ease((f.RunStopFrame + 1) * 1000 / total))
+                    : MoveTimeline.Segment(total, keys, end).At(f.RunStopFrame, _stopFrom);
+            }
+            _stopFrom = null;
+            _runIn = 0;
+            return pose;
+        }
+
+        private FloorPoint _runAt;
 
         /// <summary><paramref name="from"/> turned toward <paramref name="to"/> (degrees) the short way, at most <paramref name="most"/>.</summary>
         private static int TurnToward(int from, int to, int most)

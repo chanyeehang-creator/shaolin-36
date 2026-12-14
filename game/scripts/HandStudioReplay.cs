@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Shaolin36.Core.Data;
+using Shaolin36.Core.Fighters;
 using Shaolin36.Core.Poses;
 
 namespace Shaolin36.Game;
@@ -26,6 +27,12 @@ public partial class HandStudio
     private float _replayHeld;
     private float _replayShownAt = -10;   // the replay frame last shown: a jump from it resets the cloth's springs
     private bool _replayPlaying, _replayLoop = true, _showFoe, _noHeadLock;
+
+    // 小擒拿手's grip on the opponent's forearm (look only); "grip off" compares without it.
+    private bool _gripOn = true;
+
+    // The other fighter is showing on a grab's key (not in a replay): the camera turned side on when it first appeared.
+    private bool _partnerShown;
     private int _speed;
     private readonly Mannequin _foeBody = new();
     private readonly List<Technique> _replayMoves = new();
@@ -100,8 +107,9 @@ public partial class HandStudio
         _foeButton.Toggled += on =>
         {
             _showFoe = on;
-            if (on && Replaying) SideView();
+            if (on && (Replaying || GrabOfKey() != null)) SideView();
             if (Replaying) ShowReplayFrame();
+            else Refresh();
         };
         row.AddChild(_loopButton);
         row.AddChild(_foeButton);
@@ -245,6 +253,151 @@ public partial class HandStudio
         ShowReplayFrame();
     }
 
+    /// <summary>
+    /// Prints, for every frame of the grab's replay (script: gripcheck [move]), how firm the grip is, how far the handover has
+    /// gone, and how far the held fighter's gripped wrist is from each of the hero's hands, in cm. Look only.
+    /// </summary>
+    private void GripCheck(string id)
+    {
+        StartReplay(MoveReplay.StringStart(_techniques, id.Length > 0 ? id : "qinna_shou"));
+        if (!Replaying) return;
+        _showFoe = true;
+        _foeBody.Visible = true;
+        for (int i = 0; i < _replay!.Count; i++)
+        {
+            var f = _replay[i];
+            if (f.FoeGrip == 0) continue;
+            _replayAt = i;
+            ShowReplayFrame();
+            var wrist = _foeBody.HandPoint(f.FoeGrippedArm);
+            float right = (wrist - _body.HandPoint(+1)).Length() * 100, left = (wrist - _body.HandPoint(-1)).Length() * 100;
+            GD.Print($"gripcheck frame {i + 1} ({f.Label.Split('\n')[0]}): grip {f.FoeGrip / 10}%, to {(f.FoeGripToHand > 0 ? "right" : f.FoeGripToHand < 0 ? "left" : "-")} {f.FoeGripTo / 10}%; "
+                + $"wrist to hero's right hand {right:0} cm, left hand {left:0} cm; reach gap {_foeBody.GripGap * 100:0} cm, drawn in {_foeBody.GripPulled.Length() * 100:0} cm");
+        }
+    }
+
+    // ---------------------------------------------------------------- a key in the air (Chan, 2026-12-10)
+
+    // Each key's moment, once worked out: how the game holds the figure then. "where" is empty for a key on the floor.
+    private readonly Dictionary<string, (bool plant, bool rest, int up, string where)> _airOf = new();
+
+    /// <summary>
+    /// How the game holds the figure at key <paramref name="pose"/>'s moment if that is off the floor (Chan: a 轻功 key showed
+    /// standing, even sunk into the floor): the move that shows the key (瞬身术's leap, 纵云梯's jump) is played as the replay
+    /// plays it, and the frame the key is reached on gives its footing (feet planted or not, resting on the floor or turning
+    /// round its hips in the air) and how high it is. A 纵云梯 air move (the double jump, the dive kick) is shown at the top
+    /// of the jump, as it can start anywhere in the air. Null for a key on the floor. Look only.
+    /// </summary>
+    private (bool plant, bool rest, int up, string where)? AirOf(string pose)
+    {
+        if (_rules == null) return null;
+        if (!_airOf.TryGetValue(pose, out var air))
+        {
+            air = (true, true, 0, "");
+            foreach (var t in _techniques.Where(t => t.IsDash || t.Air))
+            {
+                int frame = _poses.FrameOfKey(t, pose);
+                if (frame < 0) continue;
+                if (t.Air)
+                {
+                    bool up = t.IsJump ? frame < t.StartupFrames + t.ActiveFrames : frame < t.StartupFrames;
+                    var jump = _techniques.FirstOrDefault(j => j.IsJump && !j.Air && (j.DoubleJump == t.Id || j.DiveKick == t.Id));
+                    if (!up || jump == null) break;
+                    // its last frame in the air is the one its feet touch down on (the landing key), as 纵云梯's own
+                    if (t.IsJump && frame == t.StartupFrames + t.ActiveFrames - 1)
+                    {
+                        air = (false, true, 0, $"frame {frame + 1} of {t.Name}, touching down");
+                        break;
+                    }
+                    int top = MoveReplay.Record(_rules, _techniques, jump, _poses, 0).Max(f => f.UpCm);
+                    air = (false, true, top, $"frame {frame + 1} of {t.Name}, at the top of {jump.Name}");
+                    break;
+                }
+                // a 瞬身术 straight back: its keys as posed (the way doesn't change its height)
+                var stick = t.IsJump ? default : new MoveInput(-MoveInput.Full, 0);
+                var frames = MoveReplay.Record(_rules, _techniques, t, _poses, 0, stick);
+                if (frame >= frames.Count) break;
+                var at = frames[frame];
+                if (!at.PlantFeet || !at.RestOnFloor || at.UpCm > 0) air = (at.PlantFeet, at.RestOnFloor, at.UpCm, $"frame {frame + 1} of {t.Name}");
+                break;
+            }
+            _airOf[pose] = air;
+        }
+        return air.where.Length == 0 ? null : air;
+    }
+
+    // ---------------------------------------------------------------- the other fighter on a grab's key (Chan, 2026-12-10)
+
+    /// <summary>The grab (擒拿 with a hold) the open key belongs to, or null.</summary>
+    private Technique? GrabOfKey()
+    {
+        var id = MoveOf(_edit.Pose);
+        return _techniques.FirstOrDefault(t => t.Id == id && t.HoldFrames > 0);
+    }
+
+    /// <summary>How far apart two poses are: the sum of every joint's angle differences, in degrees.</summary>
+    private static int AngleGap(Pose a, Pose b)
+    {
+        int gap = 0;
+        foreach (Shaolin36.Core.Poses.Joint j in System.Enum.GetValues(typeof(Shaolin36.Core.Poses.Joint)))
+            gap += System.Math.Abs(a.Pitch(j) - b.Pitch(j)) + System.Math.Abs(a.Yaw(j) - b.Yaw(j)) + System.Math.Abs(a.Roll(j) - b.Roll(j));
+        return gap;
+    }
+
+    /// <summary>
+    /// With the opponent on (O), a grab's key (小擒拿手, 龙爪手: the grabber's wind-up, catch, hold, strikes and throw, or the
+    /// held fighter's ".held" keys) shows the other fighter as the game has them at that moment: the grab is played through
+    /// (with the studio's unsaved edits), the tick whose pose is nearest the key is found, and the other fighter is posed and
+    /// placed from it, the grip (小擒拿手) putting the held forearm in the grabber's hand. On a held key the hero model is the held
+    /// fighter and the stick figure the grabber. Look only.
+    /// </summary>
+    private void ShowPartner(Pose shown)
+    {
+        _foeBody.Visible = false;
+        _foeBody.Grip = null;
+        var grab = GrabOfKey();
+        if (!_showFoe || Replaying || grab == null || _rules == null)
+        {
+            _partnerShown = false;
+            return;
+        }
+        bool held = PartOf(_edit.Pose).StartsWith("held");
+        var frames = MoveReplay.Record(_rules, _techniques, grab, EditedSheet(), 0);
+        int best = 0, bestGap = int.MaxValue;
+        for (int i = 0; i < frames.Count; i++)
+        {
+            int gap = AngleGap(held ? frames[i].FoePose : frames[i].Pose, shown);
+            if (gap < bestGap) { bestGap = gap; best = i; }
+        }
+        var f = frames[best];
+        // first shown: side on, both in shot (as the replay frames a grab)
+        if (!_partnerShown) SideView();
+        _partnerShown = true;
+        var me = Place(f.ForwardCm, f.SideCm, f.UpCm, f.FacingForward, f.FacingSide, f.ForwardCm, f.SideCm, f.UpCm, 0);
+        var them = Place(f.FoeForwardCm, f.FoeSideCm, f.FoeUpCm, f.FoeFacingForward, f.FoeFacingSide, f.FoeForwardCm, f.FoeSideCm, f.FoeUpCm, 0);
+        _foeBody.Visible = true;
+        if (!held)
+        {
+            // the hero grabs; the stick figure is held
+            _foeBody.Transform = me.AffineInverse() * them;
+            _foeBody.Grip = f.FoeGrip > 0 && _gripOn ? (_body.GripPoint(f.FoeGripHand, f.FoeGripToHand, f.FoeGripTo / 1000f), f.FoeGrippedArm, f.FoeGrip / 1000f) : null;
+            _foeBody.Apply(f.FoePose, f.FoePlantFeet, f.FoeRestOnFloor);
+        }
+        else
+        {
+            // the hero is held (the key being edited); the stick figure is the grabber, and the held forearm reaches into its hand
+            _foeBody.Transform = them.AffineInverse() * me;
+            _foeBody.Apply(f.Pose, f.PlantFeet, f.RestOnFloor);
+            if (f.FoeGrip > 0 && _gripOn)
+            {
+                _body.Grip = (_foeBody.GripPoint(f.FoeGripHand, f.FoeGripToHand, f.FoeGripTo / 1000f), f.FoeGrippedArm, f.FoeGrip / 1000f);
+                _body.Apply(shown, plantFeet: true);
+                _body.Grip = null;
+            }
+        }
+        _heading.Text += $" · opponent at frame {best + 1} of the grab" + (f.FoeGrip > 0 && _gripOn ? " (grip on: the held forearm follows the hand)" : "");
+    }
+
     /// <summary>Shows the replay at <see cref="_replayAt"/>, blending between ticks so slow motion stays smooth.</summary>
     private void ShowReplayFrame()
     {
@@ -262,6 +415,15 @@ public partial class HandStudio
         _foeBody.Apply(Pose.Blend(a.FoePose, b.FoePose, (int)(t * 1000)), a.FoePlantFeet, a.FoeRestOnFloor);
         _body.Transform = Place(a.ForwardCm, a.SideCm, a.UpCm, a.FacingForward, a.FacingSide, b.ForwardCm, b.SideCm, b.UpCm, t);
         _body.Apply(pose, a.PlantFeet, a.RestOnFloor, _foeBody.HeadCentre, _noHeadLock ? 0 : (int)Mathf.Lerp(a.HeadLock, b.HeadLock, t));
+        // Held by the forearm (小擒拿手's grip): now the hero's hand is in place, the opponent's arm reaches into it.
+        float grip = Mathf.Lerp(a.FoeGrip, b.FoeGrip, t) / 1000f;
+        float to = Mathf.Lerp(a.FoeGripTo, b.FoeGripTo, t) / 1000f;
+        _foeBody.Grip = grip > 0 && _gripOn ? (_body.GripPoint(a.FoeGripHand, a.FoeGripToHand, to), a.FoeGrippedArm, grip) : null;
+        if (_foeBody.Grip != null)
+        {
+            _foeBody.Transform = Place(a.FoeForwardCm, a.FoeSideCm, a.FoeUpCm, a.FoeFacingForward, a.FoeFacingSide, b.FoeForwardCm, b.FoeSideCm, b.FoeUpCm, t);
+            _foeBody.Apply(Pose.Blend(a.FoePose, b.FoePose, (int)(t * 1000)), a.FoePlantFeet, a.FoeRestOnFloor);
+        }
         // A jump (the start, a loop back, the slider, a step back): the cloth starts afresh instead of whipping across it.
         if (System.Math.Abs(_replayAt - _replayShownAt) > 1.5f) _model?.ResetSprings();
         _replayShownAt = _replayAt;
@@ -335,6 +497,7 @@ public partial class HandStudio
             return _model.SoleHeight;
         }
         var keys = new List<(string name, float before, float after)>();
+        _body.Transform = Transform3D.Identity;     // (keys stand on the floor here, even one shown in the air)
         foreach (var key in _keys)
         {
             var pose = _poses.Find(key)!;
@@ -349,8 +512,8 @@ public partial class HandStudio
         foreach (var move in _replayMoves)
         {
             var frames = MoveReplay.Record(_rules, _techniques, move, sheet, 0);
-            float worstBefore = 0, worstAfter = 0;
-            string at = "";
+            float worstBefore = 0, worstAfter = 0, bodyBefore = 0, bodyAfter = 0;
+            string at = "", bodyAt = "";
             for (int i = 0; i < frames.Count; i++)
             {
                 var f = frames[i];
@@ -359,11 +522,23 @@ public partial class HandStudio
                     _body.Transform = Place(f.ForwardCm, f.SideCm, f.UpCm, f.FacingForward, f.FacingSide, f.ForwardCm, f.SideCm, f.UpCm, 0);
                     _body.Apply(f.Pose, f.PlantFeet, f.RestOnFloor);
                 }
-                float before = Measure(Show, false), after = Measure(Show, true);
+                float before = Measure(Show, false);
+                FighterModel.KeepBodyOutOfFloor = false;
+                Measure(Show, true);
+                float bodyOff = _model.BodyHeight;          // the feet fix alone (as it was)
+                FighterModel.KeepBodyOutOfFloor = true;
+                float after = Measure(Show, true);
                 if (before < worstBefore) { worstBefore = before; at = $"frame {i + 1} ({f.Label.Split('\n')[0]})"; }
                 worstAfter = Mathf.Min(worstAfter, after);
+                // The whole body, turned over or off its feet (a roll, a dive, lying): Chan, 虎形拳's roll sank into the floor.
+                if (f.Pose.IsTurnedOver || !f.PlantFeet)
+                {
+                    if (bodyOff < bodyBefore) { bodyBefore = bodyOff; bodyAt = $"frame {i + 1} ({f.Label.Split('\n')[0]})"; }
+                    bodyAfter = Mathf.Min(bodyAfter, _model.BodyHeight);
+                }
             }
-            GD.Print($"floorcheck move {move.Id}: deepest {worstBefore * 100:0.0} cm before at {at}, {worstAfter * 100:0.0} cm after");
+            GD.Print($"floorcheck move {move.Id}: deepest {worstBefore * 100:0.0} cm before at {at}, {worstAfter * 100:0.0} cm after"
+                + (bodyBefore < -0.005f ? $"; body (turned over or off its feet) {bodyBefore * 100:0.0} cm with the feet fix alone at {bodyAt}, {bodyAfter * 100:0.0} cm now" : ""));
         }
         FighterModel.KeepFeetOnFloor = was;
         _body.Transform = Transform3D.Identity;

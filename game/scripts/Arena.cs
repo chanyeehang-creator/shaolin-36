@@ -134,6 +134,11 @@ public partial class Arena : Node3D
     private Mannequin _player = null!, _opponent = null!;
     // The hero as a 3D model (null if it didn't load), shown instead of the player's stick figure while _modelOn (F5).
     private FighterModel? _playerModel;
+    // The opponent as a 3D model by tier (FighterModel.EnemyTiers; Chan, 2026-12-11: easy for the novice 弟子, medium for the
+    // monk 武僧, one for the master 方丈 and every mini boss and boss), each loaded the first time a fight needs it and kept.
+    // Shown with the hero's (F5); the training dummy and a cleared chamber stay as they were.
+    private readonly Dictionary<string, FighterModel?> _enemyModels = new();
+    private FighterModel? _opponentModel;
     private readonly HandSheet? _hands;
     private readonly FaceSheet? _face;
     private bool _modelOn;
@@ -156,8 +161,9 @@ public partial class Arena : Node3D
     /// <param name="hands">The hand forms (hands.csv) the hero's 3D model shapes its fingers from.</param>
     /// <param name="face">The face controls (face.csv) the hero's 3D model shapes its head by.</param>
     public Arena(Rules rules, IReadOnlyList<Technique> techniques, FeelSheet feel, BrainSheet brains, RunSheet runSheet, PoseSheet poses, UpgradeSheet upgrades,
-        KnackSheet knacks, int runSeed, HandSheet? hands = null, FaceSheet? face = null)
+        KnackSheet knacks, int runSeed, HandSheet? hands = null, FaceSheet? face = null, SoundSheet? sounds = null)
     {
+        _soundSheet = sounds;
         _hands = hands;
         _face = face;
         _rules = rules;
@@ -218,6 +224,8 @@ public partial class Arena : Node3D
         if (RunRoaming) _duel.ArenaWidthCm = _run.Chamber > 0 && _floorWidthCm > 0 ? _floorWidthCm : _rules.ArenaWidth;
         if (IsInsideTree()) BuildFloor(_duel.ArenaWidthCm);
         _healSeenTick[0] = _healSeenTick[1] = -1;
+        PickOpponentModel();
+        PickMusic();
         if (_healVoices[0] != null) { StopHealChannel(Side.One); StopHealChannel(Side.Two); }
         // A new seed each duel, counted up from 1: the brain's choices change from duel to duel but every run is repeatable.
         _duelNumber++;
@@ -234,14 +242,20 @@ public partial class Arena : Node3D
         // Chan's 架势: in practice the opponent's poise comes from its brain (novice light, monk medium, master heavy); a run's fight
         // already has its enemy's from run.csv. You and the dummy have none.
         if (!RunFighting) _brain?.SetUpPoise(_duel.Two, _rules);
+        // Its body's size comes from its brain, in a run too (brains.csv size: the monk is bigger; the dummy and you are 100%).
+        _brain?.SetUpSize(_duel.Two);
         // Single player, never PvP (Chan): you get the edge. Only the boss may block out of hitstun too.
         _duel.FavourOne(RunFighting && _run.Enemy!.IsBoss);
         // A cleared chamber (or chamber 0): nobody to fight, walk free with the camera.
         _duel.Roaming = RunRoaming;
+        // Chan's run (Dec 2026): a quick step held on runs, for you only (fights and roaming alike).
+        _duel.One.CanRun = true;
         if (RunRoaming) StartRoamFacing();
         _dummy.Attacks = _opponentActive && !RunRoaming; // roaming, nobody is there to attack you
         if (RunFighting) _brain!.Active = true;
         _clock = new FeelClock(_duel, _feel) { HitStopOn = _feelOn };
+        _thudFor[0] = _thudFor[1] = -1;
+        _thudKo[0] = _thudKo[1] = false;
         _combo = 0;
         _comboBy = null;
         ClearFloats();
@@ -307,21 +321,21 @@ public partial class Arena : Node3D
 
     public override void _Ready()
     {
-        AddChild(new WorldEnvironment
+        _world = new Godot.Environment
         {
-            Environment = new Godot.Environment
-            {
-                BackgroundMode = Godot.Environment.BGMode.Color,
-                BackgroundColor = new Color(0.16f, 0.17f, 0.20f),
-                AmbientLightSource = Godot.Environment.AmbientSource.Color,
-                AmbientLightColor = new Color(0.6f, 0.6f, 0.65f),
-            },
-        });
-        AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-50, -30, 0), ShadowEnabled = true });
+            BackgroundMode = Godot.Environment.BGMode.Color,
+            BackgroundColor = new Color(0.16f, 0.17f, 0.20f),
+            AmbientLightSource = Godot.Environment.AmbientSource.Color,
+            AmbientLightColor = new Color(0.6f, 0.6f, 0.65f),
+        };
+        AddChild(new WorldEnvironment { Environment = _world });
+        _sun = new DirectionalLight3D { RotationDegrees = ChamberRoom.SunDegrees, ShadowEnabled = true };
+        AddChild(_sun);
         _camera = new Camera3D { Fov = 55 };
         AddChild(_camera);
         BuildSounds();
         BuildHealSounds();
+        PickMusic();
         BuildFloor(_duel.ArenaWidthCm);
 
         _player = Body("Player");
@@ -333,6 +347,7 @@ public partial class Arena : Node3D
             _player.Model = _playerModel;
         }
         else GD.PushWarning($"Hero model: {modelProblem}");
+        PickOpponentModel();
         ShowModel(_modelOn);
         _playerReach = ReachBar();
         _opponentReach = ReachBar();
@@ -392,6 +407,39 @@ public partial class Arena : Node3D
     private int _floorWidthCm;
 
     /// <summary>
+    /// The test chamber (Chan's sketches: a 藏经阁 hall in a prison maze; ChamberRoom), built round the floor, on by default;
+    /// F6 goes back to the plain floor. Look only.
+    /// </summary>
+    private ChamberRoom? _room;
+    private bool _roomOn = true;
+    /// <summary>The chamber's ink paint (Chan's sketches); F7 shows the grey blocks it was laid out with.</summary>
+    private bool _inkOn = true;
+    private Godot.Environment _world = null!;
+    private DirectionalLight3D _sun = null!;
+
+    /// <summary>Shows the chamber or the plain floor, with the light and background each was made for.</summary>
+    private void ShowRoom(bool on)
+    {
+        _roomOn = on;
+        if (_room != null) _room.Visible = on;
+        if (_floor != null) _floor.Visible = !on;
+        // The hall: white paper beyond it (Chan's ink look), brighter light inside.
+        _world.BackgroundColor = on ? new Color(0.95f, 0.95f, 0.95f) : new Color(0.16f, 0.17f, 0.20f);
+        _world.AmbientLightColor = on ? new Color(0.78f, 0.78f, 0.76f) : new Color(0.6f, 0.6f, 0.65f);
+        // In the hall the ink paint sets the shadow's tone itself (a full shadow = its grey wash); the blocks had soft ones.
+        if (_sun != null) _sun.ShadowOpacity = on && !_inkOn ? 0.45f : 1f;
+    }
+
+    /// <summary>Each frame: whatever of the chamber stands between the camera and the fighters is hidden.</summary>
+    private void RoomCutaway()
+    {
+        if (_room == null || !_roomOn || _camera == null) return;
+        SyncRoomExits();
+        var chest = new Vector3(0, 1.2f, 0);
+        _room.Cutaway(_camera.GlobalPosition, _player.GlobalPosition + chest, _opponent.GlobalPosition + chest);
+    }
+
+    /// <summary>
     /// The square floor (<paramref name="widthCm"/> each way: arena_width, or boss_arena_width for a mini boss or the boss), with a
     /// grid line every metre out from the middle and a darker rim so movement reads at a glance. Rebuilt only when the width changes.
     /// </summary>
@@ -430,14 +478,74 @@ public partial class Arena : Node3D
             _floor.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(size, 0.004f, w) }, Position = new Vector3(0, 0.002f, at), MaterialOverride = lineMaterial });
             _floor.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(w, 0.004f, size) }, Position = new Vector3(at, 0.002f, 0), MaterialOverride = lineMaterial });
         }
+        // The chamber round it, sized to this floor (a mini boss's and the boss's are bigger).
+        BuildRoom(widthCm, RoomExits);
     }
 
-    /// <summary>Shows the player as the 3D model (if it loaded) or as the stick figure.</summary>
+    /// <summary>How many ways out the chamber shows: the run's (Run.ExitDoorCount); none in the practice arena.</summary>
+    private int RoomExits => _runMode ? _run.ExitDoorCount : 0;
+
+    private void BuildRoom(int widthCm, int exits)
+    {
+        _room?.QueueFree();
+        _room = new ChamberRoom(widthCm, exits, _inkOn);
+        AddChild(_room);
+        ShowRoom(_roomOn);
+    }
+
+    /// <summary>
+    /// Rebuilds the chamber when the number of ways out changes (a new chamber), once no door is swinging open, so the far
+    /// wall always has exactly the doors that can be gone through (Chan).
+    /// </summary>
+    private void SyncRoomExits()
+    {
+        if (_room == null || _room.Exits == RoomExits || _room.Busy) return;
+        BuildRoom(_floorWidthCm, RoomExits);
+        if (RunRoaming) _room.UnlockExits();
+    }
+
+    /// <summary>Shows the player (and the opponent, if it has a model) as the 3D model (if it loaded) or as the stick figure.</summary>
     private void ShowModel(bool on)
     {
         _modelOn = on && _playerModel != null;
         if (_playerModel != null) _playerModel.Visible = _modelOn;
         _player.FigureVisible = !_modelOn;
+        bool foe = _modelOn && _opponentModel != null;
+        if (_opponentModel != null) _opponentModel.Visible = foe;
+        _opponent.FigureVisible = !foe;
+    }
+
+    /// <summary>The opponent's model tier for this fight (null: none, the stick figure stays).</summary>
+    private string? OpponentTier()
+    {
+        if (RunRoaming || UsingDummy) return null;
+        if (RunFighting && (_run.Enemy!.IsBoss || _run.Enemy.IsMiniboss)) return "boss";
+        string brain = RunFighting ? _run.Enemy!.BrainId : _brains.Styles[_opponentMode].Id;
+        return brain switch { "novice" => "easy", "monk" => "medium", "master" => "boss", _ => null };
+    }
+
+    /// <summary>Puts this fight's opponent model on the opponent (loading it the first time), the others hidden.</summary>
+    private void PickOpponentModel()
+    {
+        if (_opponent == null || !IsInsideTree()) return;
+        var tier = OpponentTier();
+        FighterModel? model = null;
+        if (tier != null && !_enemyModels.TryGetValue(tier, out model))
+        {
+            model = FighterModel.Load(FighterModel.EnemyPath(tier), _hands, out var problem);
+            if (model == null) GD.PushWarning($"Enemy model ({tier}): {problem}");
+            else
+            {
+                model.Visible = false;
+                _opponent.AddChild(model);
+            }
+            _enemyModels[tier] = model;
+        }
+        if (_opponentModel != null && _opponentModel != model) _opponentModel.Visible = false;
+        _opponentModel = model;
+        _opponent.Model = model;
+        ShowModel(_modelOn);
+        model?.ResetSprings();
     }
 
     private Mannequin Body(string name)
@@ -447,7 +555,7 @@ public partial class Arena : Node3D
         // The head's lock on the opponent (look only; the head_lock moves, 扫堂腿): both fighters look at each other (Place).
         var m = new Mannequin
         {
-            Name = name, JogStrideCm = _rules.JogStride, GuardLockSteps = _rules.GuardLockSteps, GuardLockTurn = _rules.GuardLockTurn,
+            Name = name, JogStrideCm = _rules.JogStride, RunStrideCm = _rules.RunStride, RunStopFrames = _rules.RunStopFrames, GuardLockSteps = _rules.GuardLockSteps, GuardLockTurn = _rules.GuardLockTurn,
             HeadLockTurn = _rules.HeadLockTurn, HeadLockBehind = _rules.HeadLockBehind,
         };
         AddChild(m);
@@ -554,8 +662,27 @@ public partial class Arena : Node3D
         {
             ShowModel(!_modelOn);
             _event.Text = _playerModel == null ? "The hero's 3D model didn't load (see the Output panel)."
-                : _modelOn ? "3D model [b]on[/b]: you are 智诛, posed by poses.csv with hands.csv's hand shapes, the wind-up colours glowing on him. F5 goes back to the stick figure."
+                : _modelOn ? "3D model [b]on[/b]: you are 智诛, posed by poses.csv with hands.csv's hand shapes (your opponent too, if it has a model). F5 goes back to the stick figure."
                 : "Stick figure. F5 shows the 3D model.";
+            return;
+        }
+        if (command == Command.RoomToggle)
+        {
+            ShowRoom(!_roomOn);
+            if (_runMode) RefreshDoors();
+            _event.Text = _roomOn
+                ? "The test chamber [b]on[/b] (Chan's 藏经阁 prison hall; anything between the camera and the fighters hides). F6 goes back to the plain floor, F7 switches its ink paint and the grey blocks."
+                : "The plain floor. F6 shows the test chamber.";
+            return;
+        }
+        if (command == Command.InkToggle)
+        {
+            _inkOn = !_inkOn;
+            if (_room != null) _room.Inked = _inkOn;
+            ShowRoom(_roomOn);
+            _event.Text = _inkOn
+                ? "The chamber's ink paint [b]on[/b]: flat ink tones, grey shadows and black lines, after Chan's sketches. F7 shows the grey blocks."
+                : "The chamber's grey blocks (the layout version). F7 brings back the ink paint.";
             return;
         }
         if (command == Command.FeelKit)
@@ -735,6 +862,7 @@ public partial class Arena : Node3D
         {
             if (_dodgeSlowTicks > 0) _dodgeSlowTicks--;
             Step();
+            LandingThuds();
         }
         Draw();
     }
@@ -744,6 +872,8 @@ public partial class Arena : Node3D
         if (_duel.IsOver)
         {
             _pending = 0;
+            // The knocked-out body falls on, lands and lies there (look only).
+            _duel.TickOver();
             return;
         }
 
@@ -808,6 +938,10 @@ public partial class Arena : Node3D
 
         HealsThisTick(Side.One, oneMoveBefore, hits);
         HealsThisTick(Side.Two, twoMoveBefore, hits);
+        MoveSoundsThisTick(Side.One);
+        MoveSoundsThisTick(Side.Two);
+        QuickStepSoundsThisTick(Side.One);
+        QuickStepSoundsThisTick(Side.Two);
         EmpoweredStarted(Side.One, oneMoveBefore);
         EmpoweredStarted(Side.Two, twoMoveBefore);
         QiChainStarted(oneChainBefore);
@@ -880,14 +1014,14 @@ public partial class Arena : Node3D
         if (f.Technique != before && f.Technique != null && (f.Technique.IsHeal || f.Technique.IsBuff)) PlayHealChannel(side);
         if (f.BuffedThisTick)
         {
-            PlayHealDone(side);
+            PlayHealDone(side, buff: true);
             _event.Text = $"[color=#ffd640][b]{f.Technique!.Name}[/b][/color] {(you ? "Your" : "Your opponent's")} damage is x{f.BuffDamagePct / 100.0:0.0#} for {Seconds(f.BuffFramesLeft)}.";
             if (_floatingText) Float(side, $"易筋经 x{f.BuffDamagePct / 100.0:0.0#}!", QiColor);
             return;
         }
         if (f.HealedThisTick > 0 || f.CleansedThisTick)
         {
-            PlayHealDone(side);
+            PlayHealDone(side, buff: false);
             _event.Text = $"[color=#7dffb0][b]{f.Technique!.Name}[/b][/color] {(you ? "You heal" : "Your opponent heals")} {f.HealedThisTick} HP."
                 + (f.CleansedThisTick ? " Debuffs cleared." : "")
                 + (f.ArmorBuffFrames > 0 && f.Technique.Level.HealArmorFrames > 0 ? $" Hyper armor for {Seconds(f.ArmorBuffFrames)}." : "")
@@ -1333,7 +1467,8 @@ public partial class Arena : Node3D
             Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
             NoDepthTest = true,
         };
-        var start = at + new Vector3(0, 2.3f + young * 0.35f, 0);
+        // Above the head, a bigger body's too (brains.csv size).
+        var start = at + new Vector3(0, 2.3f * Mathf.Max(1f, f.SizePct / 100f) + young * 0.35f, 0);
         label.Position = start;
         AddChild(label);
         _floats.Add(new FloatText { Label = label, Start = start });
@@ -1342,6 +1477,7 @@ public partial class Arena : Node3D
     public override void _Process(double delta)
     {
         UpdateFeel((float)delta);
+        RoomCutaway();
         for (int i = _floats.Count - 1; i >= 0; i--)
         {
             var t = _floats[i];
@@ -1372,6 +1508,8 @@ public partial class Arena : Node3D
     {
         Place(_player, _playerReach, Side.One, PlayerColor);
         Place(_opponent, _opponentReach, Side.Two, DummyColor);
+        FootstepsThisFrame(Side.One, _player);
+        FootstepsThisFrame(Side.Two, _opponent);
         // Roaming a chamber there is nobody else: the hidden fighter Two isn't shown.
         _opponent.Visible = !RunRoaming;
         if (RunRoaming) _opponentReach.Visible = false;
@@ -1394,7 +1532,7 @@ public partial class Arena : Node3D
         _pad.Position = new Vector2(16, below + Mathf.Max(70f, _event.GetContentHeight()));
         _pad.Text = Controls.PadStatus() + (_lastPadInput.Length > 0 ? $"   ·   last pad input: {_lastPadInput}" : "");
         _help.Text =
-            (_runMode ? "Demo run (F4: practice arena)  ·  " : "Practice arena (F4: back to the demo run)  ·  ") + "Walk any way: W/A/S/D, arrows, D-pad or left stick (forward = toward your opponent)  ·  Quick step: double-tap a direction  ·  ✕ 轻功 (aim with a direction; the dash breaks combos, 纵云梯 jumps over)  ·  ○ 点穴  ·  R1 炼气  ·  R2 擒拿 (beats parry and guard; grabbed: press a grab to break out)  ·  L1 防身 (硬气功: hold)  ·  Knocked down: any button rises, a direction rolls  ·  " + (_runMode ? "Pause: Tab / Esc / pad Start  ·  " : "Pause menu (switch each category's move): Tab / Esc / pad Start  ·  Opponent still/fight: T / pad Select  ·  Restart: Enter  ·  ") + "Half speed: F1  ·  Floating text: F2  ·  Feel kit: F3  ·  3D model: F5\n" +
+            (_runMode ? "Demo run (F4: practice arena)  ·  " : "Practice arena (F4: back to the demo run)  ·  ") + "Walk any way: W/A/S/D, arrows, D-pad or left stick (forward = toward your opponent)  ·  Quick step: double-tap a direction  ·  ✕ 轻功 (aim with a direction; the dash breaks combos, 纵云梯 jumps over)  ·  ○ 点穴  ·  R1 炼气  ·  R2 擒拿 (beats parry and guard; grabbed: press a grab to break out)  ·  L1 防身 (硬气功: hold)  ·  Knocked down: any button rises, a direction rolls  ·  " + (_runMode ? "Pause: Tab / Esc / pad Start  ·  " : "Pause menu (switch each category's move): Tab / Esc / pad Start  ·  Opponent still/fight: T / pad Select  ·  Restart: Enter  ·  ") + "Half speed: F1  ·  Floating text: F2  ·  Feel kit: F3  ·  3D model: F5  ·  Chamber: F6  ·  Ink paint: F7\n" +
             "Buttons: " + string.Join("   ", Slots.All.Where(s => PlayerLoadout[s] != null)
                 .Select(s => $"{Slots.Label(s)} {PlayerLoadout[s]!.Name}{UpgradeMark(PlayerLoadout, PlayerLoadout[s]!)} ({Controls.LabelOf(s)})"));
     }
@@ -1413,12 +1551,19 @@ public partial class Arena : Node3D
         // Hit reaction: lean back from the feet, away from the way the fighter faces (see ArenaFeel.cs).
         float lean = Mathf.DegToRad(LeanDegrees(side));
         var basis = new Basis(Vector3.Up, Yaw(f.Facing)) * new Basis(Vector3.Right, lean);
+        // A bigger body (brains.csv size) is drawn that much bigger, its feet on the floor where they were.
+        float size = f.SizePct / 100f;
+        if (f.SizePct != 100) basis = basis.Scaled(new Vector3(size, size, size));
         // Leaning back from a hit, lift by the body's thickness so it doesn't sink into the floor.
-        var lift = new Vector3(0, 0.15f * Mathf.Sin(lean), 0);
+        var lift = new Vector3(0, 0.15f * size * Mathf.Sin(lean), 0);
         // 纵云梯: up and over on the rules' own curve (jump_height at the top; above strike_top nothing can reach you).
         // 瞬身术: a float through the dash's flight (dash_float_height; look only). Knocked down: the fall's arc (down_fall_height).
         lift.Y += (_duel.HeightCm(f) + _duel.DashLiftCm(f) + _duel.FallLiftCm(f)) / 100f;
         body.Transform = new Transform3D(basis, feet + lift);
+        // Held by the forearm (小擒拿手's grip, look only): the held arm reaches into the grabber's hand (as shown this frame).
+        var grip = GripHold.Of(f, _duel[side == Side.One ? Side.Two : Side.One]);
+        var other = side == Side.One ? _opponent : _player;
+        body.Grip = grip.Permille > 0 ? (other.GripPoint(grip.Hand, grip.ToHand, grip.ToPermille / 1000f), grip.Arm, grip.Permille / 1000f) : null;
         // Chan's guard hand lock: as you walk in your stance, your guard hand slowly turns to point at the opponent's head.
         body.Show(f, _poses, side == Side.One ? _opponent.HeadCentre : null, (side == Side.One ? _opponent : _player).HeadCentre);
         var cue = WindUpCues.Of(f);
@@ -1438,7 +1583,7 @@ public partial class Arena : Node3D
         bool show = t != null && t.ReachCm > 0 && !f.IsHolding && (f.State == FighterState.Startup || f.State == FighterState.Active);
         reach.Visible = show;
         if (!show) return;
-        float length = t!.ReachCm / 100f;
+        float length = f.Sized(t!.ReachCm) / 100f;
         reach.Mesh = Wedge(t.HitAngle);
         reach.Transform = new Transform3D(new Basis(Vector3.Up, Yaw(f.Facing)).Scaled(new Vector3(length, 1, length)),
             feet + new Vector3(0, 0.03f, 0));

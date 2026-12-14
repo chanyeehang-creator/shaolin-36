@@ -190,7 +190,7 @@ public class AdvanceTests
         // as 打穴冲指's lunge, a little less (Chan), and hit 2's wind-up rolls after the opponent that pounce knocked back.
         int lunge = sheet.Single(t => t.Id == "fengxue").LungeCm;
         foreach (var t in sheet.Where(t => t.Category == Category.Waigong))
-            Assert.InRange(t.AdvanceCm + t.LungeCm, 5, t.Id == "huxing_quan_1" ? lunge - 1 : t.Id == "huxing_quan_2" ? 120 : t.Id.StartsWith("huxing") ? 50 : 30);
+            Assert.InRange(t.AdvanceCm + t.LungeCm, 5, t.Id == "huxing_quan_1" ? lunge - 1 : t.Id.StartsWith("huxing") ? 50 : 30);
         // 罗汉拳 steps on the hit, not in the wind-up (Chan: the punch or kick drives the body forward).
         foreach (var t in sheet.Where(t => t.Id.StartsWith("luohan_quan_")))
         {
@@ -202,10 +202,12 @@ public class AdvanceTests
         var hu = new[] { 1, 2, 3 }.Select(i => sheet.Single(t => t.Id == $"huxing_quan_{i}")).ToArray();
         Assert.Equal(0, hu[0].AdvanceCm);
         Assert.Equal(0, hu[2].AdvanceCm);
-        // The pounce stops where it lands and knocks the opponent back; the roll covers that ground (a little more, so it
-        // ends in reach however far out the pounce landed).
+        // The pounce stops where it lands and knocks the opponent back; the roll, hit 1's recovery (Chan 2026-12-10), covers
+        // that ground, and hit 2 steps on the hit.
         Assert.True(hu[0].LungeStops);
-        Assert.InRange(hu[1].AdvanceCm, hu[0].KnockbackCm, hu[0].KnockbackCm + 10);
+        Assert.InRange(hu[0].RecoveryAdvanceCm, hu[0].KnockbackCm, hu[0].KnockbackCm + 10);
+        Assert.Equal(0, hu[1].AdvanceCm);
+        Assert.True(hu[1].LungeCm > 0);
         Assert.InRange(hu[0].LungeCm, lunge * 3 / 4, lunge - 1);
         Assert.Equal(45, hu[2].LungeCm);
     }
@@ -275,13 +277,15 @@ public class AdvanceTests
     }
 
     [Fact]
-    public void Huxing_quan_rolls_the_whole_way_into_hit_2_and_the_string_holds_wherever_the_pounce_reaches()
+    public void Huxing_quan_rolls_the_whole_way_in_hit_1s_recovery_before_hit_2_and_the_string_holds_wherever_the_pounce_reaches()
     {
+        // Chan, 2026-12-10: the roll is hit 1's recovery, every time; pressed any time from hit 1's hit, hit 2 comes out once
+        // the roll is done (chain_at), never out of half a roll, and the string stays a true combo.
         var sheet = TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques;
         var rules = RulesCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("rules.csv"))).Rules!;
         var book = new TechniqueBook(sheet);
         var tiger = book.Find("huxing_quan_1")!;
-        var roll = book.Find("huxing_quan_2")!;
+        var claw = book.Find("huxing_quan_2")!;
         int limit = tiger.StringReachFrom(id => book.Find(id));
         Assert.Equal(tiger.FullReachCm, limit);
         for (int apart = rules.MinDistance + 5; apart <= limit; apart += 5)
@@ -289,7 +293,7 @@ public class AdvanceTests
             var loadout = new Loadout(book);
             loadout.Assign(Slot.Square, tiger);
             var d = new Duel(rules, loadout, new Loadout(book), 0, apart);
-            int landed = 0, rollFrames = 0, still = 0;
+            int landed = 0, rollFrames = 0, still = 0, clawStartup = 0;
             for (int t = 0; t < 150 && landed < 3; t++)
             {
                 bool stunned = d.Two.State == FighterState.Hitstun;
@@ -303,15 +307,17 @@ public class AdvanceTests
                     if (h.Technique != tiger) Assert.True(stunned, $"{apart} cm: the opponent was free before {h.Technique.Id}");
                     landed++;
                 }
-                if (d.One.Technique == roll && d.One.State == FighterState.Startup)
+                if (d.One.Technique == tiger && d.One.State == FighterState.Recovery)
                 {
                     rollFrames++;
                     if (d.One.XCm == x) still++;
                 }
+                if (d.One.Technique == claw && d.One.State == FighterState.Startup) clawStartup++;
             }
             Assert.True(landed == 3, $"{apart} cm: {landed} hits landed");
-            Assert.Equal(roll.StartupFrames, rollFrames);
+            Assert.InRange(rollFrames, tiger.ChainAt, tiger.ChainAt + 1);
             Assert.True(still <= 1, $"{apart} cm: the roll stood still on {still} of its {rollFrames} frames");
+            Assert.Equal(claw.StartupFrames, clawStartup);
         }
     }
 

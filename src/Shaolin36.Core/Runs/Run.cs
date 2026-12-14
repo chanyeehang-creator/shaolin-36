@@ -272,6 +272,8 @@ namespace Shaolin36.Core.Runs
         private Dice _dice;
         private List<Offer> _offers = new List<Offer>();
         private List<Door> _doors = new List<Door>();
+        /// <summary>How many doors lead out of this chamber, decided as it is entered (see <see cref="ExitDoorCount"/>).</summary>
+        private int _plannedDoors;
         /// <summary>The kinds of the last set of doors, so the next set is never the same (Chan).</summary>
         private List<DoorKind> _lastKinds = new List<DoorKind>();
         /// <summary>For each three_door_windows window: have its 3 doors come up yet?</summary>
@@ -337,6 +339,16 @@ namespace Shaolin36.Core.Runs
 
         /// <summary>The doors out of this chamber (<see cref="RunPhase.Roam"/>), leading to chamber <see cref="Chamber"/> + 1.</summary>
         public IReadOnlyList<Door> Doors => _doors;
+
+        /// <summary>
+        /// How many doors lead out of this chamber (Chan: the chamber shows exactly that many, locked through the fight, never a
+        /// door that can't be gone through): <see cref="Doors"/>' count while roaming; through the fight and its rewards, the
+        /// number decided as the chamber was entered (1 before the mini boss and the boss, none in the boss's chamber, else 2 or
+        /// 3: the three-door chance is rolled then, not after the fight). The doors' kinds are still rolled after the win, from
+        /// what you know by then. 0 before chamber 0's doors and once the run is over.
+        /// </summary>
+        public int ExitDoorCount => Phase == RunPhase.Roam ? _doors.Count
+            : Chamber > 0 && (Phase == RunPhase.Fight || Phase == RunPhase.Reward || Phase == RunPhase.PlaceMove) ? _plannedDoors : 0;
 
         /// <summary>The door you came through into this chamber (null in chamber 0).</summary>
         public Door? Door { get; private set; }
@@ -419,6 +431,7 @@ namespace Shaolin36.Core.Runs
             _doors = new List<Door>();
             Chamber++;
             Enemy = PlanEnemy(Chamber, Door);
+            _plannedDoors = PlanDoorCount(Chamber);
             Phase = RunPhase.Fight;
         }
 
@@ -557,7 +570,8 @@ namespace Shaolin36.Core.Runs
                 if (first.Count > 0) return first;
             }
 
-            int count = ThreeDoorsHere(here) ? 3 : 2;
+            // The number was decided as this chamber was entered (chamber 0's, should its first doors fail, now).
+            int count = here > 0 && _plannedDoors > 0 ? _plannedDoors : ThreeDoorsHere(here) ? 3 : 2;
             var doors = RollSet(next, count);
             // Never the same set twice running (Chan), unless no other set can be made (only Medicine and Elixirs open, say):
             // roll again, and if that keeps giving the same set, swap a door for an open kind that isn't in it.
@@ -569,6 +583,18 @@ namespace Shaolin36.Core.Runs
             }
             Shuffle(doors);
             return doors;
+        }
+
+        /// <summary>
+        /// How many doors will lead out of chamber <paramref name="here"/>, decided as it is entered: none out of the boss's (the
+        /// run ends with the win), one into the boss's and the mini boss's, else 3 (once a window) or 2.
+        /// </summary>
+        private int PlanDoorCount(int here)
+        {
+            int next = here + 1;
+            if (here >= Sheet.Fights) return 0;
+            if (next >= Sheet.Fights || next == Sheet.MinibossRoom) return 1;
+            return ThreeDoorsHere(here) ? 3 : 2;
         }
 
         /// <summary>True (once a window) if chamber <paramref name="here"/> gets 3 doors: by chance, or always in the window's last chamber.</summary>

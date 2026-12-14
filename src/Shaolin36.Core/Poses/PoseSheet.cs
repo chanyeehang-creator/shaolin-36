@@ -76,6 +76,36 @@ namespace Shaolin36.Core.Poses
         public const string JogPrefix = "jog@";
 
         /// <summary>
+        /// A run key's name starts with this: "run@p", the run cycle p% round (the whole body; Chan's run, Dec 2026: a quick step held
+        /// on). Like the jog, the left foot lands at 0 and the right at 50.
+        /// </summary>
+        public const string RunPrefix = "run@";
+
+        /// <summary>
+        /// The state timelines (Chan, Dec 2026; look only): "&lt;name&gt;@p" keys, p (0-100) the share of the stretch they play over,
+        /// from the pose shown when it began (a key at 0 snaps in on its first frame; see <see cref="MoveTimeline.Segment"/>):
+        /// "fall@p" a knockdown's or knockout's flight (down_fall_frames, ending on the impact; without them the "fall" pose at
+        /// <see cref="FallKeyPercent"/>); "land@p" the landing after it (down_land_frames: the thud and bounce) into "down";
+        /// "rise@p" the natural rise (rise_natural_frames) and "kipup@p" the quick rise on a button (rise_frames), from "down"
+        /// into the stance; "roll.back@p" and "roll.forward@p" rolling away from and toward the opponent (roll_frames) into the
+        /// stance, the back (or the front) leading, turned for the other ways; "stop@p" braking out of a run (run_stop_frames);
+        /// "pushback@p" a hit's push of pushback_min or more, over the hitstun; "wall@p" slammed into a wall, from that frame.
+        /// </summary>
+        public static readonly string[] Timelines = { "fall", "land", "rise", "kipup", "roll.back", "roll.forward", "stop", "pushback", "wall" };
+
+        /// <summary>
+        /// The hit reactions (Chan, Dec 2026; look only): "react.&lt;height&gt;.&lt;weight&gt;.&lt;side&gt;@p" (p 0-100 of the hitstun, a key at 0
+        /// snapping in on the hit), each height (high 上路, mid 中路, low 下路) and weight (light, medium, heavy) with two:
+        /// "middle", a blow straight on, and "side", posed for one from the attacker's right hand or foot (landing on this
+        /// fighter's left), mirrored for the left (techniques.csv side). Missing ones fall back to "hitstun.&lt;height&gt;".
+        /// </summary>
+        public const string ReactPrefix = "react.";
+
+        public static readonly string[] ReactHeights = { "high", "mid", "low" };
+        public static readonly string[] ReactWeights = { "light", "medium", "heavy" };
+        public static readonly string[] ReactSides = { "side", "middle" };
+
+        /// <summary>
         /// A dizzy key's name starts with this: "dizzy@p", the head shake p% round its cycle (the whole body; Chan's dizzy, after a
         /// 狮吼功 hit). It loops every <see cref="DizzyCycleFrames"/> while the fighter is dizzy.
         /// </summary>
@@ -167,6 +197,23 @@ namespace Shaolin36.Core.Poses
                     _jog.Add(new MoveKey(p, MovePhase.Strike, jogAt));
                     continue;
                 }
+                if (TryParseCycleKey(p.Name, RunPrefix, out int runAt) == KeyName.Ok)
+                {
+                    _run.Add(new MoveKey(p, MovePhase.Strike, runAt));
+                    continue;
+                }
+                var timeline = TryParseTimelineKey(p.Name, out var family, out int timelineAt, out _);
+                if (timeline == KeyName.Ok)
+                {
+                    if (!_timelines.TryGetValue(family, out var tl))
+                    {
+                        tl = new List<MoveKey>();
+                        _timelines[family] = tl;
+                    }
+                    tl.Add(new MoveKey(p, MovePhase.Strike, timelineAt));
+                    continue;
+                }
+                if (timeline == KeyName.BadPercent) continue;
                 if (TryParseCycleKey(p.Name, DizzyPrefix, out int dizzyAt) == KeyName.Ok)
                 {
                     _dizzy.Add(new MoveKey(p, MovePhase.Strike, dizzyAt));
@@ -227,12 +274,57 @@ namespace Shaolin36.Core.Poses
             foreach (var list in _walk) list.Sort((x, y) => x.Percent.CompareTo(y.Percent));
             foreach (var list in _step) list.Sort((x, y) => x.Percent.CompareTo(y.Percent));
             _jog.Sort((x, y) => x.Percent.CompareTo(y.Percent));
+            _run.Sort((x, y) => x.Percent.CompareTo(y.Percent));
+            foreach (var list in _timelines.Values) list.Sort((x, y) => x.Percent.CompareTo(y.Percent));
             _dizzy.Sort((x, y) => x.Percent.CompareTo(y.Percent));
             _kneel.Sort((x, y) => x.Percent.CompareTo(y.Percent));
         }
 
         private readonly List<MoveKey> _jog = new List<MoveKey>();
+        private readonly List<MoveKey> _run = new List<MoveKey>();
+        private readonly Dictionary<string, List<MoveKey>> _timelines = new Dictionary<string, List<MoveKey>>(StringComparer.OrdinalIgnoreCase);
         private readonly List<MoveKey> _dizzy = new List<MoveKey>();
+
+        /// <summary>
+        /// Reads a state timeline's key name, "&lt;name&gt;@p" (one of the <see cref="Timelines"/> or a hit reaction, p 0-100).
+        /// </summary>
+        private static KeyName TryParseTimelineKey(string name, out string family, out int percent, out string why)
+        {
+            family = "";
+            percent = 0;
+            why = "";
+            int at = name.LastIndexOf('@');
+            if (at <= 0) return KeyName.NotAMoveKey;
+            family = name.Substring(0, at).ToLowerInvariant();
+            if (family.StartsWith(ReactPrefix, StringComparison.Ordinal))
+            {
+                var parts = family.Split('.');
+                if (parts.Length != 4 || Array.IndexOf(ReactHeights, parts[1]) < 0 || Array.IndexOf(ReactWeights, parts[2]) < 0
+                    || Array.IndexOf(ReactSides, parts[3]) < 0)
+                {
+                    why = "a hit reaction is 'react.<high|mid|low>.<light|medium|heavy>.<side|middle>@<percent>'";
+                    return KeyName.BadPercent;
+                }
+            }
+            else if (Array.IndexOf(Timelines, family) < 0) return KeyName.NotAMoveKey;
+            if (int.TryParse(name.Substring(at + 1), NumberStyles.None, CultureInfo.InvariantCulture, out percent) && percent <= 100)
+                return KeyName.Ok;
+            why = $"a '{family}' key needs its share of the stretch, @0 to @100, like '{family}@50'";
+            return KeyName.BadPercent;
+        }
+
+        /// <summary>The keys of state timeline <paramref name="family"/> ("rise", "react.high.light.side", ...), in order; empty if none.</summary>
+        public IReadOnlyList<MoveKey> TimelineKeys(string family) =>
+            _timelines.TryGetValue(family, out var keys) ? keys : NoKeys;
+
+        /// <summary>True if the sheet has keys for state timeline <paramref name="family"/>.</summary>
+        public bool HasTimeline(string family) => _timelines.ContainsKey(family);
+
+        /// <summary>True if the sheet has run keys: then running plays the run cycle (see <see cref="RunPose"/>).</summary>
+        public bool HasRun => _run.Count > 0;
+
+        /// <summary>The run <paramref name="permille"/>/1000 of the way round its cycle (the whole body); the jog, or the stance, without run keys.</summary>
+        public Pose RunPose(int permille) => Cycle(_run, (permille % 1000 + 1000) % 1000) ?? JogPose(permille);
         private readonly List<MoveKey> _kneel = new List<MoveKey>();
 
         /// <summary>Reads a jog key's name, "jog@p" (p 0-99, the share of the cycle).</summary>
@@ -359,6 +451,29 @@ namespace Shaolin36.Core.Poses
         /// <summary>The quick step keys (the legs on the stance) for <paramref name="way"/>, in order; empty with none.</summary>
         public IReadOnlyList<MoveKey> StepKeysOf(StepDirection way) =>
             way == StepDirection.None ? NoKeys : _step[(int)way - 1];
+
+        /// <summary>
+        /// The frames of a quick step <paramref name="way"/> (over <paramref name="totalFrames"/>, from the stance) on which a foot
+        /// lands, in order, the leading foot first: a knee's step lift (<see cref="Pose.StepLift"/>) back to 0 after it was off
+        /// the floor. Its footsteps' sound plays on them (Chan, 2026-12-14). Empty with no keys that way.
+        /// </summary>
+        public IReadOnlyList<int> QuickStepLandings(StepDirection way, int totalFrames)
+        {
+            var landings = new List<int>();
+            var keys = StepKeysOf(way);
+            if (keys.Count == 0 || totalFrames <= 0) return landings;
+            var timeline = MoveTimeline.Segment(totalFrames, keys, Stance);
+            int right = Stance.StepLift(Joint.KneeR), left = Stance.StepLift(Joint.KneeL);
+            for (int frame = 0; frame < totalFrames; frame++)
+            {
+                var p = timeline.At(frame, Stance);
+                int r = p.StepLift(Joint.KneeR), l = p.StepLift(Joint.KneeL);
+                if (right > 0 && r == 0 || left > 0 && l == 0) landings.Add(frame);
+                right = r;
+                left = l;
+            }
+            return landings;
+        }
 
         /// <summary>
         /// A quick step: its way's keys through the slide and the recovery into the stance, from the pose it started in; the
@@ -597,6 +712,23 @@ namespace Shaolin36.Core.Poses
             return NoKeys;
         }
 
+        /// <summary>
+        /// The frame of move <paramref name="t"/> (0 = the press) on which it reaches the key named <paramref name="key"/>
+        /// ("qinggong.strike@25"), or -1 if the move doesn't show that key (it has its own keys for that part, or the key
+        /// isn't a wind-up, strike or recovery key). For the hand studio: how the game holds the figure at that moment.
+        /// </summary>
+        public int FrameOfKey(Technique t, string key)
+        {
+            if (t == null) throw new ArgumentNullException(nameof(t));
+            foreach (var phase in new[] { MovePhase.WindUp, MovePhase.Strike, MovePhase.Recovery })
+            {
+                var keys = KeysOf(t, phase);
+                for (int i = 0; i < keys.Count; i++)
+                    if (keys[i].Pose.Name == key) return MoveTimeline.KeyFrame(t, phase, i, keys[i].Percent);
+            }
+            return -1;
+        }
+
         /// <summary>The wind-up the move ends its startup in (its last wind-up key), or the stance if it has none.</summary>
         public Pose WindUpOf(Technique t)
         {
@@ -612,19 +744,30 @@ namespace Shaolin36.Core.Poses
         }
 
         /// <summary>
-        /// The move's key poses timed to its frame data. For a 轻功 dash, <paramref name="way"/> turns its wind-up and flight keys
-        /// the way it flies (see <see cref="DashWay"/>); the default shows them as posed.
+        /// The move's key poses timed to its frame data. For a 轻功 dash, <paramref name="way"/> turns its keys the way it leaps
+        /// (see <see cref="DashWay"/>): the run-up a share at a time, the flight all the way, and the spin on the floor on round
+        /// to facing the opponent. The default shows them as posed.
         /// </summary>
-        public MoveTimeline TimelineOf(Technique t, DashWay way = default) =>
-            MoveTimeline.Of(t, Turned(KeysOf(t, MovePhase.WindUp), way), Turned(KeysOf(t, MovePhase.Strike), way),
-                KeysOf(t, MovePhase.Recovery), Stance);
-
-        private static IReadOnlyList<MoveKey> Turned(IReadOnlyList<MoveKey> keys, DashWay way)
+        public MoveTimeline TimelineOf(Technique t, DashWay way = default)
         {
-            if (way.AsPosed) return keys;
-            var turned = new MoveKey[keys.Count];
-            for (int i = 0; i < keys.Count; i++) turned[i] = new MoveKey(way.Apply(keys[i].Pose), keys[i].Phase, keys[i].Percent);
-            return turned;
+            var windUp = KeysOf(t, MovePhase.WindUp);
+            var flight = KeysOf(t, MovePhase.Strike);
+            var recovery = KeysOf(t, MovePhase.Recovery);
+            if (way.AsPosed) return MoveTimeline.Of(t, windUp, flight, recovery, Stance);
+            var turnedWindUp = new MoveKey[windUp.Count];
+            for (int i = 0; i < windUp.Count; i++)
+                turnedWindUp[i] = new MoveKey(way.ApplyWindUp(windUp[i].Pose, windUp[i].Percent), windUp[i].Phase, windUp[i].Percent);
+            var turnedFlight = new MoveKey[flight.Count];
+            for (int i = 0; i < flight.Count; i++) turnedFlight[i] = new MoveKey(way.Apply(flight[i].Pose), flight[i].Phase, flight[i].Percent);
+            // where the flight lands as posed (mirrored if the way is), for the spin on the floor
+            var lastFlight = flight.Count > 0 ? flight[flight.Count - 1].Pose : windUp.Count > 0 ? windUp[windUp.Count - 1].Pose : Stance;
+            int landed = (way.Mirrors ? lastFlight.Mirrored() : lastFlight).Yaw(Joint.Body);
+            var poses = new List<Pose>(recovery.Count);
+            foreach (var k in recovery) poses.Add(k.Pose);
+            var spun = way.ApplyRecovery(poses, landed);
+            var turnedRecovery = new MoveKey[recovery.Count];
+            for (int i = 0; i < recovery.Count; i++) turnedRecovery[i] = new MoveKey(spun[i], recovery[i].Phase, recovery[i].Percent);
+            return MoveTimeline.Of(t, turnedWindUp, turnedFlight, turnedRecovery, Stance);
         }
 
         /// <summary>Problems with the hands against the hand sheet: a hand row naming a form hands.csv doesn't have.</summary>
@@ -673,6 +816,12 @@ namespace Shaolin36.Core.Poses
                 var jogKey = TryParseJogKey(name, out _);
                 if (jogKey == KeyName.BadPercent) errors.Add($"pose '{name}': a jog key needs its share of the cycle, @0 to @99, like 'jog@25'");
                 if (jogKey != KeyName.NotAMoveKey) continue;
+                var runKey = TryParseCycleKey(name, RunPrefix, out _);
+                if (runKey == KeyName.BadPercent) errors.Add($"pose '{name}': a run key needs its share of the cycle, @0 to @99, like 'run@25'");
+                if (runKey != KeyName.NotAMoveKey) continue;
+                var timelineKey = TryParseTimelineKey(name, out _, out _, out var timelineWhy);
+                if (timelineKey == KeyName.BadPercent) errors.Add($"pose '{name}': {timelineWhy}");
+                if (timelineKey != KeyName.NotAMoveKey) continue;
                 var dizzyKey = TryParseCycleKey(name, DizzyPrefix, out _);
                 if (dizzyKey == KeyName.BadPercent) errors.Add($"pose '{name}': a dizzy key needs its share of the head shake, @0 to @99, like 'dizzy@25'");
                 if (dizzyKey != KeyName.NotAMoveKey) continue;
@@ -751,6 +900,11 @@ namespace Shaolin36.Core.Poses
                     if (_walk[w].Count < 2)
                         errors.Add($"the walk cycle needs at least 2 keys each way: 'walk.{WalkWays[w]}@p' has {_walk[w].Count}");
             if (_jog.Count == 1) errors.Add($"the jog cycle needs at least 2 keys: 'jog@p' has 1");
+            if (_run.Count == 1) errors.Add($"the run cycle needs at least 2 keys: 'run@p' has 1");
+            foreach (var pair in _timelines)
+                for (int i = 1; i < pair.Value.Count; i++)
+                    if (pair.Value[i].Percent == pair.Value[i - 1].Percent)
+                        errors.Add($"poses '{pair.Value[i - 1].Pose.Name}' and '{pair.Value[i].Pose.Name}' are both {pair.Value[i].Percent}% through '{pair.Key}'");
             if (_dizzy.Count == 1) errors.Add($"the dizzy head shake needs at least 2 keys: 'dizzy@p' has 1");
             if (_kneel.Count == 1) errors.Add($"the kneel's breath needs at least 2 keys: 'kneel@p' has 1");
             return errors;
@@ -778,7 +932,7 @@ namespace Shaolin36.Core.Poses
 
         public Pose PoseAt(Fighter f, Pose? entry = null, int joinedAt = 0)
         {
-            if (f.IsDown) return Lying;
+            if (f.IsDown) return KnockedOut(f, entry);
             switch (f.State)
             {
                 case FighterState.Startup:
@@ -802,7 +956,7 @@ namespace Shaolin36.Core.Poses
                 }
                 case FighterState.Hitstun:
                     // The hit that broke their poise (Chan's stumble) has its own pose, if the sheet has one.
-                    return f.LastHitStumbled ? Find("stumble") ?? Reeling(f.LastHitHeight) : Reeling(f.LastHitHeight);
+                    return f.LastHitStumbled ? Find("stumble") ?? Reeling(f.LastHitHeight) : Reaction(f, entry);
                 case FighterState.Recoil:
                     return f.SteppingBack ? StepBack(f, entry) : Base("hitstun");
                 case FighterState.Stagger: return Base("stagger");
@@ -810,15 +964,8 @@ namespace Shaolin36.Core.Poses
                 case FighterState.Kneel: return Kneel(entry ?? Reeling(f.LastHitHeight), f.StunTotalFrames - f.StunFramesLeft, f.StunFramesLeft);
                 case FighterState.Grabbed: return Held(f, entry);
                 case FighterState.KnockedDown: return Fall(f, entry);
-                case FighterState.Rolling:
-                {
-                    // Rolling away: the figure lying down corkscrews round its own length, one and a half turns.
-                    var lying = Lying;
-                    int turn = 540 * (f.GetUpFrame + 1) / Math.Max(1, f.GetUpTotalFrames) % 360;
-                    return lying.With(Joint.Hips, lying.Pitch(Joint.Hips), turn, lying.Roll(Joint.Hips));
-                }
-                case FighterState.Rising:
-                    return Pose.Blend(Lying, Stance, Pose.Ease((f.GetUpFrame + 1) * 1000 / Math.Max(1, f.GetUpTotalFrames)));
+                case FighterState.Rolling: return Roll(f, entry);
+                case FighterState.Rising: return Rise(f, entry);
                 case FighterState.QuickStep: return QuickStep(f, entry);
                 default: return Stance;
             }
@@ -908,17 +1055,164 @@ namespace Shaolin36.Core.Poses
         public const int FallKeyPercent = 30;
 
         /// <summary>
-        /// Knocked down: over the rules' down_fall_frames the body falls back from the pose it was hit in, through "fall" (if the
-        /// sheet has it) at <see cref="FallKeyPercent"/>, to lie face up ("down").
+        /// Knocked down: over the rules' down_fall_frames the body falls back from the pose it was hit in, through the "fall@p"
+        /// keys (Chan, Dec 2026; else the one "fall" pose at <see cref="FallKeyPercent"/>), to lie face up ("down"); then, over
+        /// down_land_frames, it lands through the "land@p" keys (the thud) and lies there.
         /// </summary>
         private Pose Fall(Fighter f, Pose? entry)
         {
             var rules = f.DownRules;
-            if (rules == null || !rules.IsFalling(f)) return f.DownHitAt < 0 ? Lying : LyingHit(f.DownFrame - f.DownHitAt);
+            if (rules == null) return Lying;
+            if (!rules.IsFalling(f))
+            {
+                if (f.DownHitAt >= 0) return LyingHit(f.DownFrame - f.DownHitAt);
+                return Landing(rules, f.DownFrame - rules.FallFrames);
+            }
+            return Falling(rules, f.DownFrame, entry, f.Swept);
+        }
+
+        /// <summary><paramref name="frame"/> frames into a fall from <paramref name="entry"/>, through "swept" for a sweep.</summary>
+        private Pose Falling(DownRules rules, int frame, Pose? entry, bool swept)
+        {
             // Chan's sweep: the legs taken from under them, through "swept" instead (if the sheet has it).
-            var air = (f.Swept ? Find("swept") : null) ?? Find("fall");
-            var keys = air == null ? NoKeys : new[] { new MoveKey(air, MovePhase.Strike, FallKeyPercent) };
-            return MoveTimeline.Segment(rules.FallFrames, keys, Lying).At(f.DownFrame, entry ?? Stance);
+            var sweptPose = swept ? Find("swept") : null;
+            IReadOnlyList<MoveKey> keys;
+            if (sweptPose == null && HasTimeline("fall")) keys = TimelineKeys("fall");
+            else
+            {
+                var air = sweptPose ?? Find("fall");
+                keys = air == null ? NoKeys : new[] { new MoveKey(air, MovePhase.Strike, FallKeyPercent) };
+            }
+            return MoveTimeline.Segment(rules.FallFrames, keys, Lying).At(frame, entry ?? Stance);
+        }
+
+        /// <summary><paramref name="frame"/> frames after the fall: the "land@p" keys from "down" (the thud and bounce), then "down".</summary>
+        private Pose Landing(DownRules rules, int frame)
+        {
+            if (frame < 0 || frame >= rules.LandFrames || !HasTimeline("land")) return Lying;
+            return MoveTimeline.Segment(rules.LandFrames, TimelineKeys("land"), Lying).At(frame, Lying);
+        }
+
+        /// <summary>
+        /// Knocked out (Chan, Dec 2026): the body falls and lands as a knockdown's does (<see cref="Fighter.KoFrame"/> frames
+        /// since the hit), from the pose it was hit in, and lies there. "down" at once with no down rules.
+        /// </summary>
+        private Pose KnockedOut(Fighter f, Pose? entry)
+        {
+            var rules = f.DownRules;
+            if (rules == null || f.KoFrame < 0) return Lying;
+            if (f.KoFrame < rules.FallFrames) return Falling(rules, f.KoFrame, entry, false);
+            return Landing(rules, f.KoFrame - rules.FallFrames);
+        }
+
+        /// <summary>
+        /// Getting up: the natural rise ("rise@p" over rise_natural_frames, no button pressed) or the quick one on a button
+        /// ("kipup@p" over rise_frames, Chan's 鲤鱼打挺), from the pose it lay in into the stance; eased straight from "down" into
+        /// the stance without keys.
+        /// </summary>
+        private Pose Rise(Fighter f, Pose? entry)
+        {
+            int total = Math.Max(1, f.GetUpTotalFrames);
+            var keys = TimelineKeys(f.RisesNaturally ? "rise" : "kipup");
+            if (keys.Count == 0) return Pose.Blend(Lying, Stance, Pose.Ease((f.GetUpFrame + 1) * 1000 / total));
+            return MoveTimeline.Segment(total, keys, Stance).At(f.GetUpFrame, entry ?? Lying);
+        }
+
+        /// <summary>
+        /// Rolling away (Chan, Dec 2026: tucked into a ball, a somersault onto the feet): "roll.back@p" rolling away from the
+        /// opponent, "roll.forward@p" toward them, each turned (the whole figure's yaw) so it rolls the way the stick held, and
+        /// on into the stance. Without keys, the old corkscrew along the floor.
+        /// </summary>
+        private Pose Roll(Fighter f, Pose? entry)
+        {
+            int total = Math.Max(1, f.GetUpTotalFrames);
+            bool forward = f.RollForward > 0 && f.RollForward >= Math.Abs(f.RollRight) && HasTimeline("roll.forward");
+            var keys = TimelineKeys(forward ? "roll.forward" : "roll.back");
+            if (keys.Count == 0)
+            {
+                // Rolling away: the figure lying down corkscrews round its own length, one and a half turns.
+                var lying = Lying;
+                int corkscrew = 540 * (f.GetUpFrame + 1) / total % 360;
+                return lying.With(Joint.Hips, lying.Pitch(Joint.Hips), corkscrew, lying.Roll(Joint.Hips));
+            }
+            int turn = RollTurn(f.RollForward, f.RollRight, forward);
+            return MoveTimeline.Segment(total, Turned(keys, turn), Stance).At(f.GetUpFrame, entry ?? Lying);
+        }
+
+        /// <summary>
+        /// How far (degrees, plus to the figure's left) a roll's keys turn from the way they were posed (straight back, or
+        /// straight forward) to roll the way the stick held (<paramref name="forward"/>, <paramref name="right"/>).
+        /// </summary>
+        public static int RollTurn(int forward, int right, bool posedForward)
+        {
+            if (forward == 0 && right == 0) return 0;
+            double a = posedForward ? -Math.Atan2(right, forward) : Math.Atan2(right, -forward);
+            int t = (int)Math.Round(a * 180 / Math.PI);
+            return t >= 180 ? t - 360 : t < -180 ? t + 360 : t;
+        }
+
+        /// <summary>The keys with the whole figure's yaw turned <paramref name="turn"/> degrees (plus to its left).</summary>
+        private static IReadOnlyList<MoveKey> Turned(IReadOnlyList<MoveKey> keys, int turn)
+        {
+            if (turn == 0) return keys;
+            var turned = new MoveKey[keys.Count];
+            for (int i = 0; i < keys.Count; i++)
+            {
+                var p = keys[i].Pose;
+                int yaw = p.Yaw(Joint.Body) + turn;
+                while (yaw > 180) yaw -= 360;
+                while (yaw <= -180) yaw += 360;
+                turned[i] = new MoveKey(p.WithBody(p.Pitch(Joint.Body), yaw, p.Roll(Joint.Body)), keys[i].Phase, keys[i].Percent);
+            }
+            return turned;
+        }
+
+        /// <summary>The keys mirrored left for right (a hit reaction to a blow from the attacker's left).</summary>
+        private static IReadOnlyList<MoveKey> Mirrored(IReadOnlyList<MoveKey> keys)
+        {
+            var mirrored = new MoveKey[keys.Count];
+            for (int i = 0; i < keys.Count; i++) mirrored[i] = new MoveKey(keys[i].Pose.Mirrored(), keys[i].Phase, keys[i].Percent);
+            return mirrored;
+        }
+
+        /// <summary>
+        /// The hit reaction's name for a hit at <paramref name="height"/>, <paramref name="weight"/> and <paramref name="side"/>:
+        /// "react.&lt;high|mid|low&gt;.&lt;light|medium|heavy&gt;.&lt;side|middle&gt;" (energy counts as medium).
+        /// </summary>
+        public static string ReactionName(HitHeight height, Weight weight, HitSide side)
+        {
+            string h = height == HitHeight.High ? "high" : height == HitHeight.Low ? "low" : "mid";
+            string w = weight == Weight.Light ? "light" : weight == Weight.Heavy ? "heavy" : "medium";
+            return ReactPrefix + h + "." + w + "." + (side == HitSide.Middle ? "middle" : "side");
+        }
+
+        /// <summary>
+        /// Reeling from a hit (Chan, Dec 2026; look only): its reaction snaps in on the hit and plays over the hitstun, easing
+        /// back into the stance by its end. Slammed into a wall: "wall@p" from that frame. A push of pushback_min or more:
+        /// "pushback@p", the stumble back. Else the reaction for the hit's height, weight and side (mirrored for the attacker's
+        /// left). Without keys for it, "hitstun.&lt;height&gt;" held.
+        /// </summary>
+        private Pose Reaction(Fighter f, Pose? entry)
+        {
+            int total = Math.Max(1, f.StunTotalFrames), frame = f.StunTotalFrames - f.StunFramesLeft;
+            if (f.WallFrame >= 0 && HasTimeline("wall") && frame >= f.WallFrame)
+            {
+                var hit = f.WallFrame > 0 ? ReactionAt(f, f.WallFrame - 1, total, entry) : entry ?? Stance;
+                var keys = TimelineKeys("wall");
+                if (f.LastHitSide == HitSide.Left) keys = Mirrored(keys);
+                return MoveTimeline.Segment(Math.Max(1, total - f.WallFrame), keys, Stance).At(frame - f.WallFrame, hit);
+            }
+            return ReactionAt(f, frame, total, entry);
+        }
+
+        private Pose ReactionAt(Fighter f, int frame, int total, Pose? entry)
+        {
+            var keys = f.LastHitPushedBack && HasTimeline("pushback")
+                ? TimelineKeys("pushback")
+                : TimelineKeys(ReactionName(f.LastHitHeight, f.LastHitWeight, f.LastHitSide));
+            if (keys.Count == 0) return Reeling(f.LastHitHeight);
+            if (f.LastHitSide == HitSide.Left) keys = Mirrored(keys);
+            return MoveTimeline.Segment(total, keys, Stance).At(frame, entry ?? Stance);
         }
 
         /// <summary>A grab break-out (Chan): a quick step back ("step") and straight into the stance, over the recoil.</summary>

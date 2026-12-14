@@ -236,7 +236,13 @@ namespace Shaolin36.Core.Data
                 chargeFrames: chargeFrames,
                 chargeAt: chargeAt,
                 chainAt: t.ChainAt,
-                headLock: t.HeadLock);
+                headLock: t.HeadLock,
+                gripHand: t.GripHand,
+                grippedArm: t.GrippedArm,
+                handoverHand: t.HandoverHand,
+                handoverFromPct: t.HandoverFromPct,
+                handoverToPct: t.HandoverToPct,
+                dashFrom: t.DashFromFrame);
             copy.Level = level;
             return copy;
         }

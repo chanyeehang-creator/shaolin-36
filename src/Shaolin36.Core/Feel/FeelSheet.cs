@@ -42,21 +42,39 @@ namespace Shaolin36.Core.Feel
         GrabBreak,
         /// <summary>Chan's walls: a fighter pushed by an attack slams into the arena's edge.</summary>
         Wall,
+        /// <summary>
+        /// A body knocked down or out hits the floor at the end of its fall (Chan, Dec 2026; look only: the game plays its
+        /// shake, spark and sound, never a freeze).
+        /// </summary>
+        Land,
     }
 
     /// <summary>The sounds the game can make for a strike (synthesised in game until there are real sound files).</summary>
+    /// <summary>
+    /// A feel event's sound. Chan's recordings (2026-12-14; files and timing in game/data/sounds.csv): <see cref="Hit"/>,
+    /// <see cref="Heavy"/>, <see cref="Block"/> and <see cref="Parry"/>. The rest are made in game, placeholders until recorded.
+    /// </summary>
     public enum FeelSound
     {
         None,
         Thud,
         Smack,
         Crack,
+        /// <summary>Recorded: a block (sounds.csv block).</summary>
         Block,
         Ring,
         Clang,
         Gong,
         /// <summary>A light rush of air, for a just dodge.</summary>
         Whoosh,
+        /// <summary>Recorded: a hit, light, medium or heavy as the strike's weight is (sounds.csv hit_light / hit_medium / hit_heavy).</summary>
+        Hit,
+        /// <summary>Recorded: the heavy hit, whatever the move's weight (a throw, a slam into the wall).</summary>
+        Heavy,
+        /// <summary>Recorded: a parry (sounds.csv parry).</summary>
+        Parry,
+        /// <summary>Recorded: the finishing hit, whatever it was (sounds.csv finisher; Chan 2026-12-14: you or the enemy beaten).</summary>
+        Finisher,
     }
 
     /// <summary>One row of the feel sheet: what one kind of strike looks, sounds and feels like.</summary>
@@ -125,6 +143,7 @@ namespace Shaolin36.Core.Feel
             ["energy_cancel"] = FeelEvent.EnergyCancel,
             ["grab_break"] = FeelEvent.GrabBreak,
             ["wall"] = FeelEvent.Wall,
+            ["land"] = FeelEvent.Land,
         };
 
         public static readonly string[] Columns = { "event", "hitstop", "shake", "push", "spark", "sound" };
@@ -227,7 +246,7 @@ namespace Shaolin36.Core.Feel
                 if (!Enum.TryParse<FeelSound>(soundRaw, true, out var sound) || !Enum.IsDefined(typeof(FeelSound), sound)
                     || int.TryParse(soundRaw, out _))
                 {
-                    errors.Add($"line {lineNo} ({eventName}, sound): unknown sound '{soundRaw}' (expected none, thud, smack, crack, block, ring, clang, gong or whoosh)");
+                    errors.Add($"line {lineNo} ({eventName}, sound): unknown sound '{soundRaw}' (expected none, hit, heavy, block, parry, finisher, thud, smack, crack, ring, clang, gong or whoosh)");
                     ok = false;
                 }
 

@@ -20,9 +20,12 @@ var upgradesPath = Path.Combine(dir, "upgrades.csv");
 var knacksPath = Path.Combine(dir, "knacks.csv");
 var handsPath = Path.Combine(dir, "hands.csv");
 var facePath = Path.Combine(dir, "face.csv");
+var soundsPath = Path.Combine(dir, "sounds.csv");
+// The sound files: game/audio/, beside game/data/.
+var audioDir = Path.Combine(dir, "..", "audio");
 int problems = 0;
 
-foreach (var path in new[] { techniquesPath, rulesPath, feelPath, brainsPath, runPath, posesPath, upgradesPath, knacksPath, handsPath, facePath })
+foreach (var path in new[] { techniquesPath, rulesPath, feelPath, brainsPath, runPath, posesPath, upgradesPath, knacksPath, handsPath, facePath, soundsPath })
 {
     if (File.Exists(path)) continue;
     Console.Error.WriteLine($"FAIL: {path} not found");
@@ -111,6 +114,25 @@ var face = FaceCsv.Parse(File.ReadAllText(facePath));
 foreach (var error in face.Errors) Console.Error.WriteLine($"{facePath}: {error}");
 problems += face.Errors.Count;
 
+// Chan's recorded sounds: every file there, every id one the game plays, every recorded feel sound with a file.
+var sounds = SoundCsv.Parse(File.ReadAllText(soundsPath));
+foreach (var error in sounds.Errors) Console.Error.WriteLine($"{soundsPath}: {error}");
+problems += sounds.Errors.Count;
+if (sounds.Ok)
+{
+    foreach (var f in sounds.Sheet!.All.Where(f => !File.Exists(Path.Combine(audioDir, f.File))))
+    {
+        Console.Error.WriteLine($"{soundsPath}: {f.Id}: {f.File} is not in {audioDir}");
+        problems++;
+    }
+    if (techniques.Ok && feel.Ok)
+    {
+        var soundErrors = sounds.Sheet.Check(techniques.Techniques, feel.Sheet!);
+        foreach (var error in soundErrors) Console.Error.WriteLine($"{soundsPath}: {error}");
+        problems += soundErrors.Count;
+    }
+}
+
 if (problems > 0)
 {
     Console.Error.WriteLine($"FAIL: {problems} problem(s) in {dir}");
@@ -128,6 +150,7 @@ var built = upgrades.Sheet!.Options.Count(o => o.IsBuilt);
 Console.WriteLine($"OK: {upgrades.Sheet.Options.Count} skill options in {upgradesPath} ({built} built so far)");
 Console.WriteLine($"OK: {knacks.Sheet!.All.Count} 窍门 in {knacksPath} ({knacks.Sheet.All.Count(k => k.IsBuilt)} built so far)");
 Console.WriteLine($"OK: {brains.Sheet!.Styles.Count} brains in {brainsPath} ({string.Join(", ", brains.Sheet.Styles.Select(b => b.Id))})");
+Console.WriteLine($"OK: {sounds.Sheet!.All.Count} sound files in {soundsPath} ({string.Join(", ", sounds.Sheet.All.Select(f => f.Id).Distinct())})");
 
 // Tuning aid: how forgiving each string is.
 var byId = techniques.Techniques.ToDictionary(t => t.Id);

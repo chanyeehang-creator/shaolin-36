@@ -115,14 +115,24 @@ public static class ArmReach
                 yaw += t;
                 roll += s * t;
             }
-            float cost = Mathf.Abs(pitch - nowArm[0]) + Mathf.Abs(yaw - nowArm[1]) + Mathf.Abs(roll - nowArm[2]);
+            // The sheet takes -180 to 180 (Chan, 2026-12-10: a drag ran the roll on to 264 and the key wouldn't save). A whole
+            // turn more or less is the same arm, so each angle is written in range, then the nearer spelling wins.
+            var arm = new[] { Wrap(Mathf.RoundToInt(pitch)), Wrap(Mathf.RoundToInt(yaw)), Wrap(Mathf.RoundToInt(roll)) };
+            float cost = Mathf.Abs(arm[0] - nowArm[0]) + Mathf.Abs(arm[1] - nowArm[1]) + Mathf.Abs(arm[2] - nowArm[2]);
             if (cost < bestCost)
             {
                 bestCost = cost;
-                best = new[] { Mathf.RoundToInt(pitch), Mathf.RoundToInt(yaw), Mathf.RoundToInt(roll) };
+                best = arm;
             }
         }
         return best!;
+    }
+
+    /// <summary>An angle as the pose sheet takes it, -180 to 180 degrees: the same turn, a whole turn more or less.</summary>
+    public static int Wrap(int degrees)
+    {
+        degrees %= 360;
+        return degrees > 180 ? degrees - 360 : degrees < -180 ? degrees + 360 : degrees;
     }
 
     private static float Apart(Basis a, Basis b) => (a.X - b.X).Length() + (a.Y - b.Y).Length() + (a.Z - b.Z).Length();

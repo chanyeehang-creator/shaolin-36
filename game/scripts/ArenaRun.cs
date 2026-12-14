@@ -92,7 +92,8 @@ public partial class Arena
     private bool RunInput(InputEvent e, Command command, Slot? slot)
     {
         // The F1 / F2 / F3 / F5 toggles work everywhere.
-        if (command == Command.SlowMotion || command == Command.FloatingText || command == Command.FeelKit || command == Command.ModelToggle) return false;
+        if (command == Command.SlowMotion || command == Command.FloatingText || command == Command.FeelKit || command == Command.ModelToggle
+            || command == Command.RoomToggle || command == Command.InkToggle) return false;
 
         if (_runFighting || RunRoaming)
         {
@@ -229,6 +230,8 @@ public partial class Arena
     private void GoThrough(int door)
     {
         var d = _run.Doors[door];
+        // The chamber's prison door: its right leaf pushed open outward (Chan).
+        if (_room != null && _roomOn) _room.OpenDoor(door);
         _run.EnterDoor(door);
         _runNote = $"Through the {DoorName(d)} door.";
         _runRow = 0;
@@ -243,6 +246,15 @@ public partial class Arena
         _doorNodes.Clear();
         _doorPrompts.Clear();
         _atDoor = -1;
+        // The chamber's prison doors: locked through a fight, the run's doors unlocked once the opponent is beaten (Chan).
+        bool room = _room != null && _roomOn;
+        if (room)
+        {
+            // exactly the chamber's ways out (Chan: never a door that can't be gone through)
+            SyncRoomExits();
+            if (RunRoaming) _room!.UnlockExits();
+            else _room!.LockAll();
+        }
         if (!RunRoaming || !IsInsideTree()) return;
         for (int i = 0; i < _run.Doors.Count; i++)
         {
@@ -251,10 +263,13 @@ public partial class Arena
             var color = DoorColor(d);
             var door = new Node3D { Position = new Vector3(at.X / (100f * FloorPoint.UnitsPerCm), 0, at.Z / (100f * FloorPoint.UnitsPerCm)) };
             var mat = new StandardMaterial3D { AlbedoColor = color, EmissionEnabled = true, Emission = color * 0.35f };
-            // Two posts and a lintel, facing back toward the middle of the floor.
-            door.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.25f, 2.6f, 0.25f) }, Position = new Vector3(0, 1.3f, -0.8f), MaterialOverride = mat });
-            door.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.25f, 2.6f, 0.25f) }, Position = new Vector3(0, 1.3f, 0.8f), MaterialOverride = mat });
-            door.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.25f, 0.3f, 1.85f) }, Position = new Vector3(0, 2.6f, 0), MaterialOverride = mat });
+            // Two posts and a lintel, facing back toward the middle of the floor (the plain floor; the chamber has its prison doors).
+            if (!room)
+            {
+                door.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.25f, 2.6f, 0.25f) }, Position = new Vector3(0, 1.3f, -0.8f), MaterialOverride = mat });
+                door.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.25f, 2.6f, 0.25f) }, Position = new Vector3(0, 1.3f, 0.8f), MaterialOverride = mat });
+                door.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.25f, 0.3f, 1.85f) }, Position = new Vector3(0, 2.6f, 0), MaterialOverride = mat });
+            }
             // The way in: a glowing pad on the floor.
             door.AddChild(new MeshInstance3D
             {
@@ -297,7 +312,7 @@ public partial class Arena
         }
     }
 
-    /// <summary>Where door <paramref name="i"/> stands: along the far wall, spread out and centred.</summary>
+    /// <summary>Where door <paramref name="i"/> stands: along the far wall, spread out and centred (in front of its prison door in the chamber).</summary>
     private FloorPoint DoorPoint(int i)
     {
         int count = _run.Doors.Count;

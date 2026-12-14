@@ -28,6 +28,10 @@ public enum Command
     ModeToggle,
     /// <summary>Show the hero as the 3D model or as the stick figure (F5).</summary>
     ModelToggle,
+    /// <summary>Fight in the test chamber (the 藏经阁 prison hall) or on the plain floor (F6).</summary>
+    RoomToggle,
+    /// <summary>The test chamber in its ink paint, or the grey blocks it was laid out with (F7).</summary>
+    InkToggle,
 }
 
 /// <summary>
@@ -165,6 +169,8 @@ public static class Controls
                     case Key.F3: return key.Echo ? Command.None : Command.FeelKit;
                     case Key.F4: return key.Echo ? Command.None : Command.ModeToggle;
                     case Key.F5: return key.Echo ? Command.None : Command.ModelToggle;
+                    case Key.F6: return key.Echo ? Command.None : Command.RoomToggle;
+                    case Key.F7: return key.Echo ? Command.None : Command.InkToggle;
                     case Key.T: return key.Echo ? Command.None : Command.DummyToggle;
                     case Key.W:
                     case Key.Up: return Command.MenuUp;

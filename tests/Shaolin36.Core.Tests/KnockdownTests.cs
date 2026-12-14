@@ -186,6 +186,59 @@ public class KnockdownTests
     }
 
     [Fact]
+    public void Left_alone_the_rise_is_the_slower_natural_one_and_a_button_rises_quick()
+    {
+        // Chan (Dec 2026): no button, the natural rise (onto a hand and a knee, then up); a button, the kip-up.
+        Assert.True(Rules.RiseNaturalFrames > Rules.RiseFrames);
+        var d = Downed();
+        int up = GetUpTick(d);
+        Assert.True(d.Two.RisesNaturally);
+        Assert.Equal(Rules.RiseNaturalFrames, d.Two.GetUpTotalFrames);
+        while (d.Two.State == FighterState.Rising) d.Step(None, None);
+        Assert.Equal(up + Rules.RiseNaturalFrames, d.Tick - 1);
+        var quick = Downed();
+        GetUpTick(quick, _ => P(Slot.L1));
+        Assert.False(quick.Two.RisesNaturally);
+        Assert.Equal(Rules.RiseFrames, quick.Two.GetUpTotalFrames);
+    }
+
+    [Fact]
+    public void A_roll_travels_while_it_tumbles_slow_fast_slow_and_rises_where_it_stopped()
+    {
+        // Chan (2026-12-14): it skated along on its feet as it stood up. Now roll_distance goes over roll_slide_frames, eased.
+        Assert.InRange(Rules.RollSlideFrames, 1, Rules.RollFrames - 1);
+        var d = Downed();
+        GetUpTick(d, twoMove: MoveInput.WalkBack);
+        var steps = new List<int>();
+        int last = d.DistanceCm;
+        while (d.Two.State == FighterState.Rolling)
+        {
+            d.Step(None, None);
+            steps.Add(d.DistanceCm - last);
+            last = d.DistanceCm;
+        }
+        int slide = Rules.RollSlideFrames;
+        Assert.True(steps.Count >= slide);
+        Assert.True(steps[0] < steps[slide / 2], $"starts slow: {string.Join(",", steps)}");
+        Assert.True(steps[slide - 2] < steps[slide / 2], $"slows down as the feet plant: {string.Join(",", steps)}");
+        Assert.All(steps.Skip(slide), s => Assert.Equal(0, s));
+    }
+
+    [Fact]
+    public void A_rolls_share_of_its_distance_eases_in_and_out_over_its_slide_frames()
+    {
+        var down = new DownRules(10, 100, 20, 24, 150, rollSlideFrames: 12);
+        Assert.Equal(12, down.RollSlideFrames);
+        Assert.Equal(0, down.RollCmAfter(0));
+        Assert.Equal(75, down.RollCmAfter(6));      // halfway through, halfway there
+        Assert.Equal(150, down.RollCmAfter(12));
+        Assert.Equal(150, down.RollCmAfter(20));
+        Assert.True(down.RollCmAfter(1) < 150 / 12, "the first frame goes less than an even share");
+        Assert.Equal(24, new DownRules(10, 100, 20, 24, 150).RollSlideFrames);           // 0 = the whole roll
+        Assert.Equal(24, new DownRules(10, 100, 20, 24, 150, rollSlideFrames: 40).RollSlideFrames);
+    }
+
+    [Fact]
     public void A_direction_rolls_away()
     {
         var d = Downed();

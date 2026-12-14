@@ -52,8 +52,8 @@ internal static class Make
                 : key == "relock_turn_frames" ? "17" : key == "quick_step_invincible" ? "0"
                 // The opponents' back walk is capped at 100%; no jump height, so a 纵云梯 can be hit all through the air as before.
                 : key == "cpu_walk_back_pct" ? "95" : key == "jump_height" ? "0"
-                // No dash ease (capped at 60 frames anyway): dashes slide at one speed, as the tests were written for.
-                : key == "dash_ease_frames" ? "0"
+                // No dash ease or drift (capped at 60 frames anyway): dashes slide at one speed and stop on touchdown, as the tests were written for.
+                : key == "dash_ease_frames" ? "0" : key == "dash_drift_frames" ? "0"
                 // Opponents press only from inside their first hit's reach, unless a test asks.
                 : key == "brain_press_beyond" ? "0"
                 // No fall: a knockdown slides over knockback_frames and lies down at once, as the tests were written for.
@@ -84,6 +84,14 @@ internal static class Make
                 : key == "head_lock_turn" ? "80" : key == "head_lock_behind" ? "150"
                 // The guard hand's lock as the sheet (look only; capped at 20 steps and 60 degrees).
                 : key == "guard_lock_steps" ? "4" : key == "guard_lock_turn" ? "25"
+                // No running unless a test asks (capped numbers as the sheet's); the natural rise as long as the quick one, as the
+                // tests were written for; the landing, bounce and push-back stumble are look only, off.
+                : key == "run_speed" ? "0" : key == "run_stride" ? "352" : key == "run_stamina" ? "10" : key == "run_stop_frames" ? "30"
+                : key == "run_stop_slide" ? "18" : key == "run_turn" ? "12"
+                : key == "rise_natural_frames" ? RiseFramesOf(overrides)
+                : key == "down_land_frames" ? "0" : key == "down_bounce_height" ? "0" : key == "pushback_min" ? "0"
+                // The roll slides its whole length, as the tests were written for.
+                : key == "roll_slide_frames" ? RollFramesOf(overrides)
                 : (101 + i).ToString();
             foreach (var (k, v) in overrides) if (k == key) value = v;
             sb.Append(key).Append(',').Append(value).Append(",test\n");
@@ -92,6 +100,20 @@ internal static class Make
     }
 
     public static int RuleValue(string key) => 101 + System.Array.IndexOf(Rules.Keys, key);
+
+    /// <summary>rise_frames as these overrides set it (or its default): the tests' natural rise is as long as the quick one.</summary>
+    private static string RiseFramesOf((string key, string value)[] overrides)
+    {
+        foreach (var (k, v) in overrides) if (k == "rise_frames") return v;
+        return RuleValue("rise_frames").ToString();
+    }
+
+    /// <summary>roll_frames as these overrides set it (or its default): the tests' roll slides its whole length.</summary>
+    private static string RollFramesOf((string key, string value)[] overrides)
+    {
+        foreach (var (k, v) in overrides) if (k == "roll_frames") return v;
+        return RuleValue("roll_frames").ToString();
+    }
 
     public static Rules TestRules()
     {

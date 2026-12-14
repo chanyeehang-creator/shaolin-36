@@ -153,7 +153,7 @@ namespace Shaolin36.Core.Poses
         }
 
         /// <summary>Most a knee's roll can lift its foot, in cm (<see cref="StepLift"/>).</summary>
-        public const int MaxStepLift = 40;
+        public const int MaxStepLift = 80; // Chan's run (Dec 2026): the Fast Run clip lifts a foot up to about 70 cm
 
         /// <summary>
         /// How far (cm) the foot below <paramref name="knee"/> stays off the floor while the other foot stands: a walking or stepping

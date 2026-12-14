@@ -7,6 +7,7 @@ rem   scripts\pose-shots.bat huxing_quan_1                        the string in 
 rem   scripts\pose-shots.bat huxing_quan_1:1                      ...stopping after the first hit
 rem   scripts\pose-shots.bat tiesha_zhang/front                   a strip as you see an opponent (/left: from its left)
 rem   scripts\pose-shots.bat qinggong_dash+left/front             a dash going left (forward, back, right, backleft, forwardright...)
+rem   scripts\pose-shots.bat roll+back roll+forward/front         rolling up from a knockdown that way, one picture per frame
 rem   scripts\pose-shots.bat stance huxing_quan_1 --model         the hero's 3D model instead of the stick figure
 rem   scripts\pose-shots.bat lock --model                         the guard hand locking on to the opponent's head as you walk
 rem   scripts\pose-shots.bat tells --model                        the wind-up colours on the hero, one row per colour

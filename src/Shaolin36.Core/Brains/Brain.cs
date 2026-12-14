@@ -528,7 +528,7 @@ namespace Shaolin36.Core.Brains
             {
                 var t = seen.Technique;
                 int hitTick = seen.StartTick + t.StartupFrames;
-                bool comingAtMe = distance <= t.FullReachCm + ThreatMarginCm;
+                bool comingAtMe = distance <= foe.FullReachCm(t) + ThreatMarginCm;
                 if (comingAtMe && hitTick > duel.Tick)
                 {
                     _decidedAttack = seen.StartTick;
@@ -786,7 +786,7 @@ namespace Shaolin36.Core.Brains
                 return BrainInput.None;
             }
             // At a fighter lying down only the first hit counts: the string's later hits would pass over them.
-            int reach = _downPlan ? t.FullReachCm : PressReach(t, me.Loadout.Book, duel.Rules.BrainPressBeyond);
+            int reach = _downPlan ? me.FullReachCm(t) : PressReach(t, me.Loadout.Book, duel.Rules.BrainPressBeyond, me.SizePct);
             if (distance <= reach)
             {
                 // Still flying back from the knockdown, nothing hits them yet: it waits in reach for them to land.
@@ -823,18 +823,19 @@ namespace Shaolin36.Core.Brains
         /// How far off an opponent going in with <paramref name="t"/> presses it: the move's full reach (reach plus step-in plus
         /// lunge), or up to <paramref name="beyond"/> cm more (rules.csv brain_press_beyond) when a later hit of its string, carried
         /// forward by the hits before it, still reaches from there (Chan: slightly out of reach, the combo stepping in catches you).
-        /// A grab, or a move with no string, presses from its full reach only.
+        /// A grab, or a move with no string, presses from its full reach only. Reaches and steps at a body
+        /// <paramref name="sizePct"/>% of the stick figure's (<see cref="Fighter.SizePct"/>); brain_press_beyond as it is.
         /// </summary>
-        public static int PressReach(Technique t, TechniqueBook? book, int beyond)
+        public static int PressReach(Technique t, TechniqueBook? book, int beyond, int sizePct = 100)
         {
-            int reach = t.FullReachCm;
+            int reach = Fighter.SizedBy(t.FullReachCm, sizePct);
             if (t.IsGrab || beyond <= 0 || book == null || !t.HasNext) return reach;
             int travel = 0, best = reach;
             var hit = t;
             for (int i = 0; hit != null && i < 16; i++)
             {
-                best = Math.Max(best, travel + hit.FullReachCm);
-                travel += hit.AdvanceCm + hit.LungeCm;
+                best = Math.Max(best, travel + Fighter.SizedBy(hit.FullReachCm, sizePct));
+                travel += Fighter.SizedBy(hit.AdvanceCm + hit.LungeCm, sizePct);
                 hit = hit.HasNext ? book.NextOf(hit) : null;
             }
             return Math.Min(reach + beyond, best);
@@ -850,7 +851,7 @@ namespace Shaolin36.Core.Brains
             foreach (var s in Slots.All)
             {
                 var t = me.Loadout[s];
-                if (IsAttack(t) && !t!.IsGrab) best = Math.Min(best, PressReach(t, me.Loadout.Book, beyond));
+                if (IsAttack(t) && !t!.IsGrab) best = Math.Min(best, PressReach(t, me.Loadout.Book, beyond, me.SizePct));
             }
             return best == int.MaxValue ? 0 : best + EngageMarginCm;
         }
@@ -915,7 +916,7 @@ namespace Shaolin36.Core.Brains
             foreach (var s in Slots.All)
             {
                 var t = me.Loadout[s];
-                if (IsAttack(t)) best = Math.Max(best, PressReach(t!, me.Loadout.Book, beyond));
+                if (IsAttack(t)) best = Math.Max(best, PressReach(t!, me.Loadout.Book, beyond, me.SizePct));
             }
             return best;
         }
@@ -939,7 +940,7 @@ namespace Shaolin36.Core.Brains
             {
                 if (s == me.Slot) continue;
                 var entry = me.Loadout[s]?.ChainEntryAfter(ending.ChainNumber, me.Loadout.Book!.Find);
-                if (entry == null || !me.CanUse(entry) || entry.FullReachCm < distance) continue;
+                if (entry == null || !me.CanUse(entry) || me.FullReachCm(entry) < distance) continue;
                 if (entry.SealFrames > 0 && foe.IsSealed || foe.IsKnockedDown && !entry.HitsDown) continue;
                 if (entry.ChainNumber < bestNumber)
                 {
@@ -968,7 +969,7 @@ namespace Shaolin36.Core.Brains
             foreach (var s in Slots.All)
             {
                 var t = me.Loadout[s];
-                if (t != null && t.IsGrab && t.FullReachCm >= distance && me.CanUse(t)) return s;
+                if (t != null && t.IsGrab && me.FullReachCm(t) >= distance && me.CanUse(t)) return s;
             }
             return null;
         }
@@ -1024,7 +1025,7 @@ namespace Shaolin36.Core.Brains
             foreach (var s in Slots.All)
             {
                 var t = f.Loadout[s];
-                if (IsAttack(t)) best = Math.Max(best, t!.FullReachCm);
+                if (IsAttack(t)) best = Math.Max(best, f.FullReachCm(t!));
             }
             return best;
         }
@@ -1063,6 +1064,13 @@ namespace Shaolin36.Core.Brains
             me.SetPoise(rules.PoiseOf(Style.Poise), rules.PoiseRefillFrames);
         }
 
+        /// <summary>Gives <paramref name="me"/> (this brain's fighter) its style's body size (see <see cref="BrainStyle.Size"/>), at the start of a fight.</summary>
+        public void SetUpSize(Fighter me)
+        {
+            if (me == null) throw new ArgumentNullException(nameof(me));
+            me.SetSize(Style.Size);
+        }
+
         /// <summary>
         /// In hitstun, for a fighter that <see cref="Fighter.DefendsInHitstun"/> (the boss): the next strike of the combo, once it sees
         /// it coming (its reaction time), is met with its 化劲 parry (parry chance, timed like step 3) or its 硬气功 guard. Null to
@@ -1093,7 +1101,7 @@ namespace Shaolin36.Core.Brains
                 || seen.StartTick == _decidedAttack) return null;
             var t = seen.Technique;
             int hitTick = seen.StartTick + t.StartupFrames;
-            if (distance > t.FullReachCm + ThreatMarginCm || hitTick <= duel.Tick) return null;
+            if (distance > foe.FullReachCm(t) + ThreatMarginCm || hitTick <= duel.Tick) return null;
             _decidedAttack = seen.StartTick;
 
             var parrySlot = ParrySlot(me);
@@ -1226,7 +1234,7 @@ namespace Shaolin36.Core.Brains
             foreach (var s in Slots.All)
             {
                 var t = me.Loadout[s];
-                if (!IsAttack(t) || t!.IsGrab || !t.Clashable || t.IsEnergy || !me.CanUse(t) || t.FullReachCm < distance) continue;
+                if (!IsAttack(t) || t!.IsGrab || !t.Clashable || t.IsEnergy || !me.CanUse(t) || me.FullReachCm(t) < distance) continue;
                 int weight = Clash.EffectiveWeight(t, strike);
                 if (needWeight && weight < Clash.EffectiveWeight(strike, t)) continue;
                 int earliest = Math.Max(from, now + t.StartupFrames); // pressed this tick, it lands on the strike's frame now + startup
@@ -1262,7 +1270,7 @@ namespace Shaolin36.Core.Brains
             foreach (var s in Slots.All)
             {
                 var t = me.Loadout[s];
-                if (IsAttack(t)) best = Math.Min(best, t!.ReachCm + t.AdvanceCm);
+                if (IsAttack(t)) best = Math.Min(best, me.Sized(t!.ReachCm + t.AdvanceCm));
             }
             return best == int.MaxValue ? 0 : Math.Max(1, best - EngageMarginCm);
         }
@@ -1283,7 +1291,7 @@ namespace Shaolin36.Core.Brains
             {
                 var t = me.Loadout[s];
                 if (!IsAttack(t) || t!.IsGrab || !me.CanUse(t)) continue;
-                if ((beyond >= 0 ? PressReach(t, me.Loadout.Book, beyond) : t.FullReachCm) < distance) continue;
+                if ((beyond >= 0 ? PressReach(t, me.Loadout.Book, beyond, me.SizePct) : me.FullReachCm(t)) < distance) continue;
                 if (t.SealFrames > 0 && foe.IsSealed) continue;
                 if (t.HasNext && me.Loadout.Book?.Find(t.Next)?.CrippleFrames > 0 && foe.IsCrippled) continue;
                 if (empowered == null && t.CanEmpower && me.Qi - t.QiCost >= t.EmpowerQi) empowered = s;

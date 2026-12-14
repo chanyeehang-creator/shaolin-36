@@ -721,7 +721,14 @@ namespace Shaolin36.Core.Fighters
 
         /// <summary>Total frames of the current rise or roll.</summary>
         public int GetUpTotalFrames =>
-            State == FighterState.Rising ? DownRules!.RiseFrames : State == FighterState.Rolling ? DownRules!.RollFrames : 0;
+            State == FighterState.Rising ? (RisesNaturally ? DownRules!.RiseNaturalFrames : DownRules!.RiseFrames)
+            : State == FighterState.Rolling ? DownRules!.RollFrames : 0;
+
+        /// <summary>
+        /// True if the current rise is the natural one (no button pressed: lying there until down_max), which takes
+        /// rise_natural_frames; false for the quick rise on a button (rise_frames).
+        /// </summary>
+        public bool RisesNaturally { get; private set; }
 
         /// <summary>
         /// Knock this fighter down on this tick: whatever they were doing stops and they lie on the floor. <paramref name="swept"/>:
@@ -786,7 +793,86 @@ namespace Shaolin36.Core.Fighters
         {
             LastHitHeight = height;
             LastHitStumbled = stumble;
+            LastHitWeight = Weight.Medium;
+            LastHitSide = HitSide.Middle;
+            LastHitPushedBack = false;
         }
+
+        /// <summary>
+        /// Record how a hit that just landed struck, for its reaction (Chan, Dec 2026; look only): its <paramref name="weight"/>,
+        /// which <paramref name="side"/> of the attacker's it came from, and whether it pushes this fighter back far
+        /// (<paramref name="pushedBack"/>: rules pushback_min). Call after <see cref="MarkHitHeight"/>.
+        /// </summary>
+        public void MarkHitLook(Weight weight, HitSide side, bool pushedBack)
+        {
+            LastHitWeight = weight == Weight.Energy ? Weight.Medium : weight;
+            LastHitSide = side;
+            LastHitPushedBack = pushedBack;
+        }
+
+        /// <summary>The weight of the latest hit that made this fighter reel (look only: its reaction; energy counts as medium).</summary>
+        public Weight LastHitWeight { get; private set; } = Weight.Medium;
+
+        /// <summary>Which of the attacker's hands or feet the latest hit came from (look only: its reaction turns away from it).</summary>
+        public HitSide LastHitSide { get; private set; }
+
+        /// <summary>True if the latest hit pushed this fighter back pushback_min or more (look only: the push-back stumble).</summary>
+        public bool LastHitPushedBack { get; private set; }
+
+        /// <summary>
+        /// The frame of the current stun on which this fighter was slammed into a wall (look only: the wall reaction plays from
+        /// there), or -1 if it hasn't been this stun.
+        /// </summary>
+        public int WallFrame { get; private set; } = -1;
+
+        /// <summary>Slammed into a wall now (the duel has dealt it): the wall reaction plays from this frame of the stun.</summary>
+        public void MarkWall() => WallFrame = State.IsStunned() ? StunTotalFrames - StunFramesLeft : -1;
+
+        /// <summary>
+        /// Knocked out (look only): frames since the hit that took the last HP, counted on by the game after the duel is over
+        /// (<see cref="Combat.Duel.TickOver"/>), so the body falls and lands as a knockdown's does; -1 while standing.
+        /// </summary>
+        public int KoFrame { get; private set; } = -1;
+
+        /// <summary>One more frame since the knockout (the duel is over; nothing else moves).</summary>
+        public void TickKnockedOut()
+        {
+            if (Hp == 0 && KoFrame >= 0) KoFrame++;
+        }
+
+        /// <summary>The smallest and biggest body size a fighter can have, percent (see <see cref="SizePct"/>).</summary>
+        public const int MinSizePct = 50, MaxSizePct = 200;
+
+        /// <summary>
+        /// Body size, percent of the stick figure's (Chan, 2026-12-14: the medium enemy, 武僧, bigger; brains.csv size; 100 for
+        /// you and the dummy). A bigger copy of the same body with the same timing: its strikes and grabs reach this much further
+        /// (centre to centre), its moves' step-ins, lunges and recovery steps carry it this much further, its walking steps are
+        /// this much longer and take this much longer (the same speed), and it takes this much more room (min_distance, the two
+        /// fighters' sizes averaged). Its quick steps, dashes and jumps, and the knockback it deals and takes, are unchanged.
+        /// The game draws its figure and 3D model this much bigger.
+        /// </summary>
+        public int SizePct { get; private set; } = 100;
+
+        /// <summary>Gives this fighter a body <paramref name="pct"/>% of the stick figure's (see <see cref="SizePct"/>).</summary>
+        public void SetSize(int pct)
+        {
+            if (pct < MinSizePct || pct > MaxSizePct)
+                throw new ArgumentOutOfRangeException(nameof(pct), pct, $"a body size is {MinSizePct}-{MaxSizePct}%");
+            SizePct = pct;
+        }
+
+        /// <summary>
+        /// <paramref name="value"/> at this fighter's size (rounded): a length its body covers (a reach, a step) in centimetres,
+        /// or how many frames its stride takes.
+        /// </summary>
+        public int Sized(int value) => SizedBy(value, SizePct);
+
+        /// <summary><paramref name="value"/> at a body <paramref name="sizePct"/>% of the stick figure's, rounded (see <see cref="Sized"/>).</summary>
+        public static int SizedBy(int value, int sizePct) =>
+            sizePct == 100 ? value : (int)((value * (long)sizePct + (value >= 0 ? 50 : -50)) / 100);
+
+        /// <summary>The farthest <paramref name="t"/> connects when this fighter starts it: its reach, step-in and lunge, at its size.</summary>
+        public int FullReachCm(Technique t) => Sized(t.FullReachCm);
 
         /// <summary>
         /// Chan's 架势 (poise, hidden): what this fighter starts each fight with (<see cref="SetPoise"/>; 0 for you and light
@@ -884,6 +970,75 @@ namespace Shaolin36.Core.Fighters
         /// <summary>Frame within the current quick step, 0-based. -1 when not stepping.</summary>
         public int QuickStepFrame { get; private set; } = -1;
 
+        /// <summary>
+        /// Running (Chan, Dec 2026): double-tap a direction and keep the second press held, and once the quick step's slide is over
+        /// the fighter runs (<see cref="IsRunning"/>), steered any way the stick is held, facing the way it goes, until the stick is
+        /// let go (then <see cref="IsStoppingRun"/>: it brakes, settles and turns back to the opponent). The duel runs it
+        /// (rules run_*); the fighter stays <see cref="FighterState.Idle"/> throughout, so any move, guard or step starts at once
+        /// and ends it. Only fighters given it run (the player; the game sets this): the CPU never does.
+        /// </summary>
+        public bool CanRun { get; set; }
+
+        /// <summary>True while running (see <see cref="CanRun"/>).</summary>
+        public bool IsRunning { get; private set; }
+
+        /// <summary>Frame of the stop after a run, 0-based; -1 when not stopping.</summary>
+        public int RunStopFrame { get; private set; } = -1;
+
+        /// <summary>True while braking to a stop after a run (<see cref="RunStopFrame"/>).</summary>
+        public bool IsStoppingRun => RunStopFrame >= 0;
+
+        /// <summary>The way the run goes (or went, while stopping), across the floor. Zero when not running.</summary>
+        public FloorPoint RunWay { get; private set; }
+
+        private int _runSixtieths;
+
+        /// <summary>Start running <paramref name="way"/> (from the end of a quick step's slide: the step's recovery is skipped).</summary>
+        internal void StartRun(FloorPoint way)
+        {
+            if (State == FighterState.QuickStep)
+            {
+                EndQuickStep();
+                State = FighterState.Idle;
+            }
+            IsRunning = true;
+            RunStopFrame = -1;
+            RunWay = way;
+            _runSixtieths = 0;
+        }
+
+        /// <summary>Run on <paramref name="way"/> this tick, paying <paramref name="staminaPerSecond"/> (run_stamina) as it goes.</summary>
+        internal void KeepRunning(FloorPoint way, int staminaPerSecond)
+        {
+            RunWay = way;
+            _runSixtieths += staminaPerSecond;
+            int points = _runSixtieths / Sim.TicksPerSecond;
+            _runSixtieths %= Sim.TicksPerSecond;
+            LoseStamina(points);
+        }
+
+        /// <summary>Let go: brake to a stop (frame 0 of the stop).</summary>
+        internal void StopRunning()
+        {
+            IsRunning = false;
+            RunStopFrame = 0;
+        }
+
+        /// <summary>One more frame of the stop; it ends after <paramref name="totalFrames"/>.</summary>
+        internal void AdvanceRunStop(int totalFrames)
+        {
+            if (++RunStopFrame >= totalFrames) EndRun();
+        }
+
+        /// <summary>No longer running or stopping (a move, a hit, a step, the stop done).</summary>
+        public void EndRun()
+        {
+            IsRunning = false;
+            RunStopFrame = -1;
+            RunWay = FloorPoint.Zero;
+            _runSixtieths = 0;
+        }
+
         /// <summary>A quick step asked for while busy and not used yet, or <see cref="StepDirection.None"/>.</summary>
         public StepDirection BufferedStep { get; private set; }
 
@@ -957,10 +1112,10 @@ namespace Shaolin36.Core.Fighters
         public bool IsDashing => State.IsInMove() && Technique!.IsDash;
 
         /// <summary>
-        /// True while a 轻功 dash that isn't a jump carries the fighter (its startup and active frames): 瞬身术 flies through the
-        /// air. Look only: the slide and its hits are the same as on the floor.
+        /// True while a 轻功 dash that isn't a jump is in the air: its active frames (瞬身术's leap; its run-up, the startup, is on
+        /// the floor, Chan 2026-12-10). Look only: the slide and its hits are the same as on the floor.
         /// </summary>
-        public bool IsInDashFlight => IsDashing && !Technique!.IsJump && MoveFrame < Technique.DashFrames;
+        public bool IsInDashFlight => IsDashing && !Technique!.IsJump && MoveFrame >= Technique.StartupFrames && MoveFrame < Technique.DashFrames;
 
         /// <summary>
         /// True on the tick a 瞬身术 dash (a 轻功 dash, not a 纵云梯 jump) starts, invincible and not out of hitstun: started inside
@@ -1323,6 +1478,8 @@ namespace Shaolin36.Core.Fighters
             else if (input.Any || DownFrame >= DownRules!.MaxFrames)
             {
                 State = FighterState.Rising;
+                // No button: the slow, natural rise (Chan); a button rises quick (a kip-up).
+                RisesNaturally = !input.Any;
             }
             else return;
             DownFrame = -1;
@@ -1716,7 +1873,8 @@ namespace Shaolin36.Core.Fighters
             if (!UsesStamina) return;
             // Dizzy (Chan): the stamina doesn't refill while the head shakes; it carries on where it was once free.
             if (State == FighterState.Dizzy) return;
-            if (State.IsInMove() || State == FighterState.QuickStep)
+            // Running (and braking out of it) is effort, like a move: no refill, and the delay starts again after.
+            if (State.IsInMove() || State == FighterState.QuickStep || IsRunning || IsStoppingRun)
             {
                 _restTicks = 0;
                 _regenSixtieths = 0;
@@ -1756,6 +1914,7 @@ namespace Shaolin36.Core.Fighters
             StunFramesLeft = frames;
             StunTotalFrames = frames;
             _steppingBack = false;
+            WallFrame = -1;
         }
 
         /// <summary>How many frames the current stun was set for (<see cref="StunFramesLeft"/> counts them down).</summary>
@@ -1772,6 +1931,7 @@ namespace Shaolin36.Core.Fighters
             if (hitstunFrames < 0) throw new ArgumentOutOfRangeException(nameof(hitstunFrames), hitstunFrames, "hitstun cannot be negative");
             Hp = damage >= Hp ? 0 : Hp - damage;
             if (Hp == 0) LastStand();
+            if (Hp == 0 && KoFrame < 0) KoFrame = 0;
             if (hitstunFrames > 0) Stun(FighterState.Hitstun, hitstunFrames);
         }
 

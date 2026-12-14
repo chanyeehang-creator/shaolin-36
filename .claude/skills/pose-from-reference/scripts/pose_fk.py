@@ -29,7 +29,7 @@ CHEST_Y, HEAD_Y = 0.08, 0.50
 HAND = FOREARM + 0.02  # the hand sphere's centre below the elbow
 MAX_KNEE = 150
 LIFT_START, LIFT_FULL = 75, 85  # FootLift.StartDegrees / FullDegrees
-MAX_STEP_LIFT = 40  # Pose.MaxStepLift: a knee's roll lifts its foot this many cm at most
+MAX_STEP_LIFT = 80  # Pose.MaxStepLift: a knee's roll lifts its foot this many cm at most
 D = math.radians
 
 

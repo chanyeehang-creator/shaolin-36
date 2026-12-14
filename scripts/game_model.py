@@ -237,7 +237,8 @@ def outline_uv2(lo, w):
 
 # ---------------------------------------------------------------- 4. UVs and bake
 
-def uv_layout(lo, head_vertex, head_scale, face_scale, chin_z):
+def uv_layout(lo, head_vertex, head_scale, face_scale, chin_z, force=None):
+    """... force: polygons put in the face piece whichever way they face (head_preview.py: the eyes, so no seam crosses them)."""
     me = lo.data
     while me.uv_layers:
         me.uv_layers.remove(me.uv_layers[0])
@@ -272,6 +273,8 @@ def uv_layout(lo, head_vertex, head_scale, face_scale, chin_z):
     area3 = np.empty(len(me.polygons), np.float32)
     me.polygons.foreach_get("area", area3)
     face = face_head & (pn[:, 1] < -0.45) & (pc[:, 2] > chin_z - 0.005) & (np.abs(pc[:, 0]) < 0.07)
+    if force is not None:
+        face |= face_head & force(pc)
     def uv_area(sel):
         a = 0.0
         for k in range(1, totals.max() - 1):

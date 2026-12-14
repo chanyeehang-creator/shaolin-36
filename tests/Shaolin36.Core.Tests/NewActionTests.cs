@@ -55,26 +55,27 @@ public class NewActionTests
     {
         var dash = T("qinggong_dash");
         int recovery = dash.StartupFrames + dash.ActiveFrames;
-        Duel Dashed(params string[] effects)
+        Duel Dashed(int upTo, params string[] effects)
         {
             var d = new Duel(Rules, With(Slot.Cross, "qinggong_dash", effects), new Loadout(Book), -450, 450);
-            RunTo(d, recovery + 2, one: AtTicks(Slot.Cross, 0, recovery + 2));
+            RunTo(d, upTo, one: AtTicks(Slot.Cross, 0, recovery + 2));
             return d;
         }
 
-        var plain = Dashed();
+        var plain = Dashed(recovery + 2);
         Assert.Equal(FighterState.Recovery, plain.One.State);
+        int sofar = 900 - Dashed(recovery + 1).DistanceCm; // before the second press: the first one's slide and a little drift
 
-        var d = Dashed("dash_twice=1");
+        var d = Dashed(recovery + 2, "dash_twice=1");
         Assert.Equal("qinggong_dash", d.One.Technique!.Id);
         Assert.Equal(0, d.One.MoveFrame);
         Assert.Equal(2, d.One.StringHit);
         Assert.Equal(Rules.StaminaMax - 2 * dash.StaminaCost, d.One.Stamina);
-        // ...and it goes the whole way again: twice the distance of one dash.
-        RunTo(plain, 80);
-        RunTo(d, 80);
+        // ...and it goes the whole way again: a whole dash on from where the first had got to (cutting its drift short).
+        RunTo(plain, recovery + 2 + dash.TotalFrames + 5);
+        RunTo(d, recovery + 2 + dash.TotalFrames + 5);
         int one = 900 - plain.DistanceCm, two = 900 - d.DistanceCm;
-        Assert.InRange(two, 2 * one - 2, 2 * one + 2);
+        Assert.InRange(two, sofar + one - 2, sofar + one + 2);
     }
 
     [Fact]

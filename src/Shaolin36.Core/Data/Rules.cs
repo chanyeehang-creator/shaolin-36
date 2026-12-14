@@ -27,7 +27,7 @@ namespace Shaolin36.Core.Data
             "down_min", "down_max", "rise_frames", "roll_frames", "roll_distance",
             "block_stamina_light", "block_stamina_medium", "block_stamina_heavy", "block_heavy_damage_pct",
             "cripple_walk_pct", "grab_strike_gap", "grab_break_recoil", "grab_break_push", "relock_turn_frames", "quick_step_invincible",
-            "side_step_lose_frames", "cpu_walk_back_pct", "jump_height", "strike_top", "dash_float_height", "dash_ease_frames",
+            "side_step_lose_frames", "cpu_walk_back_pct", "jump_height", "strike_top", "dash_float_height", "dash_ease_frames", "dash_drift_frames",
             "brain_press_beyond", "down_fall_frames", "down_fall_height", "parry_guard_hold", "jump_cut_gravity_pct", "boss_arena_width",
             "walk_step_distance", "walk_step_frames", "walk_step_pause", "jog_stride", "guard_lock_steps", "guard_lock_turn",
             "attack_down_pct", "defense_down_pct", "haste_walk_pct",
@@ -37,6 +37,8 @@ namespace Shaolin36.Core.Data
             "poise_refill_frames", "dizzy_frames",
             "wall_min_cut", "wall_stamina_pct", "wall_damage", "kneel_frames",
             "swept_fall_height", "head_lock_turn", "head_lock_behind",
+            "run_speed", "run_stride", "run_stamina", "run_stop_frames", "run_stop_slide", "run_turn",
+            "rise_natural_frames", "down_land_frames", "down_bounce_height", "pushback_min", "roll_slide_frames",
         };
 
         private readonly Dictionary<string, int> _values;
@@ -157,6 +159,12 @@ namespace Shaolin36.Core.Data
 
         /// <summary>How far a roll away goes, in centimetres.</summary>
         public int RollDistance => V("roll_distance");
+
+        /// <summary>
+        /// Roll away (Chan, 2026-12-14: it skated along on its feet): of the roll's frames, how many the body travels, slow as it
+        /// rocks back, fastest going over, slowing to a stop as the feet plant; it rises on the spot after.
+        /// </summary>
+        public int RollSlideFrames => V("roll_slide_frames");
 
         /// <summary>硬气功 guard: stamina a blocked light strike costs the guard.</summary>
         public int BlockStaminaLight => V("block_stamina_light");
@@ -279,6 +287,14 @@ namespace Shaolin36.Core.Data
         public int DashEaseFrames => V("dash_ease_frames");
 
         /// <summary>
+        /// 瞬身术 (Chan, 2026-12-11: inertia): the slide carries on this many frames into the recovery, on the floor as it
+        /// spins, still slowing down evenly: one slow-down with <see cref="DashEaseFrames"/>, so it touches down still moving
+        /// and comes to rest after. The distance in the air stays the dash's; this adds to it. 0 = it stops on touchdown. Never
+        /// more than the recovery; a 纵云梯 never drifts.
+        /// </summary>
+        public int DashDriftFrames => V("dash_drift_frames");
+
+        /// <summary>
         /// Opponent brains: an opponent going in to attack presses its move as soon as you are in its full reach, or up to this
         /// many centimetres beyond it when the string's later hits step far enough forward to catch you there (Chan). 0 = only
         /// from inside the first hit's reach.
@@ -369,7 +385,7 @@ namespace Shaolin36.Core.Data
 
         /// <summary>
         /// The head's lock on the opponent (Chan, look only; techniques.csv head_lock moves): the most the head turns from where
-        /// the pose points it, toward the opponent's head, in degrees.
+        /// the pose points it, to look the opponent's way, level, in degrees.
         /// </summary>
         public int HeadLockTurn => V("head_lock_turn");
 
@@ -381,6 +397,45 @@ namespace Shaolin36.Core.Data
 
         /// <summary>The most frames from the first tap of a direction to the second that still makes a quick step.</summary>
         public int QuickStepTapWindow => V("quick_step_tap_window");
+
+        /// <summary>
+        /// Running (Chan, Dec 2026; <see cref="Fighters.Fighter.CanRun"/>): its speed in cm per second (floor units per tick).
+        /// 0 = no running.
+        /// </summary>
+        public int RunSpeed => V("run_speed");
+
+        /// <summary>Running (look only): one run cycle (a stride of each foot) carries the body this many cm.</summary>
+        public int RunStride => V("run_stride");
+
+        /// <summary>Running: stamina it costs per second (no refill while running). Out of stamina, the run stops.</summary>
+        public int RunStamina => V("run_stamina");
+
+        /// <summary>Running: frames the stop takes once the stick is let go (braking, then settling back into the stance).</summary>
+        public int RunStopFrames => V("run_stop_frames");
+
+        /// <summary>Running: of the stop's frames, how many the body still slides, slowing from the run's speed to nothing.</summary>
+        public int RunStopSlide => V("run_stop_slide");
+
+        /// <summary>Running: the most degrees per frame the run turns toward the way the stick is held.</summary>
+        public int RunTurn => V("run_turn");
+
+        /// <summary>
+        /// Knocked down: frames the natural rise takes (no button pressed, after down_max: rolling to the side, a hand and a
+        /// knee, then up). Invincible, like the quick rise (rise_frames, a button).
+        /// </summary>
+        public int RiseNaturalFrames => V("rise_natural_frames");
+
+        /// <summary>Knocked down (look only): frames the landing takes after the fall: the thud, one small bounce, settling flat.</summary>
+        public int DownLandFrames => V("down_land_frames");
+
+        /// <summary>Knocked down (look only): how high the body bounces off the floor on landing, in cm.</summary>
+        public int DownBounceHeight => V("down_bounce_height");
+
+        /// <summary>
+        /// Hit reactions (look only): a landed hit that pushes its target back at least this many cm shows the push-back stumble
+        /// (skidding, losing balance, catching it) instead of its plain hit reaction. 0 = never.
+        /// </summary>
+        public int PushbackMin => V("pushback_min");
     }
 
     /// <summary>Reads and checks the rules sheet: columns key,value,note. Bad rows are reported, never loaded.</summary>
@@ -514,6 +569,7 @@ namespace Shaolin36.Core.Data
                 Check(values["double_jump_pct"] >= 1 && values["double_jump_pct"] <= 100, "double_jump_pct", "must be between 1 and 100");
                 Check(values["dodge_cancel_pct"] <= 100, "dodge_cancel_pct", "must be between 0 (the whole recovery) and 100 (never)");
                 Check(values["dash_ease_frames"] <= 60, "dash_ease_frames", "must be 60 frames (1 s) or fewer");
+                Check(values["dash_drift_frames"] <= 60, "dash_drift_frames", "must be 60 frames (1 s) or fewer");
                 Check(values["brain_press_beyond"] <= 100, "brain_press_beyond", "must be 100 cm or less");
                 Check(values["down_fall_frames"] <= values["down_min"], "down_fall_frames",
                     $"({values["down_fall_frames"]}) cannot be more than 'down_min' ({values["down_min"]}): nobody gets up in mid-air");
@@ -535,6 +591,20 @@ namespace Shaolin36.Core.Data
                 Check(values["parry_guard_hold"] <= 300, "parry_guard_hold", "must be 300 frames (5 s) or fewer");
                 Check(values["quick_step_tap_window"] >= 1 && values["quick_step_tap_window"] <= 30, "quick_step_tap_window",
                     "must be between 1 and 30 frames (half a second)");
+                Check(values["run_speed"] <= 2000, "run_speed", "must be 2000 cm a second or less (0 = no running)");
+                Check(values["run_stride"] >= 20 && values["run_stride"] <= 600, "run_stride", "must be between 20 and 600 cm");
+                Check(values["run_stamina"] <= 100, "run_stamina", "must be 100 a second or less");
+                Check(values["run_stop_frames"] >= 1 && values["run_stop_frames"] <= 120, "run_stop_frames", "must be between 1 and 120 frames (2 s)");
+                Check(values["run_stop_slide"] <= values["run_stop_frames"], "run_stop_slide",
+                    $"({values["run_stop_slide"]}) cannot be more than 'run_stop_frames' ({values["run_stop_frames"]})");
+                Check(values["run_turn"] >= 1 && values["run_turn"] <= 180, "run_turn", "must be between 1 and 180 degrees a frame");
+                Check(values["rise_natural_frames"] >= 1 && values["rise_natural_frames"] <= 300, "rise_natural_frames",
+                    "must be between 1 and 300 frames (5 s)");
+                Check(values["down_land_frames"] <= 60, "down_land_frames", "must be 60 frames (1 s) or fewer");
+                Check(values["roll_slide_frames"] >= 1 && values["roll_slide_frames"] <= values["roll_frames"], "roll_slide_frames",
+                    $"must be between 1 and 'roll_frames' ({values["roll_frames"]})");
+                Check(values["down_bounce_height"] <= 100, "down_bounce_height", "must be 100 cm or less");
+                Check(values["pushback_min"] <= 500, "pushback_min", "must be 500 cm or less (0 = never)");
             }
 
             return new Result(errors.Count == 0 ? new Rules(values) : null, errors);

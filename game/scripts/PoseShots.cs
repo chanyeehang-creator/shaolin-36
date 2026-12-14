@@ -32,12 +32,19 @@ namespace Shaolin36.Game;
 /// A move that charges when held (扫堂腿): "saotang_tui_1!charge" holds the button through the wind-up until the charge commits,
 /// and films the opponent too (orange), until it has fallen; "saotang_tui_1!tell" does the same as an opponent does it, its
 /// charge shown from the first wind-up frame (the tell keys).
+/// "roll+back" (forward, left, right...; "/front" for that view) films a knockdown's roll away that way: the last frames lying, the
+/// roll, then the stance.
 /// Run with "-- --pose-shots &lt;folder&gt; [pose or technique names...]"; with no names it renders every pose. Add "--model" to film
 /// the hero's 3D model (<see cref="FighterModel"/>) in place of the fighter's stick figure.
+/// Add "--size 115" to film the fighter that much bigger, as brains.csv size makes an opponent (the monk): drawn bigger, and in a
+/// strip its reach, steps and strides at that size too.
 /// </summary>
 public partial class PoseShots : Node3D
 {
     private const int Size = 400;
+
+    /// <summary>The filmed fighter's body size, percent ("--size"; brains.csv size, <see cref="Fighter.SizePct"/>).</summary>
+    public static int FilmSizePct { get; set; } = 100;
     // The 3D model's pictures are bigger, so its hands and fingers can be judged: each view is this square, filmed from a window
     // this tall (with no shrinking).
     private const int ModelSize = 900;
@@ -126,6 +133,7 @@ public partial class PoseShots : Node3D
             MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.8f, 0.1f, 0.1f) },
         });
         AddChild(_body);
+        if (FilmSizePct != 100) _body.Scale = Vector3.One * (FilmSizePct / 100f);
         _body.Paint(new Color(0.30f, 0.62f, 0.50f), Colors.Black, 0);
         if (_hands != null)
         {
@@ -194,8 +202,9 @@ public partial class PoseShots : Node3D
                 else GD.PushError($"pose shots: couldn't save {lockAt}");
                 continue;
             }
-            // "walk+forward", "step+left/front", "jog+forward": walking, a quick step or jogging at ease that way (see MoveStrip).
-            if (pose == null && plus > 0 && (id == "walk" || id == "step" || id == "jog") && view >= 0)
+            // "walk+forward", "step+left/front", "jog+forward", "roll+back": walking, a quick step, jogging at ease or rolling up
+            // from a knockdown that way (see MoveStrip).
+            if (pose == null && plus > 0 && (id == "walk" || id == "step" || id == "jog" || id == "roll") && view >= 0)
             {
                 var moving = await MoveStrip(id, stick, view);
                 if (moving == null) continue;
@@ -226,6 +235,8 @@ public partial class PoseShots : Node3D
     {
         _label.Visible = false;
         _body.Apply(pose, plantFeet: name != "down");
+        // A still pose: the cloth hangs from it, rather than swinging over from the last picture's.
+        _body.Model?.ResetSprings();
         int size = _hands != null ? ModelSize : Size;
         var sheet = Image.CreateEmpty(size * Views.Length, size, false, Image.Format.Rgb8);
         for (int v = 0; v < Views.Length; v++)
@@ -272,6 +283,7 @@ public partial class PoseShots : Node3D
         // Full Qi, so a move that needs some (狮吼功) can be filmed too.
         var duel = new Duel(_rules, mine, theirs, 0, apart, _rules.QiMax);
         var me = duel.One;
+        me.SetSize(FilmSizePct);
         var foe = duel.Two;
         me.ShowsChargeEarly = charge == Charge.Tell;
         bool withFoe = grab || charge != Charge.None;
@@ -317,11 +329,7 @@ public partial class PoseShots : Node3D
             // In the air the fighter rises, and the camera and the label with it (not in a grab strip: both are in shot).
             _body.Position = new Vector3(0, up, 0);
             _foe.Visible = them != null;
-            if (them != null)
-            {
-                _foe.Apply(them.Pose, them.Footing.plant, them.Footing.rest);
-                _foe.Transform = new Transform3D(new Basis(Vector3.Up, them.Yaw), them.At);
-            }
+            if (them != null) ShowFoe(them);
             float rise = them != null ? 0 : up;
             _label.Position = them != null ? new Vector3(0, 2.2f, GrabAim.Z) : new Vector3(0, 2.0f + up, 0);
             _label.Text = label;
@@ -347,6 +355,7 @@ public partial class PoseShots : Node3D
     /// </summary>
     private async System.Threading.Tasks.Task<Image?> MoveStrip(string kind, MoveInput stick, int view)
     {
+        if (kind == "roll") return await RollStrip(stick, view);
         bool walk = kind != "step", jog = kind == "jog";
         var step = stick.Forward > 0 && stick.Right == 0 ? StepDirection.Forward : stick.Forward < 0 && stick.Right == 0 ? StepDirection.Back
             : stick.Right < 0 && stick.Forward == 0 ? StepDirection.Left : stick.Right > 0 && stick.Forward == 0 ? StepDirection.Right : StepDirection.None;
@@ -358,6 +367,7 @@ public partial class PoseShots : Node3D
         var book = new TechniqueBook(_techniques);
         var duel = new Duel(_rules, new Loadout(book), new Loadout(book), 0, 400);
         var me = duel.One;
+        me.SetSize(FilmSizePct);
         var shown = new Mannequin { JogStrideCm = _rules.JogStride, Visible = false };
         AddChild(shown);
         if (jog)
@@ -424,6 +434,53 @@ public partial class PoseShots : Node3D
         return strip;
     }
 
+    /// <summary>
+    /// Rolling up from a knockdown (Chan: "roll+back", "roll+forward/front"...): knocked down with the stick held that way, it
+    /// rolls as soon as it can get up. The last frames lying, every frame of the roll, then the stance, one picture each.
+    /// </summary>
+    private async System.Threading.Tasks.Task<Image?> RollStrip(MoveInput stick, int view)
+    {
+        var book = new TechniqueBook(_techniques);
+        var duel = new Duel(_rules, new Loadout(book), new Loadout(book), 0, 400);
+        var me = duel.One;
+        me.SetSize(FilmSizePct);
+        var shown = new Mannequin { Visible = false };
+        AddChild(shown);
+        me.KnockDown();
+        var frames = new List<(Pose pose, string label, (bool plant, bool rest) footing, Vector3 at)>();
+        int after = 0;
+        for (int tick = 0; tick < 400 && after < 8; tick++)
+        {
+            bool lying = me.State == FighterState.KnockedDown;
+            duel.Step(SlotInput.None, SlotInput.None, stick, MoveInput.None);
+            shown.Show(me, _sheet);
+            bool rolling = me.State == FighterState.Rolling;
+            if (!lying && !rolling) after++;
+            if (lying && !me.CanGetUp && me.DownFrame < me.DownRules!.MinFrames - 3) continue;
+            string label = rolling ? $"roll {me.GetUpFrame + 1}/{me.GetUpTotalFrames}" : me.State == FighterState.KnockedDown ? $"down {me.DownFrame}" : $"stand {after}";
+            frames.Add((shown.LastPose!, $"{label}\n{me.XCm},{me.ZCm} cm", shown.LastFooting, new Vector3(me.ZCm / 100f, 0, -me.XCm / 100f)));
+        }
+        shown.QueueFree();
+        int rows = (frames.Count + StripColumns - 1) / StripColumns;
+        var strip = Image.CreateEmpty(StripSize * StripColumns, StripSize * rows, false, Image.Format.Rgb8);
+        strip.Fill(Colors.White);
+        _label.Visible = true;
+        for (int i = 0; i < frames.Count; i++)
+        {
+            var (pose, label, footing, at) = frames[i];
+            _body.Apply(pose, footing.plant, footing.rest);
+            _body.Position = at;
+            _label.Position = at + new Vector3(0, 2.0f, 0);
+            _label.Text = label;
+            _label.Modulate = Colors.Black;
+            var shot = await Shot(Views[view] + at, StripSize, 0, Aim + at);
+            strip.BlitRect(shot, new Rect2I(0, 0, StripSize, StripSize), new Vector2I(i % StripColumns * StripSize, i / StripColumns * StripSize));
+        }
+        _body.Position = Vector3.Zero;
+        _label.Position = new Vector3(0, 2.0f, 0);
+        return strip;
+    }
+
     private enum Defend { None, Block, Perfect }
 
     /// <summary>A strip of a move that charges: tapped (None), held as you hold it, or held as an opponent shows it (the tell).</summary>
@@ -443,6 +500,7 @@ public partial class PoseShots : Node3D
         theirs.Assign(Slot.Square, strike);
         var duel = new Duel(_rules, mine, theirs, 0, strike.FullReachCm - 20, _rules.QiMax);
         var me = duel.One;
+        me.SetSize(FilmSizePct);
         var foe = duel.Two;
         // A parry meets each strike this many frames into its window: the plain part after the perfect frames, or the perfect part.
         int aim = defend == Defend.Perfect ? guard.EarlyBlockFrames + guard.PerfectParryFrames / 2 : guard.EarlyBlockFrames + guard.PerfectParryFrames + 2;
@@ -497,8 +555,7 @@ public partial class PoseShots : Node3D
         {
             var (pose, label, active, footing, them) = frames[i];
             _body.Apply(pose, footing.plant, footing.rest);
-            _foe.Apply(them.Pose, them.Footing.plant, them.Footing.rest);
-            _foe.Transform = new Transform3D(new Basis(Vector3.Up, them.Yaw), them.At);
+            ShowFoe(them);
             _label.Position = new Vector3(0, 2.2f, GrabAim.Z);
             _label.Text = label;
             _label.Modulate = active ? new Color(0.8f, 0.05f, 0.05f) : Colors.Black;
@@ -511,7 +568,16 @@ public partial class PoseShots : Node3D
     }
 
     /// <summary>The opponent in a grab strip, placed where it stands relative to the fighter (who stays at the middle, facing -Z).</summary>
-    private sealed record Foe(Pose Pose, (bool plant, bool rest) Footing, Vector3 At, float Yaw);
+    private sealed record Foe(Pose Pose, (bool plant, bool rest) Footing, Vector3 At, float Yaw, GripNow Grip);
+
+    /// <summary>The opponent in a grab strip, placed, with its forearm in the fighter's hand if a grip holds it (小擒拿手, look only).</summary>
+    private void ShowFoe(Foe them)
+    {
+        _foe.Transform = new Transform3D(new Basis(Vector3.Up, them.Yaw), them.At);
+        var g = them.Grip;
+        _foe.Grip = g.Permille > 0 ? (_body.GripPoint(g.Hand, g.ToHand, g.ToPermille / 1000f), g.Arm, g.Permille / 1000f) : null;
+        _foe.Apply(them.Pose, them.Footing.plant, them.Footing.rest);
+    }
 
     private static Foe Placed(Fighter me, Fighter foe, Mannequin shown, Duel duel)
     {
@@ -520,7 +586,7 @@ public partial class PoseShots : Node3D
         float mine = Yaw(me.Facing);
         var at = new Basis(Vector3.Up, -mine) * (Floor(foe.Position) - Floor(me.Position));
         at.Y = (duel.HeightCm(foe) + duel.DashLiftCm(foe) + duel.FallLiftCm(foe)) / 100f;
-        return new Foe(shown.LastPose!, shown.LastFooting, at, Yaw(foe.Facing) - mine);
+        return new Foe(shown.LastPose!, shown.LastFooting, at, Yaw(foe.Facing) - mine, GripHold.Of(foe, me));
     }
 
     /// <summary>What a strip frame's label says: the hit, the part of the move, how far through it, and how far it has moved.</summary>
@@ -559,6 +625,7 @@ public partial class PoseShots : Node3D
         if (punch != null) mine.Assign(Slot.Square, punch);
         var duel = new Duel(_rules, mine, new Loadout(book), 0, 400);
         var me = duel.One;
+        me.SetSize(FilmSizePct);
         var them = duel.Two;
         _body.GuardLockSteps = _rules.GuardLockSteps;
         _body.GuardLockTurn = _rules.GuardLockTurn;
@@ -674,6 +741,8 @@ public partial class PoseShots : Node3D
             // Qi only for the energy move, which needs it: a full bar would empower the others (铁砂掌 armoured: amber).
             var duel = new Duel(_rules, mine, new Loadout(book), 0, 400, cue == WindUpCue.Energy ? _rules.QiMax : null, null);
             var me = duel.One;
+            me.SetSize(FilmSizePct);
+        me.SetSize(FilmSizePct);
             _body.NewFight();
             int[] film = { 0, t.StartupFrames / 2, t.StartupFrames - 1 };
             int filmed = 0;

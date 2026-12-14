@@ -82,7 +82,7 @@ namespace Shaolin36.Core.Poses
             // Wind-up: each key at its share of the startup, the last held to the end of it unless it flows.
             if (s > 0)
             {
-                foreach (var k in windUp) m.Add(Math.Max(0, (s * k.Percent + 99) / 100 - 1), k.Pose, false, s - 1);
+                for (int i = 0; i < windUp.Count; i++) m.Add(KeyFrame(t, MovePhase.WindUp, i, windUp[i].Percent), windUp[i].Pose, false, s - 1);
                 if (windUp.Count > 0) m.HoldTo(s - 1, !m.Flows);
             }
 
@@ -90,10 +90,7 @@ namespace Shaolin36.Core.Poses
             if (a > 0 && strike.Count > 0)
             {
                 for (int i = 0; i < strike.Count; i++)
-                {
-                    var k = strike[i];
-                    m.Add(i == 0 ? s : s + (a - 1) * k.Percent / 100, k.Pose, false, s + a - 1);
-                }
+                    m.Add(KeyFrame(t, MovePhase.Strike, i, strike[i].Percent), strike[i].Pose, false, s + a - 1);
                 m.HoldTo(s + a - 1, strike[strike.Count - 1].Percent < 100);
             }
 
@@ -101,12 +98,32 @@ namespace Shaolin36.Core.Poses
             if (r > 0)
             {
                 int start = s + a;
-                if (r > 1) foreach (var k in recovery) m.Add(start + (r * k.Percent + 99) / 100 - 1, k.Pose, false, start + r - 2);
+                if (r > 1)
+                    for (int i = 0; i < recovery.Count; i++)
+                        m.Add(KeyFrame(t, MovePhase.Recovery, i, recovery[i].Percent), recovery[i].Pose, false, start + r - 2);
                 m.Add(start + r - 1, stance, true, start + r - 1);
             }
 
             m.MarkHolds();
             return m;
+        }
+
+        /// <summary>
+        /// The frame of move <paramref name="t"/> (0 = the press) that key <paramref name="index"/> of <paramref name="phase"/>,
+        /// at <paramref name="percent"/>, is reached on, as <see cref="Of"/> times it: a wind-up key at its share of the startup,
+        /// the first strike key on the first active frame and the others at their share of the rest, a recovery key at its
+        /// share of the recovery.
+        /// </summary>
+        public static int KeyFrame(Technique t, MovePhase phase, int index, int percent)
+        {
+            if (t == null) throw new ArgumentNullException(nameof(t));
+            int s = t.StartupFrames, a = t.ActiveFrames, r = t.RecoveryFrames;
+            switch (phase)
+            {
+                case MovePhase.WindUp: return Math.Max(0, (s * percent + 99) / 100 - 1);
+                case MovePhase.Strike: return index == 0 ? s : s + (a - 1) * percent / 100;
+                default: return s + a + (r * percent + 99) / 100 - 1;
+            }
         }
 
         /// <summary>

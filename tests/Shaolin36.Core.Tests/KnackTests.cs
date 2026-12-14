@@ -95,6 +95,8 @@ public class KnackTests
     {
         for (int g = 0; g < 300 && d.One.State != FighterState.Recovery; g++) d.Step(None, None);
         d.Step(P(slot), None);
+        // A hit that plays out first (chain_at: 虎形拳 1's roll, 扫堂腿 1's spin) keeps the press until it may chain.
+        for (int g = 0; g < 120 && d.One.KeepsChainPress; g++) d.Step(None, None);
         return d.One.Technique?.Id ?? "";
     }
 

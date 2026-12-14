@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Shaolin36.Core.Data;
+using Shaolin36.Core.Fighters;
 
 namespace Shaolin36.Core.Brains
 {
@@ -17,8 +18,11 @@ namespace Shaolin36.Core.Brains
         public BrainStyle(string id, string name, int reaction, int thinkEvery, int aggression, int punish, int chain,
             int parry, int perfect, int step, int circle, int restBelow, int heavy, int guess = 0, int heal = 0, int grab = 0, int clash = 0, int breakOut = 0, int relock = 0,
             int getUpMin = 0, int getUpMax = 0, int stepInPause = 0, int crossChain = 0, int escapeHits = 0, int escapeHitsFree = 0, int downHit = 0,
-            Weight poise = Weight.Light, int charge = 0)
+            Weight poise = Weight.Light, int charge = 0, int size = 100)
         {
+            if (size < Fighter.MinSizePct || size > Fighter.MaxSizePct)
+                throw new ArgumentOutOfRangeException(nameof(size), size, $"a body size from {Fighter.MinSizePct} to {Fighter.MaxSizePct}%");
+            Size = size;
             if (charge < 0 || charge > 100) throw new ArgumentOutOfRangeException(nameof(charge), charge, "a chance from 0 to 100");
             Charge = charge;
             if (poise == Weight.Energy) throw new ArgumentOutOfRangeException(nameof(poise), poise, "light, medium or heavy");
@@ -195,6 +199,13 @@ namespace Shaolin36.Core.Brains
         /// </summary>
         public Weight Poise { get; }
 
+        /// <summary>
+        /// Chan (2026-12-14, the medium enemy bigger): its body's size, percent of the stick figure's (100 = yours). A bigger copy of
+        /// the same body with the same timing (see <see cref="Fighter.SizePct"/>): longer reach, steps and strides, more room.
+        /// In a run too: the enemy has its brain's size (the mini boss and boss are the master's).
+        /// </summary>
+        public int Size { get; }
+
         public override string ToString() => $"{Id} ({Name})";
     }
 
@@ -208,7 +219,7 @@ namespace Shaolin36.Core.Brains
         };
 
         /// <summary>Columns a sheet may leave out (an empty or missing cell is 0).</summary>
-        public static readonly string[] OptionalColumns = { "heal", "grab", "clash", "break", "relock", "get_up_min", "get_up_max", "step_in_pause", "cross_chain", "escape_hits", "escape_hits_free", "down_hit", "poise", "charge" };
+        public static readonly string[] OptionalColumns = { "heal", "grab", "clash", "break", "relock", "get_up_min", "get_up_max", "step_in_pause", "cross_chain", "escape_hits", "escape_hits_free", "down_hit", "poise", "charge", "size" };
 
         private readonly List<BrainStyle> _styles;
 
@@ -331,6 +342,7 @@ namespace Shaolin36.Core.Brains
                 int escapeHitsFree = Cell("escape_hits_free").Length == 0 ? 0 : Number("escape_hits_free", 0, BrainStyle.MaxEscapeHits, " hits (0 = never)");
                 int downHit = Cell("down_hit").Length == 0 ? 0 : Pct("down_hit");
                 int charge = Cell("charge").Length == 0 ? 0 : Pct("charge");
+                int size = Cell("size").Length == 0 ? 100 : Number("size", Fighter.MinSizePct, Fighter.MaxSizePct, "% of your size");
                 var poise = Weight.Light;
                 var poiseCell = Cell("poise");
                 if (poiseCell.Length > 0 && !PoiseNames.TryGetValue(poiseCell, out poise))
@@ -348,7 +360,7 @@ namespace Shaolin36.Core.Brains
                 if (ok)
                     styles.Add(new BrainStyle(id, name.Length > 0 ? name : id, reaction, thinkEvery, aggression, punish, chain,
                         parry, perfect, step, circle, restBelow, heavy, guess, heal, grab, clash, breakOut, relock, getUpMin, getUpMax, stepInPause,
-                        crossChain, escapeHits, escapeHitsFree, downHit, poise, charge));
+                        crossChain, escapeHits, escapeHitsFree, downHit, poise, charge, size));
             }
 
             if (errors.Count == 0 && styles.Count == 0) errors.Add($"line {lines.Count}: no brain rows, expected at least one");

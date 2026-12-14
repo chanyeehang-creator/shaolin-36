@@ -326,6 +326,42 @@ public class RunTests
     }
 
     [Fact]
+    public void The_number_of_doors_is_known_from_the_start_of_the_fight_and_is_the_number_you_get()
+    {
+        // Chan: a chamber shows exactly its doors, locked through the fight; never a door that can't be gone through.
+        for (int seed = 1; seed <= 120; seed++)
+        {
+            var run = Started(seed);
+            Assert.Equal(run.Doors.Count, run.ExitDoorCount);
+            while (run.Phase == RunPhase.Roam)
+            {
+                Assert.Equal(run.Doors.Count, run.ExitDoorCount);
+                run.EnterDoor(0);
+                int planned = run.ExitDoorCount;
+                int here = run.Chamber;
+                Assert.Equal(here >= Sheet.Fights ? 0 : here + 1 >= Sheet.Fights || here + 1 == Sheet.MinibossRoom ? 1 : planned, planned);
+                var duel = run.StartFight();
+                Assert.Equal(planned, run.ExitDoorCount);
+                duel.Two.TakeHit(duel.Two.Hp, 0);
+                run.EndFight(duel);
+                if (run.Phase == RunPhase.Victory)
+                {
+                    Assert.Equal(0, planned);
+                    Assert.Equal(0, run.ExitDoorCount);
+                    break;
+                }
+                while (run.Phase == RunPhase.Reward || run.Phase == RunPhase.PlaceMove)
+                {
+                    Assert.Equal(planned, run.ExitDoorCount);
+                    if (run.Phase == RunPhase.Reward) run.Choose(0);
+                    else run.Place(Slots.All.First(s => run.Player.IsEmpty(s)));
+                }
+                Assert.True(planned == run.Doors.Count, $"seed {seed} chamber {here}: {planned} doors shown in the fight, {run.Doors.Count} after it");
+            }
+        }
+    }
+
+    [Fact]
     public void The_three_doors_come_up_by_chance_and_always_by_chambers_8_and_18()
     {
         var early = new HashSet<int>();

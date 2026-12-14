@@ -77,13 +77,13 @@ public class WalkPoseTests
     [Theory]
     [InlineData(-1, false)]
     [InlineData(0, true)]
-    [InlineData(40, true)]
-    [InlineData(41, false)]
-    public void A_knees_roll_is_its_foot_lift_from_0_to_40_cm(int roll, bool ok)
+    [InlineData(80, true)]
+    [InlineData(81, false)]
+    public void A_knees_roll_is_its_foot_lift_from_0_to_80_cm(int roll, bool ok)
     {
         var r = PoseCsv.Parse(Header + $"stance,knee_r,20,0,{roll}\n");
         Assert.Equal(ok, r.Ok);
-        if (!ok) Assert.Contains(r.Errors, e => e.Contains("0 to 40 cm"));
+        if (!ok) Assert.Contains(r.Errors, e => e.Contains("0 to 80 cm"));
         else Assert.Equal(roll, r.Sheet!.Stance.StepLift(Joint.KneeR));
     }
 
@@ -195,14 +195,18 @@ public class WalkPoseTests
     [Fact]
     public void The_generated_walk_and_jog_keys_were_made_for_the_rules_step_and_stride()
     {
-        // The feet stay planted only if the keys were solved for the distance the body moves: change walk_step_distance or
-        // jog_stride in rules.csv, then rerun .claude/skills/pose-from-reference/scripts/locomotion_keys.py --write.
+        // The feet stay planted only if the keys were solved for the distance the body moves: change walk_step_distance in
+        // rules.csv, then rerun .claude/skills/pose-from-reference/scripts/locomotion_keys.py --write. The jog and the run come
+        // from Mixamo clips (Chan, 2026-12-14) whose strides are jog_stride and run_stride: rerun scripts/mixamo_keys.py block
+        // game/data/poses.csv --write after changing either (or pick other clips).
         var rules = RealRules();
         var text = File.ReadAllText(GameDataTests.SheetPath("poses.csv"));
         Assert.True(text.Contains($"walk_step_distance ({rules.WalkStepDistance} cm;"),
             $"the walk keys weren't made for walk_step_distance {rules.WalkStepDistance}: rerun locomotion_keys.py --write");
         Assert.True(text.Contains($"(jog_stride, {rules.JogStride} cm)"),
-            $"the jog keys weren't made for jog_stride {rules.JogStride}: rerun locomotion_keys.py --write");
+            $"the jog keys weren't made for jog_stride {rules.JogStride}: rerun mixamo_keys.py block --write");
+        Assert.True(text.Contains($"(run_stride, {rules.RunStride} cm)"),
+            $"the run keys weren't made for run_stride {rules.RunStride}: rerun mixamo_keys.py block --write");
     }
 
     [Theory]
@@ -360,6 +364,9 @@ public class WalkPoseTests
         int expected = (int)(covered * 1000 / rules.JogStride % 1000);
         int off = Math.Abs(tracker.JogPermille - expected);
         Assert.True(Math.Min(off, 1000 - off) <= 15, $"jog {tracker.JogPermille}/1000 round after {covered:0} cm; expected {expected}");
+        // Its footsteps' clock (Chan's jog_steps): the steps jogged in thousandths, a foot landing on each whole one.
+        Assert.InRange(tracker.JogSteps, (long)(covered * 2000 / rules.JogStride) - 30, (long)(covered * 2000 / rules.JogStride) + 30);
+        Assert.Equal(-1, tracker.RunSteps);
 
         // Stopping: back to standing at ease.
         for (int tick = 0; tick < PoseTracker.JogEaseFrames + 2; tick++)

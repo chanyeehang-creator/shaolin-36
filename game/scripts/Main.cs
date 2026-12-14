@@ -26,6 +26,7 @@ public partial class Main : Node3D
     private const string KnacksPath = "res://data/knacks.csv";
     private const string HandsPath = "res://data/hands.csv";
     private const string FacePath = "res://data/face.csv";
+    private const string SoundsPath = "res://data/sounds.csv";
 
     public override void _Ready()
     {
@@ -66,13 +67,24 @@ public partial class Main : Node3D
         foreach (var error in handErrors) GD.PushError($"{HandsPath} / {PosesPath}: {error}");
         var face = FaceCsv.Parse(FileAccess.GetFileAsString(FacePath) ?? string.Empty);
         foreach (var error in face.Errors) GD.PushError($"{FacePath}: {error}");
+        var sounds = SoundCsv.Parse(FileAccess.GetFileAsString(SoundsPath) ?? string.Empty);
+        foreach (var error in sounds.Errors) GD.PushError($"{SoundsPath}: {error}");
+        var soundErrors = sounds.Ok && result.Ok && feel.Ok
+            ? sounds.Sheet!.Check(result.Techniques, feel.Sheet!)
+            : new System.Collections.Generic.List<string>();
+        if (sounds.Ok)
+            foreach (var f in sounds.Sheet!.All)
+                if (!ResourceLoader.Exists("res://audio/" + f.File)) soundErrors.Add($"{f.Id}: res://audio/{f.File} is missing");
+        foreach (var error in soundErrors) GD.PushError($"{SoundsPath}: {error}");
 
         bool ok = result.Ok && rules.Ok && feel.Ok && brains.Ok && run.Ok && runErrors.Count == 0 && poses.Ok && poseErrors.Count == 0
-            && upgrades.Ok && upgradeErrors.Count == 0 && knacks.Ok && knackErrors.Count == 0 && hands.Ok && handErrors.Count == 0 && face.Ok;
+            && upgrades.Ok && upgradeErrors.Count == 0 && knacks.Ok && knackErrors.Count == 0 && hands.Ok && handErrors.Count == 0 && face.Ok
+            && sounds.Ok && soundErrors.Count == 0;
         int problems = result.Errors.Count + rules.Errors.Count + feel.Errors.Count + brains.Errors.Count + run.Errors.Count + runErrors.Count + poses.Errors.Count + poseErrors.Count
-            + upgrades.Errors.Count + upgradeErrors.Count + knacks.Errors.Count + knackErrors.Count + hands.Errors.Count + handErrors.Count + face.Errors.Count;
+            + upgrades.Errors.Count + upgradeErrors.Count + knacks.Errors.Count + knackErrors.Count + hands.Errors.Count + handErrors.Count + face.Errors.Count
+            + sounds.Errors.Count + soundErrors.Count;
         var summary = ok
-            ? $"Shaolin 36 · {result.Techniques.Count} techniques, {Rules.Keys.Length} rules, {FeelSheet.EventNames.Count} feel events, {brains.Sheet?.Styles.Count} opponent brains and a {run.Sheet?.Fights}-fight run, {upgrades.Sheet?.Options.Count} skill options, {knacks.Sheet?.All.Count} 窍门, {poses.Sheet?.Count} poses, {hands.Sheet?.Count} hand forms and {face.Sheet?.Count} face controls loaded · sim {Sim.TicksPerSecond} Hz"
+            ? $"Shaolin 36 · {result.Techniques.Count} techniques, {Rules.Keys.Length} rules, {FeelSheet.EventNames.Count} feel events, {brains.Sheet?.Styles.Count} opponent brains and a {run.Sheet?.Fights}-fight run, {upgrades.Sheet?.Options.Count} skill options, {knacks.Sheet?.All.Count} 窍门, {poses.Sheet?.Count} poses, {hands.Sheet?.Count} hand forms, {face.Sheet?.Count} face controls and {sounds.Sheet?.All.Count} sound files loaded · sim {Sim.TicksPerSecond} Hz"
             : $"Data check failed: {problems} problem(s), see the Output panel";
         GD.Print(summary);
 
@@ -93,6 +105,21 @@ public partial class Main : Node3D
         var userArgs = OS.GetCmdlineUserArgs();
         bool withModel = System.Array.IndexOf(userArgs, "--model") >= 0;
         userArgs = System.Array.FindAll(userArgs, a => a != "--model");
+        // "--hero <file.glb>" (with any of the below, or the game): the hero's model from that file instead of the game's own,
+        // to try a model (a new head) before it goes in the game. face.csv is left off it.
+        int heroAt = System.Array.IndexOf(userArgs, "--hero");
+        if (heroAt >= 0 && heroAt + 1 < userArgs.Length)
+        {
+            FighterModel.HeroPath = userArgs[heroAt + 1];
+            userArgs = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(userArgs[..heroAt], userArgs[(heroAt + 2)..]));
+        }
+        // "--size <pct>" (with --pose-shots): film the fighter that much bigger, as brains.csv size makes an opponent (115: the monk).
+        int sizeAt = System.Array.IndexOf(userArgs, "--size");
+        if (sizeAt >= 0 && sizeAt + 1 < userArgs.Length && int.TryParse(userArgs[sizeAt + 1], out int sizePct))
+        {
+            PoseShots.FilmSizePct = sizePct;
+            userArgs = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(userArgs[..sizeAt], userArgs[(sizeAt + 2)..]));
+        }
         // "-- --hand-studio [pose] [--do "commands"]": shape the 3D model's hands key by key and save them (scripts\hand-studio.bat).
         int studioAt = System.Array.IndexOf(userArgs, "--hand-studio");
         if (studioAt >= 0)
@@ -111,6 +138,14 @@ public partial class Main : Node3D
             AddChild(new FaceStudio(poses.Sheet!, hands.Sheet!, face.Sheet!, FacePath, script));
             return;
         }
+        // "-- --room-shots [folder]": pictures of the test chamber from the fight camera, and its frame time (ChamberRoom).
+        int roomAt = System.Array.IndexOf(userArgs, "--room-shots");
+        if (roomAt >= 0)
+        {
+            var folder = roomAt + 1 < userArgs.Length ? userArgs[roomAt + 1] : "pose-shots/room";
+            AddChild(new RoomShots(poses.Sheet!, hands.Sheet!, face.Sheet, rules.Rules!.ArenaWidth, rules.Rules!.BossArenaWidth, folder));
+            return;
+        }
         int shotsAt = System.Array.IndexOf(userArgs, "--pose-shots");
         if (shotsAt >= 0)
         {
@@ -121,7 +156,7 @@ public partial class Main : Node3D
         }
 
         // A fresh run each launch: the seed is rolled here, and every choice in the run follows from it.
-        var arena = new Arena(rules.Rules!, result.Techniques, feel.Sheet!, brains.Sheet!, run.Sheet!, poses.Sheet!, upgrades.Sheet!, knacks.Sheet!, (int)(GD.Randi() & 0x7fffffff), hands.Sheet, face.Sheet);
+        var arena = new Arena(rules.Rules!, result.Techniques, feel.Sheet!, brains.Sheet!, run.Sheet!, poses.Sheet!, upgrades.Sheet!, knacks.Sheet!, (int)(GD.Randi() & 0x7fffffff), hands.Sheet, face.Sheet, sounds.Sheet);
         if (smoke)
         {
             // Run a short fight with no screen: a training dummy's presses against the opponent brain.
@@ -145,7 +180,28 @@ public partial class Main : Node3D
                     : $"Hero face failed: {faceProblem}");
             }
             model?.Free();
-            bool passed = fought && model != null && faced;
+            // Each enemy tier's model loads too (Chan, 2026-12-11: easy, medium, and one for the mini boss and boss).
+            bool enemies = true;
+            foreach (var tier in FighterModel.EnemyTiers)
+            {
+                var enemy = FighterModel.Load(FighterModel.EnemyPath(tier), hands.Sheet, out var enemyProblem);
+                GD.Print(enemy != null ? $"Enemy model ({tier}): {enemy.Describe()}" : $"Enemy model ({tier}) failed: {enemyProblem}");
+                enemies &= enemy != null;
+                enemy?.Free();
+            }
+            // Chan's recorded sounds: every file loads; the music loops from its loop point (its import settings).
+            int soundFiles = 0;
+            bool soundsLoad = true;
+            foreach (var f in sounds.Sheet!.All)
+            {
+                var stream = GD.Load<AudioStream>("res://audio/" + f.File);
+                soundsLoad &= stream != null;
+                if (stream != null) soundFiles++;
+                if (stream is AudioStreamOggVorbis ogg && f.Id.StartsWith("music_"))
+                    GD.Print($"Music ({f.Id}): {ogg.GetLength():0.0} s, " + (ogg.Loop ? $"loops back to {ogg.LoopOffset:0.000} s" : "NOT looping"));
+            }
+            GD.Print($"Sounds: {soundFiles} of {sounds.Sheet.All.Count} files load");
+            bool passed = fought && model != null && faced && enemies && soundsLoad;
             GD.Print(passed ? "SMOKE OK" : "SMOKE FAIL");
             GetTree().Quit(passed ? 0 : 1);
             return;

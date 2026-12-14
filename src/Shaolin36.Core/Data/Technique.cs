@@ -86,11 +86,25 @@ namespace Shaolin36.Core.Data
             int chargeFrames = 0,
             int chargeAt = 0,
             int chainAt = 0,
-            bool headLock = false)
+            bool headLock = false,
+            int gripHand = 0,
+            int grippedArm = 0,
+            int handoverHand = 0,
+            int handoverFromPct = 0,
+            int handoverToPct = 0,
+            int dashFrom = 0,
+            IReadOnlyList<HitSide>? sides = null)
         {
+            _sides = sides == null || sides.Count == 0 ? NoSides : new List<HitSide>(sides).ToArray();
+            DashFromFrame = dashFrom;
+            HandoverHand = handoverHand;
+            HandoverFromPct = handoverFromPct;
+            HandoverToPct = handoverToPct;
             _chargeAt = chargeAt;
             ChainAt = chainAt;
             HeadLock = headLock;
+            GripHand = gripHand;
+            GrippedArm = grippedArm;
             Dizzy = dizzy;
             Sweep = sweep;
             Charge = charge ?? "";
@@ -301,10 +315,31 @@ namespace Shaolin36.Core.Data
         /// How far the attacker carries on forward along its aim during the recovery, in whole centimetres, slid over the
         /// recovery frames from the first (虎形拳 1: the forward roll after the pounce, when hit 2 doesn't follow). Stops at
         /// min_distance like walking, and stops when the move ends early: chained into the next hit, knocked out of it, or cut
-        /// short by <see cref="HitRecoveryFrames"/>. Look only for reach: <see cref="StringReachFrom"/> doesn't count it,
-        /// since a quick chain skips most of it. 0 = stands still.
+        /// short by <see cref="HitRecoveryFrames"/>. <see cref="StringReachFrom"/> counts only the part slid before the next hit
+        /// can start (<see cref="RecoveryAdvanceBeforeChainCm"/>): none if it chains at once, most of it with a late
+        /// <see cref="ChainAt"/> (虎形拳 1's roll, Chan 2026-12-10). 0 = stands still.
         /// </summary>
         public int RecoveryAdvanceCm { get; }
+
+        /// <summary>
+        /// Centimetres of the <see cref="RecoveryAdvanceCm"/> slid before the next hit can start: the first
+        /// <see cref="ChainAt"/> recovery frames' shares (whole centimetres, larger steps first, as the duel slides it).
+        /// </summary>
+        public int RecoveryAdvanceBeforeChainCm
+        {
+            get
+            {
+                int left = RecoveryAdvanceCm, ticks = RecoveryFrames, done = 0;
+                for (int k = 0; k < ChainAt && ticks > 0 && left > 0; k++)
+                {
+                    int step = (left + ticks - 1) / ticks;
+                    left -= step;
+                    ticks--;
+                    done += step;
+                }
+                return done;
+            }
+        }
 
         /// <summary>
         /// 擒拿 grab: how long the attacker holds the defender once the grab catches them, in frames, before the throw
@@ -395,6 +430,33 @@ namespace Shaolin36.Core.Data
         /// </summary>
         public bool HeadLock { get; }
 
+        /// <summary>
+        /// Look only (Chan, 2026-12-10, 小擒拿手): a grab that holds the opponent by the forearm. Through the hold, the held
+        /// fighter's <see cref="GrippedArm"/> reaches so its forearm lies in the grabber's <see cref="GripHand"/>, and when it
+        /// can't reach, the held fighter is drawn toward the grip. +1 = the right hand or arm, -1 = the left, 0 = no grip
+        /// (a grab by the collar, 龙爪手). techniques.csv grip, "r>l": the grabber's right hand holds the held fighter's left forearm.
+        /// </summary>
+        public int GripHand { get; }
+
+        /// <summary>The held fighter's arm that <see cref="GripHand"/> holds (+1 right, -1 left, 0 none).</summary>
+        public int GrippedArm { get; }
+
+        /// <summary>True if the grab holds the opponent by a forearm (<see cref="GripHand"/>).</summary>
+        public bool HasGrip => GripHand != 0 && GrippedArm != 0;
+
+        /// <summary>
+        /// Look only (Chan, 2026-12-10, 小擒拿手): the hand the grip passes to during the hold (+1 right, -1 left, 0 = it stays in
+        /// <see cref="GripHand"/>). techniques.csv grip "r>l;l@15-37": from 15% of the hold (the hold@15 key) the held forearm
+        /// goes to the grabber's left hand, there by 37% (hold@37), and stays until the hold ends. "l@15" passes it at once.
+        /// </summary>
+        public int HandoverHand { get; }
+
+        /// <summary>The percent of the hold the handover starts at (see <see cref="HandoverHand"/>).</summary>
+        public int HandoverFromPct { get; }
+
+        /// <summary>The percent of the hold the handover is done by (see <see cref="HandoverHand"/>).</summary>
+        public int HandoverToPct { get; }
+
         /// <summary>True if holding the button through this hit's wind-up charges it (see <see cref="Charge"/>).</summary>
         public bool HasCharge => Charge.Length > 0;
 
@@ -433,6 +495,19 @@ namespace Shaolin36.Core.Data
         /// Where strike <paramref name="n"/> (0 = the first) of a multi-strike grab lands: its own height on the sheet, or the
         /// last one given (one height covers them all).
         /// </summary>
+        private static readonly HitSide[] NoSides = new HitSide[0];
+        private readonly HitSide[] _sides;
+
+        /// <summary>
+        /// Which of the attacker's hands or feet the hit comes from (Chan's sides, techniques.csv side; look only: the reaction
+        /// turns away from it). <see cref="HitSide.Middle"/> if none is given.
+        /// </summary>
+        public HitSide Side => _sides.Length == 0 ? HitSide.Middle : _sides[0];
+
+        /// <summary>The side of a multi-strike grab's strike <paramref name="n"/> (0 = the first); the one side for all if it gives one.</summary>
+        public HitSide SideOfStrike(int n) =>
+            _sides.Length == 0 ? HitSide.Middle : _sides[Math.Min(Math.Max(n, 0), _sides.Length - 1)];
+
         public HitHeight HeightOfStrike(int n) =>
             _heights.Length == 0 ? HitHeight.Mid : _heights[Math.Min(Math.Max(n, 0), _heights.Length - 1)];
 
@@ -535,8 +610,17 @@ namespace Shaolin36.Core.Data
         /// <summary>The farthest this strike can connect when started: its reach plus any step-in and lunge.</summary>
         public int FullReachCm => ReachCm + AdvanceCm + LungeCm;
 
-        /// <summary>Frames a dash slides over: its startup and active frames.</summary>
+        /// <summary>Frames a dash's startup and active frames take: where its slide ends.</summary>
         public int DashFrames => StartupFrames + ActiveFrames;
+
+        /// <summary>
+        /// The frame of the move a 轻功 dash's slide starts on (techniques.csv dash_from; 0 = on the press). Chan, 2026-12-10,
+        /// 瞬身术: the run-up crouches and swings on the spot, and the slide starts as the leap gathers.
+        /// </summary>
+        public int DashFromFrame { get; }
+
+        /// <summary>Frames a dash slides over: from <see cref="DashFromFrame"/> to the end of its active frames.</summary>
+        public int DashSlideFrames => DashFrames - DashFromFrame;
 
         public bool IsInvincible(int frame) => frame >= 0 && frame < InvincibleFrames;
 
@@ -671,6 +755,7 @@ namespace Shaolin36.Core.Data
                 if (gap - t.LungeCm > t.ReachCm) return false;
                 gap = t.LungeStops ? System.Math.Min(gap, t.ReachCm) : gap - t.LungeCm;
                 gap += t.KnockbackCm;
+                if (t.HasNext) gap -= t.RecoveryAdvanceBeforeChainCm;
             }
             return true;
         }

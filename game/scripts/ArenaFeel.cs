@@ -1,6 +1,9 @@
 using System.Collections.Generic;
 using Godot;
+using Shaolin36.Core;
 using Shaolin36.Core.Combat;
+using Shaolin36.Core.Data;
+using Shaolin36.Core.Fighters;
 using Shaolin36.Core.Feel;
 using Side = Shaolin36.Core.Combat.Side;
 
@@ -30,7 +33,12 @@ public partial class Arena
     private const float PushOutSeconds = 0.3f;
     private const float SparkSeconds = 0.3f;
     private const float FlashSeconds = 0.12f;
-    private const int Voices = 6;
+    // Voices shared by every sound but the heal hum and the music: a string's whooshes and hits overlap.
+    private const int Voices = 10;
+    // The made-in-game sounds' level, and their random pitch shift (Chan: every sound, ±2 semitones, like the recordings'
+    // sounds.csv pitch).
+    private const float SynthVolumeDb = -4f;
+    private const int SynthPitchSemitones = 2;
     private const int MixRate = 22050;
 
     private Camera3D _camera = null!;
@@ -91,6 +99,14 @@ public partial class Arena
     private readonly List<AudioStreamPlayer> _voices = new();
     private int _nextVoice;
 
+    // Chan's recorded sounds (sounds.csv), by id: each alternative file's row and its stream (the music's are kept apart).
+    private SoundSheet? _soundSheet;
+    private readonly Dictionary<string, List<(SoundFile row, AudioStream stream)>> _recorded = new();
+    private readonly Dictionary<string, (SoundFile row, AudioStream stream)> _musicTracks = new();
+    private AudioStreamPlayer? _music;
+    private string? _musicId;
+    private int _musicAttempt = -1;
+
     /// <summary>Spark colour for each kind of strike.</summary>
     private static Color SparkColor(FeelEvent e) => e switch
     {
@@ -105,6 +121,7 @@ public partial class Arena
         FeelEvent.Ko => new Color(1.00f, 0.30f, 0.20f),
         FeelEvent.Throw => new Color(0.95f, 0.55f, 0.25f),
         FeelEvent.Wall => new Color(0.85f, 0.80f, 0.70f),
+        FeelEvent.Land => new Color(0.35f, 0.33f, 0.30f), // ink dust
         _ => new Color(1, 1, 1),
     };
 
@@ -135,15 +152,331 @@ public partial class Arena
             _pushDir = (at - _cameraBase).Normalized();
         }
 
-        if (row.Sound != FeelSound.None && _sounds.TryGetValue(row.Sound, out var stream))
+        if (row.Sound != FeelSound.None)
         {
-            var voice = _voices[_nextVoice];
-            _nextVoice = (_nextVoice + 1) % _voices.Count;
-            voice.Stream = stream;
-            // A small pitch change each time, so a string doesn't sound like a machine gun.
-            voice.PitchScale = 0.94f + 0.04f * (_nextVoice % 4);
-            voice.Play();
+            // Chan's recording for it (a hit by the strike's weight); the made-in-game one if there's no file.
+            string? id = row.Sound switch
+            {
+                FeelSound.Hit => SoundSheet.HitFor(cue.Hit.Technique.Weight),
+                FeelSound.Heavy => SoundSheet.HitHeavy,
+                FeelSound.Block => SoundSheet.Block,
+                FeelSound.Parry => SoundSheet.Parry,
+                FeelSound.Finisher => SoundSheet.Finisher,
+                _ => null,
+            };
+            var (file, recording) = id == null ? ((SoundFile?)null, (AudioStream?)null) : PickRecorded(id);
+            if (file == null || recording == null) PlaySynth(Fallback(row.Sound));
+            else Play(file, recording, file.StartMs);
         }
+    }
+
+    // The knockdown (by its count) and the knockout each fighter last thudded onto the floor for, so each lands once.
+    private readonly int[] _thudFor = { -1, -1 };
+    private readonly bool[] _thudKo = new bool[2];
+
+    /// <summary>
+    /// Chan's impact (Dec 2026): a body knocked down or out hits the floor at the end of its fall: feel.csv land's shake, ink
+    /// dust and thud (no freeze), once a knockdown.
+    /// </summary>
+    private void LandingThuds()
+    {
+        foreach (var side in new[] { Side.One, Side.Two })
+        {
+            var f = _duel[side];
+            var down = f.DownRules;
+            if (down == null) continue;
+            int i = (int)side;
+            bool ko = f.IsDown && f.KoFrame == down.FallFrames && !_thudKo[i];
+            bool knocked = !f.IsDown && f.State == FighterState.KnockedDown && f.DownFrame == down.FallFrames && _thudFor[i] != f.Knockdowns;
+            if (!f.IsDown) _thudKo[i] = false;
+            if (!ko && !knocked) continue;
+            if (ko) _thudKo[i] = true;
+            else _thudFor[i] = f.Knockdowns;
+            if (!_feelOn) continue;
+            var row = _feel[FeelEvent.Land];
+            var at = Floor(f.Position) + new Vector3(0, 0.15f, 0);
+            if (row.SparkCm > 0) SpawnSpark(at, row.SparkCm / 100f, SparkColor(FeelEvent.Land));
+            if (row.ShakeCm > 0 && row.ShakeCm >= _shakeCm * Remaining(_shakeAge, _shakeLength))
+            {
+                _shakeCm = row.ShakeCm;
+                _shakeAge = 0;
+                _shakeLength = ShakeTailSeconds * 2;
+            }
+            if (row.Sound != FeelSound.None)
+            {
+                var (file, recording) = row.Sound == FeelSound.Heavy ? PickRecorded(SoundSheet.HitHeavy) : ((SoundFile?)null, (AudioStream?)null);
+                if (file == null || recording == null) PlaySynth(Fallback(row.Sound));
+                else Play(file, recording, file.StartMs);
+            }
+        }
+    }
+
+    /// <summary>A made-in-game sound standing in for a recorded one whose file is missing.</summary>
+    private static FeelSound Fallback(FeelSound s) => s switch
+    {
+        FeelSound.Hit => FeelSound.Smack,
+        FeelSound.Heavy => FeelSound.Thud,
+        FeelSound.Parry => FeelSound.Ring,
+        FeelSound.Finisher => FeelSound.Gong,
+        _ => s,
+    };
+
+    private AudioStreamPlayer NextVoice()
+    {
+        var voice = _voices[_nextVoice];
+        _nextVoice = (_nextVoice + 1) % _voices.Count;
+        return voice;
+    }
+
+    /// <summary>
+    /// A random playback speed for a pitch shift of up to <paramref name="semitones"/> either way, any amount between (Chan: ±2,
+    /// so no sound repeats exactly): 2 semitones down plays at 0.89 the speed, 2 up at 1.12.
+    /// </summary>
+    private static float RandomPitch(int semitones) =>
+        semitones <= 0 ? 1f : (float)SoundFile.SpeedOf(GD.RandRange(-(double)semitones, semitones));
+
+    private void PlaySynth(FeelSound s)
+    {
+        if (!_sounds.TryGetValue(s, out var stream)) return;
+        var voice = NextVoice();
+        voice.Stream = stream;
+        voice.VolumeDb = SynthVolumeDb;
+        voice.PitchScale = RandomPitch(SynthPitchSemitones);
+        voice.Play();
+    }
+
+    /// <summary>One of <paramref name="id"/>'s files, picked at random, or (null, null) with none.</summary>
+    private (SoundFile? row, AudioStream? stream) PickRecorded(string id)
+    {
+        if (!_recorded.TryGetValue(id, out var files) || files.Count == 0) return (null, null);
+        var (row, stream) = files[files.Count == 1 ? 0 : (int)(GD.Randi() % (uint)files.Count)];
+        return (row, stream);
+    }
+
+    /// <summary>
+    /// Plays a recorded file from <paramref name="fromMs"/> into it, at its volume and <paramref name="speed"/> (its pitch shift;
+    /// by default a random one within its sounds.csv pitch), up to <paramref name="untilMs"/> into the file if that is above 0
+    /// (by default its sounds.csv end: a part of a file).
+    /// </summary>
+    private void Play(SoundFile row, AudioStream stream, int fromMs, float? speed = null, int? untilMs = null)
+    {
+        var voice = NextVoice();
+        voice.Stream = stream;
+        voice.VolumeDb = row.VolumeDb;
+        voice.PitchScale = speed ?? RandomPitch(row.PitchSemitones);
+        voice.Play(fromMs / 1000f);
+        int until = untilMs ?? row.EndMs;
+        _voiceUntil[voice] = until > fromMs ? (stream, until / 1000f, row.VolumeDb) : default;
+    }
+
+    // A part of a file (sounds.csv end, a footfall of a footstep loop): where each voice stops, for the stream it was given.
+    private readonly Dictionary<AudioStreamPlayer, (AudioStream? stream, float until, float volumeDb)> _voiceUntil = new();
+
+    /// <summary>The last of a fade a part of a file gets before its end, so it doesn't click off (seconds into the file).</summary>
+    private const float PartFade = 0.03f;
+
+    /// <summary>Stops each voice playing a part of a file at that part's end, fading it over its last <see cref="PartFade"/>.</summary>
+    private void EndParts()
+    {
+        foreach (var (voice, part) in _voiceUntil)
+        {
+            if (part.stream == null || !voice.Playing || voice.Stream != part.stream) continue;
+            float left = part.until - voice.GetPlaybackPosition();
+            if (left <= 0) { voice.Stop(); continue; }
+            if (left < PartFade) voice.VolumeDb = part.volumeDb + 20f * Mathf.Log(left / PartFade) / Mathf.Log(10f);
+        }
+    }
+
+    // ---------------------------------------------------------------- footsteps (Chan, 2026-12-14)
+
+    // Per side: the footstep loop playing (jog_steps, run_steps or none), the next whole step to sound (thousandths), the
+    // clock last frame and how far it moved, and how many footfalls it has played (round the recording).
+    private readonly string?[] _stepsId = new string?[2];
+    private readonly long[] _stepsNext = new long[2];
+    private readonly long[] _stepsClock = new long[2];
+    private readonly long[] _stepsRate = new long[2];
+    private readonly long[] _stepsPlayed = new long[2];
+
+    /// <summary>
+    /// Jogging at ease or running, Chan's footstep recording (sounds.csv jog_steps, run_steps) loops locked to the feet: as
+    /// each foot lands its footfall in the file plays (its lead early, cut before the next one), the next footfall next, round
+    /// and round, so the steps never drift from the feet whatever the speed. The first step of a jog or run is its push-off,
+    /// not a landing, so it starts on the second. The run's stop is silent (Chan: none for now).
+    /// </summary>
+    private void FootstepsThisFrame(Side side, Mannequin body)
+    {
+        int i = (int)side;
+        long jog = body.JogSteps, run = body.RunSteps;
+        string? id = run >= 0 ? SoundSheet.RunSteps : jog >= 0 ? SoundSheet.JogSteps : null;
+        long clock = run >= 0 ? run : jog;
+        if (id != _stepsId[i] || clock < _stepsClock[i])
+        {
+            _stepsId[i] = id;
+            _stepsClock[i] = clock;
+            _stepsRate[i] = 0;
+            _stepsNext[i] = (clock / 1000 + 1) * 1000;
+            return;
+        }
+        if (id == null) return;
+        long rate = clock - _stepsClock[i];
+        _stepsClock[i] = clock;
+        if (rate <= 0) return;
+        _stepsRate[i] = rate;
+        var (row, stream) = PickRecorded(id);
+        if (row == null || stream == null || !row.IsFootsteps) return;
+        float frameMs = 1000f / Engine.PhysicsTicksPerSecond;
+        // Start each footfall its lead before the foot lands (at this pace), so its impact is heard as it touches down.
+        long leadSteps = (long)(row.LeadMs / frameMs * rate);
+        while (clock + leadSteps >= _stepsNext[i])
+        {
+            float toLand = (_stepsNext[i] - clock) * frameMs / rate;
+            var (fromMs, untilMs) = row.Step(_stepsPlayed[i]++);
+            _stepsNext[i] += 1000;
+            if (!_feelOn) continue;
+            int from = Mathf.Max(fromMs, fromMs + row.LeadMs - Mathf.RoundToInt(toLand));
+            if (untilMs > 0 && from >= untilMs) continue;
+            Play(row, stream, from, 1f, untilMs);
+        }
+    }
+
+    // Per side: the quick step last seen (its frame, to tell a new one), and its two feet's sounds still to come: on which
+    // step frame, from how far into the file, at what speed (one pitch for both feet).
+    private readonly int[] _quickFrame = { -1, -1 };
+    private readonly List<(int frame, int fromMs, float speed, SoundFile row, AudioStream stream)>[] _quickDue = { new(), new() };
+
+    /// <summary>
+    /// A quick step's footwork (Chan, 2026-12-14): sounds.csv quick_step_lead as the leading foot lands and quick_step_follow
+    /// as the other does (the frames its keys put them down on: <see cref="PoseSheet.QuickStepLandings"/>), each its lead early
+    /// so its movement leads into the landing. Cut short if the step is.
+    /// </summary>
+    private void QuickStepSoundsThisTick(Side side)
+    {
+        int i = (int)side;
+        var f = _duel[side];
+        bool stepping = f.State == FighterState.QuickStep && f.QuickStepRules != null;
+        int frame = stepping ? f.QuickStepFrame : -1;
+        bool fresh = stepping && (_quickFrame[i] < 0 || frame < _quickFrame[i]);
+        _quickFrame[i] = frame;
+        var due = _quickDue[i];
+        if (!stepping) { due.Clear(); return; }
+        if (fresh)
+        {
+            due.Clear();
+            var lands = _poses.QuickStepLandings(f.QuickStepDirection, f.QuickStepRules!.TotalFrames);
+            float speed = 1f;
+            bool picked = false;
+            string[] parts = { SoundSheet.QuickStepLead, SoundSheet.QuickStepFollow };
+            for (int n = 0; n < parts.Length && n < lands.Count; n++)
+            {
+                var (row, stream) = PickRecorded(parts[n]);
+                if (row == null || stream == null) continue;
+                if (!picked) { speed = RandomPitch(row.PitchSemitones); picked = true; }
+                var (at, fromMs) = row.PlayFor(lands[n], speed);
+                due.Add((at, fromMs, speed, row, stream));
+            }
+        }
+        for (int n = due.Count - 1; n >= 0; n--)
+        {
+            var d = due[n];
+            if (frame < d.frame) continue;
+            due.RemoveAt(n);
+            if (_feelOn) Play(d.row, d.stream, d.fromMs + (int)((frame - d.frame) * 1000f / Sim.TicksPerSecond * d.speed), d.speed);
+        }
+    }
+
+    /// <summary>Loads the recorded sounds and the music (sounds.csv); a missing file is reported and left out.</summary>
+    private void LoadRecorded()
+    {
+        if (_soundSheet == null) return;
+        foreach (var row in _soundSheet.All)
+        {
+            var path = "res://audio/" + row.File;
+            if (!ResourceLoader.Exists(path) || GD.Load<AudioStream>(path) is not AudioStream stream)
+            {
+                GD.PushWarning($"sounds.csv {row.Id}: {path} is missing");
+                continue;
+            }
+            if (row.Id.StartsWith("music_"))
+            {
+                _musicTracks[row.Id] = (row, stream);
+                continue;
+            }
+            if (!_recorded.TryGetValue(row.Id, out var files)) _recorded[row.Id] = files = new();
+            files.Add((row, stream));
+        }
+        _music = new AudioStreamPlayer { Name = "Music" };
+        AddChild(_music);
+    }
+
+    // ---------------------------------------------------------------- a move's own sound (Chan, 2026-12-14)
+
+    // Per side: the move last seen and its frame (to tell a new move, even the same one again), the tick it was seen on (hit-stop
+    // freezes the duel), and the sound due for the move now: which file, on which move frame, from how far into it, at what
+    // speed (its pitch shift, picked as the move starts, so its lead is timed at that speed).
+    private readonly Technique?[] _soundMove = new Technique?[2];
+    private readonly int[] _soundMoveFrame = { -1, -1 };
+    private readonly int[] _soundSeenTick = { -1, -1 };
+    private readonly (Technique? move, int frame, int fromMs, float speed, SoundFile? row, AudioStream? stream)[] _soundDue =
+        new (Technique?, int, int, float, SoundFile?, AudioStream?)[2];
+
+    /// <summary>
+    /// A move's sound (Chan's recordings, sounds.csv): its own if it has a row (纵云梯's leap, 瞬身术), else a strike's whoosh by
+    /// its weight, hit or miss. Picked as the move starts and timed for its moment, the first active frame: started the file's
+    /// lead early, so a whoosh's loudest point lands as the strike comes out.
+    /// </summary>
+    private void MoveSoundsThisTick(Side side)
+    {
+        int i = (int)side;
+        if (_soundSeenTick[i] == _duel.Tick) return;
+        _soundSeenTick[i] = _duel.Tick;
+        var f = _duel[side];
+        var t = f.State == FighterState.Startup || f.State == FighterState.Active ? f.Technique : null;
+        bool fresh = t != null && (t != _soundMove[i] || f.MoveFrame < _soundMoveFrame[i]);
+        _soundMove[i] = t;
+        _soundMoveFrame[i] = t == null ? -1 : f.MoveFrame;
+        if (fresh && t != null)
+        {
+            _soundDue[i] = default;
+            string? id = _soundSheet != null && _soundSheet.Has(t.Id) ? t.Id : SoundSheet.Whooshes(t) ? SoundSheet.WhooshFor(t.Weight) : null;
+            var (row, stream) = id == null ? ((SoundFile?)null, (AudioStream?)null) : PickRecorded(id);
+            if (row != null && stream != null)
+            {
+                // Higher plays faster: the lead takes less time, so the whoosh's loudest point still lands on the strike.
+                float speed = RandomPitch(row.PitchSemitones);
+                var (frame, fromMs) = row.PlayFor(t.StartupFrames, speed);
+                _soundDue[i] = (t, frame, fromMs, speed, row, stream);
+            }
+        }
+        var due = _soundDue[i];
+        if (due.move == null || due.move != t || f.MoveFrame < due.frame) return;
+        _soundDue[i] = default;
+        if (_feelOn)
+            Play(due.row!, due.stream!, due.fromMs + (int)((f.MoveFrame - due.frame) * 1000f / Sim.TicksPerSecond * due.speed), due.speed);
+    }
+
+    // ---------------------------------------------------------------- music
+
+    /// <summary>
+    /// Chan's room-climb music (sounds.csv music_fight, looped by its import settings): from the start of a run, on through every
+    /// chamber and fight, from the top again for a new attempt; music_boss for the boss once there is one. The practice arena is quiet.
+    /// </summary>
+    private void PickMusic()
+    {
+        if (_music == null) return;
+        string? id = !_runMode ? null
+            : RunFighting && _run.Enemy!.IsBoss && _musicTracks.ContainsKey(SoundSheet.MusicBoss) ? SoundSheet.MusicBoss : SoundSheet.MusicFight;
+        bool newAttempt = _runMode && _run.Attempt != _musicAttempt;
+        if (id == _musicId && !newAttempt && (_music.Playing || id == null)) return;
+        _musicId = id;
+        if (_runMode) _musicAttempt = _run.Attempt;
+        if (id == null || !_musicTracks.TryGetValue(id, out var track))
+        {
+            _music.Stop();
+            return;
+        }
+        _music.Stream = track.stream;
+        _music.VolumeDb = track.row.VolumeDb;
+        _music.Play(track.row.StartMs / 1000f);
     }
 
     // ---------------------------------------------------------------- 佛心法 sounds (Chan's ask: placeholders to feel the heal)
@@ -164,27 +497,51 @@ public partial class Arena
         }
     }
 
-    /// <summary>The heal's wind-up starts: a soft hum that swells and rises through the wind-up and channel.</summary>
+    /// <summary>
+    /// A 炼气 heal or buff starts: Chan's 炼气 recording (sounds.csv lianqi, 2026-12-14) through the wind-up and channel, or
+    /// without it the made-in-game hum.
+    /// </summary>
     private void PlayHealChannel(Side side)
     {
         if (!_feelOn) return;
         var v = _healVoices[(int)side];
-        v.Stream = _healChannel;
-        v.VolumeDb = -8f;
-        v.Play();
+        if (!PlayOn(v, SoundSheet.Lianqi))
+        {
+            v.Stream = _healChannel;
+            v.VolumeDb = -8f;
+            v.PitchScale = 1f;
+            v.Play();
+        }
         _healHumming[(int)side] = true;
     }
 
-    /// <summary>The heal lands: the hum stops and a bright rising chime plays.</summary>
-    private void PlayHealDone(Side side)
+    /// <summary>
+    /// The heal lands or the buff goes up: the channel stops and Chan's recording plays (sounds.csv lianqi_heal for a heal,
+    /// lianqi_buff for 易筋经's buff), or without it the made-in-game chime.
+    /// </summary>
+    private void PlayHealDone(Side side, bool buff)
     {
         var v = _healVoices[(int)side];
         v.Stop();
         _healHumming[(int)side] = false;
         if (!_feelOn) return;
+        if (PlayOn(v, buff ? SoundSheet.LianqiBuff : SoundSheet.LianqiHeal)) return;
         v.Stream = _healDone;
         v.VolumeDb = -5f;
+        v.PitchScale = 1f;
         v.Play();
+    }
+
+    /// <summary>Plays a recording of <paramref name="id"/> on <paramref name="voice"/> (its volume, start and pitch); false if there is none.</summary>
+    private bool PlayOn(AudioStreamPlayer voice, string id)
+    {
+        var (row, stream) = PickRecorded(id);
+        if (row == null || stream == null) return false;
+        voice.Stream = stream;
+        voice.VolumeDb = row.VolumeDb;
+        voice.PitchScale = RandomPitch(row.PitchSemitones);
+        voice.Play(row.StartMs / 1000f);
+        return true;
     }
 
     /// <summary>The heal was broken before it landed: cut the hum (the success chime is left to ring).</summary>
@@ -343,6 +700,7 @@ public partial class Arena
     /// <summary>Screen-time part of the kit: camera shake and push, spark flashes fading out.</summary>
     private void UpdateFeel(float delta)
     {
+        EndParts();
         if (_camera == null) return;
         FollowCamera(delta);
         _camera.Position = _cameraBase;
@@ -409,10 +767,11 @@ public partial class Arena
         }
         for (int i = 0; i < Voices; i++)
         {
-            var p = new AudioStreamPlayer { VolumeDb = -4f };
+            var p = new AudioStreamPlayer { VolumeDb = SynthVolumeDb };
             AddChild(p);
             _voices.Add(p);
         }
+        LoadRecorded();
     }
 
     private static float[] Synth(FeelSound sound)

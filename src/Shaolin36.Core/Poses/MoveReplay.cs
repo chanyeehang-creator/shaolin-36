@@ -15,9 +15,15 @@ namespace Shaolin36.Core.Poses
     {
         public ReplayFrame(Pose pose, bool plantFeet, bool restOnFloor, int forwardCm, int sideCm, int upCm, int facingForward,
             int facingSide, string label, bool active, Pose foePose, bool foePlantFeet, bool foeRestOnFloor, int foeForwardCm,
-            int foeSideCm, int foeUpCm, int foeFacingForward, int foeFacingSide, int headLock = 0)
+            int foeSideCm, int foeUpCm, int foeFacingForward, int foeFacingSide, int headLock = 0,
+            int foeGripHand = 0, int foeGrippedArm = 0, int foeGrip = 0, int foeGripToHand = 0, int foeGripTo = 0)
         {
+            FoeGripToHand = foeGripToHand;
+            FoeGripTo = foeGripTo;
             HeadLock = headLock;
+            FoeGripHand = foeGripHand;
+            FoeGrippedArm = foeGrippedArm;
+            FoeGrip = foeGrip;
             Pose = pose;
             PlantFeet = plantFeet;
             RestOnFloor = restOnFloor;
@@ -65,6 +71,24 @@ namespace Shaolin36.Core.Poses
         public int HeadLock { get; }
 
         public Pose FoePose { get; }
+
+        /// <summary>
+        /// Held by a grab with a grip (<see cref="GripHold"/>): the hand of the replayed fighter that holds the opponent's
+        /// forearm, the opponent's arm it holds (+1 right, -1 left, 0 none) and how firm the grip is, in permille.
+        /// </summary>
+        public int FoeGripHand { get; }
+
+        /// <summary>See <see cref="FoeGripHand"/>.</summary>
+        public int FoeGrippedArm { get; }
+
+        /// <summary>See <see cref="FoeGripHand"/>.</summary>
+        public int FoeGrip { get; }
+
+        /// <summary>A handover under way (<see cref="GripNow"/>): the hand the grip passes to and how far it has gone, in permille.</summary>
+        public int FoeGripToHand { get; }
+
+        /// <summary>See <see cref="FoeGripToHand"/>.</summary>
+        public int FoeGripTo { get; }
         public bool FoePlantFeet { get; }
         public bool FoeRestOnFloor { get; }
         public int FoeForwardCm { get; }
@@ -159,11 +183,13 @@ namespace Shaolin36.Core.Poses
             var (foePlant, foeRest) = Footing(foe);
             var at = me.Position - start;
             var foeAt = foe.Position - start;
+            var grip = GripHold.Of(foe, me);
             // The ticks after the move are the replay's own (so the settle shows): the game goes on from the move's last frame.
             string label = after ? "done: the move is over (replay only)\n" + Label(me, duel).Split('\n')[1] : Label(me, duel);
             return new ReplayFrame(mine, plant, rest, at.XCm, at.ZCm, Lift(duel, me), me.Facing.X, me.Facing.Z, label,
                 me.State == FighterState.Active && !me.IsHolding,
-                theirs, foePlant, foeRest, foeAt.XCm, foeAt.ZCm, Lift(duel, foe), foe.Facing.X, foe.Facing.Z, headLock);
+                theirs, foePlant, foeRest, foeAt.XCm, foeAt.ZCm, Lift(duel, foe), foe.Facing.X, foe.Facing.Z, headLock,
+                grip.Hand, grip.Arm, grip.Permille, grip.ToHand, grip.ToPermille);
         }
 
         /// <summary>How the game stands a figure (Mannequin.Show): feet planted on the ground, a 瞬身术 turning over in the air.</summary>

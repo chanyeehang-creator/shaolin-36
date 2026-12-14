@@ -59,7 +59,12 @@
 # charge = Chan (扫堂腿): each time it starts a move that can be charged, the chance it holds the button and charges it (the slow
 #               sweep that knocks you down). Its charge shows from its first frame (the wind-up tightens at once), so read the tell:
 #               no tension = the two quick kicks. Your own charge shows only once your wind-up ends.
-id,name,reaction,think_every,aggression,punish,chain,parry,perfect,step,circle,rest_below,heavy,guess,heal,grab,clash,break,relock,get_up_min,get_up_max,step_in_pause,cross_chain,escape_hits,escape_hits_free,down_hit,poise,charge,note
-novice,弟子 (novice),24,30,35,30,60,15,20,10,40,20,15,5,20,0,5,0,60,60,90,20,0,12,9,0,light,25,Slow to react and rarely parries: for learning the duel
-monk,武僧 (monk),18,20,50,60,80,40,35,20,50,25,25,15,40,20,15,40,45,60,90,20,35,10,7,40,medium,35,The baseline opponent: reacts like a person and parries about 2 strikes in 5
-master,方丈 (master),12,12,60,90,90,65,60,30,50,30,25,25,60,30,35,80,30,30,60,20,60,8,6,70,heavy,45,Sharp: reacts fast, clashes and parries often and punishes almost every opening
+# size = Chan (2026-12-14, the medium enemy bigger): its body, % of your size (50-200, empty = 100). A bigger copy of the same body with
+#               the same timing: its strikes and grabs reach that much further, its moves step and lunge it that much further, its
+#               walking steps are that much longer and slower (the same speed), and it keeps that much more room (min_distance, both
+#               sizes averaged). Its quick steps, dashes and knockback are as yours; its figure and 3D model are drawn that much bigger.
+#               In a run the enemy has its brain's size: the rare door's monk is big, the mini boss and boss (master) are not.
+id,name,reaction,think_every,aggression,punish,chain,parry,perfect,step,circle,rest_below,heavy,guess,heal,grab,clash,break,relock,get_up_min,get_up_max,step_in_pause,cross_chain,escape_hits,escape_hits_free,down_hit,poise,charge,size,note
+novice,弟子 (novice),24,30,35,30,60,15,20,10,40,20,15,5,20,0,5,0,60,60,90,20,0,12,9,0,light,25,100,Slow to react and rarely parries: for learning the duel
+monk,武僧 (monk),18,20,50,60,80,40,35,20,50,25,25,15,40,20,15,40,45,60,90,20,35,10,7,40,medium,35,115,The baseline opponent: reacts like a person and parries about 2 strikes in 5
+master,方丈 (master),12,12,60,90,90,65,60,30,50,30,25,25,60,30,35,80,30,30,60,20,60,8,6,70,heavy,45,100,Sharp: reacts fast, clashes and parries often and punishes almost every opening

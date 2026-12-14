@@ -317,6 +317,8 @@ public class PoseTests
             "qinna_shou.held@95", "qinna_shou.held@100",
             // Chan's kneel after a wall collision: the same, on the right knee.
             "kneel@0", "kneel@50",
+            // The natural rise (Getting Up (2)), crouched on a hand and a foot, the other leg drawn up: rising rests on the floor.
+            "rise@60",
             // 扫堂腿's drop stance: the pivot thigh above level, the sweeping leg's foot on the floor (both stand on the sheet's numbers).
             // Kick 1's last wind-up key is a frame before its strike (Chan's 2nd round: the flow into the kick), already in the drop.
             "saotang_tui_1.windup@100", "saotang_tui_1.strike", "saotang_tui_1.strike@100", "saotang_tui_1.recovery@10",
