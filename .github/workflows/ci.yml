@@ -22,6 +22,8 @@ jobs:
         run: dotnet run --project tools/DataCheck -- game/data
       - name: Core rule tests
         run: dotnet test Shaolin36.sln
+      - name: Brand check (no new colour literals; the token drift part needs the brand folder, so it's skipped here)
+        run: python3 scripts/brand_check.py
 
   godot:
     name: Headless Godot boot
