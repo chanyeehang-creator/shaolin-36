@@ -1,0 +1,58 @@
+# Sound sheet: Chan's recorded sounds (2026-12-14) and how the game plays them. Tune freely, then run scripts/test.sh.
+# One row per file; rows with the same id are alternatives, one picked at random each time (whoosh_medium has two).
+# id     = what plays it:
+#          hit_light / hit_medium / hit_heavy = a strike lands, by its weight (feel.csv sound "hit"; "heavy" always plays hit_heavy)
+#          block / parry = feel.csv sounds of the same names (少林柔掌's block part and 硬气功; a perfect parry)
+#          whoosh_light / whoosh_medium / whoosh_heavy = every strike swinging through the air, hit or miss, by its weight
+#            (a strike: a move with a reach that isn't a grab, guard, dash or pure energy), unless the move has a row of its own
+#          finisher = the finishing hit, you or the enemy beaten, whatever the hit (feel.csv ko; instead of its hit sound)
+#          perfect_clash = a perfect clash (feel.csv perfect_clash; Chan, Dec 2026). A plain clash plays both moves' hit sounds.
+#          stun_break = an enemy's stun gauge broken (feel.csv stun_break; Chan, Dec 2026), instead of that hit's own sound
+#          lianqi = a 炼气 heal or buff channelling, from its first frame (cut short if it's broken); lianqi_buff = the buff goes
+#            up (易筋经); lianqi_heal = the heal lands (佛心法). Each stops the channel sound.
+#          a move's id (techniques.csv) = that move's own sound, played as it comes out (纵云梯 zongyun_ti, 瞬身术 qinggong_dash,
+#            狮吼功 shihou_gong: the qi attack, timed for the roar's release; its hit still plays the hit sound)
+#          jog_steps / run_steps = footsteps looping while jogging at ease and running (Chan, 2026-12-14), locked to the feet:
+#            as each foot lands, the next footfall in the file plays (steps below), round and round. The run's stop is silent.
+#          quick_step_lead / quick_step_follow = a quick step's two feet: the leading foot's part of the recording as it lands,
+#            the other's as it lands (the frames the step keys in poses.csv put each foot down: 3 and 7 of 14 now)
+#          music_fight = the room climb's music, from the start of a run, looped, every fight (music_boss later, for the boss)
+# file   = under game/audio/ (Chan's originals are named in each note).
+# start  = ms into the file it starts: the silence before the sound is skipped, so a hit is heard on the frame it lands.
+# lead   = ms of the sound (from start) before its moment: a move's sound starts this long before the move's first active frame,
+#          so a whoosh's loudest point lands as the strike comes out (a short wind-up starts it at once, further in). Hits,
+#          blocks and parries play on the frame they happen. scripts/sound_scan.py measures start and peak (lead = peak - start).
+# end    = ms into the file it stops (with a short fade), so one file can be cut into parts; empty or 0 = to the end.
+# steps  = a footstep loop's footfalls: ms into the file each foot lands, split by ; (each plays from lead ms before it to lead
+#          ms before the next, on a foot landing). scripts/sound_scan.py --steps lists them.
+# volume = dB (0 = as recorded; the music is mastered loud, so it sits lower).
+# pitch  = each play shifts the pitch at random by up to this many semitones either way, any amount between (Chan: 2, so
+#          it plays at 0.89 to 1.12 the speed; 5 changed the speed too much), so no sound repeats exactly. 0 for the music and
+#          (Chan, 2026-12-14) the finisher, the 炼气 sounds and the qi attack: they play as recorded. The perfect clash and the
+#          stun break too (Dec 2026).
+id,file,start,lead,volume,pitch,end,steps,note
+hit_light,sfx/hit_light.mp3,337,0,0,2,,,light hit sfx.mp3 (its impact is 0.34 s in)
+hit_medium,sfx/hit_medium.mp3,0,0,0,2,,,medium hit sfx.mp3
+hit_heavy,sfx/hit_heavy.mp3,23,0,0,2,,,heavy hit sfx.mp3
+block,sfx/block.mp3,153,0,0,2,,,block sfx.mp3
+parry,sfx/parry.mp3,0,0,6,2,,,parry sfx.mp3 (recorded quieter: peak -9 dB)
+whoosh_light,sfx/whoosh_light.mp3,198,37,-3,2,,,punch whoosh 2 quick.mp3
+whoosh_medium,sfx/whoosh_medium_1.mp3,247,98,-3,2,,,punch whoosh 1 medium.mp3
+whoosh_medium,sfx/whoosh_medium_2.mp3,179,96,-3,2,,,punch whoosh 3 medium.mp3
+whoosh_heavy,sfx/whoosh_heavy_1.mp3,151,114,-3,2,,,punch whoosh 4 heavy.mp3
+whoosh_heavy,sfx/whoosh_heavy_2.mp3,207,138,-3,2,,,punch whoosh 5 heavy.mp3
+zongyun_ti,sfx/zongyun_ti.mp3,10,0,0,2,,,纵云梯 sfx.mp3: the leap
+zongyun_ti_double,sfx/zongyun_ti.mp3,10,0,0,2,,,纵云梯 sfx.mp3: the double jump's leap too
+qinggong_dash,sfx/shunshen_shu.mp3,155,0,0,2,,,瞬身术 sfx.mp3
+finisher,sfx/finisher.mp3,27,0,0,0,,,finisher hit sfx.mp3
+perfect_clash,sfx/perfect_clash.mp3,87,0,0,0,,,Perfect clash sfx.mp3 (2.4 s; peak -1 dB)
+stun_break,sfx/stun_break.mp3,45,0,0,0,,,Stun broken sfx.mp3 (2.8 s; peak -2 dB; its loudest moment 0.14 s after it starts)
+lianqi,sfx/lianqi.mp3,14,0,12,0,,,炼气sfx.mp3 (recorded very quietly: peak -26 dB, so as loud as it goes here)
+lianqi_buff,sfx/yijinjing_buff.mp3,0,0,6,0,,,易经筋 buff sfx.mp3 (recorded quieter: peak -9 dB)
+lianqi_heal,sfx/foxin_heal.mp3,4,0,3,0,,,佛心法 heal sfx.mp3 (peak -5 dB)
+shihou_gong,sfx/qi_attack.mp3,17,128,0,0,,,qi attack sfx.mp3: 狮吼功's release (its peak 0.13 s in lands on the first active frame)
+music_fight,music/floor_battle_loop.ogg,0,0,-10,0,,,floor_battle_loop.ogg: the intro once then loops 3:00 back to 0:29.30 (import settings: loop offset 29.299688)
+jog_steps,sfx/jog.mp3,0,25,0,0,,40;450;910;1270;1760;2170;2595;2950,jogging sfx.mp3: 8 footfalls (about 0.42 s apart; the jog lands a foot every 0.42 s)
+run_steps,sfx/sprint.mp3,0,25,0,0,,30;275;540;825;1095;1355;1620;1880;2150;2395;2655;2900,sprinting sfx.mp3: 12 footfalls (about 0.26 s apart; the run lands a foot every 0.27 s)
+quick_step_lead,sfx/quick_step.mp3,120,140,0,2,600,,quick step sfx.mp3: the first foot (its movement from 0.12 s; it lands at 0.26 s)
+quick_step_follow,sfx/quick_step.mp3,600,10,0,2,,,quick step sfx.mp3: the second foot (lands at 0.61 s) and the settle after

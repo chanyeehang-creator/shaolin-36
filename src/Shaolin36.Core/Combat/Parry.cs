@@ -18,19 +18,19 @@ namespace Shaolin36.Core.Combat
     {
         /// <param name="parry">The defender's current technique.</param>
         /// <param name="parryFrame">The defender's current frame within it (0-based) when the strike lands.</param>
-        public static ParryOutcome Resolve(Technique parry, int parryFrame)
+        public static ParryOutcome Resolve(Technique parry, int parryFrame, int windowPct = 100)
         {
             if (!parry.IsParrying(parryFrame)) return ParryOutcome.NotParried;
-            return parry.IsInPerfectParry(parryFrame) ? ParryOutcome.PerfectParry : ParryOutcome.Parried;
+            return parry.IsInPerfectParry(parryFrame, windowPct) ? ParryOutcome.PerfectParry : ParryOutcome.Parried;
         }
 
         /// <summary>
         /// As <see cref="Resolve(Technique, int)"/> for a strike of <paramref name="strike"/>: pure energy (狮吼功) can be
-        /// blocked but never parried, so the perfect frames only block it.
+        /// blocked but never parried, so the perfect frames only block it. <paramref name="windowPct"/>: the parrier's 睿眼看破.
         /// </summary>
-        public static ParryOutcome Resolve(Technique parry, int parryFrame, Technique strike)
+        public static ParryOutcome Resolve(Technique parry, int parryFrame, Technique strike, int windowPct = 100)
         {
-            var outcome = Resolve(parry, parryFrame);
+            var outcome = Resolve(parry, parryFrame, windowPct);
             return outcome == ParryOutcome.PerfectParry && strike.IsEnergy ? ParryOutcome.Parried : outcome;
         }
 

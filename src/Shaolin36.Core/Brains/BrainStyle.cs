@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Shaolin36.Core.Data;
+using Shaolin36.Core.Fighters;
 
 namespace Shaolin36.Core.Brains
 {
@@ -15,8 +16,32 @@ namespace Shaolin36.Core.Brains
         public const int MaxThinkEvery = 120;
 
         public BrainStyle(string id, string name, int reaction, int thinkEvery, int aggression, int punish, int chain,
-            int parry, int perfect, int step, int circle, int restBelow, int heavy, int guess = 0, int heal = 0, int grab = 0, int clash = 0, int breakOut = 0, int relock = 0)
+            int parry, int perfect, int step, int circle, int restBelow, int heavy, int guess = 0, int heal = 0, int grab = 0, int clash = 0, int breakOut = 0, int relock = 0,
+            int getUpMin = 0, int getUpMax = 0, int stepInPause = 0, int crossChain = 0, int escapeHits = 0, int escapeHitsFree = 0, int downHit = 0,
+            Weight poise = Weight.Light, int charge = 0, int size = 100, int observe = 0, int backOff = 100)
         {
+            if (backOff < 0 || backOff > 100) throw new ArgumentOutOfRangeException(nameof(backOff), backOff, "a chance from 0 to 100%");
+            BackOff = backOff;
+            if (observe < 0 || observe > MaxObserve) throw new ArgumentOutOfRangeException(nameof(observe), observe, $"from 0 to {MaxObserve} frames");
+            Observe = observe;
+            if (size < Fighter.MinSizePct || size > Fighter.MaxSizePct)
+                throw new ArgumentOutOfRangeException(nameof(size), size, $"a body size from {Fighter.MinSizePct} to {Fighter.MaxSizePct}%");
+            Size = size;
+            if (charge < 0 || charge > 100) throw new ArgumentOutOfRangeException(nameof(charge), charge, "a chance from 0 to 100");
+            Charge = charge;
+            if (poise == Weight.Energy) throw new ArgumentOutOfRangeException(nameof(poise), poise, "light, medium or heavy");
+            Poise = poise;
+            DownHit = downHit;
+            if (escapeHits < 0 || escapeHits > MaxEscapeHits) throw new ArgumentOutOfRangeException(nameof(escapeHits), escapeHits, $"from 0 to {MaxEscapeHits} hits");
+            if (escapeHitsFree < 0 || escapeHitsFree > MaxEscapeHits) throw new ArgumentOutOfRangeException(nameof(escapeHitsFree), escapeHitsFree, $"from 0 to {MaxEscapeHits} hits");
+            CrossChain = crossChain;
+            EscapeHits = escapeHits;
+            EscapeHitsFree = escapeHitsFree;
+            if (getUpMin < 0 || getUpMax < getUpMin) throw new ArgumentOutOfRangeException(nameof(getUpMax), getUpMax, "from get_up_min up");
+            if (stepInPause < 0 || stepInPause > MaxStepInPause) throw new ArgumentOutOfRangeException(nameof(stepInPause), stepInPause, $"from 0 to {MaxStepInPause} frames");
+            StepInPause = stepInPause;
+            GetUpMin = getUpMin;
+            GetUpMax = getUpMax;
             Relock = relock;
             BreakOut = breakOut;
             Clash = clash;
@@ -83,7 +108,7 @@ namespace Shaolin36.Core.Brains
 
         /// <summary>
         /// Chance, rolled every think_every frames while it is hurt by at least a heal's worth and well out of your reach,
-        /// that it channels its 炼气 heal (仙辽术). Hit it during the wind-up or channel to cancel the heal.
+        /// that it channels its 炼气 heal (佛心法). Hit it during the wind-up or channel to cancel the heal.
         /// </summary>
         public int Heal { get; }
 
@@ -106,14 +131,102 @@ namespace Shaolin36.Core.Brains
         /// </summary>
         public int BreakOut { get; }
 
-        /// <summary>Longest relock time the sheet allows: 10 s.</summary>
-        public const int MaxRelock = 600;
+        /// <summary>Slowest relock turn the sheet allows: 2 s per half turn.</summary>
+        public const int MaxRelock = 120;
 
         /// <summary>
-        /// After you jump over it (纵云梯) it loses track of you and keeps moving the way it was going. Once it stands still this many
-        /// frames it locks back on and turns round (rules.csv relock_turn_frames per half turn). Getting hit or knocked down relocks it at once.
+        /// After you jump over it (纵云梯) it loses track of you and keeps going the way it was for its reaction time; then it notices
+        /// and turns back round to you over this many frames per half turn, backing away from you as it turns (Chan: 0.5-1 s, no
+        /// standing still). 0 = the rules' relock_turn_frames. Getting hit turns it the rest of the way at once (relock_turn_frames).
         /// </summary>
         public int Relock { get; }
+
+        /// <summary>Longest stay on the floor the sheet allows: 5 s (the rules' down_max still stands it up by itself sooner).</summary>
+        public const int MaxGetUp = 300;
+
+        /// <summary>
+        /// Knocked down, it lies on the floor a number of frames rolled from <see cref="GetUpMin"/> to <see cref="GetUpMax"/> (each knockdown)
+        /// before it rises or rolls away, even with stamina to spare, so you have a moment to reposition and breathe (Chan). Never sooner than
+        /// the rules' down_min; the rules' down_max still stands it up by itself. 0 and 0 = as soon as it can.
+        /// </summary>
+        public int GetUpMin { get; }
+
+        /// <inheritdoc cref="GetUpMin"/>
+        public int GetUpMax { get; }
+
+        /// <summary>Longest observe pause the sheet allows: 3 s.</summary>
+        public const int MaxObserve = 180;
+
+        /// <summary>
+        /// Chan's rhythm (Dec 2026, with the stun gauge: enemies never tire, but they don't attack forever): after each attack of its
+        /// own ends (a strike or a grab, its whole string), it watches you this many frames before it attacks again: no going in,
+        /// no punishing, no answering your step in with an attack. It still defends (parry, guard, clash, dodge, escape). That
+        /// pause is your opening: long for an easy opponent, short for a hard one. 0 = none.
+        /// </summary>
+        public int Observe { get; }
+
+        /// <summary>
+        /// Chance (0-100%) that after an attack of its own it steps back out of its reach before it watches (Chan: so it isn't left
+        /// face to face doing nothing). Chan (Dec 2026): an easy opponent doesn't: it stands its ground right there, and the
+        /// observe pause is yours to punish. Decided once an attack. 100 = always (the default), 0 = never.
+        /// </summary>
+        public int BackOff { get; }
+
+        /// <summary>Longest step-in pause the sheet allows: 1 s.</summary>
+        public const int MaxStepInPause = 60;
+
+        /// <summary>
+        /// Chan: walk or quick-step in to the reach of one of its attacks and it holds its attacks this many frames, so your quick
+        /// step in and 罗汉拳 lands first; after that it is free to attack or move away. It still parries, guards, clashes and dodges,
+        /// and punishes an opening. Only your own move in counts (not it walking in to you). 0 = no pause. A mini boss or the boss
+        /// never pauses (<see cref="Brain.PausesOnStepIn"/>).
+        /// </summary>
+        public int StepInPause { get; }
+
+        /// <summary>
+        /// Chan's combo chains: at the end of its own string (a numbered hit with no next hit), the chance it chains on into
+        /// another of its attacks whose next hit in line has a higher chain number and reaches (the lowest such number first:
+        /// 罗汉拳 1-4 then 狮吼功 5).
+        /// </summary>
+        public int CrossChain { get; }
+
+        /// <summary>Most hits <see cref="EscapeHits"/> may be set to.</summary>
+        public const int MaxEscapeHits = 99;
+
+        /// <summary>
+        /// Chan: after this many hits in a row of one combo (<see cref="Fighters.Fighter.ComboHitsTaken"/>) it quick-steps out of
+        /// the hitstun (a dash if it can't step), when the combo caught it attacking: punishing it or interrupting it. 0 = never.
+        /// </summary>
+        public int EscapeHits { get; }
+
+        /// <summary>The same when the combo caught it doing nothing: sooner (Chan).</summary>
+        public int EscapeHitsFree { get; }
+
+        /// <summary>
+        /// Chan: once each time you're knocked down, the chance it goes in and strikes you on the floor with a 下路 attack it knows
+        /// (the novice never; the monk, the master and the bosses do). Otherwise it waits for you to stand, as before.
+        /// </summary>
+        public int DownHit { get; }
+
+        /// <summary>
+        /// Chan (扫堂腿): each time it starts a move that can be charged, the chance it holds the button and charges it. Its charge
+        /// shows from the first frame of the wind-up (the tell), so the two versions look different at once.
+        /// </summary>
+        public int Charge { get; }
+
+        /// <summary>
+        /// Chan's 架势: how much poise a fighter with this brain has in the practice arena, light, medium or heavy (the numbers are
+        /// rules.csv poise_light, poise_medium and poise_heavy): novice light, monk medium, master heavy. A run's enemies take
+        /// theirs from run.csv instead (see <see cref="Runs.RunSheet.PoiseOf"/>).
+        /// </summary>
+        public Weight Poise { get; }
+
+        /// <summary>
+        /// Chan (2026-12-14, the medium enemy bigger): its body's size, percent of the stick figure's (100 = yours). A bigger copy of
+        /// the same body with the same timing (see <see cref="Fighter.SizePct"/>): longer reach, steps and strides, more room.
+        /// In a run too: the enemy has its brain's size (the mini boss and boss are the master's).
+        /// </summary>
+        public int Size { get; }
 
         public override string ToString() => $"{Id} ({Name})";
     }
@@ -128,7 +241,7 @@ namespace Shaolin36.Core.Brains
         };
 
         /// <summary>Columns a sheet may leave out (an empty or missing cell is 0).</summary>
-        public static readonly string[] OptionalColumns = { "heal", "grab", "clash", "break", "relock" };
+        public static readonly string[] OptionalColumns = { "heal", "grab", "clash", "break", "relock", "get_up_min", "get_up_max", "step_in_pause", "cross_chain", "escape_hits", "escape_hits_free", "down_hit", "poise", "charge", "size", "observe", "back_off" };
 
         private readonly List<BrainStyle> _styles;
 
@@ -144,6 +257,17 @@ namespace Shaolin36.Core.Brains
     /// <summary>Reads and checks the brain sheet. Bad rows are reported, never loaded.</summary>
     public static class BrainCsv
     {
+        private static readonly Dictionary<string, Weight> PoiseNames =
+            new Dictionary<string, Weight>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["light"] = Weight.Light, ["轻"] = Weight.Light,
+                ["medium"] = Weight.Medium, ["中"] = Weight.Medium,
+                ["heavy"] = Weight.Heavy, ["重"] = Weight.Heavy,
+            };
+
+        /// <summary>Reads a poise cell: light, medium or heavy (轻 中 重), any case. False for anything else.</summary>
+        public static bool TryParsePoise(string text, out Weight poise) => PoiseNames.TryGetValue(text ?? "", out poise);
+
         public sealed class Result
         {
             public Result(BrainSheet? sheet, List<string> errors)
@@ -232,11 +356,35 @@ namespace Shaolin36.Core.Brains
                 int clash = Cell("clash").Length == 0 ? 0 : Pct("clash");
                 int breakOut = Cell("break").Length == 0 ? 0 : Pct("break");
                 int relock = Cell("relock").Length == 0 ? 0 : Number("relock", 0, BrainStyle.MaxRelock, " frames");
+                int getUpMin = Cell("get_up_min").Length == 0 ? 0 : Number("get_up_min", 0, BrainStyle.MaxGetUp, " frames");
+                int getUpMax = Cell("get_up_max").Length == 0 ? getUpMin : Number("get_up_max", 0, BrainStyle.MaxGetUp, " frames");
+                int stepInPause = Cell("step_in_pause").Length == 0 ? 0 : Number("step_in_pause", 0, BrainStyle.MaxStepInPause, " frames");
+                int crossChain = Cell("cross_chain").Length == 0 ? 0 : Pct("cross_chain");
+                int escapeHits = Cell("escape_hits").Length == 0 ? 0 : Number("escape_hits", 0, BrainStyle.MaxEscapeHits, " hits (0 = never)");
+                int escapeHitsFree = Cell("escape_hits_free").Length == 0 ? 0 : Number("escape_hits_free", 0, BrainStyle.MaxEscapeHits, " hits (0 = never)");
+                int downHit = Cell("down_hit").Length == 0 ? 0 : Pct("down_hit");
+                int charge = Cell("charge").Length == 0 ? 0 : Pct("charge");
+                int size = Cell("size").Length == 0 ? 100 : Number("size", Fighter.MinSizePct, Fighter.MaxSizePct, "% of your size");
+                int observe = Cell("observe").Length == 0 ? 0 : Number("observe", 0, BrainStyle.MaxObserve, " frames");
+                int backOff = Cell("back_off").Length == 0 ? 100 : Number("back_off", 0, 100, "%");
+                var poise = Weight.Light;
+                var poiseCell = Cell("poise");
+                if (poiseCell.Length > 0 && !PoiseNames.TryGetValue(poiseCell, out poise))
+                {
+                    errors.Add($"line {lineNo} ({id}, poise): must be light, medium or heavy (轻 中 重), got '{poiseCell}'");
+                    ok = false;
+                }
+                if (ok && getUpMax < getUpMin)
+                {
+                    errors.Add($"line {lineNo} ({id}, get_up_max): can't be less than get_up_min ({getUpMin}), got {getUpMax}");
+                    ok = false;
+                }
                 var name = Cell("name");
 
                 if (ok)
                     styles.Add(new BrainStyle(id, name.Length > 0 ? name : id, reaction, thinkEvery, aggression, punish, chain,
-                        parry, perfect, step, circle, restBelow, heavy, guess, heal, grab, clash, breakOut, relock));
+                        parry, perfect, step, circle, restBelow, heavy, guess, heal, grab, clash, breakOut, relock, getUpMin, getUpMax, stepInPause,
+                        crossChain, escapeHits, escapeHitsFree, downHit, poise, charge, size, observe, backOff));
             }
 
             if (errors.Count == 0 && styles.Count == 0) errors.Add($"line {lines.Count}: no brain rows, expected at least one");

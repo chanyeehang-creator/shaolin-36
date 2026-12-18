@@ -42,8 +42,10 @@ public partial class Arena
 
     /// <summary>Frames after a KO before a press goes on (0.75 s).</summary>
     private const int KoPause = 45;
-    /// <summary>The wall the doors stand along: this far along X from the centre, in cm.</summary>
-    private const int DoorWallCm = 600;
+    /// <summary>How far in from the floor's edge the doors stand, in cm.</summary>
+    private const int DoorInsetCm = 100;
+    /// <summary>The wall the doors stand along: this far along X from the centre, in cm (just inside the chamber's floor).</summary>
+    private int DoorWallCm => _duel.ArenaWidthCm / 2 - DoorInsetCm;
     /// <summary>Space between doors along the wall, in cm.</summary>
     private const int DoorGapCm = 260;
     /// <summary>Come within this many cm of a door and its □ prompt shows: □ then goes through it.</summary>
@@ -89,8 +91,9 @@ public partial class Arena
     /// </summary>
     private bool RunInput(InputEvent e, Command command, Slot? slot)
     {
-        // The F1 / F2 / F3 toggles work everywhere.
-        if (command == Command.SlowMotion || command == Command.FloatingText || command == Command.FeelKit) return false;
+        // The F-key toggles work everywhere.
+        if (command == Command.SlowMotion || command == Command.FloatingText || command == Command.FeelKit || command == Command.ModelToggle
+            || command == Command.RoomToggle || command == Command.InkToggle || command == Command.HitboxToggle) return false;
 
         if (_runFighting || RunRoaming)
         {
@@ -221,12 +224,14 @@ public partial class Arena
     private Duel RoamDuel()
     {
         var dummy = new Loadout(_book);
-        return Duel.Start(_rules, _run.Player, dummy, _run.PlayerStats, new FighterStats(DummyHp, DummyHp, _run.Sheet.EnemyStamina, 0, 0));
+        return Duel.Start(_rules, _run.Player, dummy, _run.PlayerStats, FighterStats.Enemy(DummyHp, DummyHp, _run.Sheet.EnemyStun, 0, 0));
     }
 
     private void GoThrough(int door)
     {
         var d = _run.Doors[door];
+        // The chamber's prison door: its right leaf pushed open outward (Chan).
+        if (_room != null && _roomOn) _room.OpenDoor(door);
         _run.EnterDoor(door);
         _runNote = $"Through the {DoorName(d)} door.";
         _runRow = 0;
@@ -241,18 +246,30 @@ public partial class Arena
         _doorNodes.Clear();
         _doorPrompts.Clear();
         _atDoor = -1;
+        // The chamber's prison doors: locked through a fight, the run's doors unlocked once the opponent is beaten (Chan).
+        bool room = _room != null && _roomOn;
+        if (room)
+        {
+            // exactly the chamber's ways out (Chan: never a door that can't be gone through)
+            SyncRoomExits();
+            if (RunRoaming) _room!.UnlockExits();
+            else _room!.LockAll();
+        }
         if (!RunRoaming || !IsInsideTree()) return;
         for (int i = 0; i < _run.Doors.Count; i++)
         {
             var d = _run.Doors[i];
             var at = DoorPoint(i);
-            var color = RarityColor(d.Rarity);
+            var color = DoorColor(d);
             var door = new Node3D { Position = new Vector3(at.X / (100f * FloorPoint.UnitsPerCm), 0, at.Z / (100f * FloorPoint.UnitsPerCm)) };
             var mat = new StandardMaterial3D { AlbedoColor = color, EmissionEnabled = true, Emission = color * 0.35f };
-            // Two posts and a lintel, facing back toward the middle of the floor.
-            door.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.25f, 2.6f, 0.25f) }, Position = new Vector3(0, 1.3f, -0.8f), MaterialOverride = mat });
-            door.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.25f, 2.6f, 0.25f) }, Position = new Vector3(0, 1.3f, 0.8f), MaterialOverride = mat });
-            door.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.25f, 0.3f, 1.85f) }, Position = new Vector3(0, 2.6f, 0), MaterialOverride = mat });
+            // Two posts and a lintel, facing back toward the middle of the floor (the plain floor; the chamber has its prison doors).
+            if (!room)
+            {
+                door.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.25f, 2.6f, 0.25f) }, Position = new Vector3(0, 1.3f, -0.8f), MaterialOverride = mat });
+                door.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.25f, 2.6f, 0.25f) }, Position = new Vector3(0, 1.3f, 0.8f), MaterialOverride = mat });
+                door.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.25f, 0.3f, 1.85f) }, Position = new Vector3(0, 2.6f, 0), MaterialOverride = mat });
+            }
             // The way in: a glowing pad on the floor.
             door.AddChild(new MeshInstance3D
             {
@@ -262,7 +279,7 @@ public partial class Arena
             });
             door.AddChild(new Label3D
             {
-                Text = $"{RarityName(d.Rarity)}\n{DoorName(d)}",
+                Text = $"{DoorRarityName(d)}\n{DoorName(d)}",
                 Position = new Vector3(0, 3.1f, 0),
                 Modulate = color,
                 OutlineModulate = new Color(0, 0, 0),
@@ -295,7 +312,7 @@ public partial class Arena
         }
     }
 
-    /// <summary>Where door <paramref name="i"/> stands: along the far wall, spread out and centred.</summary>
+    /// <summary>Where door <paramref name="i"/> stands: along the far wall, spread out and centred (in front of its prison door in the chamber).</summary>
     private FloorPoint DoorPoint(int i)
     {
         int count = _run.Doors.Count;
@@ -314,7 +331,7 @@ public partial class Arena
         for (int i = 0; i < _doorPrompts.Count; i++) _doorPrompts[i].Visible = i == at;
         if (at < 0) return;
         var d = _run.Doors[at];
-        _event.Text = $"[color=#{RarityColor(d.Rarity).ToHtml(false)}][b]{RarityName(d.Rarity)} door: {DoorName(d)}[/b][/color] to chamber {_run.Chamber + 1}. {DoorWhat(d)}\n[b]Press □ ({Controls.LabelOf(Slot.Square)}) to go through.[/b]";
+        _event.Text = $"[color=#{DoorColor(d).ToHtml(false)}][b]{DoorRarityName(d)} door: {DoorName(d)}[/b][/color] to chamber {_run.Chamber + 1} of {_run.Sheet.Fights}. {DoorWhat(d)}\n[b]Press □ ({Controls.LabelOf(Slot.Square)}) to go through.[/b]";
     }
 
     /// <summary>Roaming starts facing the doors, with the camera behind you.</summary>
@@ -368,44 +385,51 @@ public partial class Arena
         _cameraPlaced = true;
     }
 
-    private static Color RarityColor(Rarity r) => r switch
+    /// <summary>A door's colour: by rarity, and gold for chamber 1's doors that name their move.</summary>
+    private static Color DoorColor(Door d) => d.Kind == DoorKind.LearnMove ? new Color(1.00f, 0.80f, 0.20f) : d.Rarity switch
     {
         Rarity.Common => new Color(0.85f, 0.85f, 0.85f),
         Rarity.Uncommon => new Color(0.35f, 0.95f, 0.45f),
         Rarity.Rare => new Color(0.35f, 0.65f, 1.00f),
-        Rarity.SuperRare => new Color(1.00f, 0.80f, 0.20f),
         _ => new Color(1.00f, 0.30f, 0.25f),
     };
 
-    private static string RarityName(Rarity r) => r switch
+    private static string DoorRarityName(Door d) => d.Kind == DoorKind.LearnMove ? "New move" : d.Rarity switch
     {
         Rarity.Common => "Common",
         Rarity.Uncommon => "Uncommon",
         Rarity.Rare => "Rare",
-        Rarity.SuperRare => "Super rare",
         _ => "Boss",
     };
 
     private string DoorName(Door d) => d.Kind switch
     {
-        DoorKind.NewCategory => $"{CategoryName(d.Category!.Value)} (new)",
-        DoorKind.SameCategory => $"more {CategoryName(d.Category!.Value)}",
-        DoorKind.Medicine => "Medicine",
-        DoorKind.SkillEnhance => "Skill Enhance",
-        DoorKind.Elixirs => "Elixirs · mini boss",
-        DoorKind.AncientScroll => "Ancient Scroll · mini boss",
+        DoorKind.LearnMove => $"{CategoryName(d.Category!.Value)} · {d.Move!.Name}",
+        DoorKind.Medicine => "药之房 Medicine",
+        DoorKind.Strength => "力之房 Strength",
+        DoorKind.Skill => "技之房 Skill",
+        DoorKind.Mental => "心之房 Mental",
+        DoorKind.Spirit => "气之房 Spirit",
+        DoorKind.Trial => "试炼之房 Trial · mini boss",
+        DoorKind.Awakening => "顿悟之房 Awakening",
+        DoorKind.SecretScroll => "秘卷之房 Secret Scroll",
+        DoorKind.Elixirs => "秘药之房 Elixirs",
         _ => "the Boss",
     };
 
     /// <summary>What winning behind a door gives.</summary>
     private string DoorWhat(Door d) => d.Kind switch
     {
-        DoorKind.NewCategory => $"Win: learn one of {_run.Sheet.SkillChoices} {CategoryName(d.Category!.Value)} moves.",
-        DoorKind.SameCategory => $"Win: learn another {CategoryName(d.Category!.Value)} move.",
-        DoorKind.Medicine => "Win: raise your max HP, stamina or Qi.",
-        DoorKind.SkillEnhance => "Win: power up one of your moves.",
-        DoorKind.Elixirs => "A stronger mini boss. Win: raise two of max HP, stamina and Qi.",
-        DoorKind.AncientScroll => $"A stronger mini boss. Win: power up {_run.Sheet.ScrollPicks} of your moves.",
+        DoorKind.LearnMove => $"Win: learn {d.Move!.Name}.",
+        DoorKind.Medicine => $"Win: max HP +{_run.Sheet.HpUp}, stamina +{_run.Sheet.StaminaUp} or Qi +{_run.Sheet.QiUp} (choose one), and heal fully.",
+        DoorKind.Strength => "Win: level up one of your 外功 or 内功 moves (picked at random): take option A or B.",
+        DoorKind.Skill => "Win: level up one of your 点穴 or 擒拿 moves (picked at random): take option A or B.",
+        DoorKind.Mental => "Win: level up one of your 轻功 or 防身 moves (picked at random): take option A or B.",
+        DoorKind.Spirit => "Win: level up one of your 炼气 moves (picked at random): take option A or B.",
+        DoorKind.Trial => $"A mini boss. Win: learn one of {_run.Sheet.TrialChoices} new moves.",
+        DoorKind.Awakening => $"Win: take one of {_run.Sheet.AwakeningChoices} 窍门, a passive knack for the rest of this run.",
+        DoorKind.SecretScroll => "A stronger opponent. Win: learn a new move, or level up a move of your choice.",
+        DoorKind.Elixirs => "A stronger opponent. Win: raise two of max HP, stamina and Qi, and heal fully.",
         _ => $"The last fight: {_run.Sheet.BossHp} HP.",
     };
 
@@ -430,7 +454,7 @@ public partial class Arena
         _runFighting = false;
         _runRow = 0;
         _runNote = won && _run.Phase != RunPhase.Victory
-            ? $"You won chamber {chamber}! Healed {_run.LastHeal} HP (now {_run.Hp}/{_run.MaxHp}). Your {_run.Qi} Qi carries over."
+            ? $"You won chamber {chamber}! {(_run.LastHeal == 0 ? "No heal: " : _run.Door!.HealsFully ? $"Healed fully (+{_run.LastHeal} HP): " : $"阳气神功 healed you (+{_run.LastHeal} HP): ")}HP {_run.Hp}/{_run.MaxHp}. Your {_run.Qi} Qi carries over."
             : "";
         if (_run.Phase == RunPhase.Roam) StartRoam();
         else RefreshMenu();
@@ -504,17 +528,19 @@ public partial class Arena
                 break;
             case RunPhase.Fight:
                 var e = _run.Enemy!;
-                var tag = e.IsBoss ? " · [color=#ff6666]BOSS[/color]" : e.IsMiniboss ? " · [color=#ffcc33]MINI BOSS[/color]" : "";
+                var tag = e.IsBoss ? " · [color=#ff6666]BOSS[/color]" : e.IsMiniboss ? " · [color=#7dffb0]MINI BOSS[/color]"
+                    : e.Tier == EnemyTier.Rare ? " · [color=#5aa6ff]a stronger opponent[/color]" : "";
                 sb.Append($"[b]Chamber {e.Number}{tag}[/b] ({DoorName(_run.Door!)}) against {RunBrainStyle.Name}\n");
-                sb.Append($"   HP {e.Stats.MaxHp}   ·   stamina {e.Stats.MaxStamina}   ·   Qi {e.Stats.Qi}/{e.Stats.MaxQi}\n");
+                sb.Append($"   HP {e.Stats.MaxHp}   ·   stun {e.Stats.MaxStun}   ·   Qi {e.Stats.Qi}/{e.Stats.MaxQi}\n");
                 sb.Append("   Its moves: ").Append(string.Join(", ", Slots.All.Where(s => e.Loadout[s] != null).Select(s => e.Loadout[s]!.Name)))
                   .Append(" (and walking and quick step)\n   ").Append(DoorWhat(_run.Door!)).Append("\n\n");
                 AppendPlayer(sb);
                 sb.Append("\n[b]Press any button (or Enter) to fight.[/b]");
                 break;
             case RunPhase.Reward:
-                var picks = _run.PicksLeft > 1 ? $" ({_run.PicksLeft} different moves to power up)" : "";
-                sb.Append($"[b]{DoorName(_run.Door!)}: choose a reward{picks}[/b] (↑/↓, then any button or Enter):\n");
+                sb.Append($"[b]{DoorName(_run.Door!)}: choose a reward[/b] (↑/↓, then any button or Enter):\n");
+                if (_run.Offers.Count > 0 && _run.Offers[0].Kind == OfferKind.Upgrade)
+                    sb.Append($"   [color=#aaaaaa]{_run.Offers[0].Move!.Name} Lv{_run.Offers[0].Option!.Level}: take A or B. The other is gone for this run.[/color]\n");
                 for (int i = 0; i < _run.Offers.Count; i++) Row(sb, i, OfferText(_run.Offers[i]));
                 sb.Append('\n');
                 AppendPlayer(sb);
@@ -538,7 +564,7 @@ public partial class Arena
     private void Row(System.Text.StringBuilder sb, int i, string text) =>
         sb.Append(i == _runRow ? $"[color=#ffd11a]▶ {text}[/color]\n" : $"   {text}\n");
 
-    /// <summary>Your stats and buttons, with each move's power-ups.</summary>
+    /// <summary>Your stats and buttons, with each move's skill levels.</summary>
     private void AppendPlayer(System.Text.StringBuilder sb)
     {
         sb.Append($"[b]You[/b]   HP {_run.Hp}/{_run.MaxHp}   ·   stamina {_run.MaxStamina}   ·   Qi {_run.Qi}/{_run.MaxQi}\n");
@@ -546,10 +572,12 @@ public partial class Arena
         {
             var t = _run.Player[s];
             if (t == null) continue;
-            var u = _run.Player.UpgradesOf(t);
-            var ups = u.Levels == 0 ? "" : $"   [color=#ffd640]{u.Levels}/{_run.Sheet.UpgradeMax}: {(u.DamageLevels > 0 ? $"damage x{u.DamagePct / 100.0:0.00}" : "")}{(u.DamageLevels > 0 && u.StaminaLevels > 0 ? ", " : "")}{(u.StaminaLevels > 0 ? $"stamina x{u.StaminaPct / 100.0:0.00}" : "")}[/color]";
+            var picks = _run.Player.PicksOf(t);
+            var ups = picks.Count == 0 ? "" : $"   [color=#ffd640]Lv{picks.Count}: {string.Join(" · ", picks.Select(p => $"{p.Option} {p.Text}"))}[/color]";
             sb.Append($"   {Slots.Label(s),-3} {t.Name}{ups}\n");
         }
+        if (_run.Player.Knacks.Count > 0)
+            sb.Append("   [color=#ffd640]窍门: ").Append(string.Join(" · ", _run.Player.Knacks.Select(k => k.Name))).Append("[/color]\n");
     }
 
     /// <summary>A reward in words.</summary>
@@ -558,11 +586,9 @@ public partial class Arena
         switch (o.Kind)
         {
             case OfferKind.Upgrade:
-                var u = _run.Player.UpgradesOf(o.Move!);
-                var next = _run.LevelUp(u, o.Upgrade);
-                return o.Upgrade == UpgradeKind.Damage
-                    ? $"Power up {o.Move!.Name}: more damage (x{u.DamagePct / 100.0:0.00} → x{next.DamagePct / 100.0:0.00}), power-up {next.Levels}/{_run.Sheet.UpgradeMax}"
-                    : $"Power up {o.Move!.Name}: less stamina (x{u.StaminaPct / 100.0:0.00} → x{next.StaminaPct / 100.0:0.00}), power-up {next.Levels}/{_run.Sheet.UpgradeMax}";
+                return $"{o.Move!.Name} {o.Option!.Label}: {o.Option.Text}";
+            case OfferKind.PickMove:
+                return $"Level up {CategoryName(o.Move!.Category)} · {o.Move.Name} to Lv{_run.Player.LevelOf(o.Move) + 1} (see its A and B next)";
             case OfferKind.Stats:
                 var parts = new List<string>();
                 if (o.Hp > 0) parts.Add($"max HP +{o.Hp} ({_run.MaxHp} → {_run.MaxHp + o.Hp})");
@@ -571,6 +597,8 @@ public partial class Arena
                 var text = string.Join(" and ", parts);
                 return text.Length > 0 ? char.ToUpperInvariant(text[0]) + text.Substring(1) : text;
             case OfferKind.NewMove: return $"Learn {CategoryName(o.Move!.Category)} · {o.Move!.Name} (goes on an empty button)";
+            case OfferKind.ChooseUpgrade: return "Level up a move of your choice (choose which next)";
+            case OfferKind.Knack: return $"窍门 · {o.Knack!.Name}: {o.Knack.Text}";
             default: return o.Kind.ToString();
         }
     }
@@ -578,16 +606,16 @@ public partial class Arena
     /// <summary>The category's name as the pause menu shows it (外功, 内功 ... 炼气).</summary>
     private string CategoryName(Category c)
     {
-        foreach (var (category, first, _) in MoveSets)
-            if (Find(first).Category == c) return category;
+        foreach (var (category, moves) in MoveSets)
+            if (Find(moves[0]).Category == c) return category;
         return c.ToString();
     }
 
-    /// <summary>" +2" after a move's name on the HUD when it has run power-ups.</summary>
+    /// <summary>" Lv2" after a move's name on the HUD when it has skill levels.</summary>
     private static string UpgradeMark(Loadout loadout, Technique t)
     {
-        int levels = loadout.UpgradesOf(t).Levels;
-        return levels == 0 ? "" : $" +{levels}";
+        int level = loadout.LevelOf(t);
+        return level == 0 ? "" : $" Lv{level}";
     }
 
     /// <summary>The run's line at the top of the HUD during a fight or while roaming.</summary>

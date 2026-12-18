@@ -1,3 +1,4 @@
+using System;
 using Shaolin36.Core.Runs;
 using System.IO;
 using System.Linq;
@@ -18,7 +19,7 @@ namespace Shaolin36.Core.Tests;
 public class PlayerEdgeTests
 {
     private static Rules RulesWith(params (string key, string value)[] set) => RulesCsv.Parse(string.Join("\n",
-        File.ReadAllLines(GameDataTests.SheetPath("rules.csv")).Select(l =>
+        GameDataTests.SteadyWalkRuleLines().Select(l =>
         {
             foreach (var (k, v) in set) if (l.StartsWith(k + ",")) return $"{k},{v},test";
             return l;
@@ -43,7 +44,7 @@ public class PlayerEdgeTests
     {
         var d = new Duel(rules ?? Rules, one ?? Set(), two ?? Set(), 0, apart);
         d.Two.CanLoseLock = true;
-        d.Two.RelockFrames = 0; // the master: finds you as soon as it stands still after a jump
+        d.Two.RelockFrames = 0; // notices at once after a jump
         d.FavourOne(boss);
         return d;
     }
@@ -131,11 +132,12 @@ public class PlayerEdgeTests
     public void The_opponent_walks_back_at_cpu_walk_back_pct_so_you_catch_it()
     {
         Assert.Equal(90, Rules.CpuWalkBackPct);
-        var d = Favoured(400);
+        // 200 apart, so its second's walk back stays on the (smaller, 9.8 m) floor.
+        var d = Favoured(200);
         Idle(d, 60, MoveInput.WalkForward, MoveInput.WalkBack);
         Assert.Equal(Rules.WalkSpeed, d.One.XCm);
-        Assert.Equal(400 + Rules.WalkSpeed * Rules.CpuWalkBackPct / 100, d.Two.XCm);
-        Assert.True(d.DistanceCm < 400, "you close the gap");
+        Assert.Equal(200 + (int)Math.Round(Rules.WalkSpeed * Rules.CpuWalkBackPct / 100.0), d.Two.XCm);
+        Assert.True(d.DistanceCm < 200, "you close the gap");
     }
 
     [Fact]
@@ -324,7 +326,7 @@ public class PlayerEdgeTests
         {
             top = System.Math.Max(top, d.HeightCm(d.One));
             above |= d.IsAboveStrikes(d.One);
-            d.Step(SlotInput.None, SlotInput.None);
+            d.Step(SlotInput.Hold(Slot.Cross), SlotInput.None); // held to the top: the full height
         }
         Assert.InRange(top, Rules.JumpHeight - 5, Rules.JumpHeight);
         Assert.True(above);
@@ -340,7 +342,7 @@ public class PlayerEdgeTests
         two.Assign(Slot.Square, big);
         var d = Favoured(200, rules: rules, two: two);
         d.Step(SlotInput.Press(Slot.Cross), SlotInput.Press(Slot.Square), MoveInput.WalkBack, MoveInput.None);
-        for (int i = 0; i < 20; i++) d.Step(SlotInput.None, SlotInput.None);
+        for (int i = 0; i < 20; i++) d.Step(SlotInput.Hold(Slot.Cross), SlotInput.None);
         return d.Hits.Any(h => h.Attacker == Side.Two && h.Landed);
     }
 
@@ -366,7 +368,7 @@ public class PlayerEdgeTests
 /// <summary>Chan: a cleared chamber (and chamber 0) has no dummy. You walk free the way you face, which the game sets from the camera.</summary>
 public class RoamingTests
 {
-    private static readonly Rules Rules = RulesCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("rules.csv"))).Rules!;
+    private static readonly Rules Rules = RulesCsv.Parse(GameDataTests.SteadyWalkRulesText()).Rules!;
     private static readonly TechniqueBook Book =
         new(TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques);
 
@@ -412,8 +414,9 @@ public class RoamingTests
         var d = Roam();
         d.One.Facing = new FloorPoint(0, -1);
         d.Step(SlotInput.Press(Slot.Cross), SlotInput.None);
-        for (int i = 0; i < 30; i++) d.Step(SlotInput.None, SlotInput.None);
-        Assert.Equal(-Book.Find("qinggong_dash")!.DashCm, d.One.ZCm);
+        var dash = Book.Find("qinggong_dash")!;
+        for (int i = 0; i < dash.DashFrames + 2; i++) d.Step(SlotInput.None, SlotInput.None);
+        Assert.InRange(-d.One.ZCm, dash.DashCm, dash.DashCm * 4 / 3); // the whole slide, and its drift on the floor begun
     }
 
     [Fact]

@@ -66,4 +66,28 @@ public class BrainCsvTests
         Assert.False(BrainCsv.Parse(Header).Ok);
         Assert.False(BrainCsv.Parse("").Ok);
     }
+
+    [Fact]
+    public void Get_up_times_are_optional_and_checked()
+    {
+        const string head = "id,name,reaction,think_every,aggression,punish,chain,parry,perfect,step,circle,rest_below,heavy,guess,get_up_min,get_up_max\n";
+        const string row = "x,X,18,20,50,60,80,40,35,20,50,25,25,15,";
+        var none = BrainCsv.Parse(Header + "x,X,18,20,50,60,80,40,35,20,50,25,25,15,note\n").Sheet!.Styles.Single();
+        Assert.Equal((0, 0), (none.GetUpMin, none.GetUpMax)); // up as soon as it can
+        var s = BrainCsv.Parse(head + row + "60,90\n").Sheet!.Styles.Single();
+        Assert.Equal((60, 90), (s.GetUpMin, s.GetUpMax));
+        Assert.Equal((45, 45), (BrainCsv.Parse(head + row + "45,\n").Sheet!.Styles.Single() is var f ? (f.GetUpMin, f.GetUpMax) : default));
+        Assert.Contains(BrainCsv.Parse(head + row + "90,60\n").Errors, e => e.Contains("get_up_max"));
+        Assert.Contains(BrainCsv.Parse(head + row + "-1,60\n").Errors, e => e.Contains("get_up_min"));
+        Assert.Contains(BrainCsv.Parse(head + row + "0,301\n").Errors, e => e.Contains("get_up_max"));
+    }
+
+    [Fact]
+    public void The_real_brains_stay_down_a_while_before_getting_up()
+    {
+        // Chan: novice and monk lie there 1-1.5 s, the master (mini boss and boss too) 0.5-1 s; none springs straight back up.
+        var sheet = BrainCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("brains.csv"))).Sheet!;
+        foreach (var id in new[] { "novice", "monk" }) Assert.Equal((60, 90), (sheet.Find(id)!.GetUpMin, sheet.Find(id)!.GetUpMax));
+        Assert.Equal((30, 60), (sheet.Find("master")!.GetUpMin, sheet.Find("master")!.GetUpMax));
+    }
 }

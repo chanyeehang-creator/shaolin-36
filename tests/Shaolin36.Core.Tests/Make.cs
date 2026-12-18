@@ -52,6 +52,48 @@ internal static class Make
                 : key == "relock_turn_frames" ? "17" : key == "quick_step_invincible" ? "0"
                 // The opponents' back walk is capped at 100%; no jump height, so a 纵云梯 can be hit all through the air as before.
                 : key == "cpu_walk_back_pct" ? "95" : key == "jump_height" ? "0"
+                // No dash ease or drift (capped at 60 frames anyway): dashes slide at one speed and stop on touchdown, as the tests were written for.
+                : key == "dash_ease_frames" ? "0" : key == "dash_drift_frames" ? "0"
+                // Opponents press only from inside their first hit's reach, unless a test asks.
+                : key == "brain_press_beyond" ? "0"
+                // No fall: a knockdown slides over knockback_frames and lies down at once, as the tests were written for.
+                : key == "down_fall_frames" ? "0" : key == "down_fall_height" ? "0"
+                // The big floor must be at least arena_width, which tests set as they like (up to the cap).
+                : key == "boss_arena_width" ? "10000"
+                // A steady walk at walk_speed, as the tests were written for (the fight walk is asked for by the tests that test it).
+                : key == "walk_stride" ? "0" : key == "walk_back_stride" ? "70" : key == "walk_right_stride" ? "105"
+                : key == "walk_left_stride" ? "105"
+                : key == "fight_walk_speed" ? "72"
+                // Attack down is a cut (capped at 100).
+                : key == "attack_down_pct" ? "70"
+                // Capped percentages and frames of the new actions.
+                : key == "guard_walk_pct" ? "60" : key == "guard_parry_frames" ? "8" : key == "double_jump_pct" ? "40"
+                // No dodge cancel (100 = never), as the tests were written for; the chain tests set it.
+                : key == "dodge_cancel_pct" ? "100"
+                // Two hits on a fighter lying down a knockdown (capped at 10), as the sheet.
+                : key == "down_hits_max" ? "2"
+                // Poise as the sheet (fighters only have it when a test gives it to them).
+                : key == "poise_light" ? "0" : key == "poise_medium" ? "2" : key == "poise_heavy" ? "4"
+                : key == "poise_damage_light" ? "1" : key == "poise_damage_medium" ? "2" : key == "poise_damage_heavy" ? "4"
+                : key == "poise_refill_frames" ? "30"
+                // Dizzy as the sheet (capped at 300).
+                : key == "dizzy_frames" ? "60"
+                // No wall collisions (the tests' floors are small), unless a test asks; the rest as the sheet (capped).
+                : key == "wall_min_cut" ? "0" : key == "wall_stamina_pct" ? "30" : key == "wall_damage" ? "3" : key == "kneel_frames" ? "45"
+                // No swept fall arc, like down_fall_height (look only).
+                : key == "swept_fall_height" ? "0"
+                // The head's lock (look only), as the sheet.
+                : key == "head_lock_turn" ? "80" : key == "head_lock_behind" ? "150"
+                // The guard hand's lock as the sheet (look only; capped at 20 steps and 60 degrees).
+                : key == "guard_lock_steps" ? "4" : key == "guard_lock_turn" ? "25"
+                // No running unless a test asks (capped numbers as the sheet's); the natural rise as long as the quick one, as the
+                // tests were written for; the landing, bounce and push-back stumble are look only, off.
+                : key == "run_speed" ? "0" : key == "run_stride" ? "352" : key == "run_stamina" ? "10" : key == "run_stop_frames" ? "30"
+                : key == "run_stop_slide" ? "18" : key == "run_turn" ? "12"
+                : key == "rise_natural_frames" ? RiseFramesOf(overrides)
+                : key == "down_land_frames" ? "0" : key == "down_bounce_height" ? "0" : key == "pushback_min" ? "0"
+                // The roll slides its whole length, as the tests were written for.
+                : key == "roll_slide_frames" ? RollFramesOf(overrides)
                 : (101 + i).ToString();
             foreach (var (k, v) in overrides) if (k == key) value = v;
             sb.Append(key).Append(',').Append(value).Append(",test\n");
@@ -60,6 +102,20 @@ internal static class Make
     }
 
     public static int RuleValue(string key) => 101 + System.Array.IndexOf(Rules.Keys, key);
+
+    /// <summary>rise_frames as these overrides set it (or its default): the tests' natural rise is as long as the quick one.</summary>
+    private static string RiseFramesOf((string key, string value)[] overrides)
+    {
+        foreach (var (k, v) in overrides) if (k == "rise_frames") return v;
+        return RuleValue("rise_frames").ToString();
+    }
+
+    /// <summary>roll_frames as these overrides set it (or its default): the tests' roll slides its whole length.</summary>
+    private static string RollFramesOf((string key, string value)[] overrides)
+    {
+        foreach (var (k, v) in overrides) if (k == "roll_frames") return v;
+        return RuleValue("roll_frames").ToString();
+    }
 
     public static Rules TestRules()
     {

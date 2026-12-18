@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+
 namespace Shaolin36.Core.Data
 {
     /// <summary>
@@ -62,8 +65,84 @@ namespace Shaolin36.Core.Data
             bool guard = false,
             int grabHits = 0,
             int buffFrames = 0,
-            int buffDamagePct = 100)
+            int buffDamagePct = 100,
+            bool lungeStops = false,
+            int recoveryAdvanceCm = 0,
+            bool evadeCancel = false,
+            int holdDistanceCm = 0,
+            int breakFrames = 0,
+            int holdDragCm = 0,
+            int dragFrom = 0,
+            int dodgeWindowPct = 100,
+            string doubleJump = "",
+            string diveKick = "",
+            bool air = false,
+            int chainNumber = 0,
+            bool dodgeCancel = false,
+            IReadOnlyList<HitHeight>? heights = null,
+            bool dizzy = false,
+            bool sweep = false,
+            string charge = "",
+            int chargeFrames = 0,
+            int chargeAt = 0,
+            int chainAt = 0,
+            bool headLock = false,
+            int gripHand = 0,
+            int grippedArm = 0,
+            int handoverHand = 0,
+            int handoverFromPct = 0,
+            int handoverToPct = 0,
+            int dashFrom = 0,
+            IReadOnlyList<HitSide>? sides = null,
+            int stun = -1,
+            string upgradeOf = "",
+            string forward = "",
+            string sideways = "",
+            int circleCm = 0,
+            int loseLockFrames = 0,
+            int circleInCm = 0,
+            bool ready = false,
+            int hopCm = 0,
+            int hopFrom = 0)
         {
+            StunOnSheet = stun < 0 ? -1 : stun;
+            UpgradeOf = upgradeOf ?? "";
+            Forward = forward ?? "";
+            Sideways = sideways ?? "";
+            CircleCm = circleCm;
+            LoseLockFrames = loseLockFrames;
+            CircleInCm = circleInCm;
+            Ready = ready;
+            HopCm = hopCm;
+            HopFromFrame = hopFrom;
+            _sides = sides == null || sides.Count == 0 ? NoSides : new List<HitSide>(sides).ToArray();
+            DashFromFrame = dashFrom;
+            HandoverHand = handoverHand;
+            HandoverFromPct = handoverFromPct;
+            HandoverToPct = handoverToPct;
+            _chargeAt = chargeAt;
+            ChainAt = chainAt;
+            HeadLock = headLock;
+            GripHand = gripHand;
+            GrippedArm = grippedArm;
+            Dizzy = dizzy;
+            Sweep = sweep;
+            Charge = charge ?? "";
+            ChargeFrames = chargeFrames;
+            _heights = heights == null || heights.Count == 0 ? NoHeights : new List<HitHeight>(heights).ToArray();
+            ChainNumber = chainNumber;
+            DodgeCancel = dodgeCancel;
+            DoubleJump = doubleJump ?? "";
+            DiveKick = diveKick ?? "";
+            Air = air;
+            DodgeWindowPct = dodgeWindowPct;
+            HoldDragCm = holdDragCm;
+            DragFrom = dragFrom;
+            EvadeCancel = evadeCancel;
+            HoldDistanceCm = holdDistanceCm;
+            BreakFrames = breakFrames;
+            LungeStops = lungeStops;
+            RecoveryAdvanceCm = recoveryAdvanceCm;
             Jump = jump;
             CrippleFrames = crippleFrames;
             AutoChain = autoChain;
@@ -74,7 +153,7 @@ namespace Shaolin36.Core.Data
             EarlyBlockFrames = earlyBlockFrames;
             HitRecoveryFrames = hitRecoveryFrames;
             Knockdown = knockdown;
-            HitsDown = hitsDown;
+            _hitsDown = hitsDown;
             HoldFrames = holdFrames;
             LungeCm = lungeCm;
             SealFrames = sealFrames;
@@ -215,14 +294,109 @@ namespace Shaolin36.Core.Data
         public int LungeCm { get; }
 
         /// <summary>
+        /// True: the lunge stops where its hit connects (landed, blocked, parried or clashed), like a pounce landing on its
+        /// target, instead of carrying on after a fighter it knocked back. So the gap after the hit is the same however
+        /// early in the lunge it connected (虎形拳 1: its roll always has the knockback's room to travel). A dodged hit
+        /// carries on. Needs <see cref="LungeCm"/>.
+        /// </summary>
+        public bool LungeStops { get; }
+
+        /// <summary>
+        /// Early just dodge: how much of the wind-up, counted back from the hit, a 瞬身术 dash started inside this strike's reach
+        /// wedge counts as a just dodge, in percent (100 = the whole wind-up, 50 = its last half, 0 = only the hit frames). The
+        /// hit frames always count. Grabs never give a just dodge, whatever this says. See <see cref="InDodgeWindow"/>.
+        /// </summary>
+        public int DodgeWindowPct { get; }
+
+        /// <summary>Frames at the end of the wind-up in the early just dodge window (<see cref="DodgeWindowPct"/>, rounded).</summary>
+        public int DodgeWindowFrames => (StartupFrames * DodgeWindowPct + 50) / 100;
+
+        /// <summary>
+        /// True if a 瞬身术 dash started on frame <paramref name="moveFrame"/> of this move, inside its reach wedge, is a just
+        /// dodge at once (Chan): the last <see cref="DodgeWindowFrames"/> of the wind-up and the hit frames. Never for a grab or
+        /// for a move that doesn't hit. <paramref name="windowPct"/>: the dodger's 睿眼看破 (窍门) stretches the wind-up part, at
+        /// most to the whole wind-up.
+        /// </summary>
+        public bool InDodgeWindow(int moveFrame, int windowPct = 100) =>
+            !IsGrab && ReachCm > 0 && moveFrame >= StartupFrames - Math.Min(StartupFrames, Stretch(DodgeWindowFrames, windowPct))
+            && moveFrame < StartupFrames + ActiveFrames;
+
+        /// <summary><paramref name="frames"/> times <paramref name="pct"/> / 100, rounded half up (睿眼看破's longer windows).</summary>
+        public static int Stretch(int frames, int pct) => pct == 100 ? frames : (frames * pct + 50) / 100;
+
+        /// <summary>
+        /// True: a quick step or a 轻功 move (a dash or a 纵云梯 jump) can cut its recovery short, so you can get away while it
+        /// holds its finish (Chan: 无相劫指 hit 1). Another attack still has to wait for the recovery to end; the string's
+        /// next hit chains in its chain window as usual.
+        /// </summary>
+        public bool EvadeCancel { get; }
+
+        /// <summary>
+        /// How far the attacker carries on forward along its aim during the recovery, in whole centimetres, slid over the
+        /// recovery frames from the first (虎形拳 1: the forward roll after the pounce, when hit 2 doesn't follow). Stops at
+        /// min_distance like walking, and stops when the move ends early: chained into the next hit, knocked out of it, or cut
+        /// short by <see cref="HitRecoveryFrames"/>. <see cref="StringReachFrom"/> counts only the part slid before the next hit
+        /// can start (<see cref="RecoveryAdvanceBeforeChainCm"/>): none if it chains at once, most of it with a late
+        /// <see cref="ChainAt"/> (虎形拳 1's roll, Chan 2026-12-10). 0 = stands still.
+        /// </summary>
+        public int RecoveryAdvanceCm { get; }
+
+        /// <summary>
+        /// Centimetres of the <see cref="RecoveryAdvanceCm"/> slid before the next hit can start: the first
+        /// <see cref="ChainAt"/> recovery frames' shares (whole centimetres, larger steps first, as the duel slides it).
+        /// </summary>
+        public int RecoveryAdvanceBeforeChainCm
+        {
+            get
+            {
+                int left = RecoveryAdvanceCm, ticks = RecoveryFrames, done = 0;
+                for (int k = 0; k < ChainAt && ticks > 0 && left > 0; k++)
+                {
+                    int step = (left + ticks - 1) / ticks;
+                    left -= step;
+                    ticks--;
+                    done += step;
+                }
+                return done;
+            }
+        }
+
+        /// <summary>
         /// 擒拿 grab: how long the attacker holds the defender once the grab catches them, in frames, before the throw
         /// lands its damage, hitstun and knockback. 0 = not a grab. A grab can't be parried or clashed, goes through
-        /// hyper armor, and can't catch a fighter in hitstun (no grabbing out of a combo). While holding, the attacker's
+        /// hyper armor, and catches a fighter in hitstun too (Chan: a grab chained in a combo), but ends the chain. While holding, the attacker's
         /// move is paused on the frame it caught, so the hold adds to the move's length.
         /// </summary>
         public int HoldFrames { get; }
 
         public bool IsGrab => HoldFrames > 0;
+
+        /// <summary>
+        /// 擒拿 grab: once it catches, the held fighter is drawn to this many centimetres from the grabber (centre to
+        /// centre, over knockback_frames), so the two figures' hands meet the same way wherever it caught them (Chan:
+        /// 小擒拿手's wrist lock). Never closer than min_distance. 0 = they stay where they were caught.
+        /// </summary>
+        public int HoldDistanceCm { get; }
+
+        /// <summary>
+        /// 擒拿 grab: frames from the catch in which the held fighter can still break out with a grab of their own; after
+        /// them it's too late. 0 = the whole hold (Chan: 小擒拿手 can be broken any time before its kick). A multi-strike grab (龙爪手) has its own
+        /// rule instead: before its last strike.
+        /// </summary>
+        public int BreakFrames { get; }
+
+        /// <summary>
+        /// 擒拿 grab: once the lock is set (<see cref="DragFrom"/> frames into the hold), the grabber drags the held fighter down
+        /// and back, sliding back this many centimetres over the rest of the hold (Chan: 小擒拿手's 下蹲回拉, their arm pulled out
+        /// straight). The held fighter stays where it is, so they end this much further apart. 0 = no drag.
+        /// </summary>
+        public int HoldDragCm { get; }
+
+        /// <summary>
+        /// 擒拿 grab with a <see cref="HoldDragCm"/>: the frame of the hold the lock sets and the drag starts (小擒拿手: 21). The
+        /// held fighter can still break out after it, until <see cref="BreakFrames"/> runs out (Chan: all the hold, up to the kick).
+        /// </summary>
+        public int DragFrom { get; }
 
         /// <summary>
         /// True if a landed hit (or a grab's throw) knocks the defender down (<see cref="Fighters.FighterState.KnockedDown"/>)
@@ -231,19 +405,243 @@ namespace Shaolin36.Core.Data
         public bool Knockdown { get; }
 
         /// <summary>
-        /// True if this strike can hit a fighter lying knocked down (damage only: they stay down). False for every move so
-        /// far: a downed fighter can't be hit.
+        /// Chan's dizzy (狮吼功): a landed hit on a fighter with no poise left leaves them <see cref="Fighters.FighterState.Dizzy"/>
+        /// for the rules' dizzy_frames instead of hitstun. Not through a block, hyper armor or poise, and not on the KO hit.
         /// </summary>
-        public bool HitsDown { get; }
+        public bool Dizzy { get; }
+
+        /// <summary>
+        /// Chan's sweep (扫堂腿's charged kick): a landed hit takes the defender's legs from under them, whatever their poise, and they
+        /// fall face up (knocked down, <see cref="Fighters.Fighter.Swept"/>). Not through a block or hyper armor, and not on the KO hit.
+        /// Only a 下路 hit sweeps.
+        /// </summary>
+        public bool Sweep { get; }
+
+        /// <summary>
+        /// Chan's stun gauge (Dec 2026): the stun a landed hit takes from an enemy's gauge, from the sheet's stun cell; -1 (empty) =
+        /// by its weight (<see cref="Rules.StunOf"/>: stun_light, stun_medium, stun_heavy, stun_energy).
+        /// </summary>
+        public int StunOnSheet { get; }
+
+        /// <summary>
+        /// Chan's 罗汉拳 rework (Dec 2026): the move on the button whose skill levels add this hit (techniques.csv upgrade_of), or ""
+        /// for a move of its own. Such a hit is never learnt or put on a button: a level links it in (upgrades.csv next=, charge=,
+        /// forward=, sideways=), and the move's levels change it like the rest of its string (<see cref="TechniqueBook.HitsOf"/>).
+        /// </summary>
+        public string UpgradeOf { get; }
+
+        /// <summary>True for a hit only a skill level adds (<see cref="UpgradeOf"/>).</summary>
+        public bool IsUpgradeHit => UpgradeOf.Length > 0;
+
+        /// <summary>
+        /// 罗汉拳 Lv3 A (Chan): the hit this one becomes when it starts from a press with the stick held toward the opponent, or "".
+        /// Only a skill level sets it (upgrades.csv forward=).
+        /// </summary>
+        public string Forward { get; }
+
+        /// <summary>
+        /// 罗汉拳 Lv3 B (Chan): the hit this one becomes when it starts from a press with the stick held to the left or right, or "".
+        /// Only a skill level sets it (upgrades.csv sideways=).
+        /// </summary>
+        public string Sideways { get; }
+
+        /// <summary>
+        /// Chan's side attack (罗汉拳 Lv3 B): centimetres the fighter circles round the other fighter over the wind-up, to the side the
+        /// stick was held (techniques.csv circle; 0 = none), still facing them: measured at the distance it started from, so the turn
+        /// round them is the same however far it closes in (<see cref="CircleInCm"/>).
+        /// </summary>
+        public int CircleCm { get; }
+
+        /// <summary>
+        /// Chan's side attack (2026-12-17): centimetres the circle closes in toward them over the wind-up, a share each frame (larger
+        /// first) as it goes round, stopping at min_distance (techniques.csv circle_in; 0 = it keeps the distance it started at), so
+        /// the hit comes from close at their side.
+        /// </summary>
+        public int CircleInCm { get; }
+
+        /// <summary>
+        /// A ready stance (techniques.csv ready; Chan 2026-12-17, 鹤形拳 1): no hit; it plays its startup into the stance and holds
+        /// there, on its first recovery frame, until its button is pressed again (its next hit), a quick step or a 轻功 move takes
+        /// you out of it (evade_cancel), or a hit interrupts it. It carries no chain number, so nothing chains from it but its own
+        /// next hit, and it turns to keep facing them while held.
+        /// </summary>
+        public bool Ready { get; }
+
+        /// <summary>
+        /// Look only (techniques.csv hop; Chan 2026-12-17, 鹤形拳's jumping kick): how high in cm the body leaps off the floor. It
+        /// leaves the floor on startup frame <see cref="HopFromFrame"/>, peaks halfway and is down again on the first recovery
+        /// frame, in an arc. 0 = it stays on the floor. Hits ignore it: it is no 纵云梯, and low attacks still reach.
+        /// </summary>
+        public int HopCm { get; }
+
+        /// <summary>The frame of the move its <see cref="HopCm"/> leap leaves the floor on (techniques.csv hop_from; 0 = the press).</summary>
+        public int HopFromFrame { get; }
+
+        /// <summary>
+        /// Frames the other fighter loses you for (techniques.csv lose_lock; 0 = none): an attack's from its first frame (罗汉拳's side
+        /// attack); a 瞬身术 dash's after it touches down, when it just-dodged their strike (Chan 2026-12-17: the perfect dodge). One who can lose you (an
+        /// enemy) keeps facing where you were for the whole time, this move's own hits and yours after it too (Chan: like 纵云梯,
+        /// it loses track of you for a moment), then turns back round at relock_turn_frames.
+        /// </summary>
+        public int LoseLockFrames { get; }
+
+        /// <summary>
+        /// The charged version of this hit (扫堂腿, Chan), or "" for none: still holding the button on this hit's wind-up frame
+        /// <see cref="ChargeAt"/> (never let go since the press) turns the move into that one, from its first frame. Letting go
+        /// during its <see cref="ChargeFrames"/> drops back to this hit, on frame <see cref="ChargeAt"/>, so the rest of the
+        /// wind-up plays out and a short hold never strikes sooner than a tap.
+        /// </summary>
+        public string Charge { get; }
+
+        private readonly int _chargeAt;
+
+        /// <summary>
+        /// A hit with a <see cref="Charge"/>: the frame of its wind-up on which a button held since the press turns it into the
+        /// charged hit (techniques.csv charge_at; empty = <see cref="StartupFrames"/>, the end of the wind-up). 扫堂腿 1 (Chan):
+        /// the charge starts from the crouch, before the tap flows into the kick. 0 for a hit with no charge.
+        /// </summary>
+        public int ChargeAt => !HasCharge ? 0 : _chargeAt > 0 ? _chargeAt : StartupFrames;
+
+        /// <summary>The charge_at cell as the sheet gave it (0 = empty).</summary>
+        public int ChargeAtOnSheet => _chargeAt;
+
+        /// <summary>
+        /// Chan (扫堂腿 1): the hit plays out this many recovery frames before anything chains from it (techniques.csv chain_at;
+        /// 0 = at once). An attack pressed from its first hit frame on is kept until then; pressed later in the chain window, the
+        /// next hit starts at once as usual.
+        /// </summary>
+        public int ChainAt { get; }
+
+        /// <summary>
+        /// Look only (Chan, 2026-12-08: 扫堂腿 for now): through the move the head turns to look at the opponent, unless they are
+        /// behind (rules.csv head_lock_turn, head_lock_behind). The game turns the head; the pose sheet is unchanged.
+        /// </summary>
+        public bool HeadLock { get; }
+
+        /// <summary>
+        /// Look only (Chan, 2026-12-10, 小擒拿手): a grab that holds the opponent by the forearm. Through the hold, the held
+        /// fighter's <see cref="GrippedArm"/> reaches so its forearm lies in the grabber's <see cref="GripHand"/>, and when it
+        /// can't reach, the held fighter is drawn toward the grip. +1 = the right hand or arm, -1 = the left, 0 = no grip
+        /// (a grab by the collar, 龙爪手). techniques.csv grip, "r>l": the grabber's right hand holds the held fighter's left forearm.
+        /// </summary>
+        public int GripHand { get; }
+
+        /// <summary>The held fighter's arm that <see cref="GripHand"/> holds (+1 right, -1 left, 0 none).</summary>
+        public int GrippedArm { get; }
+
+        /// <summary>True if the grab holds the opponent by a forearm (<see cref="GripHand"/>).</summary>
+        public bool HasGrip => GripHand != 0 && GrippedArm != 0;
+
+        /// <summary>
+        /// Look only (Chan, 2026-12-10, 小擒拿手): the hand the grip passes to during the hold (+1 right, -1 left, 0 = it stays in
+        /// <see cref="GripHand"/>). techniques.csv grip "r>l;l@15-37": from 15% of the hold (the hold@15 key) the held forearm
+        /// goes to the grabber's left hand, there by 37% (hold@37), and stays until the hold ends. "l@15" passes it at once.
+        /// </summary>
+        public int HandoverHand { get; }
+
+        /// <summary>The percent of the hold the handover starts at (see <see cref="HandoverHand"/>).</summary>
+        public int HandoverFromPct { get; }
+
+        /// <summary>The percent of the hold the handover is done by (see <see cref="HandoverHand"/>).</summary>
+        public int HandoverToPct { get; }
+
+        /// <summary>True if holding the button through this hit's wind-up charges it (see <see cref="Charge"/>).</summary>
+        public bool HasCharge => Charge.Length > 0;
+
+        /// <summary>
+        /// A charged hit (some move's <see cref="Charge"/>): the first frames of its wind-up that are the charge (the tension). Let go
+        /// of the button during them and the move drops back to the hit it was charged from; after them it's committed. 0 for others.
+        /// </summary>
+        public int ChargeFrames { get; }
+
+        private readonly bool _hitsDown;
+        private readonly HitHeight[] _heights;
+        private static readonly HitHeight[] NoHeights = new HitHeight[0];
+
+        /// <summary>
+        /// True if this strike can hit a fighter lying knocked down (damage only: they stay down, see rules down_hits_max): every
+        /// 下路 strike (Chan), and any move with 'hits_down' true on the sheet. Never a grab.
+        /// </summary>
+        public bool HitsDown => !IsGrab && (_hitsDown || Height == HitHeight.Low);
+
+        /// <summary>The sheet's own 'hits_down' (a move that isn't 下路 but still hits a downed fighter).</summary>
+        public bool HitsDownOnSheet => _hitsDown;
+
+        /// <summary>
+        /// Where the hit lands (Chan's 上路 / 中路 / 下路; the sheet's 'height'). A multi-strike grab (龙爪手) has one per strike
+        /// (<see cref="HeightOfStrike"/>); this is the first. 中路 if the sheet gives none.
+        /// </summary>
+        public HitHeight Height => _heights.Length == 0 ? HitHeight.Mid : _heights[0];
+
+        /// <summary>True if the sheet gives this move a 'height'.</summary>
+        public bool HasHeight => _heights.Length > 0;
+
+        /// <summary>Every height the sheet gives, in order (one, or one per strike of a multi-strike grab).</summary>
+        public IReadOnlyList<HitHeight> Heights => _heights;
+
+        /// <summary>
+        /// Where strike <paramref name="n"/> (0 = the first) of a multi-strike grab lands: its own height on the sheet, or the
+        /// last one given (one height covers them all).
+        /// </summary>
+        private static readonly HitSide[] NoSides = new HitSide[0];
+        private readonly HitSide[] _sides;
+
+        /// <summary>
+        /// Which of the attacker's hands or feet the hit comes from (Chan's sides, techniques.csv side; look only: the reaction
+        /// turns away from it). <see cref="HitSide.Middle"/> if none is given.
+        /// </summary>
+        public HitSide Side => _sides.Length == 0 ? HitSide.Middle : _sides[0];
+
+        /// <summary>The side of a multi-strike grab's strike <paramref name="n"/> (0 = the first); the one side for all if it gives one.</summary>
+        public HitSide SideOfStrike(int n) =>
+            _sides.Length == 0 ? HitSide.Middle : _sides[Math.Min(Math.Max(n, 0), _sides.Length - 1)];
+
+        public HitHeight HeightOfStrike(int n) =>
+            _heights.Length == 0 ? HitHeight.Mid : _heights[Math.Min(Math.Max(n, 0), _heights.Length - 1)];
 
         /// <summary>
         /// 轻功 jump (纵云梯): a dash that leaps. While it slides (its startup and active frames) the fighter is in the air:
-        /// it passes over the other fighter (no min_distance) and so can land behind them. Its way is fixed on the floor
-        /// when it starts (it doesn't curve round the lock-on). Its invincible frames never give a just dodge.
+        /// it passes over the other fighter (no min_distance) and so can land behind them. Steered (Chan): it only travels
+        /// on frames the stick is held, its <see cref="DashCm"/> for a whole jump with the stick held all the way, the way the
+        /// stick was first held, fixed on the floor from then on (it doesn't curve round the lock-on); no direction is straight
+        /// up. The button held to the top gives the full height; let go sooner for a lower jump that lands sooner (rules
+        /// jump_cut_gravity_pct). Its invincible frames never give a just dodge.
         /// </summary>
         public bool Jump { get; }
 
         public bool IsJump => Jump && DashCm > 0;
+
+        /// <summary>
+        /// A 纵云梯 jump: the id of its double jump, the move a fresh tap of its button in the air starts once 纵云梯 Lv3 A
+        /// (<see cref="LevelEffects.DoubleJump"/>) is taken. Empty for none.
+        /// </summary>
+        public string DoubleJump { get; }
+
+        /// <summary>
+        /// A 纵云梯 jump: the id of its dive kick, the move a fresh tap of its button in the air starts once 纵云梯 Lv3 B
+        /// (<see cref="LevelEffects.DiveKick"/>) is taken. Empty for none.
+        /// </summary>
+        public string DiveKick { get; }
+
+        /// <summary>
+        /// Starts only in the air, out of its jump (a double jump, or a dive kick): never on a button, never learnt on its own.
+        /// A double jump (also a jump) is a second, smaller arc from where it started (rules double_jump_pct); a dive kick drops
+        /// straight down over its startup frames, lands on its first active frame with an energy wave (rules wave_*), and
+        /// recovers.
+        /// </summary>
+        public bool Air { get; }
+
+        /// <summary>The ids of the moves this one leads to: its string's next hit, its charged version, its double jump and its dive kick (if any).</summary>
+        public IEnumerable<string> FollowUps
+        {
+            get
+            {
+                if (HasNext) yield return Next;
+                if (HasCharge) yield return Charge;
+                if (DoubleJump.Length > 0) yield return DoubleJump;
+                if (DiveKick.Length > 0) yield return DiveKick;
+            }
+        }
 
         /// <summary>
         /// 点穴 (无相劫指): when this hit lands and every earlier hit of its string landed too, the defender can't quick step or
@@ -288,14 +686,29 @@ namespace Shaolin36.Core.Data
 
         public bool IsBuff => BuffFrames > 0;
 
+        /// <summary>
+        /// What a fighter's skill levels add to this hit (armor, drains, parry effects ...). <see cref="LevelEffects.None"/> on the
+        /// sheet; only an upgraded copy (<see cref="TechniqueUpgrades.Apply"/>) has anything else.
+        /// </summary>
+        public LevelEffects Level { get; internal set; } = LevelEffects.None;
+
         /// <summary>Pure energy (狮吼功): see <see cref="Weight.Energy"/>.</summary>
         public bool IsEnergy => Weight == Weight.Energy;
 
         /// <summary>The farthest this strike can connect when started: its reach plus any step-in and lunge.</summary>
         public int FullReachCm => ReachCm + AdvanceCm + LungeCm;
 
-        /// <summary>Frames a dash slides over: its startup and active frames.</summary>
+        /// <summary>Frames a dash's startup and active frames take: where its slide ends.</summary>
         public int DashFrames => StartupFrames + ActiveFrames;
+
+        /// <summary>
+        /// The frame of the move a 轻功 dash's slide starts on (techniques.csv dash_from; 0 = on the press). Chan, 2026-12-10,
+        /// 瞬身术: the run-up crouches and swings on the spot, and the slide starts as the leap gathers.
+        /// </summary>
+        public int DashFromFrame { get; }
+
+        /// <summary>Frames a dash slides over: from <see cref="DashFromFrame"/> to the end of its active frames.</summary>
+        public int DashSlideFrames => DashFrames - DashFromFrame;
 
         public bool IsInvincible(int frame) => frame >= 0 && frame < InvincibleFrames;
 
@@ -326,6 +739,40 @@ namespace Shaolin36.Core.Data
 
         public bool HasNext => Next.Length > 0;
 
+        /// <summary>The highest chain number: a finisher (Chan: 1 starts a chain, 5 finishes it).</summary>
+        public const int MaxChainNumber = 5;
+
+        /// <summary>
+        /// Combo chain (Chan): this hit's place in a chain, 1 (a starter) to <see cref="MaxChainNumber"/> (a finisher); 0 = not an
+        /// attack that chains (轻功, 防身, 炼气). In this hit's chain window a fighter may press any attack whose next hit in line
+        /// has a higher number, and goes straight into that hit (罗汉拳 1 then 虎形拳 enters 虎形拳 at its hit 2). A lower or equal
+        /// number doesn't chain. A 擒拿 grab's number says where in a chain it may come; a grab ends the chain.
+        /// </summary>
+        public int ChainNumber { get; }
+
+        /// <summary>True for a hit that takes part in combo chains (<see cref="ChainNumber"/> above 0).</summary>
+        public bool Chains => ChainNumber > 0;
+
+        /// <summary>
+        /// Dodge cancel (Chan): true if a quick step or a 轻功 move can cut this move's recovery short once its hit is done and
+        /// rules dodge_cancel_pct of the recovery has passed, for a fighter allowed to (the player). Every attack and 防身 but
+        /// 铁砂掌 and 狮吼功; never 轻功 or 炼气. <see cref="EvadeCancel"/> opens the whole recovery instead.
+        /// </summary>
+        public bool DodgeCancel { get; }
+
+        /// <summary>
+        /// The hit a chain from a hit numbered <paramref name="after"/> goes into when this move's button is pressed: the first
+        /// hit of this move's string (this hit, then its next hits) with a higher <see cref="ChainNumber"/>. Null if none has.
+        /// <paramref name="find"/> looks up the next hits by id.
+        /// </summary>
+        public Technique? ChainEntryAfter(int after, System.Func<string, Technique?> find)
+        {
+            int guard = 0;
+            for (Technique? t = this; t != null && guard < 32; t = t.HasNext ? find(t.Next) : null, guard++)
+                if (t.Chains && t.ChainNumber > after) return t;
+            return null;
+        }
+
         public int TotalFrames => StartupFrames + ActiveFrames + RecoveryFrames;
 
         /// <summary>First frame of the clash window (inclusive).</summary>
@@ -334,8 +781,12 @@ namespace Shaolin36.Core.Data
         public bool IsInClashWindow(int frame) =>
             Clashable && ClashWindowFrames > 0 && frame >= ClashWindowStart && frame < StartupFrames;
 
-        public bool IsInPerfectClash(int frame) =>
-            IsInClashWindow(frame) && frame < ClashWindowStart + PerfectClashFrames;
+        /// <summary>
+        /// The first <see cref="PerfectClashFrames"/> of the clash window: a strike landing here is a perfect clash.
+        /// <paramref name="windowPct"/>: the striker's 睿眼看破 (窍门) stretches it, inside the clash window.
+        /// </summary>
+        public bool IsInPerfectClash(int frame, int windowPct = 100) =>
+            IsInClashWindow(frame) && frame < ClashWindowStart + Stretch(PerfectClashFrames, windowPct);
 
         public bool IsActive(int frame) => frame >= StartupFrames && frame < StartupFrames + ActiveFrames;
 
@@ -345,39 +796,58 @@ namespace Shaolin36.Core.Data
         /// <summary>First frame of the perfect parry (inclusive).</summary>
         public int PerfectParryStart => StartupFrames + EarlyBlockFrames;
 
-        public bool IsInPerfectParry(int frame) =>
-            IsParrying(frame) && frame >= PerfectParryStart && frame < PerfectParryStart + PerfectParryFrames;
+        /// <summary>
+        /// The parry's perfect frames. <paramref name="windowPct"/>: the parrier's 睿眼看破 (窍门) stretches them, inside its active
+        /// frames.
+        /// </summary>
+        public bool IsInPerfectParry(int frame, int windowPct = 100) =>
+            IsParrying(frame) && frame >= PerfectParryStart && frame < PerfectParryStart + Stretch(PerfectParryFrames, windowPct);
 
         /// <summary>
         /// How many of the chain window's frames give a true combo into <paramref name="next"/>:
         /// chaining on recovery frame c lands the next hit (ActiveFrames + c + next.StartupFrames)
-        /// frames after this one, which must be before this hit's hitstun ends.
+        /// frames after this one, which must be before this hit's hitstun ends. With <see cref="ChainAt"/>, c is at least ChainAt.
         /// 0 means the string never links, so the defender always gets a gap.
         /// </summary>
         public int LinkFramesInto(Technique next)
         {
+            // A hit that plays out first (ChainAt): every press before then starts the next hit on recovery frame ChainAt.
             int frames = HitstunFrames - ActiveFrames - next.StartupFrames;
+            if (ChainAt >= frames) return 0;
             if (frames < 0) frames = 0;
             return frames < ChainWindowFrames ? frames : ChainWindowFrames;
         }
 
         /// <summary>
         /// For a string starting with this technique: the farthest away the defender can stand when it starts
-        /// for every hit to stay in reach, given each hit's step forward and each landed hit's knockback (which
+        /// for every hit to stay in reach, given each hit's step forward (advance or lunge) and each landed hit's knockback (which
         /// has finished sliding by the next hit when knockback_frames is shorter than the gaps). Assumes the
-        /// defender stands still on the line of the aim. <paramref name="find"/> looks up the next hits by id.
+        /// defender stands still on the line of the aim. A <see cref="LungeStops"/> hit is taken to connect at the very
+        /// edge of its reach (the most the gap can be after it). <paramref name="find"/> looks up the next hits by id.
         /// Hits whose next id is missing end the string.
         /// </summary>
         public int StringReachFrom(System.Func<string, Technique?> find)
         {
-            int best = int.MaxValue, closed = 0, guard = 0;
+            // A ready stance (鹤形拳 1) stands where it is: the string's reach is its unleashed hit's.
+            if (Ready) return HasNext ? find(Next)?.StringReachFrom(find) ?? 0 : 0;
+            // Every step only ever shrinks or keeps the gap as the start comes closer, so count down to the first start that works.
+            int far = ReachCm + AdvanceCm + LungeCm;
+            while (far > 0 && !StringReaches(far, find)) far--;
+            return far;
+        }
+
+        private bool StringReaches(int startCm, System.Func<string, Technique?> find)
+        {
+            int gap = startCm, guard = 0;
             for (Technique? t = this; t != null && guard < 32; t = t.HasNext ? find(t.Next) : null, guard++)
             {
-                closed += t.AdvanceCm;
-                best = System.Math.Min(best, t.ReachCm + closed);
-                closed -= t.KnockbackCm;
+                gap -= t.AdvanceCm;
+                if (gap - t.LungeCm > t.ReachCm) return false;
+                gap = t.LungeStops ? System.Math.Min(gap, t.ReachCm) : gap - t.LungeCm;
+                gap += t.KnockbackCm;
+                if (t.HasNext) gap -= t.RecoveryAdvanceBeforeChainCm;
             }
-            return best;
+            return true;
         }
 
         public override string ToString() => $"{Id} ({Name})";

@@ -29,6 +29,17 @@ jobs:
     needs: core
     steps:
       - uses: actions/checkout@v4
+      # The models, textures and recorded sounds are in Git LFS; without them the boot check gets pointer files and fails
+      # ("Hero model failed ... is not a model", "Sounds: 0 of 25 files load"). The cache saves LFS bandwidth on reruns.
+      - name: List the Git LFS files (the cache key)
+        run: git lfs ls-files -l | cut -d' ' -f1 | sort > .lfs-assets-id
+      - name: Restore the Git LFS cache
+        uses: actions/cache@v4
+        with:
+          path: .git/lfs
+          key: lfs-${{ hashFiles('.lfs-assets-id') }}
+      - name: Pull the Git LFS files (models, textures, sounds)
+        run: git lfs pull
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x

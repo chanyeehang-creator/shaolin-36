@@ -24,7 +24,7 @@ public class GrabTests
     private static readonly SlotInput None = SlotInput.None;
     private static SlotInput P(Slot s) => SlotInput.Press(s);
 
-    /// <summary>The playtest loadout: 罗汉拳 □, 铁砂掌 △, 封穴 ○, dash ✕, 化绵掌 L1, 仙辽术 R1, 擒拿手 R2.</summary>
+    /// <summary>The playtest loadout: 罗汉拳 □, 铁砂掌 △, 打穴冲指 ○, dash ✕, 少林柔掌 L1, 佛心法 R1, 擒拿手 R2.</summary>
     private static Loadout Full()
     {
         var l = new Loadout(Book);
@@ -62,7 +62,11 @@ public class GrabTests
         Assert.True(Grab.StartupFrames < T("luohan_quan_1").StartupFrames, "faster to reach in than a 罗汉拳 hit");
         Assert.True(Grab.FullReachCm < T("luohan_quan_1").FullReachCm, "shorter than a 罗汉拳 hit: you have to be close");
         Assert.True(Grab.RecoveryFrames >= 30, "a whiff is a sure punish");
-        Assert.Equal(30, Grab.HoldFrames);
+        Assert.Equal(40, Grab.HoldFrames); // Chan: the wrist lock 30% faster than its first 75 frames, the kick straight after the drag
+        Assert.Equal(0, Grab.BreakFrames); // Chan: breakable all through the hold, up to the kick
+        Assert.Equal(21, Grab.DragFrom); // the lock sets and the drag starts: the old 0.5 s, 30% faster with the rest
+        Assert.Equal(110, Grab.HoldDistanceCm);
+        Assert.Equal(30, Grab.HoldDragCm); // dragged out to 140 cm, their arm pulled straight
         Assert.True(Grab.KnockbackCm > 0 && Grab.Knockdown, "the throw sends them away, down on the floor");
         Assert.False(Grab.HitsDown);
     }
@@ -83,17 +87,18 @@ public class GrabTests
         Assert.Equal(FighterState.Grabbed, d.Two.State);
         Assert.True(d.One.IsHolding);
 
-        // Held for 30 frames: nobody moves on, nothing lands.
-        var during = RunTo(d, 39);
+        // Held for the hold's frames: nobody moves on, nothing lands.
+        int throwTick = 10 + Grab.HoldFrames;
+        var during = RunTo(d, throwTick - 1);
         Assert.Empty(during);
         Assert.Equal(FighterState.Grabbed, d.Two.State);
         Assert.Equal(10, d.One.MoveFrame); // paused on the frame it caught
         Assert.Equal(Rules.HpMax, d.Two.Hp);
 
-        // Tick 40: the hold runs out and the throw lands.
+        // The hold runs out and the throw lands.
         var thrown = Assert.Single(d.Step(None, None));
         Assert.Equal(GrabPhase.Thrown, thrown.Grab);
-        Assert.Equal(40, thrown.Tick);
+        Assert.Equal(throwTick, thrown.Tick);
         Assert.True(thrown.Landed);
         Assert.Equal(Grab.Damage, thrown.Damage);
         Assert.Equal(Rules.HpMax - Grab.Damage, d.Two.Hp);
@@ -102,16 +107,20 @@ public class GrabTests
         Assert.True(thrown.KnockedDown);
         Assert.Equal(FighterState.KnockedDown, d.Two.State);
         Assert.False(d.One.IsHolding);
+        // The move goes straight into its recovery on the throw tick (the pose sheet's ".throw" keys play over it).
+        Assert.Equal(FighterState.Recovery, d.One.State);
+        Assert.Equal(HoldEnd.Thrown, d.One.AfterHold);
+        Assert.Equal(Grab.StartupFrames + Grab.ActiveFrames, d.One.MoveFrame);
         d.Step(None, None);
-        Assert.Equal(11, d.One.MoveFrame); // the move carries on after the throw
+        Assert.Equal(Grab.StartupFrames + Grab.ActiveFrames + 1, d.One.MoveFrame);
     }
 
     [Fact]
     public void After_the_throw_the_grabber_is_free_first_but_too_far_for_a_free_hit()
     {
         var d = DuelAt(100);
-        RunTo(d, 40, one: At(0, Slot.R2));
-        int throwTick = 40;
+        int throwTick = 10 + Grab.HoldFrames;
+        RunTo(d, throwTick, one: At(0, Slot.R2));
         int grabberFree = -1, thrownFree = -1;
         while (grabberFree < 0 || thrownFree < 0)
         {
@@ -207,26 +216,29 @@ public class GrabTests
     }
 
     [Fact]
-    public void A_grab_cant_catch_a_fighter_in_hitstun()
+    public void A_grab_catches_a_fighter_in_hitstun()
     {
+        // Chan: a grab chained in a combo (罗汉拳 1, 2, 3, then 小擒拿手 4) catches the fighter still reeling from the hits.
         var d = DuelAt(100);
         RunTo(d, 9, one: At(0, Slot.R2));
         d.Two.TakeHit(0, 60);
         var hits = RunTo(d, Grab.StartupFrames + Grab.ActiveFrames + 2);
-        Assert.Empty(hits);
-        Assert.Equal(FighterState.Hitstun, d.Two.State);
-        Assert.False(d.One.IsHolding);
+        Assert.Equal(GrabPhase.Caught, Assert.Single(hits).Grab);
+        Assert.Equal(FighterState.Grabbed, d.Two.State);
+        Assert.True(d.One.IsHolding);
     }
 
     [Fact]
-    public void A_dash_through_the_grab_is_a_just_dodge()
+    public void A_dash_through_the_grab_slips_it_but_is_no_just_dodge()
     {
+        // Chan: a grab never gives a just dodge, neither in its reach-in nor on its catch frames.
         var d = DuelAt(100);
-        var hits = RunTo(d, 10, one: At(0, Slot.R2), two: At(5, Slot.Cross));
-        var dodge = Assert.Single(hits);
-        Assert.True(dodge.JustDodged);
-        Assert.Equal(GrabPhase.None, dodge.Grab);
+        int qi = d.Two.Qi;
+        var hits = RunTo(d, Grab.StartupFrames + Grab.ActiveFrames + 2, one: At(0, Slot.R2), two: At(5, Slot.Cross));
+        Assert.Empty(hits);
+        Assert.True(d.One.HitLanded || !d.One.State.IsInMove()); // spent: it can't catch later in its frames
         Assert.NotEqual(FighterState.Grabbed, d.Two.State);
+        Assert.Equal(qi, d.Two.Qi);
     }
 
     // ---------- Feel ----------
@@ -235,7 +247,7 @@ public class GrabTests
     public void The_catch_and_the_throw_have_their_own_feel_rows()
     {
         var d = DuelAt(100);
-        var hits = RunTo(d, 40, one: At(0, Slot.R2));
+        var hits = RunTo(d, 10 + Grab.HoldFrames, one: At(0, Slot.R2));
         Assert.Equal(FeelEvent.Grab, FeelCue.Classify(hits[0]));
         Assert.Equal(FeelEvent.Throw, FeelCue.Classify(hits[1]));
         var feel = FeelCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("feel.csv")));

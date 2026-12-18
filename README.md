@@ -13,7 +13,7 @@ Built in **Godot 4.7 (.NET / C#)**. The combat rules live in a plain C# library 
 | `tools/DataCheck/` | Check script: rejects bad rows in the data sheets before the game loads them. |
 | `game/` | The Godot project (`project.godot`). Shows and drives the core; holds scenes, scripts and assets. |
 | `game/data/` | The data sheets (CSV exported from the xlsx). `techniques.csv` is the technique sheet; `run.csv` holds the demo run's numbers; `rules.csv` holds base stats and the clash and parry numbers; `feel.csv` holds the hit feel (hit-stop, sparks, sound, camera) for each kind of strike; `brains.csv` holds how each opponent brain plays; `poses.csv` holds the stick-figure fighters' key poses (a wind-up and a strike for each move, timed to its frame data). |
-| `scripts/` | One-click Play, test and headless boot scripts. |
+| `scripts/` | One-click Play, test and headless boot scripts, and `pose-shots.bat`, which saves a picture of every stick-figure pose (or, given a technique, its string frame by frame). |
 | `.github/workflows/` | CI: data check, core tests and a headless Godot boot on every push. |
 
 ## What you need
@@ -29,7 +29,7 @@ setx GODOT "C:\path\to\Godot_v4.7.2-stable_mono_win64.exe"
 
 ## Play
 
-Double-click `scripts\play.bat` (Windows) or run `scripts/play.sh`. It builds the C# code and opens the **demo roguelike run**: pick 罗汉拳 or 虎形拳 and a button for it, then walk from chamber to chamber: each chamber has doors whose rarity sets the reward (medicine for max HP, stamina or Qi, a move power-up, a new move, or a once-a-run mini boss), and an enemy that gains a move and HP each chamber (chamber 10 is a 200 HP boss). Lose once and the run starts over. Its numbers are in `game/data/run.csv`; the rules are `src/Shaolin36.Core/Runs/Run.cs`. F4 switches to the practice arena: you against an opponent brain (novice, monk or master, or the old training dummy), on a square floor with the camera behind you, with a move from each of the 7 categories on a button, and a pause menu that switches each category between its two moves (your opponent copies your choice). Step-by-step instructions, the full control table and gamepad setup are in [docs/playtest.md](docs/playtest.md).
+Double-click `scripts\play.bat` (Windows) or run `scripts/play.sh`. It builds the C# code and opens the **demo roguelike run**: pick 罗汉拳, 虎形拳 or 扫堂腿 and a button for it, then walk through 20 chambers: each has doors whose rarity sets the reward and the enemy (common: Medicine for max HP, stamina or Qi, or a skill level for a move, Lv1-3 with option A or B each; uncommon: a mini boss who teaches a new move; rare: a stronger enemy for a new move, a level of your choice, or a pair of stat rises). Chamber 10 is always a mini boss and chamber 20 a 300 HP boss. The design is Chan's, in `docs/action list.docx`. Lose once and the run starts over. Its numbers are in `game/data/run.csv` and the skill levels in `game/data/upgrades.csv`; the rules are `src/Shaolin36.Core/Runs/Run.cs`. F4 switches to the practice arena: you against an opponent brain (novice, monk or master, or the old training dummy), on a square floor with the camera behind you, with a move from each of the 7 categories on a button, and a pause menu that switches each category between its moves (two each, three for 外功) (your opponent copies your choice). Step-by-step instructions, the full control table and gamepad setup are in [docs/playtest.md](docs/playtest.md).
 
 To work in the editor instead, open `game/project.godot` in Godot .NET and press F5.
 
@@ -47,13 +47,13 @@ CI runs all three on every push.
 
 ## Buttons are slots
 
-A fighter has 8 slots: □ △ ○ ✕ L1 L2 R1 R2. Each holds any technique or nothing, and the rules only ever see "slot N pressed", never "parry pressed". So 化绵掌 can sit on L1, ○ or ✕, and its 防身 (formerly 化劲) alternative 硬气功 drops into the same slot the same way. A held move such as 硬气功 also reads which slots are held down each tick (`SlotInput.HeldBits`). A gamepad (including DirectInput pads like the Logitech Dual Action) and keyboard + mouse both map their buttons onto these 8 slots, at the same time (`game/scripts/Controls.cs`). In the game, the loadout screen (Tab, Esc or the pad's Start button) puts any technique on any button.
+A fighter has 8 slots: □ △ ○ ✕ L1 L2 R1 R2. Each holds any technique or nothing, and the rules only ever see "slot N pressed", never "parry pressed". So 少林柔掌 can sit on L1, ○ or ✕, and its 防身 (formerly 化劲) alternative 硬气功 drops into the same slot the same way. A held move such as 硬气功 also reads which slots are held down each tick (`SlotInput.HeldBits`). A gamepad (including DirectInput pads like the Logitech Dual Action) and keyboard + mouse both map their buttons onto these 8 slots, at the same time (`game/scripts/Controls.cs`). In the game, the loadout screen (Tab, Esc or the pad's Start button) puts any technique on any button.
 
 ## The floor, facing and reach (full 3D)
 
 Two fighters stand anywhere on a square floor, `arena_width` cm each way. Positions are whole numbers in 1/60 cm (`FloorPoint`), so a speed of N cm per second is exactly N units per tick and the same inputs always give the same positions. The fighters face each other automatically (lock-on). An attack takes its aim on the tick it starts, and its whole string keeps that aim; turning resumes once the fighter is free again.
 
-A hit connects when, on any of its active frames, the other fighter is within the technique's `reach` across the floor (centre to centre) **and** inside its `hit_angle`, a wedge centred on the aim (60 = 30° either side; empty or 360 = all round). So stepping to the side during a wind-up can make a strike miss. Each move hits at most once. The hit deals its `damage` and freezes the defender for `hitstun` frames counted from the hit frame. Hits on the same tick trade. A technique with reach 0, like 化绵掌, never hits.
+A hit connects when, on any of its active frames, the other fighter is within the technique's `reach` across the floor (centre to centre) **and** inside its `hit_angle`, a wedge centred on the aim (60 = 30° either side; empty or 360 = all round). So stepping to the side during a wind-up can make a strike miss. Each move hits at most once. The hit deals its `damage` and freezes the defender for `hitstun` frames counted from the hit frame. Hits on the same tick trade. A technique with reach 0, like 少林柔掌, never hits.
 
 ## Walking, stepping in, quick step and the training dummy
 

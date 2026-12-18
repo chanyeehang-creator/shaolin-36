@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Shaolin36.Core.Tests;
 
-/// <summary>The demo roguelike run (Chan's chamber-and-door design), on the real sheets.</summary>
+/// <summary>The demo roguelike run (Chan's 20-chamber room-and-door design, docs/action list.docx), on the real sheets.</summary>
 public class RunTests
 {
     private static readonly Rules Rules = RulesCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("rules.csv"))).Rules!;
@@ -15,13 +15,16 @@ public class RunTests
     private static readonly TechniqueBook Book = new(All);
     private static readonly BrainSheet Brains = BrainCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("brains.csv"))).Sheet!;
     private static readonly RunSheet Sheet = RunCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("run.csv"))).Sheet!;
+    private static readonly UpgradeSheet Upgrades = UpgradeCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("upgrades.csv"))).Sheet!;
 
     /// <summary>Moves that go on a button: everything that isn't a later hit of a string.</summary>
-    private static readonly List<Technique> Learnable = All.Where(t => !All.Any(o => o.Next == t.Id)).ToList();
+    private static readonly List<Technique> Learnable = Book.Learnable.ToList();
+
+    private static readonly DoorKind[] UpgradeRooms = { DoorKind.Strength, DoorKind.Skill, DoorKind.Mental, DoorKind.Spirit };
 
     private static Technique T(string id) => Book.Find(id)!;
 
-    private static Run NewRun(int seed = 1) => new(Sheet, Rules, Book, Learnable, seed);
+    private static Run NewRun(int seed = 1) => new(Sheet, Rules, Book, Learnable, seed, Upgrades);
 
     /// <summary>A run past the start: 罗汉拳 (or the other scroll) on □, roaming chamber 0.</summary>
     private static Run Started(int seed = 1, int starter = 0)
@@ -53,21 +56,13 @@ public class RunTests
         }
     }
 
-    /// <summary>Clear chambers, always taking the first door, until roaming in front of the doors into <paramref name="next"/>.</summary>
-    private static void ClearTo(Run run, int next, Func<IReadOnlyList<Door>, int>? pick = null)
-    {
-        while (run.Chamber + 1 < next)
-        {
-            Win(run, pick?.Invoke(run.Doors) ?? 0);
-            TakeRewards(run);
-        }
-        Assert.Equal(RunPhase.Roam, run.Phase);
-    }
-
     private static int DoorOf(Run run, DoorKind kind) => run.Doors.ToList().FindIndex(d => d.Kind == kind);
 
-    /// <summary>Try seeds until the doors into some chamber include <paramref name="kind"/>; returns the run roaming in front of them.</summary>
-    private static (Run run, int door) FindDoor(DoorKind kind, int fromSeed = 1)
+    /// <summary>
+    /// Try seeds until the doors into some chamber include <paramref name="kind"/> (and <paramref name="when"/> holds there);
+    /// returns the run roaming in front of them.
+    /// </summary>
+    private static (Run run, int door) FindDoor(DoorKind kind, int fromSeed = 1, Func<Run, bool>? when = null)
     {
         for (int seed = fromSeed; seed < fromSeed + 400; seed++)
         {
@@ -75,12 +70,24 @@ public class RunTests
             while (run.Phase == RunPhase.Roam && run.Chamber + 1 < Sheet.Fights)
             {
                 int i = DoorOf(run, kind);
-                if (i >= 0) return (run, i);
+                if (i >= 0 && (when == null || when(run))) return (run, i);
                 Win(run);
                 TakeRewards(run);
             }
         }
         throw new InvalidOperationException($"no {kind} door came up");
+    }
+
+    /// <summary>Play a whole run from <paramref name="run"/>, calling <paramref name="look"/> in front of each set of doors.</summary>
+    private static void PlayThrough(Run run, Action<Run>? look = null, Func<Run, int>? pick = null)
+    {
+        while (run.Phase == RunPhase.Roam)
+        {
+            look?.Invoke(run);
+            Win(run, pick?.Invoke(run) ?? 0);
+            if (run.Phase == RunPhase.Victory) return;
+            TakeRewards(run);
+        }
     }
 
     // ---------------------------------------------------------------- the sheet
@@ -96,20 +103,114 @@ public class RunTests
     [Fact]
     public void Chans_numbers_are_on_the_sheet()
     {
-        Assert.Equal(10, Sheet.Fights);
-        Assert.Equal((100, 100, 80), (Sheet.PlayerHp, Sheet.PlayerStamina, Sheet.PlayerQi));
-        Assert.Equal((20, 200), (Sheet.HpUp, Sheet.HpCap));
-        Assert.Equal((10, 130), (Sheet.StaminaUp, Sheet.StaminaCap));
-        Assert.Equal((20, 130), (Sheet.QiUp, Sheet.QiCap));
-        Assert.Equal(4, Sheet.UpgradeMax);
-        Assert.Equal(30, Sheet.WinHealPct);
-        Assert.Equal((60, 30, 10), (Sheet.RarityCommon, Sheet.RarityUncommon, Sheet.RarityRare));
-        Assert.Equal((5, 7), (Sheet.SuperRareFrom, Sheet.SuperRareTo));
-        Assert.Equal(new[] { 5, 9 }, Sheet.ThreeDoors);
+        Assert.Equal((20, 10), (Sheet.Fights, Sheet.MinibossRoom));
+        Assert.Equal((100, 100, 50), (Sheet.PlayerHp, Sheet.PlayerStamina, Sheet.PlayerQi));
+        Assert.Equal(0, Rules.QiStart); // Chan: Qi starts at 0/50, built in fights
+        Assert.Equal((20, 20, 10), (Sheet.HpUp, Sheet.StaminaUp, Sheet.QiUp));
+        Assert.Equal((50, 30, 20), (Sheet.RarityCommon, Sheet.RarityUncommon, Sheet.RarityRare));
+        Assert.Equal(new[] { (1, 8), (11, 18) }, Sheet.ThreeDoorWindows);
+        Assert.Equal(4, Sheet.MovesBeforeMiniboss);
+        Assert.Equal(2, Sheet.TrialChoices);
         Assert.Equal(new[] { Category.Qinggong, Category.Fangshen, Category.Lianqi }, Sheet.FirstDoorsA);
         Assert.Equal(new[] { Category.Neigong, Category.Qinna, Category.Dianxue }, Sheet.FirstDoorsB);
-        Assert.Equal((80, 10, 200), (Sheet.EnemyHp, Sheet.EnemyHpStep, Sheet.BossHp));
-        Assert.Equal((100, 100, 0), (Sheet.EnemyStamina, Sheet.EnemyQi, Sheet.EnemyQiStart));
+
+        // Chan's enemy table: moves per floor band (chambers 1-5, 6-10, 11-15, 16-20), and the brain by rarity.
+        int[] Moves(EnemyTier tier) => new[] { 1, 6, 11, 16 }.Select(n => Sheet.EnemyMoves(tier, n)).ToArray();
+        Assert.Equal(new[] { 2, 3, 4, 5 }, Moves(EnemyTier.Common));
+        Assert.Equal(new[] { 4, 5, 6, 7 }, Moves(EnemyTier.Uncommon));
+        Assert.Equal(new[] { 4, 5, 6, 7 }, Moves(EnemyTier.Rare));
+        Assert.Equal(new[] { 4, 5, 6, 7 }, Moves(EnemyTier.Miniboss));
+        Assert.Equal(8, Sheet.EnemyMoves(EnemyTier.Boss, 20));
+        Assert.Equal(3, Sheet.EnemyMoves(EnemyTier.Common, 10)); // the end of a band
+        Assert.Equal(new[] { "novice", "novice", "monk", "master", "master" },
+            new[] { EnemyTier.Common, EnemyTier.Uncommon, EnemyTier.Rare, EnemyTier.Miniboss, EnemyTier.Boss }.Select(Sheet.BrainOf));
+        Assert.Equal((80, 6, 40, 300), (Sheet.EnemyHp, Sheet.EnemyHpStep, Sheet.MinibossHpBonus, Sheet.BossHp));
+        Assert.Equal((100, 0), (Sheet.EnemyQi, Sheet.EnemyQiStart));
+        // Chan's stun gauge (Dec 2026): enemies have no stamina. The base is the lowest difficulty's: three whole 罗汉拳 strings
+        // (20 + 10 + 10 + 40 = 80 each) empty it on the 12th hit. Medium difficulty (a rare door) takes 1.5 times as long, a mini
+        // boss 2 times, the boss 3 times.
+        Assert.Equal((240, 360, 480, 720), (Sheet.EnemyStun, Sheet.RareStun, Sheet.MinibossStun, Sheet.BossStun));
+        Assert.Equal(new[] { 240, 240, 360, 480, 720 },
+            new[] { EnemyTier.Common, EnemyTier.Uncommon, EnemyTier.Rare, EnemyTier.Miniboss, EnemyTier.Boss }.Select(Sheet.StunOf));
+    }
+
+    // ---------------------------------------------------------------- poise (Chan's 架势)
+
+    [Fact]
+    public void Only_chamber_tens_mini_boss_and_the_boss_are_heavy_on_the_sheet()
+    {
+        Assert.Equal(Weight.Light, Sheet.PoiseOf(EnemyTier.Common, 3));
+        Assert.Equal(Weight.Light, Sheet.PoiseOf(EnemyTier.Uncommon, 3)); // 顿悟 Awakening
+        Assert.Equal(Weight.Medium, Sheet.PoiseOf(EnemyTier.Rare, 3));
+        Assert.Equal(Weight.Medium, Sheet.PoiseOf(EnemyTier.Miniboss, 5)); // a 试炼 Trial mini boss anywhere but chamber 10
+        Assert.Equal(Weight.Medium, Sheet.PoiseOf(EnemyTier.Miniboss, 15));
+        Assert.Equal(Weight.Heavy, Sheet.PoiseOf(EnemyTier.Miniboss, Sheet.MinibossRoom));
+        Assert.Equal(Weight.Heavy, Sheet.PoiseOf(EnemyTier.Boss, Sheet.Fights));
+    }
+
+    [Fact]
+    public void Each_fight_gives_its_enemy_the_sheets_poise_and_only_ten_and_twenty_are_heavy()
+    {
+        var heavyAt = new SortedSet<int>();
+        bool trialElsewhere = false, rare = false;
+        for (int seed = 1; seed <= 12; seed++)
+        {
+            var run = Started(seed);
+            while (run.Phase == RunPhase.Roam)
+            {
+                // Through a Trial or a rare door when there is one, to meet every kind of enemy.
+                int pick = run.Doors.ToList().FindIndex(d => d.Tier is EnemyTier.Miniboss or EnemyTier.Rare);
+                run.EnterDoor(Math.Max(pick, 0));
+                var duel = run.StartFight();
+                var e = run.Enemy!;
+                Assert.Equal(Sheet.PoiseOf(e.Tier, e.Number), e.Poise);
+                Assert.Equal(Rules.PoiseOf(e.Poise), duel.Two.Poise);
+                Assert.Equal(Rules.PoiseOf(e.Poise), duel.Two.MaxPoise);
+                Assert.Equal(0, duel.One.Poise); // you have none
+                if (e.Poise == Weight.Heavy) heavyAt.Add(e.Number);
+                if (e.IsMiniboss && e.Number != Sheet.MinibossRoom) trialElsewhere = true;
+                if (e.Tier == EnemyTier.Rare) rare = true;
+                duel.Two.TakeHit(duel.Two.Hp, 0);
+                run.EndFight(duel);
+                if (run.Phase == RunPhase.Victory) break;
+                TakeRewards(run);
+            }
+        }
+        Assert.Equal(new[] { Sheet.MinibossRoom, Sheet.Fights }, heavyAt);
+        Assert.True(trialElsewhere, "no Trial mini boss came up outside chamber 10");
+        Assert.True(rare, "no rare enemy came up");
+    }
+
+    [Fact]
+    public void Every_enemy_has_a_stun_gauge_by_its_tier_and_no_stamina()
+    {
+        // Chan's stun gauge (Dec 2026): 100 for an enemy, 150 for a mini boss, 200 for the boss; you keep your stamina.
+        bool miniboss = false, boss = false;
+        for (int seed = 1; seed <= 6; seed++)
+        {
+            var run = Started(seed);
+            while (run.Phase == RunPhase.Roam)
+            {
+                int pick = run.Doors.ToList().FindIndex(d => d.Tier == EnemyTier.Miniboss);
+                run.EnterDoor(Math.Max(pick, 0));
+                var duel = run.StartFight();
+                var e = run.Enemy!;
+                int want = Sheet.StunOf(e.Tier);
+                Assert.Equal(want, e.Stats.MaxStun);
+                Assert.Equal(want, duel.Two.MaxStunGauge);
+                Assert.Equal(want, duel.Two.StunGauge);
+                Assert.False(duel.Two.UsesStamina);
+                Assert.True(duel.One.UsesStamina);
+                Assert.False(duel.One.HasStunGauge);
+                miniboss |= e.IsMiniboss;
+                boss |= e.IsBoss;
+                duel.Two.TakeHit(duel.Two.Hp, 0);
+                run.EndFight(duel);
+                if (run.Phase == RunPhase.Victory) break;
+                TakeRewards(run);
+            }
+        }
+        Assert.True(miniboss && boss, "met a mini boss and the boss");
     }
 
     [Fact]
@@ -117,28 +218,34 @@ public class RunTests
     {
         var text = File.ReadAllText(GameDataTests.SheetPath("run.csv"))
             .Replace("starters,luohan_quan_1 huxing_quan_1", "starters,luohan_quan_1 nope")
-            .Replace("brains,novice novice novice monk", "brains,novice novice monk")
-            .Replace("rarity_rare,10", "rarity_rare,20")
-            .Replace("first_doors_a,qinggong", "first_doors_a,flying");
+            .Replace("enemy_moves_rare,4 5 6 7", "enemy_moves_rare,4 5 6")
+            .Replace("rarity_rare,20", "rarity_rare,30")
+            .Replace("first_doors_a,qinggong", "first_doors_a,flying")
+            .Replace("three_door_windows,1 8 11 18", "three_door_windows,1 9 11 18")
+            .Replace("brain_rare,monk", "brain_rare,abbot")
+            .Replace("poise_rare,medium", "poise_rare,huge");
         var r = RunCsv.Parse(text);
         Assert.True(r.Ok);
         var errors = r.Sheet!.Check(Book, Brains);
         Assert.Contains(errors, e => e.Contains("'nope'"));
-        Assert.Contains(errors, e => e.Contains("one brain per fight"));
+        Assert.Contains(errors, e => e.Contains("enemy_moves_rare: one number per floor band"));
         Assert.Contains(errors, e => e.Contains("add up to 100"));
         Assert.Contains(errors, e => e.Contains("'flying' is not a category"));
+        Assert.Contains(errors, e => e.Contains("whose one door leads to the mini boss"));
+        Assert.Contains(errors, e => e.Contains("no brain 'abbot'"));
+        Assert.Contains(errors, e => e.Contains("poise_rare: light, medium or heavy"));
         Assert.Contains(RunCsv.Parse("key,value,note\nfights,x,\n").Errors, e => e.Contains("whole number"));
-        Assert.Contains(RunCsv.Parse("key,value,note\nfights,10,\n").Errors, e => e.Contains("missing key 'boss_hp'"));
+        Assert.Contains(RunCsv.Parse("key,value,note\nfights,20,\n").Errors, e => e.Contains("missing key 'boss_hp'"));
     }
 
     // ---------------------------------------------------------------- the start and chamber 1
 
     [Fact]
-    public void The_run_starts_with_two_外功_scrolls_then_an_empty_chamber_0()
+    public void The_run_starts_with_three_外功_scrolls_then_an_empty_chamber_0()
     {
         var run = NewRun();
         Assert.Equal(RunPhase.ChooseStarter, run.Phase);
-        Assert.Equal(new[] { "luohan_quan_1", "huxing_quan_1" }, run.Starters.Select(t => t.Id));
+        Assert.Equal(new[] { "luohan_quan_1", "huxing_quan_1", "saotang_tui_1" }, run.Starters.Select(t => t.Id));
         run.ChooseStarter(1);
         Assert.Equal(RunPhase.PlaceMove, run.Phase);
         Assert.True(run.Place(Slot.R2));
@@ -146,7 +253,8 @@ public class RunTests
         Assert.Equal(RunPhase.Roam, run.Phase);
         Assert.Equal(0, run.Chamber);
         Assert.Null(run.Enemy);
-        Assert.Equal((100, 100, 100, 80, 0), (run.MaxHp, run.Hp, run.MaxStamina, run.MaxQi, run.Qi));
+        // Chan: 100 HP, 100 stamina, a 50 Qi bar starting empty.
+        Assert.Equal((100, 100, 100, 50, 0), (run.MaxHp, run.Hp, run.MaxStamina, run.MaxQi, run.Qi));
     }
 
     [Theory]
@@ -156,55 +264,65 @@ public class RunTests
     [InlineData(4)]
     [InlineData(5)]
     [InlineData(6)]
-    public void Chamber_1_has_a_defensive_category_door_and_another_category_door(int seed)
+    public void Chamber_1_has_a_defensive_move_door_and_another_move_door_each_naming_its_move(int seed)
     {
         var run = Started(seed);
         Assert.Equal(2, run.Doors.Count);
-        Assert.All(run.Doors, d => Assert.Equal(DoorKind.NewCategory, d.Kind));
-        Assert.Contains(run.Doors[0].Category!.Value, new[] { Category.Qinggong, Category.Fangshen, Category.Lianqi });
-        Assert.Contains(run.Doors[1].Category!.Value, new[] { Category.Neigong, Category.Qinna, Category.Dianxue });
+        Assert.All(run.Doors, d => Assert.Equal(DoorKind.LearnMove, d.Kind));
+        Assert.All(run.Doors, d => Assert.False(run.Knows(d.Move!)));
+        Assert.Contains(run.Doors[0].Move!.Category, new[] { Category.Qinggong, Category.Fangshen, Category.Lianqi });
+        Assert.Contains(run.Doors[1].Move!.Category, new[] { Category.Neigong, Category.Qinna, Category.Dianxue });
     }
 
     [Fact]
-    public void All_six_categories_come_up_on_the_chamber_1_doors()
+    public void All_six_categories_and_both_moves_of_each_come_up_on_the_chamber_1_doors()
     {
-        var seen = new HashSet<Category>();
-        for (int seed = 1; seed <= 60; seed++) foreach (var d in Started(seed).Doors) seen.Add(d.Category!.Value);
-        Assert.Equal(6, seen.Count);
+        var categories = new HashSet<Category>();
+        var moves = new HashSet<string>();
+        for (int seed = 1; seed <= 100; seed++)
+            foreach (var d in Started(seed).Doors)
+            {
+                categories.Add(d.Category!.Value);
+                moves.Add(d.Move!.Id);
+            }
+        Assert.Equal(6, categories.Count);
+        Assert.Equal(12, moves.Count);
     }
 
     [Fact]
-    public void Chamber_1_is_the_first_enemy_and_its_reward_is_both_moves_of_the_door_category()
+    public void Chamber_1_teaches_the_move_on_its_door_against_the_same_first_enemy_either_way()
     {
-        var run = Started();
-        var category = run.Doors[0].Category!.Value;
-        run.EnterDoor(0);
-        Assert.Equal(1, run.Chamber);
-        var e = run.Enemy!;
+        var a = Started();
+        var b = Started();
+        var move = b.Doors[1].Move!;
+        a.EnterDoor(0);
+        b.EnterDoor(1);
+        Assert.Equal(1, b.Chamber);
+        var e = b.Enemy!;
+        Assert.Equal(Slots.All.Select(s => a.Enemy!.Loadout[s]?.Id), Slots.All.Select(s => e.Loadout[s]?.Id));
         Assert.Equal(T("luohan_quan_1"), e.Loadout[Slot.Square]);
-        Assert.Equal(1, Slots.All.Count(s => !e.Loadout.IsEmpty(s)));
+        Assert.Equal(2, Slots.All.Count(s => !e.Loadout.IsEmpty(s))); // Chan's table: 2 moves on floors 1-5
         Assert.Equal(80, e.Stats.MaxHp);
         Assert.Equal("novice", e.BrainId);
+        Assert.Equal(EnemyTier.Common, e.Tier);
         Assert.False(e.IsMiniboss);
         Assert.Equal(0, e.OpeningFrames); // only mini bosses (and the boss, at boss_opening) get the opening
+        Assert.Equal(0, e.StepEscapePct); // ordinary opponents never quick-step out of your combo (Chan)
 
-        var duel = run.StartFight();
+        var duel = b.StartFight();
         duel.Two.TakeHit(duel.Two.Hp, 0);
-        run.EndFight(duel);
-        Assert.Equal(RunPhase.Reward, run.Phase);
-        Assert.Equal(2, run.Offers.Count);
-        Assert.All(run.Offers, o => Assert.Equal(OfferKind.NewMove, o.Kind));
-        Assert.All(run.Offers, o => Assert.Equal(category, o.Move!.Category));
-        Assert.Equal(2, run.Offers.Select(o => o.Move).Distinct().Count());
-
-        var move = run.Offers[1].Move!;
-        run.Choose(1);
-        Assert.Equal(RunPhase.PlaceMove, run.Phase);
-        Assert.False(run.Place(Slot.Square)); // taken: a move is never replaced
-        Assert.True(run.Place(Slot.L1));
-        Assert.Equal(move, run.Player[Slot.L1]);
-        Assert.Equal(RunPhase.Roam, run.Phase);
-        Assert.Equal(1, run.Chamber);
+        b.EndFight(duel);
+        Assert.Equal(RunPhase.Reward, b.Phase);
+        var offer = Assert.Single(b.Offers);
+        Assert.Equal(OfferKind.NewMove, offer.Kind);
+        Assert.Equal(move, offer.Move);
+        b.Choose(0);
+        Assert.Equal(RunPhase.PlaceMove, b.Phase);
+        Assert.False(b.Place(Slot.Square)); // taken: a move is never replaced
+        Assert.True(b.Place(Slot.L1));
+        Assert.Equal(move, b.Player[Slot.L1]);
+        Assert.Equal(RunPhase.Roam, b.Phase);
+        Assert.Equal(1, b.Chamber);
     }
 
     // ---------------------------------------------------------------- the doors
@@ -214,55 +332,115 @@ public class RunTests
     [InlineData(7)]
     [InlineData(42)]
     [InlineData(99)]
-    public void Two_doors_three_into_chambers_5_and_9_one_into_the_boss(int seed)
+    public void Twenty_chambers_mini_boss_in_10_boss_in_20_and_three_doors_once_in_each_window(int seed)
     {
         var run = Started(seed);
-        for (int next = 1; next <= Sheet.Fights; next++)
+        int threesEarly = 0, threesLate = 0;
+        PlayThrough(run, r =>
         {
-            Assert.Equal(RunPhase.Roam, run.Phase);
-            int want = next == 10 ? 1 : next == 5 || next == 9 ? 3 : 2;
-            Assert.True(want == run.Doors.Count, $"into {next}: {string.Join(",", run.Doors.Select(d => d.Kind))}; learnt {run.Learnt.Count()}, hp {run.MaxHp} st {run.MaxStamina} qi {run.MaxQi}");
-            // Never two of a kind (chamber 1's two doors are both new categories, but different ones).
-            if (next > 1) Assert.Equal(run.Doors.Count, run.Doors.Select(d => d.Kind).Distinct().Count());
-            if (next == 10) Assert.Equal(DoorKind.Boss, run.Doors[0].Kind);
-            Win(run);
-            if (next < Sheet.Fights) TakeRewards(run);
-        }
+            int here = r.Chamber;
+            var kinds = r.Doors.Select(d => d.Kind).ToList();
+            string what = $"in chamber {here}: {string.Join(",", kinds)}";
+            if (here == 0) Assert.Equal(new[] { DoorKind.LearnMove, DoorKind.LearnMove }, kinds);
+            else if (here == 9) Assert.True(kinds.SequenceEqual(new[] { DoorKind.Trial }), what);
+            else if (here == 19) Assert.True(kinds.SequenceEqual(new[] { DoorKind.Boss }), what);
+            else
+            {
+                Assert.True(kinds.Count == 2 || kinds.Count == 3, what);
+                Assert.Equal(kinds.Count, kinds.Distinct().Count()); // never two of a kind
+                Assert.DoesNotContain(DoorKind.Boss, kinds);
+                Assert.DoesNotContain(DoorKind.LearnMove, kinds);
+                if (kinds.Count == 3)
+                {
+                    Assert.True(here is >= 1 and <= 8 or >= 11 and <= 18, what);
+                    if (here <= 8) threesEarly++;
+                    else threesLate++;
+                }
+            }
+        });
         Assert.Equal(RunPhase.Victory, run.Phase);
+        Assert.Equal(20, run.Chamber);
+        Assert.Equal((1, 1), (threesEarly, threesLate));
     }
 
     [Fact]
-    public void The_super_rare_door_shows_up_exactly_once_into_chamber_5_6_or_7()
+    public void The_number_of_doors_is_known_from_the_start_of_the_fight_and_is_the_number_you_get()
     {
-        var at = new HashSet<int>();
-        for (int seed = 1; seed <= 60; seed++)
+        // Chan: a chamber shows exactly its doors, locked through the fight; never a door that can't be gone through.
+        for (int seed = 1; seed <= 120; seed++)
         {
             var run = Started(seed);
-            int shown = 0;
-            while (run.Chamber + 1 <= Sheet.Fights)
+            Assert.Equal(run.Doors.Count, run.ExitDoorCount);
+            while (run.Phase == RunPhase.Roam)
             {
-                int next = run.Chamber + 1;
-                foreach (var d in run.Doors.Where(d => d.Rarity == Rarity.SuperRare))
+                Assert.Equal(run.Doors.Count, run.ExitDoorCount);
+                run.EnterDoor(0);
+                int planned = run.ExitDoorCount;
+                int here = run.Chamber;
+                Assert.Equal(here >= Sheet.Fights ? 0 : here + 1 >= Sheet.Fights || here + 1 == Sheet.MinibossRoom ? 1 : planned, planned);
+                var duel = run.StartFight();
+                Assert.Equal(planned, run.ExitDoorCount);
+                duel.Two.TakeHit(duel.Two.Hp, 0);
+                run.EndFight(duel);
+                if (run.Phase == RunPhase.Victory)
                 {
-                    shown++;
-                    at.Add(next);
-                    Assert.Contains(d.Kind, new[] { DoorKind.Elixirs, DoorKind.AncientScroll });
+                    Assert.Equal(0, planned);
+                    Assert.Equal(0, run.ExitDoorCount);
+                    break;
                 }
-                // Never take it, so it would show again if it could.
-                int pick = run.Doors.ToList().FindIndex(d => d.Rarity != Rarity.SuperRare);
-                Win(run, pick);
-                if (run.Phase == RunPhase.Victory) break;
-                TakeRewards(run);
+                while (run.Phase == RunPhase.Reward || run.Phase == RunPhase.PlaceMove)
+                {
+                    Assert.Equal(planned, run.ExitDoorCount);
+                    if (run.Phase == RunPhase.Reward) run.Choose(0);
+                    else run.Place(Slots.All.First(s => run.Player.IsEmpty(s)));
+                }
+                Assert.True(planned == run.Doors.Count, $"seed {seed} chamber {here}: {planned} doors shown in the fight, {run.Doors.Count} after it");
             }
-            Assert.Equal(1, shown);
         }
-        Assert.Subset(new HashSet<int> { 5, 6, 7 }, at);
-        Assert.Contains(5, at);
-        Assert.Contains(7, at);
     }
 
     [Fact]
-    public void Rarities_come_up_about_60_30_10()
+    public void The_three_doors_come_up_by_chance_and_always_by_chambers_8_and_18()
+    {
+        var early = new HashSet<int>();
+        var late = new HashSet<int>();
+        for (int seed = 1; seed <= 60; seed++)
+            PlayThrough(Started(seed), r =>
+            {
+                if (r.Doors.Count == 3) (r.Chamber <= 8 ? early : late).Add(r.Chamber);
+            });
+        Assert.Contains(8, early);
+        Assert.Contains(18, late);
+        Assert.True(early.Count >= 4, string.Join(",", early)); // spread over the window, not always the last
+        Assert.True(late.Count >= 4, string.Join(",", late));
+    }
+
+    [Fact]
+    public void The_same_set_of_doors_never_comes_up_twice_running_unless_no_other_set_can_be_made()
+    {
+        var rolled = new[] { DoorKind.Medicine, DoorKind.Strength, DoorKind.Skill, DoorKind.Mental, DoorKind.Spirit, DoorKind.Trial,
+            DoorKind.SecretScroll, DoorKind.Elixirs };
+        int repeats = 0;
+        for (int seed = 1; seed <= 60; seed++)
+        {
+            List<DoorKind>? last = null;
+            PlayThrough(Started(seed), r =>
+            {
+                var kinds = r.Doors.Select(d => d.Kind).OrderBy(k => k).ToList();
+                if (last != null && kinds.SequenceEqual(last))
+                {
+                    int open = rolled.Count(k => r.IsOpen(k, r.Chamber + 1));
+                    Assert.True(open <= kinds.Count, $"seed {seed}, chamber {r.Chamber}: {string.Join(",", kinds)} again with {open} kinds open");
+                    repeats++;
+                }
+                last = kinds;
+            });
+        }
+        Assert.True(repeats < 60, $"{repeats} repeats in 60 runs");
+    }
+
+    [Fact]
+    public void Rarities_come_up_about_50_30_20()
     {
         int common = 0, uncommon = 0, rare = 0;
         for (int seed = 1; seed <= 300; seed++)
@@ -278,45 +456,64 @@ public class RunTests
             }
         }
         int all = common + uncommon + rare;
-        // Two doors of one kind are rerolled, so the split leans away from common a little; roughly right is enough.
-        Assert.InRange(common * 100 / all, 40, 70);
-        Assert.InRange(uncommon * 100 / all, 20, 45);
-        Assert.InRange(rare * 100 / all, 4, 25);
+        // Two doors of one kind are rolled again, so the split leans away from the rarities with few kinds; roughly right is enough.
+        Assert.InRange(common * 100 / all, 38, 65);
+        Assert.InRange(uncommon * 100 / all, 15, 35);
+        Assert.InRange(rare * 100 / all, 13, 33);
     }
 
     [Fact]
-    public void A_new_category_door_is_one_you_dont_know_a_rare_door_one_you_do()
+    public void A_power_up_room_comes_up_only_with_a_move_of_its_categories_that_can_go_up()
     {
+        var seen = new HashSet<DoorKind>();
+        for (int seed = 1; seed <= 60; seed++)
+            PlayThrough(Started(seed), r =>
+            {
+                foreach (var d in r.Doors.Where(d => UpgradeRooms.Contains(d.Kind)))
+                {
+                    seen.Add(d.Kind);
+                    Assert.Contains(r.Learnt, t => d.UpgradeCategories.Contains(t.Category) && r.CanUpgrade(t));
+                }
+            });
+        Assert.Equal(UpgradeRooms.Length, seen.Count);
+    }
+
+    [Fact]
+    public void You_know_at_most_4_moves_before_chamber_10_so_its_mini_boss_teaches_at_most_the_5th()
+    {
+        int capped = 0;
         for (int seed = 1; seed <= 80; seed++)
         {
             var run = Started(seed);
-            for (int n = 1; n < 6; n++)
+            // Always go for a new move: through a Trial or Secret Scroll door when there is one (its first reward is the move).
+            while (run.Chamber + 1 < Sheet.MinibossRoom)
             {
-                foreach (var d in run.Doors)
+                bool full = run.Learnt.Count() >= Sheet.MovesBeforeMiniboss;
+                if (full)
                 {
-                    if (d.Kind == DoorKind.NewCategory) Assert.False(run.KnowsCategory(d.Category!.Value));
-                    if (d.Kind == DoorKind.SameCategory) Assert.True(run.KnowsCategory(d.Category!.Value));
+                    Assert.DoesNotContain(run.Doors, d => d.Kind == DoorKind.Trial);
+                    // A Secret Scroll can still come up to level a move, but it teaches none.
+                    if (run.Doors.Any(d => d.Kind == DoorKind.SecretScroll)) Assert.Contains(run.Learnt, run.CanUpgrade);
                 }
-                Win(run);
+                int pick = run.Doors.ToList().FindIndex(d => d.Kind is DoorKind.Trial or DoorKind.SecretScroll);
+                Win(run, Math.Max(0, pick));
+                if (full) Assert.DoesNotContain(run.Offers, o => o.Kind == OfferKind.NewMove);
                 TakeRewards(run);
             }
+            Assert.InRange(run.Learnt.Count(), 2, 4);
+            if (run.Learnt.Count() == 4) capped++;
+            Assert.Equal(DoorKind.Trial, Assert.Single(run.Doors).Kind);
+            Win(run);
+            Assert.All(run.Offers, o => Assert.Equal(OfferKind.NewMove, o.Kind));
+            Assert.Equal(2, run.Offers.Count);
+            TakeRewards(run);
+            Assert.InRange(run.Learnt.Count(), 3, 5);
         }
+        Assert.True(capped > 10, $"only {capped} runs reached the cap");
     }
 
     [Fact]
-    public void The_rare_door_offers_the_last_move_of_a_category_you_know()
-    {
-        var (run, i) = FindDoor(DoorKind.SameCategory);
-        var category = run.Doors[i].Category!.Value;
-        Win(run, i);
-        var offer = Assert.Single(run.Offers);
-        Assert.Equal(OfferKind.NewMove, offer.Kind);
-        Assert.Equal(category, offer.Move!.Category);
-        Assert.False(run.Knows(offer.Move));
-    }
-
-    [Fact]
-    public void With_all_8_buttons_full_only_medicine_skill_enhance_and_super_rare_doors_come_up()
+    public void With_all_8_buttons_full_no_door_teaches_a_move_and_chamber_10_gives_nothing()
     {
         for (int seed = 1; seed <= 20; seed++)
         {
@@ -324,104 +521,184 @@ public class RunTests
             foreach (var (slot, id) in new[] { (Slot.Triangle, "tiesha_zhang"), (Slot.Circle, "fengxue"), (Slot.Cross, "qinggong_dash"),
                          (Slot.L1, "timed_parry"), (Slot.L2, "shihou_gong"), (Slot.R1, "xianliao_shu"), (Slot.R2, "qinna_shou") })
                 run.Player.Assign(slot, T(id));
-            for (int n = 1; n < Sheet.Fights; n++)
+            Win(run); // chamber 1: its move has no button to go on
+            Assert.Equal(RunPhase.Roam, run.Phase);
+            PlayThrough(run, r =>
             {
-                Win(run);
-                TakeRewards(run);
-                Assert.All(run.Doors, d => Assert.DoesNotContain(d.Kind, new[] { DoorKind.NewCategory, DoorKind.SameCategory }));
-            }
+                if (r.Chamber == 9) return;
+                Assert.DoesNotContain(r.Doors, d => d.Kind == DoorKind.Trial);
+                if (r.Doors.Any(d => d.Kind == DoorKind.SecretScroll)) Assert.Contains(r.Learnt, r.CanUpgrade);
+            }, r =>
+            {
+                // Go through a Secret Scroll when there is one: it offers no move, only a level.
+                int i = r.Doors.ToList().FindIndex(d => d.Kind == DoorKind.SecretScroll);
+                return Math.Max(0, i);
+            });
+            Assert.Equal(RunPhase.Victory, run.Phase);
         }
     }
 
     // ---------------------------------------------------------------- the rewards
 
     [Fact]
-    public void Medicine_raises_one_of_max_hp_stamina_or_qi()
+    public void Medicine_raises_one_of_max_hp_stamina_or_qi_and_heals_fully()
     {
         var (run, i) = FindDoor(DoorKind.Medicine);
-        int hp = run.Hp, maxHp = run.MaxHp;
-        Win(run, i);
+        Assert.Equal(EnemyTier.Common, run.Doors[i].Tier);
+        int maxHp = run.MaxHp, maxQi = run.MaxQi;
+        Win(run, i, damageTaken: 30);
+        Assert.Equal(run.MaxHp, run.Hp);
+        Assert.Equal(30, run.LastHeal);
         Assert.Equal(3, run.Offers.Count);
         Assert.All(run.Offers, o => Assert.Equal(OfferKind.Stats, o.Kind));
-        Assert.All(run.Offers, o => Assert.Equal(1, new[] { o.Hp, o.Stamina, o.Qi }.Count(x => x > 0)));
-        int hpOffer = run.Offers.ToList().FindIndex(o => o.Hp > 0);
-        int healed = run.Hp;
-        run.Choose(hpOffer);
-        Assert.Equal(maxHp + 20, run.MaxHp);
-        Assert.Equal(healed + 20, run.Hp); // HP rises with max
-        Assert.Equal(RunPhase.Roam, run.Phase);
-    }
-
-    [Fact]
-    public void Skill_enhance_powers_up_one_move_you_know()
-    {
-        var (run, i) = FindDoor(DoorKind.SkillEnhance);
-        Win(run, i);
-        Assert.NotEmpty(run.Offers);
-        Assert.All(run.Offers, o => Assert.Equal(OfferKind.Upgrade, o.Kind));
-        Assert.All(run.Offers, o => Assert.True(run.Knows(o.Move!)));
-        var pick = run.Offers[0];
-        int before = run.Player.UpgradesOf(pick.Move!).Levels;
+        Assert.Equal(new[] { (20, 0, 0), (0, 20, 0), (0, 0, 10) }, run.Offers.Select(o => (o.Hp, o.Stamina, o.Qi)));
         run.Choose(0);
-        Assert.Equal(before + 1, run.Player.UpgradesOf(pick.Move!).Levels);
+        Assert.Equal(maxHp + 20, run.MaxHp);
+        Assert.Equal(run.MaxHp, run.Hp); // HP rises with max
+        Assert.Equal(maxQi, run.MaxQi);
         Assert.Equal(RunPhase.Roam, run.Phase);
     }
 
     [Fact]
-    public void The_mini_boss_has_more_hp_and_the_master_brain()
+    public void Max_hp_stamina_and_qi_have_no_cap()
     {
-        var (run, i) = FindDoor(DoorKind.Elixirs);
+        int best = 0;
+        for (int seed = 1; seed <= 30; seed++)
+        {
+            var run = Started(seed);
+            int hpUps = 0;
+            // Take every Medicine door there is, and its max HP each time (an Elixirs door taken instead gives max HP first too).
+            PlayThrough(run, pick: r =>
+            {
+                int i = Math.Max(0, DoorOf(r, DoorKind.Medicine));
+                if (r.Doors[i].Kind is DoorKind.Medicine or DoorKind.Elixirs) hpUps++;
+                return i;
+            });
+            Assert.Equal(Sheet.PlayerHp + hpUps * Sheet.HpUp, run.MaxHp);
+            best = Math.Max(best, run.MaxHp);
+        }
+        Assert.True(best > 200, $"best max HP {best}");
+    }
+
+    [Theory]
+    [InlineData(DoorKind.Strength)]
+    [InlineData(DoorKind.Skill)]
+    [InlineData(DoorKind.Mental)]
+    [InlineData(DoorKind.Spirit)]
+    public void An_upgrade_room_offers_A_or_B_of_the_next_level_of_one_random_move_of_its_categories(DoorKind kind)
+    {
+        var (run, i) = FindDoor(kind);
+        var categories = run.Doors[i].UpgradeCategories;
+        Win(run, i);
+        Assert.Equal(RunPhase.Reward, run.Phase);
+        Assert.All(run.Offers, o => Assert.Equal(OfferKind.Upgrade, o.Kind));
+        var move = run.Offers[0].Move!;
+        Assert.All(run.Offers, o => Assert.Equal(move, o.Move)); // one move: its next level's two options
+        Assert.Contains(move.Category, categories);
+        Assert.True(run.Knows(move));
+        int before = run.Player.LevelOf(move);
+        Assert.Equal(new[] { 'A', 'B' }, run.Offers.Select(o => o.Option!.Option));
+        Assert.All(run.Offers, o => Assert.Equal(before + 1, o.Option!.Level));
+        Assert.All(run.Offers, o => Assert.Equal(move.Id, o.Option!.MoveId));
+        var b = run.Offers[1].Option!;
+        run.Choose(1);
+        Assert.Equal(before + 1, run.Player.LevelOf(move));
+        Assert.Same(b, run.Player.PicksOf(move)[^1]);
+        Assert.Equal(RunPhase.Roam, run.Phase);
+    }
+
+    [Fact]
+    public void The_trial_is_a_mini_boss_who_teaches_one_of_two_new_moves()
+    {
+        var (run, i) = FindDoor(DoorKind.Trial);
         int next = run.Chamber + 1;
         run.EnterDoor(i);
-        Assert.True(run.Enemy!.IsMiniboss);
-        Assert.Equal(80 + 10 * (next - 1) + 40, run.Enemy.Stats.MaxHp);
-        Assert.Equal("master", run.Enemy.BrainId);
-        // Chan: an opening after each of its attacks.
-        Assert.Equal(30, run.Enemy.OpeningFrames);
-        Assert.Equal(30, Sheet.MinibossOpening);
-        Assert.Equal(15, Sheet.BossOpening); // the boss gets a shorter one (Chan)
+        var e = run.Enemy!;
+        Assert.True(e.IsMiniboss);
+        Assert.Equal(EnemyTier.Miniboss, e.Tier);
+        Assert.Equal(80 + 6 * (next - 1) + 40, e.Stats.MaxHp);
+        Assert.Equal("master", e.BrainId);
+        Assert.Equal(Sheet.EnemyMoves(EnemyTier.Miniboss, next), Slots.All.Count(s => !e.Loadout.IsEmpty(s)));
+        // Chan: an opening after each of its attacks; caught doing nothing it sometimes gets out of your combo.
+        Assert.Equal(30, e.OpeningFrames);
+        Assert.Equal(30, e.StepEscapePct);
+        // Chan: no step-in pause, and the big floor.
+        Assert.False(e.PausesOnStepIn);
+        var duel = run.StartFight();
+        Assert.Equal(Rules.BossArenaWidth, duel.ArenaWidthCm);
+        duel.Two.TakeHit(duel.Two.Hp, 0);
+        run.EndFight(duel);
+        Assert.Equal(2, run.Offers.Count);
+        Assert.All(run.Offers, o => Assert.Equal(OfferKind.NewMove, o.Kind));
+        Assert.All(run.Offers, o => Assert.False(run.Knows(o.Move!)));
+        Assert.NotEqual(run.Offers[0].Move, run.Offers[1].Move);
     }
 
     [Fact]
-    public void Elixirs_raise_two_of_max_hp_stamina_and_qi()
+    public void The_secret_scroll_teaches_a_new_move_or_levels_up_a_move_of_your_choice()
+    {
+        var (run, i) = FindDoor(DoorKind.SecretScroll, when: r => r.NewMoveOpen(r.Chamber + 1));
+        run.EnterDoor(i);
+        Assert.Equal(EnemyTier.Rare, run.Enemy!.Tier);
+        Assert.Equal("monk", run.Enemy.BrainId); // Chan: a normal enemy with a better brain
+        Assert.False(run.Enemy.IsMiniboss);
+        var duel = run.StartFight();
+        Assert.Equal(Rules.ArenaWidth, duel.ArenaWidthCm);
+        duel.Two.TakeHit(duel.Two.Hp, 0);
+        run.EndFight(duel);
+        Assert.Equal(new[] { OfferKind.NewMove, OfferKind.ChooseUpgrade }, run.Offers.Select(o => o.Kind));
+        Assert.False(run.Knows(run.Offers[0].Move!));
+
+        run.Choose(1);
+        Assert.Equal(RunPhase.Reward, run.Phase);
+        Assert.All(run.Offers, o => Assert.Equal(OfferKind.PickMove, o.Kind));
+        // Every move you know that can level up is on the list, once.
+        Assert.Equal(run.Learnt.Where(run.CanUpgrade).ToHashSet(), run.Offers.Select(o => o.Move!).ToHashSet());
+        Assert.Equal(run.Offers.Count, run.Offers.Select(o => o.Move!).Distinct().Count());
+        var move = run.Offers[^1].Move!;
+        int before = run.Player.LevelOf(move);
+
+        // Then that move's next level: A or B.
+        run.Choose(run.Offers.Count - 1);
+        Assert.Equal(RunPhase.Reward, run.Phase);
+        Assert.Equal(new[] { 'A', 'B' }, run.Offers.Select(o => o.Option!.Option));
+        Assert.All(run.Offers, o => Assert.Equal(move, o.Move));
+        run.Choose(0);
+        Assert.Equal(before + 1, run.Player.LevelOf(move));
+        Assert.Equal(RunPhase.Roam, run.Phase);
+    }
+
+    [Fact]
+    public void A_secret_scroll_with_no_move_to_learn_only_offers_a_level()
+    {
+        var (run, i) = FindDoor(DoorKind.SecretScroll, when: r => !r.NewMoveOpen(r.Chamber + 1));
+        Assert.Contains(run.Learnt, run.CanUpgrade);
+        Win(run, i);
+        Assert.Equal(OfferKind.ChooseUpgrade, Assert.Single(run.Offers).Kind);
+    }
+
+    [Fact]
+    public void Elixirs_raise_two_of_max_hp_stamina_and_qi_and_heal_fully()
     {
         var (run, i) = FindDoor(DoorKind.Elixirs);
-        Win(run, i);
+        run.EnterDoor(i);
+        Assert.Equal(EnemyTier.Rare, run.Enemy!.Tier);
+        Assert.Equal("monk", run.Enemy.BrainId);
+        var duel = run.StartFight();
+        duel.One.TakeHit(25, 0);
+        duel.Two.TakeHit(duel.Two.Hp, 0);
+        run.EndFight(duel);
+        Assert.Equal(run.MaxHp, run.Hp);
         Assert.Equal(RunPhase.Reward, run.Phase);
-        Assert.Equal(1, run.PicksLeft);
-        Assert.All(run.Offers, o => Assert.Equal(OfferKind.Stats, o.Kind));
-        Assert.Contains(run.Offers, o => o.Hp > 0 && o.Stamina > 0 && o.Qi == 0);
-        Assert.Contains(run.Offers, o => o.Hp == 0 && o.Stamina > 0 && o.Qi > 0);
-        Assert.Contains(run.Offers, o => o.Hp > 0 && o.Stamina == 0 && o.Qi > 0);
+        Assert.Equal(new[] { (20, 20, 0), (0, 20, 10), (20, 0, 10) }, run.Offers.Select(o => (o.Hp, o.Stamina, o.Qi)));
         int stamina = run.MaxStamina, qi = run.MaxQi;
-        run.Choose(run.Offers.ToList().FindIndex(o => o.Hp == 0));
-        Assert.True(run.MaxStamina > stamina && run.MaxQi > qi);
+        run.Choose(1);
+        Assert.Equal((stamina + 20, qi + 10), (run.MaxStamina, run.MaxQi));
         Assert.Equal(RunPhase.Roam, run.Phase);
     }
 
     [Fact]
-    public void The_ancient_scroll_powers_up_two_different_moves()
-    {
-        // Needs two moves to power up: take a category door into chamber 1 so there are two by then.
-        var (run, i) = FindDoor(DoorKind.AncientScroll);
-        Win(run, i);
-        Assert.Equal(2, run.PicksLeft);
-        var first = run.Offers[0].Move!;
-        int a = run.Player.UpgradesOf(first).Levels;
-        run.Choose(0);
-        Assert.Equal(RunPhase.Reward, run.Phase);
-        Assert.Equal(1, run.PicksLeft);
-        Assert.DoesNotContain(run.Offers, o => o.Move == first);
-        var second = run.Offers[0].Move!;
-        int b = run.Player.UpgradesOf(second).Levels;
-        run.Choose(0);
-        Assert.Equal(a + 1, run.Player.UpgradesOf(first).Levels);
-        Assert.Equal(b + 1, run.Player.UpgradesOf(second).Levels);
-        Assert.Equal(RunPhase.Roam, run.Phase);
-    }
-
-    [Fact]
-    public void A_win_heals_30_percent_of_max_hp_and_carries_qi_over()
+    public void No_heal_after_a_win_and_qi_carries_over()
     {
         var run = Started();
         run.EnterDoor(0);
@@ -430,15 +707,15 @@ public class RunTests
         duel.One.GainQi(33);
         duel.Two.TakeHit(duel.Two.Hp, 0);
         run.EndFight(duel);
-        Assert.Equal(30 + 30, run.Hp);
-        Assert.Equal(30, run.LastHeal);
+        Assert.Equal(30, run.Hp);
+        Assert.Equal(0, run.LastHeal);
         Assert.Equal(33, run.Qi);
         TakeRewards(run);
 
         // The next duel starts with what was carried over, stamina full.
         run.EnterDoor(0);
         var next = run.StartFight();
-        Assert.Equal(run.Hp, next.One.Hp);
+        Assert.Equal(30, next.One.Hp);
         Assert.Equal(33, next.One.Qi);
         Assert.Equal(run.MaxStamina, next.One.Stamina);
     }
@@ -447,89 +724,120 @@ public class RunTests
     [InlineData(1)]
     [InlineData(7)]
     [InlineData(42)]
-    public void Each_enemy_has_one_more_move_10_more_hp_and_the_boss_has_200(int seed)
+    public void Each_enemy_follows_chans_table_and_the_boss_has_8_moves_and_300_hp(int seed)
     {
         var run = Started(seed);
-        var brains = new List<string>();
-        for (int n = 1; n <= Sheet.Fights; n++)
+        var tiers = new HashSet<EnemyTier>();
+        // Take the last door each time, so the rarer doors (shuffled in) come up too.
+        while (run.Phase == RunPhase.Roam)
         {
-            int pick = run.Doors.ToList().FindIndex(d => !d.IsMiniboss);
-            run.EnterDoor(pick);
+            int n = run.Chamber + 1;
+            int door = run.Doors.Count - 1;
+            var tier = run.Doors[door].Tier;
+            run.EnterDoor(door);
             var e = run.Enemy!;
             Assert.Equal(n, e.Number);
+            Assert.Equal(tier, e.Tier);
+            tiers.Add(tier);
             var moves = Slots.All.Where(s => !e.Loadout.IsEmpty(s)).Select(s => e.Loadout[s]!).ToList();
-            Assert.Equal(System.Math.Min(n, 8), moves.Count);
+            Assert.Equal(Sheet.EnemyMoves(tier, n), moves.Count);
             Assert.Single(moves, m => m.Category == Category.Waigong);
             if (n < 3) Assert.Equal(T("luohan_quan_1"), e.Loadout[Slot.Square]);
-            Assert.Equal(n == 10 ? 200 : 80 + 10 * (n - 1), e.Stats.MaxHp);
-            Assert.Equal(n == 10, e.IsBoss);
-            brains.Add(e.BrainId);
+            bool boss = n == 20, miniboss = tier == EnemyTier.Miniboss;
+            Assert.Equal(boss, e.IsBoss);
+            Assert.Equal(boss ? 300 : 80 + 6 * (n - 1) + (miniboss ? 40 : 0), e.Stats.MaxHp);
+            Assert.Equal(Sheet.BrainOf(tier), e.BrainId);
+            if (n == 10) Assert.Equal((EnemyTier.Miniboss, 5), (tier, moves.Count));
+            if (boss) Assert.Equal((EnemyTier.Boss, 8, "master"), (tier, moves.Count, e.BrainId));
+            Assert.Equal(boss ? Sheet.BossStepEscape : miniboss ? Sheet.MinibossStepEscape : 0, e.StepEscapePct);
+            // Chan: the boss gets out of a long combo sooner than its brain row; everyone else uses the row's escape_hits.
+            Assert.Equal(boss ? Sheet.BossEscapeHits : (int?)null, e.EscapeHits);
+            Assert.Equal(boss ? Sheet.BossEscapeHitsFree : (int?)null, e.EscapeHitsFree);
+            // Chan: every chamber's enemy pauses when you step in, on the smaller floor; a mini boss and the boss don't, on the big one.
+            Assert.Equal(!boss && !miniboss, e.PausesOnStepIn);
             var duel = run.StartFight();
+            Assert.Equal(boss || miniboss ? Rules.BossArenaWidth : Rules.ArenaWidth, duel.ArenaWidthCm);
             duel.Two.TakeHit(duel.Two.Hp, 0);
             run.EndFight(duel);
-            if (n < Sheet.Fights) TakeRewards(run);
+            if (run.Phase == RunPhase.Victory) break;
+            TakeRewards(run);
         }
         Assert.Equal(RunPhase.Victory, run.Phase);
-        Assert.Equal(new[] { "novice", "novice", "novice", "monk", "monk", "monk", "monk", "master", "master", "master" }, brains);
+        Assert.Contains(EnemyTier.Common, tiers);
+        Assert.Contains(EnemyTier.Miniboss, tiers);
+        Assert.Contains(EnemyTier.Boss, tiers);
     }
 
-    // ---------------------------------------------------------------- power-ups (unchanged)
+    // ---------------------------------------------------------------- skill levels in the run
 
     [Fact]
-    public void A_damage_power_up_raises_every_hit_of_the_string()
+    public void A_move_levels_up_one_level_at_a_time_and_only_when_both_options_are_built()
     {
-        var l = new Loadout(Book);
-        var luohan = T("luohan_quan_1");
-        l.Assign(Slot.Square, luohan);
-        var once = NewRun().LevelUp(MoveUpgrade.None, UpgradeKind.Damage);
-        Assert.Equal(115, once.DamagePct);
-        l.SetUpgrades(luohan, once);
-        Assert.Equal((12 * 115 + 50) / 100, l.UpgradedDamage(luohan, T("luohan_quan_4").Damage));
-        var duel = new Duel(Rules, l, new Loadout(Book), 0, 100);
-        var hits = new List<HitEvent>();
-        for (int i = 0; i < 40; i++) hits.AddRange(duel.Step(i == 0 ? SlotInput.Press(Slot.Square) : SlotInput.None, SlotInput.None));
-        Assert.Equal(7, Assert.Single(hits).Damage); // 6 -> 7
+        // A made-up sheet (the game's grows as the phases are built): 狮吼功's Lv1 has only one option built, 瞬身术's Lv2 too.
+        var half = UpgradeCsv.Parse("move,level,option,text,effects\n" +
+            "shihou_gong,1,A,x,\nshihou_gong,1,B,x,reach_pct=150\n" +
+            "qinggong_dash,1,A,x,stamina_pct=67\nqinggong_dash,1,B,x,dash_pct=130\n" +
+            "qinggong_dash,2,A,x,\nqinggong_dash,2,B,x,just_dodge_qi=10\n" +
+            "luohan_quan_1,1,A,x,armor@luohan_quan_1=1\nluohan_quan_1,1,B,x,unblockable@luohan_quan_1=1\n").Sheet!;
+        var run = new Run(Sheet, Rules, Book, Learnable, 1, half);
+        run.ChooseStarter(0);
+        Assert.True(run.Place(Slot.Square)); // 罗汉拳 on □
+        Assert.True(run.CanUpgrade(T("luohan_quan_1")));
+        var roar = T("shihou_gong");
+        run.Player.Assign(Slot.Triangle, roar);
+        Assert.False(half.IsReady(roar.Id, 1));
+        Assert.False(run.CanUpgrade(roar));
+
+        var dash = T("qinggong_dash");
+        run.Player.Assign(Slot.Cross, dash);
+        Assert.True(run.CanUpgrade(dash));
+        run.Player.AddPick(dash, half.At(dash.Id, 1)[1]);
+        Assert.Equal(1, run.Player.LevelOf(dash));
+        // Its Lv2 is half built, so it stops at Lv1.
+        Assert.False(run.CanUpgrade(dash));
+
+        // 罗汉拳 has only a Lv1 on this sheet: once taken, no more.
+        run.Player.AddPick(T("luohan_quan_1"), half.At("luohan_quan_1", 1)[0]);
+        Assert.False(run.CanUpgrade(T("luohan_quan_1")));
     }
 
     [Fact]
-    public void A_stamina_power_up_makes_the_move_cheaper()
-    {
-        var l = new Loadout(Book);
-        var palm = T("tiesha_zhang");
-        l.Assign(Slot.Triangle, palm);
-        var run = NewRun();
-        var u = run.LevelUp(run.LevelUp(MoveUpgrade.None, UpgradeKind.Stamina), UpgradeKind.Stamina);
-        Assert.Equal(70, u.StaminaPct);
-        l.SetUpgrades(palm, u);
-        var duel = new Duel(Rules, l, new Loadout(Book), 0, 500);
-        duel.Step(SlotInput.Press(Slot.Triangle), SlotInput.None);
-        Assert.Equal(Rules.StaminaMax - (palm.StaminaCost * 70 + 50) / 100, duel.One.Stamina);
-        Assert.Equal(1, l.UpgradedStaminaCost(palm, 1));
-    }
-
-    [Fact]
-    public void A_maxed_move_is_never_offered_and_skill_doors_stop_when_nothing_can_go_up()
+    public void A_new_run_starts_with_no_levels()
     {
         var run = Started();
-        var luohan = T("luohan_quan_1");
-        var u = MoveUpgrade.None;
-        for (int i = 0; i < 4; i++) u = run.LevelUp(u, i % 2 == 0 ? UpgradeKind.Damage : UpgradeKind.Stamina);
-        run.Player.SetUpgrades(luohan, u);
-        Assert.False(run.CanUpgrade(luohan));
-        // Fill the other buttons with moves that can't go up either (no damage, no stamina) or are maxed.
+        var dash = T("qinggong_dash");
+        run.Player.Assign(Slot.Cross, dash);
+        run.Player.AddPick(dash, Upgrades.At(dash.Id, 1)[0]);
+        run.Restart();
+        run.ChooseStarter(0);
+        run.Place(Slot.Square);
+        run.Player.Assign(Slot.Cross, dash);
+        Assert.Equal(0, run.Player.LevelOf(dash));
+        Assert.Same(dash, run.Player.Effective(dash));
+    }
+
+    [Fact]
+    public void With_no_move_able_to_level_and_every_button_full_only_medicine_and_elixirs_come_up()
+    {
+        var run = Started();
+        // Fill the other buttons, then take every level each move can take (to Lv3, or up to a level that isn't built yet).
         foreach (var (slot, id) in new[] { (Slot.Triangle, "tiesha_zhang"), (Slot.Circle, "fengxue"), (Slot.Cross, "qinggong_dash"),
                      (Slot.L1, "timed_parry"), (Slot.L2, "shihou_gong"), (Slot.R1, "xianliao_shu"), (Slot.R2, "qinna_shou") })
-        {
             run.Player.Assign(slot, T(id));
-            run.Player.SetUpgrades(T(id), new MoveUpgrade(4, 0, 160, 100));
-        }
-        for (int n = 1; n < Sheet.Fights; n++)
+        foreach (var t in run.Learnt.ToList())
         {
-            Win(run);
-            Assert.DoesNotContain(run.Offers, o => o.Kind == OfferKind.Upgrade);
-            TakeRewards(run);
-            Assert.All(run.Doors, d => Assert.DoesNotContain(d.Kind, new[] { DoorKind.SkillEnhance, DoorKind.AncientScroll }));
+            while (run.CanUpgrade(t)) run.Player.AddPick(t, Upgrades.At(t.Id, run.Player.LevelOf(t) + 1)[0]);
+            Assert.False(run.CanUpgrade(t));
         }
+        Assert.Equal(4, run.Player.LevelOf(T("luohan_quan_1"))); // Chan's 罗汉拳 rework: four levels
+        Win(run);
+        Assert.Equal(RunPhase.Roam, run.Phase);
+        PlayThrough(run, r =>
+        {
+            if (r.Chamber == 9 || r.Chamber == 19) return;
+            Assert.All(r.Doors, d => Assert.Contains(d.Kind, new[] { DoorKind.Medicine, DoorKind.Elixirs }));
+        });
+        Assert.Equal(RunPhase.Victory, run.Phase);
     }
 
     // ---------------------------------------------------------------- losing, seeds, order
@@ -551,8 +859,7 @@ public class RunTests
         Assert.Equal(2, run.Attempt);
         Assert.Equal(0, run.Chamber);
         Assert.Empty(run.Learnt);
-        Assert.False(run.SuperRareShown);
-        Assert.Equal((100, 100, 100, 80, 0), (run.MaxHp, run.Hp, run.MaxStamina, run.MaxQi, run.Qi));
+        Assert.Equal((100, 100, 100, 50, 0), (run.MaxHp, run.Hp, run.MaxStamina, run.MaxQi, run.Qi));
     }
 
     [Fact]
@@ -564,10 +871,10 @@ public class RunTests
             var sb = new System.Text.StringBuilder();
             while (run.Phase == RunPhase.Roam)
             {
-                sb.Append(string.Join(",", run.Doors.Select(d => $"{d.Kind}:{d.Category}"))).Append('|');
+                sb.Append(string.Join(",", run.Doors.Select(d => $"{d.Kind}:{d.Move?.Id}"))).Append('|');
                 Win(run);
                 if (run.Phase == RunPhase.Victory) break;
-                sb.Append(string.Join(",", run.Offers.Select(o => $"{o.Kind}:{o.Move?.Id}:{o.Upgrade}:{o.Hp}:{o.Stamina}:{o.Qi}"))).Append('\n');
+                sb.Append(string.Join(",", run.Offers.Select(o => $"{o.Kind}:{o.Move?.Id}:{o.Option?.Label}:{o.Hp}:{o.Stamina}:{o.Qi}"))).Append('\n');
                 TakeRewards(run);
             }
             return sb.ToString();

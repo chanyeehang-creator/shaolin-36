@@ -22,3 +22,15 @@ Thumbs.db
 
 # Exported builds
 builds/
+
+# Pose pictures (scripts/pose-shots.bat)
+pose-shots/
+
+# Python bytecode (the pose tools in .claude/skills)
+__pycache__/
+
+# Office lock files (a document open in Word)
+~$*
+
+# Raw 3D downloads, concept images and renders (see .claude/skills/shaolin-3d-pipeline)
+art-source/

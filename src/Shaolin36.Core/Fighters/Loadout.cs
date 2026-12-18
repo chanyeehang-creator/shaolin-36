@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Shaolin36.Core.Data;
 
 namespace Shaolin36.Core.Fighters
@@ -15,7 +16,12 @@ namespace Shaolin36.Core.Fighters
     public sealed class Loadout
     {
         private readonly Technique?[] _slots = new Technique?[Slots.Count];
-        private readonly Dictionary<Technique, MoveUpgrade> _upgrades = new Dictionary<Technique, MoveUpgrade>();
+        /// <summary>Skill levels taken, by the id of the move on the slot.</summary>
+        private readonly Dictionary<string, List<SkillOption>> _picks = new Dictionary<string, List<SkillOption>>(StringComparer.Ordinal);
+        /// <summary>The upgraded copy of each hit a level changes, by hit id.</summary>
+        private readonly Dictionary<string, Technique> _upgraded = new Dictionary<string, Technique>(StringComparer.Ordinal);
+        /// <summary>The 窍门 knacks found this run, in the order found.</summary>
+        private readonly List<Knack> _knacks = new List<Knack>();
 
         /// <param name="book">Where string follow-ups are looked up. Needed as soon as a technique with a next hit is chained; chaining without it throws.</param>
         public Loadout(TechniqueBook? book = null) => Book = book;
@@ -63,36 +69,68 @@ namespace Shaolin36.Core.Fighters
         }
 
         /// <summary>
-        /// Run upgrades on <paramref name="technique"/> (the move on a slot; they cover every hit of its string). They stay with the
-        /// technique, whichever slot it sits on.
+        /// The skill levels taken on <paramref name="move"/> (the move on a slot), Lv1 first. They cover every hit of its string
+        /// and stay with the move, whichever slot it sits on.
         /// </summary>
-        public MoveUpgrade UpgradesOf(Technique technique) =>
-            _upgrades.TryGetValue(technique ?? throw new ArgumentNullException(nameof(technique)), out var u) ? u : MoveUpgrade.None;
+        public IReadOnlyList<SkillOption> PicksOf(Technique move) =>
+            _picks.TryGetValue((move ?? throw new ArgumentNullException(nameof(move))).Id, out var p) ? p : (IReadOnlyList<SkillOption>)Array.Empty<SkillOption>();
 
-        /// <summary>Set the run upgrades on <paramref name="technique"/>.</summary>
-        public void SetUpgrades(Technique technique, MoveUpgrade upgrade)
-        {
-            if (technique == null) throw new ArgumentNullException(nameof(technique));
-            if (upgrade == null) throw new ArgumentNullException(nameof(upgrade));
-            _upgrades[technique] = upgrade;
-        }
+        /// <summary>The level <paramref name="move"/> has reached (0 = none taken).</summary>
+        public int LevelOf(Technique move) => PicksOf(move).Count;
 
-        /// <summary><paramref name="damage"/> from a hit of <paramref name="slotMove"/>'s string, with its damage upgrades (rounded half up).</summary>
-        public int UpgradedDamage(Technique slotMove, int damage)
+        /// <summary>
+        /// Take <paramref name="option"/>, the next level of <paramref name="move"/>: from now on this loadout's fighter plays the
+        /// upgraded hits (<see cref="Effective"/>).
+        /// </summary>
+        public void AddPick(Technique move, SkillOption option)
         {
-            var u = UpgradesOf(slotMove);
-            return u.DamagePct == 100 ? damage : (damage * u.DamagePct + 50) / 100;
+            if (move == null) throw new ArgumentNullException(nameof(move));
+            if (option == null) throw new ArgumentNullException(nameof(option));
+            if (option.MoveId != move.Id) throw new ArgumentException($"{option.Label} belongs to {option.MoveId}, not {move.Id}", nameof(option));
+            if (option.Level != LevelOf(move) + 1) throw new ArgumentException($"{move.Id} is at Lv{LevelOf(move)}: its next level is {LevelOf(move) + 1}, not {option.Level}", nameof(option));
+            if (!_picks.TryGetValue(move.Id, out var picks)) _picks[move.Id] = picks = new List<SkillOption>();
+            picks.Add(option);
+            var effects = picks.SelectMany(p => p.Effects).ToList();
+            foreach (var hit in Book != null ? Book.HitsOf(move) : new[] { move })
+            {
+                var mine = effects.Where(e => e.Hit == null || e.Hit == hit.Id).ToList();
+                if (mine.Count == 0) _upgraded.Remove(hit.Id);
+                else _upgraded[hit.Id] = TechniqueUpgrades.Apply(hit, mine);
+            }
         }
 
         /// <summary>
-        /// Stamina a hit of <paramref name="slotMove"/>'s string costs, with its stamina upgrades (rounded half up, and never
-        /// below 1 when it cost something to begin with).
+        /// Take back every skill level of <paramref name="move"/> (practice, Chan: to try the levels one build at a time): its
+        /// hits play as the sheet has them again.
         /// </summary>
-        public int UpgradedStaminaCost(Technique slotMove, int cost)
+        public void ClearPicks(Technique move)
         {
-            var u = UpgradesOf(slotMove);
-            if (u.StaminaPct == 100 || cost == 0) return cost;
-            return Math.Max(1, (cost * u.StaminaPct + 50) / 100);
+            if (move == null) throw new ArgumentNullException(nameof(move));
+            _picks.Remove(move.Id);
+            foreach (var hit in Book != null ? Book.HitsOf(move) : new[] { move }) _upgraded.Remove(hit.Id);
+        }
+
+        /// <summary>
+        /// The hit this loadout's fighter actually plays for <paramref name="hit"/>: its skill-level copy (more damage, cheaper,
+        /// longer reach ...) or the sheet's technique when no level changes it.
+        /// </summary>
+        public Technique Effective(Technique hit) =>
+            _upgraded.TryGetValue((hit ?? throw new ArgumentNullException(nameof(hit))).Id, out var t) ? t : hit;
+
+        /// <summary>The 窍门 knacks this loadout's fighter has (a run's, found at Awakening doors; a new run starts with none).</summary>
+        public IReadOnlyList<Knack> Knacks => _knacks;
+
+        /// <summary>The knack <paramref name="id"/> (<see cref="KnackIds"/>) if this loadout's fighter has it, else null.</summary>
+        public Knack? KnackOf(string id) => _knacks.FirstOrDefault(k => k.Id == id);
+
+        public bool HasKnack(string id) => KnackOf(id) != null;
+
+        /// <summary>Take <paramref name="knack"/> for good (this run). Each knack once.</summary>
+        public void AddKnack(Knack knack)
+        {
+            if (knack == null) throw new ArgumentNullException(nameof(knack));
+            if (HasKnack(knack.Id)) throw new ArgumentException($"already has {knack.Id}", nameof(knack));
+            _knacks.Add(knack);
         }
 
         private static int Index(Slot slot)

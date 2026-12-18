@@ -71,6 +71,44 @@ public class TechniqueCsvTests
     }
 
     [Fact]
+    public void Circle_in_needs_a_circle_and_lose_lock_an_attack_or_a_dash()
+    {
+        // Chan, 2026-12-17: the side chop closes in as it circles (circle_in); a 瞬身术 dash's lose_lock works on a just dodge.
+        const string head = Header + ",dash,circle,lose_lock,circle_in";
+        var ok = TechniqueCsv.Parse(head +
+            "\nside,S,waigong,light,false,17,5,24,4,2,6,0,5,true,28,120,,0,0,,170,60,55" +
+            "\ndash,D,qinggong,light,false,2,23,32,0,0,15,0,0,false,0,0,,0,0,260,,60,");
+        Assert.True(ok.Ok, string.Join("\n", ok.Errors));
+        Assert.Equal((170, 55, 60), (ok.Techniques[0].CircleCm, ok.Techniques[0].CircleInCm, ok.Techniques[0].LoseLockFrames));
+        Assert.Equal(60, ok.Techniques[1].LoseLockFrames);
+        var noCircle = TechniqueCsv.Parse(head + "\na,A,waigong,light,false,17,5,24,4,2,6,0,5,true,28,120,,0,0,,,,55");
+        Assert.Contains(noCircle.Errors, e => e.Contains("'circle_in' is set but 'circle' is 0"));
+        var parry = TechniqueCsv.Parse(head + "\np,P,huajin,light,false,3,10,20,0,0,10,0,0,false,0,0,,0,4,,,60,");
+        Assert.Contains(parry.Errors, e => e.Contains("'lose_lock' is set but 'reach' and 'dash' are 0"));
+    }
+
+    [Fact]
+    public void A_ready_stance_has_no_hit_nor_chain_and_needs_a_next_and_a_hop_needs_a_strike()
+    {
+        // Chan, 2026-12-17, 鹤形拳: hit 1 is a ready stance held until its button again; the kick it unleashes hops (look only).
+        const string head = Header + ",chain,evade_cancel,ready,hop,hop_from";
+        const string kick = "\nk,K,waigong,heavy,false,16,4,22,6,2,16,0,15,true,30,150,,6,0,1,,,35,5";
+        var ok = TechniqueCsv.Parse(head + "\nr,R,waigong,light,false,18,1,20,0,0,0,0,0,false,0,0,k,6,0,,true,true,," + kick);
+        Assert.True(ok.Ok, string.Join("\n", ok.Errors));
+        Assert.True(ok.Techniques[0].Ready);
+        Assert.Equal((35, 5), (ok.Techniques[1].HopCm, ok.Techniques[1].HopFromFrame));
+        Assert.False(ok.Techniques[1].Ready);
+
+        string Error(string row) => string.Join("\n", TechniqueCsv.Parse(head + "\n" + row + kick).Errors);
+        Assert.Contains("a ready stance ('ready') has no hit", Error("r,R,waigong,light,false,18,1,20,0,0,0,0,0,false,0,100,k,6,0,,true,true,,"));
+        Assert.Contains("isn't a link of a chain", Error("r,R,waigong,light,false,18,1,20,0,0,0,0,0,false,0,0,k,6,0,1,true,true,,"));
+        Assert.Contains("a ready stance ('ready') needs a 'next'", Error("r,R,waigong,light,false,18,1,20,0,0,0,0,0,false,0,0,,0,0,,true,true,,"));
+        Assert.Contains("can 'hop' off the floor", Error("r,R,waigong,light,false,18,1,20,0,0,0,0,0,false,0,0,,0,0,,,,30,"));
+        Assert.Contains("'hop_from' is set but 'hop' is 0", Error("h,H,waigong,light,false,10,4,20,4,2,6,0,7,true,26,125,,6,0,1,,,,3"));
+        Assert.Contains("'hop_from' (14) must be a frame", Error("h,H,waigong,light,false,10,4,20,4,2,6,0,7,true,26,125,,6,0,1,,,30,14"));
+    }
+
+    [Fact]
     public void Rejects_duplicate_ids()
     {
         var row = "a,A,waigong,light,false,5,2,8,2,1,3,0,2,true,12,100,,0,0";
@@ -98,7 +136,7 @@ public class TechniqueCsvTests
     [Theory]
     [InlineData("a,A,waigong,light,false,5,2,8,2,1,3,0,2,true,12,100,b,9,0", "'chain_window' (9) cannot be longer than 'recovery' (8)")]
     [InlineData("a,A,waigong,light,false,5,2,8,2,1,3,0,2,true,12,100,b,0,0", "'chain_window' is 0")]
-    [InlineData("a,A,waigong,light,false,5,2,8,2,1,3,0,2,true,12,100,,4,0", "'next' is empty")]
+    [InlineData("a,A,waigong,light,false,5,2,8,2,1,3,0,2,true,12,100,,4,0", "'next' and 'chain' are empty")]
     [InlineData("a,A,waigong,light,false,5,2,8,2,1,3,0,2,true,12,100,a,4,0", "cannot be the technique itself")]
     [InlineData("a,A,waigong,light,false,5,2,8,2,1,3,0,2,true,12,100,,0,1", "only 防身 (fangshen) techniques")]
     [InlineData("a,A,huajin,light,false,3,4,8,0,0,3,0,0,false,0,0,,0,5", "'perfect_parry' (5) cannot be longer than 'active' (4)")]
@@ -160,5 +198,72 @@ public class TechniqueCsvTests
     {
         var r = TechniqueCsv.Parse(DashHeader + "\nd,Dash," + rest);
         Assert.Contains(r.Errors, e => e.Contains(expected));
+    }
+
+    [Theory]
+    [InlineData("true")]
+    [InlineData("false")]
+    public void Evade_cancel_is_an_optional_column(string value)
+    {
+        const string finger = "finger,指,dianxue,light,false,3,2,24,2,1,12,0,5,true,27,95,,0,0";
+        var r = TechniqueCsv.Parse(Header + ",evade_cancel\n" + finger + "," + value + "\n");
+        Assert.True(r.Ok, string.Join("\n", r.Errors));
+        Assert.Equal(value == "true", r.Techniques[0].EvadeCancel);
+        Assert.False(TechniqueCsv.Parse(Header + "\n" + finger + "\n").Techniques[0].EvadeCancel);
+    }
+
+    [Theory]
+    [InlineData("", 100, 18)]
+    [InlineData("50", 50, 9)]
+    [InlineData("0", 0, 0)]
+    public void Dodge_window_pct_is_an_optional_column_defaulting_to_the_whole_wind_up(string value, int pct, int frames)
+    {
+        const string palm = "palm,掌,neigong,heavy,false,18,3,20,0,0,20,0,15,false,40,130,,0,0";
+        var r = TechniqueCsv.Parse(Header + ",dodge_window_pct\n" + palm + "," + value + "\n");
+        Assert.True(r.Ok, string.Join("\n", r.Errors));
+        Assert.Equal(pct, r.Techniques[0].DodgeWindowPct);
+        Assert.Equal(frames, r.Techniques[0].DodgeWindowFrames);
+    }
+
+    [Theory]
+    [InlineData("palm,掌,neigong,heavy,false,18,3,20,0,0,20,0,15,false,40,130,,0,0,101", "must be between 0 and 100")]
+    [InlineData("palm,掌,neigong,heavy,false,18,3,20,0,0,20,0,15,false,40,130,,0,0,-1", "'dodge_window_pct' must be a whole")]
+    [InlineData("heal,气,lianqi,light,false,18,3,20,0,0,20,0,0,false,0,0,,0,0,50", "the move is no strike")]
+    public void A_bad_dodge_window_pct_is_reported(string row, string expected)
+    {
+        var r = TechniqueCsv.Parse(Header + ",dodge_window_pct\n" + row + "\n");
+        Assert.Contains(r.Errors, e => e.Contains(expected));
+    }
+
+    private const string GrabHeader = Header + ",hold,break_frames,hold_drag,drag_from";
+    private const string GrabRow = "g,擒,qinna,light,false,10,4,32,0,0,15,0,14,false,20,100,,0,0,";
+
+    [Fact]
+    public void Hold_drag_is_read_from_its_column()
+    {
+        var r = TechniqueCsv.Parse(GrabHeader + "\n" + GrabRow + "40,,30,21\n");
+        Assert.True(r.Ok, string.Join("\n", r.Errors));
+        Assert.Equal(30, r.Techniques[0].HoldDragCm);
+        Assert.Equal(21, r.Techniques[0].DragFrom);
+        Assert.Equal(0, r.Techniques[0].BreakFrames); // breakable all through the hold, the drag too
+        Assert.Equal(0, TechniqueCsv.Parse(GrabHeader + "\n" + GrabRow + "40,21,,\n").Techniques[0].HoldDragCm);
+        Assert.Contains(TechniqueCsv.Parse(GrabHeader + "\n" + GrabRow + "40,,,21\n").Errors, e => e.Contains("'drag_from' is set but 'hold_drag' isn't"));
+    }
+
+    [Theory]
+    [InlineData("40,,30,")]   // no lock to wait for
+    [InlineData("40,,30,40")] // the lock never sets before the throw
+    [InlineData("0,,30,10")]  // not a grab
+    public void Hold_drag_needs_a_lock_that_sets_during_the_hold(string cells)
+    {
+        var r = TechniqueCsv.Parse(GrabHeader + "\n" + GrabRow + cells + "\n");
+        Assert.Contains(r.Errors, e => e.Contains("'hold_drag' needs a single grab with 'drag_from'"));
+    }
+
+    [Fact]
+    public void Evade_cancel_without_a_recovery_is_reported()
+    {
+        var r = TechniqueCsv.Parse(Header + ",evade_cancel\nfinger,指,dianxue,light,false,3,2,0,2,1,12,0,5,true,27,95,,0,0,true\n");
+        Assert.Contains(r.Errors, e => e.Contains("'evade_cancel' is set but 'recovery' is 0"));
     }
 }

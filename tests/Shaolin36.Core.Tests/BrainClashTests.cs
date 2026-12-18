@@ -20,7 +20,7 @@ public class BrainClashTests
     private static BrainStyle Style(int reaction = 12, int clash = 0, int perfect = 0, int parry = 0) =>
         new("test", "test", reaction, 120, 0, 0, 0, parry, perfect, 0, 0, 0, 0, clash: clash);
 
-    /// <summary>The playtest loadout: 罗汉拳 on □, 铁砂掌 on △, 化绵掌 on L1, 封穴 on R1.</summary>
+    /// <summary>The playtest loadout: 罗汉拳 on □, 铁砂掌 on △, 少林柔掌 on L1, 打穴冲指 on R1.</summary>
     private static Loadout Starter()
     {
         var l = new Loadout(Book);
@@ -32,11 +32,13 @@ public class BrainClashTests
     }
 
     /// <summary>You (One) press <paramref name="slot"/> on tick 0 at <paramref name="apart"/> cm; the brain plays Two.</summary>
-    private static Duel YouStrike(Brain brain, Slot slot, int apart = 110, int ticks = 60, Loadout? you = null, Loadout? it = null)
+    private static Duel YouStrike(Brain brain, Slot slot, int apart = 110, int ticks = 60, Loadout? you = null, Loadout? it = null,
+        int brainWakes = 0)
     {
         var d = new Duel(Rules, you ?? Starter(), it ?? Starter(), 0, apart);
         for (int i = 0; i < ticks && !d.IsOver; i++)
         {
+            brain.Active = i >= brainWakes; // still watching your moves while it waits
             var b = brain.Think(d, Side.Two);
             d.Step(i == 0 ? SlotInput.Press(slot) : SlotInput.None, b.Slots, MoveInput.None, b.Move);
         }
@@ -120,7 +122,7 @@ public class BrainClashTests
     [Fact]
     public void It_perfect_clashes_your_fengxue_wind_up()
     {
-        // Chan: 封穴 is light and clashable, so a fighter who reads its wind-up can clash it back. 30-frame wind-up, clash window
+        // Chan: 打穴冲指 is light and clashable, so a fighter who reads its wind-up can clash it back. 30-frame wind-up, clash window
         // frames 24-29, perfect 24-25. With a quick reaction (10) its 罗汉拳 hit 1 (13 frames) makes the perfect frames.
         var brain = new Brain(Style(reaction: 10, clash: 100, perfect: 100), 1);
         var d = YouStrike(brain, Slot.R1);
@@ -131,15 +133,13 @@ public class BrainClashTests
     }
 
     [Fact]
-    public void In_the_plain_frames_its_medium_jab_breaks_through_your_light_fengxue()
+    public void In_the_plain_frames_its_light_jab_never_clashes_your_medium_fengxue()
     {
-        // The master's reaction (12): too late for the perfect frames, in time for the plain ones (26-29). Medium beats light.
+        // The master's reaction (12): too late for the perfect frames, in time for the plain ones (26-29). But Chan's weights
+        // (Dec 2026) make 罗汉拳 1 light and 打穴冲指 medium, so the jab would lose: it never goes for that clash.
         var brain = new Brain(Style(reaction: 12, clash: 100, perfect: 100), 1);
         var d = YouStrike(brain, Slot.R1);
-        var hit = d.Hits.First();
-        Assert.Equal(Side.Two, hit.Attacker);
-        Assert.Equal(ClashOutcome.StrikerWins, hit.Clash);
-        Assert.True(hit.Damage > 0);
+        Assert.DoesNotContain(d.Hits, h => h.Attacker == Side.Two && h.Clash != ClashOutcome.NoClash);
     }
 
     [Fact]
@@ -170,8 +170,10 @@ public class BrainClashTests
             int n = 0;
             for (int seed = 1; seed <= 200; seed++)
             {
-                var d = YouStrike(new Brain(sheet.Find(id)!, seed), Slot.Triangle, ticks: 40);
-                // A clash it timed never loses (a 封穴 thrown on its own into your palm's window can, and doesn't count).
+                // Its first choice comes on tick 2, once your palm is under way (as when it still walked in from 110 cm), so it
+                // can't parry on a guess before you strike, and its next choice falls after it sees the palm.
+                var d = YouStrike(new Brain(sheet.Find(id)!, seed), Slot.Triangle, ticks: 40, brainWakes: 2);
+                // A clash it timed never loses (a 打穴冲指 thrown on its own into your palm's window can, and doesn't count).
                 if (d.Hits.Any(h => h.Attacker == Side.Two && h.Clash != ClashOutcome.NoClash && h.Clash != ClashOutcome.TargetWins)) n++;
             }
             return n;

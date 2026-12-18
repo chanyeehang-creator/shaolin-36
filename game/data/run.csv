@@ -1,45 +1,60 @@
-# Run sheet: the demo roguelike run (Chan's chamber-and-door design). Tune freely, then run scripts/test.sh.
-# Chamber 0 has no enemy; doors lead to chambers 1 to fights (the last is the boss). Each chamber's fight gives its door's reward.
-# Text values are ids from techniques.csv or brains.csv, separated by spaces.
+# Run sheet: the demo roguelike run (Chan's room-and-door design in docs/action list.docx). Tune freely, then run scripts/test.sh.
+# Chamber 0 has no enemy; doors lead to chambers 1 to fights. Chamber miniboss_room is always a 试炼之房 mini boss and the last is the boss: one door leads into each.
+# Each chamber's fight gives its door's reward. There is no heal after a win (Chan): 药之房 Medicine and 秘药之房 Elixirs heal you fully.
+# Text values are ids from techniques.csv or brains.csv, categories, or numbers, separated by spaces.
 key,value,note
-fights,10,Chambers with a fight in a run; the last is the boss
-player_hp,100,Your starting max HP
-player_stamina,100,Your starting max stamina (Chan: 100, the same as HP; was 80)
-player_qi,80,Your starting max Qi (you start the run with qi_start from rules.csv; Qi carries over between fights)
-hp_up,20,Max HP reward: +this
-hp_cap,200,Max HP never goes above this
-stamina_up,10,Max stamina reward: +this
-stamina_cap,130,Max stamina never goes above this
-qi_up,20,Max Qi reward: +this (the last one may be smaller to stop at the cap)
-qi_cap,130,Max Qi never goes above this
-upgrade_max,4,Power-ups one move can have in all (damage and stamina together)
-upgrade_damage_pct,15,Each "deal more damage" power-up: +this % damage on every hit of the move's string
-upgrade_stamina_pct,15,Each "reduce stamina cost" power-up: -this % stamina on every hit of the move's string (never below 1)
-win_heal_pct,30,After each win you heal this % of your max HP (Chan: 30)
-rarity_common,60,Chance out of 100 a door is common: Medicine (max HP / stamina / Qi) or Skill Enhance (power up a move)
-rarity_uncommon,30,Chance out of 100 a door is uncommon: a move from a category you don't know yet
-rarity_rare,10,Chance out of 100 a door is rare: another move from a category you know. The three must add up to 100
-super_rare_from,5,The super rare door (a mini boss: Elixirs or Ancient Scroll) can lead to chambers from this one...
-super_rare_to,7,...to this one. Once a run: if it hasn't shown up before this chamber it always shows up here
-super_rare_pct,35,Chance out of 100 it shows up among the doors to each chamber before super_rare_to
-skill_choices,2,Moves offered after a category door (you learn one)
-scroll_picks,2,The Ancient Scroll powers up this many different moves
-miniboss_hp_bonus,40,A mini boss has this much more HP than that chamber's enemy
+fights,20,Chambers with a fight in a run; the last is the boss (Chan: 20 / was 10)
+miniboss_room,10,This chamber is always a 试炼之房 mini boss: the chamber before it has that one door (Chan)
+player_hp,100,Your starting max HP. No cap: Chan wants to see how far it goes
+player_stamina,100,Your starting max stamina. No cap
+player_qi,50,Your starting max Qi. No cap. You start the run with qi_start from rules.csv (0) so you build Qi in fights; Qi carries over between fights (Chan)
+hp_up,20,药之房 Medicine: max HP +this
+stamina_up,20,药之房 Medicine: max stamina +this (Chan: 20 / was 10)
+qi_up,10,药之房 Medicine: max Qi +this (Chan: 10 / was 20). 秘药之房 Elixirs raise two of the three by these same amounts
+rarity_common,50,Chance out of 100 a door is common: 药 Medicine / 力 Strength (外功 内功) / 技 Skill (点穴 擒拿) / 心 Mental (轻功 防身) / 气 Spirit (炼气). The last three only if you know a move of theirs (Chan: 50)
+rarity_uncommon,30,Chance out of 100 a door is uncommon: 试炼之房 Trial (a mini boss who teaches a new move) or 顿悟之房 Awakening (a 窍门) / half each when both are open (Chan: 30)
+rarity_rare,20,Chance out of 100 a door is rare: 秘卷之房 Secret Scroll or 秘药之房 Elixirs / a stronger brain. The three must add up to 100 (Chan: 20)
+three_door_windows,1 8 11 18,Pairs of chambers (from to): once in each window you choose from 3 doors instead of 2. If it hasn't happened by the window's last chamber it happens there (Chan)
+three_doors_pct,20,Chance out of 100 the 3 doors come up in each chamber of a window before its last
+moves_before_miniboss,4,Hidden: you can know at most this many moves before chamber miniboss_room / so its mini boss teaches at most your 5th (Chan). New-move doors stay away until then
+trial_choices,2,试炼之房 Trial: new moves offered after the mini boss (you learn one)
+awakening_choices,2,顿悟之房 Awakening: 窍门 knacks offered after its fight (you take one; Chan: 2). Those that work with your moves come first
+band_rooms,5,Chambers in each floor band of the enemy table: 1-5 / 6-10 / 11-15 / 16-20
+enemy_moves_common,2 3 4 5,Moves a common door's enemy knows: one number per floor band (Chan's table). Always one 外功 and the rest from the other categories
+enemy_moves_uncommon,4 5 6 7,Moves an uncommon enemy knows per band: the 顿悟之房 Awakening (comes with 窍门)
+enemy_moves_rare,4 5 6 7,Moves a rare door's enemy knows per band
+enemy_moves_miniboss,4 5 6 7,Moves a mini boss knows per band
+boss_moves,8,Moves the boss knows (Chan: every button)
+brain_common,novice,The brain of a common door's enemy (Chan: lowest difficulty / 弟子)
+brain_uncommon,novice,The brain of an uncommon enemy (Chan: lowest difficulty)
+brain_rare,monk,The brain of a rare door's enemy (Chan: medium difficulty / 武僧)
+miniboss_brain,master,The mini boss's brain (Chan: highest difficulty / 方丈)
+boss_brain,master,The boss's brain (Chan: highest difficulty)
+poise_common,light,Chan's 架势 (hidden poise): a common door's enemy. light / medium / heavy (轻 中 重); the amounts are rules.csv poise_light / _medium / _heavy (0 / 2 / 4)
+poise_uncommon,light,Poise of a 顿悟之房 Awakening door's enemy
+poise_rare,medium,Poise of a rare door's enemy
+poise_trial,medium,Poise of a 试炼之房 Trial mini boss in any chamber but miniboss_room (Chan: only chamber 10's mini boss and the boss are heavy)
+poise_miniboss_room,heavy,Poise of chamber miniboss_room's mini boss (chamber 10)
+poise_boss,heavy,Poise of the boss (the last chamber)
 enemy_hp,80,The first enemy's HP
-enemy_hp_step,10,Each later enemy has this much more HP
-boss_hp,200,The last enemy (the boss) has this HP instead
-enemy_stamina,100,Every enemy's max stamina
+enemy_hp_step,6,Each later chamber's enemy has this much more HP (80 + 6 a chamber: 188 by chamber 19)
+miniboss_hp_bonus,40,A mini boss has this much more HP than that chamber's enemy
+boss_hp,300,The boss has this HP instead (was 200)
+enemy_stun,240,Chan's stun gauge (Dec 2026): a common or uncommon door's enemy's max stun gauge (Chan: the lowest difficulty is the base; three whole 罗汉拳 strings of 80 empty it on the 12th hit). Enemies have no stamina (their moves are free and they never tire); hits wear the gauge down (rules.csv stun_*) and at 0 they're dizzy for stun_dizzy_frames
+rare_stun,360,A rare door's enemy's max stun gauge (Chan: medium difficulty takes 1.5 times as long as the base)
+miniboss_stun,480,A mini boss's max stun gauge (Chan: 2 times the base)
+boss_stun,720,The boss's max stun gauge (Chan: 3 times the base)
 enemy_qi,100,Every enemy's max Qi
 enemy_qi_start,0,Qi every enemy starts a fight with (Chan: 0)
-enemy_moves_max,8,Enemy N knows N moves (one more each fight) up to this many
 enemy_tiger_from,3,From this fight on the enemy's 外功 can be any of enemy_waigong; before it always enemy_first
-starters,luohan_quan_1 huxing_quan_1,The 外功 you choose between at the start
+starters,luohan_quan_1 huxing_quan_1 saotang_tui_1,The 外功 scrolls you choose between at the start (Chan: all three 外功)
 enemy_first,luohan_quan_1,The early enemies' 外功
-enemy_waigong,luohan_quan_1 huxing_quan_1,The 外功 later enemies pick from
-brains,novice novice novice monk monk monk monk master master master,The brain for each chamber's fight in order (弟子 / 武僧 / 方丈)
-miniboss_brain,master,The mini boss's brain (better than the chamber's own)
-first_doors_a,qinggong fangshen lianqi,Chamber 1's first door is a new category from these (Chan: the defensive one)
-first_doors_b,neigong qinna dianxue,Chamber 1's second door is a new category from these
-three_doors,5 9,You choose from 3 doors to get into these chambers (2 elsewhere; 1 into the boss's)
+enemy_waigong,luohan_quan_1 huxing_quan_1 saotang_tui_1,The 外功 later enemies pick from
+first_doors_a,qinggong fangshen lianqi,Chamber 1's first door teaches one move from one of these categories (Chan: the defensive one). The door names the move
+first_doors_b,neigong qinna dianxue,Chamber 1's second door teaches one move from one of these. Either way you fight the same first enemy
 miniboss_opening,30,After each of its own attacks a mini boss won't parry clash guard or dodge for this many frames (0.5 s): a clear opening to punish. Strike first instead and it can still parry or dodge you (Chan)
-boss_opening,15,The same opening for the boss in chamber 10: shorter (0.25 s) so the boss stays the hardest fight (Chan)
+boss_opening,15,The same opening for the boss in the last chamber: shorter (0.25 s) so the boss stays the hardest fight (Chan)
+miniboss_step_escape,30,Caught in your combo while doing nothing (not attacking and not in its opening) a mini boss gets out of the way this % of the time once it notices: a dash if it has one or else a quick step. Other opponents never quick-step out (Chan)
+boss_step_escape,60,The same chance for the boss: higher than the mini boss's (Chan)
+boss_escape_hits,6,Chan: caught in a long combo the boss quick-steps out after this many hits in a row when the combo caught it attacking (you punished or interrupted it): sooner than brains.csv escape_hits (master 8). 0 = never
+boss_escape_hits_free,4,The same when the combo caught the boss doing nothing (brains.csv escape_hits_free; master 6)

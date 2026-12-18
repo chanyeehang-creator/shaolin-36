@@ -13,11 +13,11 @@ namespace Shaolin36.Core.Tests;
 public class BrainTests
 {
     /// <summary>The real rules sheet, with the start-of-duel wait (opponent_ready) as in the game.</summary>
-    private static readonly Rules SheetRules = RulesCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("rules.csv"))).Rules!;
+    private static readonly Rules SheetRules = RulesCsv.Parse(GameDataTests.SteadyWalkRulesText()).Rules!;
 
     /// <summary>The real rules sheet with no start-of-duel wait, so a test's brain acts from tick 0.</summary>
     private static readonly Rules Rules = RulesCsv.Parse(string.Join("\n",
-        File.ReadAllLines(GameDataTests.SheetPath("rules.csv")).Select(l => l.StartsWith("opponent_ready,") ? "opponent_ready,0,test" : l))).Rules!;
+        GameDataTests.SteadyWalkRuleLines().Select(l => l.StartsWith("opponent_ready,") ? "opponent_ready,0,test" : l))).Rules!;
     private static readonly TechniqueBook Book =
         new(TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques);
 
@@ -26,7 +26,7 @@ public class BrainTests
         int parry = 0, int perfect = 0, int step = 0, int circle = 0, int restBelow = 0, int heavy = 0, int guess = 0) =>
         new("test", "test", reaction, thinkEvery, aggression, punish, chain, parry, perfect, step, circle, restBelow, heavy, guess);
 
-    /// <summary>The playtest loadout: 罗汉拳 on □, 铁砂掌 on △, 化绵掌 on L1.</summary>
+    /// <summary>The playtest loadout: 罗汉拳 on □, 铁砂掌 on △, 少林柔掌 on L1.</summary>
     private static Loadout Starter()
     {
         var l = new Loadout(Book);
@@ -60,25 +60,48 @@ public class BrainTests
     public void Engage_distance_is_the_shortest_full_reach_less_the_margin()
     {
         var d = DuelAt(400);
-        // 罗汉拳 hit 1: 125 reach + 10 step-in; 铁砂掌: 130 + 20. The parry has no reach.
-        Assert.Equal(135 - Brain.EngageMarginCm, Brain.EngageDistance(d.Two));
+        // 罗汉拳 hit 1: 125 reach (its 10 cm lunge on the hit doesn't count: it walks in until the punch reaches as it
+        // comes out); 铁砂掌: 130 + 20 step-in. The parry has no reach.
+        Assert.Equal(125 - Brain.EngageMarginCm, Brain.EngageDistance(d.Two));
     }
 
     [Fact]
-    public void It_walks_in_until_its_attacks_reach()
+    public void Watching_it_never_walks_in()
     {
+        // Chan: not meaning to attack, it stands its ground or circles; it only comes in to attack.
         var d = DuelAt(600);
         var brain = new Brain(Style(), 1);
         Run(d, brain, 60 * 3);
-        Assert.InRange(d.DistanceCm, Rules.MinDistance, Brain.EngageDistance(d.Two));
+        Assert.Equal(600, d.DistanceCm);
         Assert.Equal(BrainIntent.Waiting, brain.Intent);
+    }
+
+    [Fact]
+    public void Going_in_it_attacks_the_moment_you_are_in_reach_never_standing_in_reach_first()
+    {
+        // Chan: once it comes forward it attacks as soon as you are in reach (or slightly beyond, where its string still
+        // catches you), so it is never face to face doing nothing.
+        var d = DuelAt(600);
+        var brain = new Brain(Style(aggression: 100), 1);
+        int firstAttackDistance = -1;
+        Technique? first = null;
+        bool closed = false;
+        Run(d, brain, 60 * 3, each: _ =>
+        {
+            closed |= brain.Intent == BrainIntent.Closing;
+            if (firstAttackDistance < 0 && d.Two.State.IsInMove()) { firstAttackDistance = d.DistanceCm; first = d.Two.Technique; }
+        });
+        Assert.True(closed, "it walked in");
+        int reach = Brain.PressReach(first!, Book, Rules.BrainPressBeyond);
+        // Pressed on the first tick it was in reach: a tick's walk (200 cm/s) short of it at most.
+        Assert.InRange(firstAttackDistance, reach - Rules.WalkSpeed / 60 - 1, reach);
     }
 
     [Fact]
     public void It_quick_steps_in_to_close_a_long_gap_when_step_is_up()
     {
         var d = DuelAt(600);
-        var brain = new Brain(Style(step: 100), 1);
+        var brain = new Brain(Style(step: 100, aggression: 100), 1);
         bool stepped = false;
         Run(d, brain, 30, each: _ => stepped |= d.Two.State == FighterState.QuickStep);
         Assert.True(stepped);
@@ -90,13 +113,96 @@ public class BrainTests
         var d = DuelAt(600);
         var brain = new Brain(Style(aggression: 100, chain: 100), 1);
         int firstAttackDistance = -1;
+        string? first = null;
         Run(d, brain, 60 * 3, each: _ =>
         {
-            if (firstAttackDistance < 0 && d.Two.State.IsInMove()) firstAttackDistance = d.DistanceCm;
+            if (firstAttackDistance < 0 && d.Two.State.IsInMove()) { firstAttackDistance = d.DistanceCm; first = d.Two.Technique!.Id; }
         });
-        Assert.InRange(firstAttackDistance, 1, Brain.EngageDistance(d.Two));
+        Assert.InRange(firstAttackDistance, 1, Brain.PressReach(Book.Find(first!)!, Book, Rules.BrainPressBeyond));
         Assert.NotEmpty(d.Hits);
         Assert.All(d.Hits, h => Assert.Equal(Side.Two, h.Attacker));
+    }
+
+    [Fact]
+    public void Press_reach_is_the_full_reach_or_up_to_brain_press_beyond_more_where_the_string_steps_in_to_catch_you()
+    {
+        int Of(string id) => Brain.PressReach(Book.Find(id)!, Book, Rules.BrainPressBeyond);
+        Assert.Equal(15, Rules.BrainPressBeyond);
+        // 罗汉拳: hit 1 reaches 135 (125 + its 10 cm lunge); the hits after it step in 15 cm each, so from 150 its string catches you.
+        Assert.Equal(150, Of("luohan_quan_1"));
+        // 无相劫指: hit 1 reaches 100, hit 2 (after hit 1's 5 cm step) 120: so 115.
+        Assert.Equal(115, Of("wuxiang_zhi_1"));
+        // One-hit moves press from their full reach only: 铁砂掌 150 (130 + 20), 打穴冲指 255 (115 + its 140 cm lunge).
+        Assert.Equal(150, Of("tiesha_zhang"));
+        Assert.Equal(255, Of("fengxue"));
+        // 0 beyond: the full reach.
+        Assert.Equal(135, Brain.PressReach(Book.Find("luohan_quan_1")!, Book, 0));
+    }
+
+    [Fact]
+    public void After_its_attack_it_backs_off_out_of_its_reach_then_watches()
+    {
+        // Chan: no standing face to face doing nothing. Its one 罗汉拳 hit 1 (no chain) from 110 cm, then it backs off to
+        // just out of its reach (its watch distance) and stands its ground there.
+        var d = DuelAt(110);
+        var brain = new Brain(Style(aggression: 100, thinkEvery: 120), 1);
+        bool attacked = false, backedOff = false;
+        Run(d, brain, 120, each: _ =>
+        {
+            attacked |= d.Two.State.IsInMove();
+            backedOff |= brain.Intent == BrainIntent.BackingOff;
+        });
+        Assert.True(attacked && backedOff);
+        int watch = Brain.WatchDistance(d.Two, Rules.BrainPressBeyond);
+        Assert.Equal(150 + Brain.EngageMarginCm, watch);
+        Assert.InRange(d.DistanceCm, watch, watch + 10);
+        Assert.Equal(BrainIntent.Waiting, brain.Intent);
+    }
+
+    [Fact]
+    public void Watching_it_attacks_the_moment_it_sees_you_step_into_its_reach()
+    {
+        // Chan: it doesn't back away; walk up to it and it attacks as soon as you're in its reach.
+        var d = DuelAt(300);
+        var brain = new Brain(Style(reaction: 6), 1); // aggression 0: it never decides to attack by itself
+        int reach = Math.Max(Brain.PressReach(Book.Find("luohan_quan_1")!, Book, Rules.BrainPressBeyond),
+            Brain.PressReach(Book.Find("tiesha_zhang")!, Book, Rules.BrainPressBeyond));
+        int inReachAt = -1, attackedAt = -1, attackedFrom = -1;
+        bool moved = false;
+        Technique? used = null;
+        Run(d, brain, 120, youMove: _ => attackedAt < 0 ? MoveInput.WalkForward : MoveInput.None, each: i =>
+        {
+            if (inReachAt < 0 && d.DistanceCm <= reach) inReachAt = i;
+            if (attackedAt < 0 && d.Two.State.IsInMove()) { attackedAt = i; attackedFrom = d.DistanceCm; used = d.Two.Technique; }
+            if (attackedAt < 0 && d.Two.XCm != 300) moved = true;
+        });
+        Assert.True(attackedAt >= 0, "it attacked");
+        Assert.False(moved, "it stood its ground until then");
+        Assert.InRange(attackedFrom, 1, Brain.PressReach(used!, Book, Rules.BrainPressBeyond));
+        // Seen with its 6-frame reaction plus the few frames it takes to see you're coming in.
+        Assert.InRange(attackedAt - inReachAt, 0, 6 + 3 + 2);
+    }
+
+    [Fact]
+    public void Stand_in_its_reach_while_it_watches_and_it_keeps_watching()
+    {
+        // Only stepping in sets it off; standing still in its reach it watches and makes its own choices (none, at aggression 0).
+        var d = DuelAt(110);
+        var brain = new Brain(Style(), 1);
+        bool attacked = false;
+        Run(d, brain, 60 * 3, each: _ => attacked |= d.Two.State.IsInMove());
+        Assert.False(attacked);
+        Assert.Equal(BrainIntent.Waiting, brain.Intent);
+    }
+
+    [Fact]
+    public void Strafing_round_it_in_its_reach_is_not_stepping_in()
+    {
+        var d = DuelAt(120);
+        var brain = new Brain(Style(), 1);
+        bool attacked = false;
+        Run(d, brain, 60, youMove: _ => MoveInput.WalkLeft, each: _ => attacked |= d.Two.State.IsInMove());
+        Assert.False(attacked);
     }
 
     [Fact]
@@ -402,5 +508,35 @@ public class BrainTests
         int never = Enumerable.Range(0, 100).Count(_ => c.Chance(0));
         int always = Enumerable.Range(0, 100).Count(_ => c.Chance(100));
         Assert.Equal((0, 100), (never, always));
+    }
+
+    // ---------- Getting up ----------
+
+    /// <summary>Knock the brain down (full stamina) and return the down frame it chose to get up or roll on.</summary>
+    private static int DownFramesBeforeGettingUp(BrainStyle style, int seed)
+    {
+        var d = DuelAt(200);
+        d.Two.KnockDown();
+        var brain = new Brain(style, seed);
+        int last = -1;
+        Run(d, brain, 400, each: _ => { if (d.Two.State == FighterState.KnockedDown) last = d.Two.DownFrame; });
+        Assert.NotEqual(FighterState.KnockedDown, d.Two.State);
+        return last; // the brain thinks before the tick, on the down frame it last saw
+    }
+
+    [Fact]
+    public void Knocked_down_it_lies_there_its_get_up_time_even_with_stamina()
+    {
+        // Chan: not straight back up. Rolled per knockdown between get_up_min and get_up_max (rising or rolling away).
+        var style = new BrainStyle("test", "test", 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, getUpMin: 60, getUpMax: 90);
+        var frames = Enumerable.Range(1, 24).Select(seed => DownFramesBeforeGettingUp(style, seed)).ToList();
+        Assert.All(frames, f => Assert.InRange(f, 60, 90));
+        Assert.True(frames.Distinct().Count() > 3, "the stay should vary between knockdowns");
+
+        var rolls = new BrainStyle("test", "test", 0, 10, 0, 0, 0, 0, 0, 100, 0, 0, 0, getUpMin: 30, getUpMax: 30);
+        Assert.Equal(30, DownFramesBeforeGettingUp(rolls, 1)); // rolling away waits too
+
+        // 0 and 0: up as soon as the rules let it (down_min).
+        Assert.Equal(Rules.DownMin, DownFramesBeforeGettingUp(Style(), 1));
     }
 }

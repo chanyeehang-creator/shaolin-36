@@ -250,11 +250,12 @@ public class FighterTests
     public void Real_sheet_techniques_run_their_sheet_length_on_any_slot()
     {
         var sheet = TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques;
-        foreach (var t in sheet)
+        // A ready stance (鹤形拳 1) never ends by itself: HexingQuanTests covers it.
+        foreach (var t in sheet.Where(t => !t.Ready))
         {
             foreach (var slot in Slots.All)
             {
-                // Enough Qi for moves that cost it (仙辽术).
+                // Enough Qi for moves that cost it (佛心法).
                 var f = new Fighter(maxQi: 100, qi: 100);
                 f.Loadout.Assign(slot, t);
                 f.Tick(SlotInput.Press(slot));

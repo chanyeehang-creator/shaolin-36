@@ -7,8 +7,8 @@ using Xunit;
 namespace Shaolin36.Core.Tests;
 
 /// <summary>
-/// 点穴 封穴 (a slow, costly finger strike with a long recovery that seals the target's 外功 for a while) and
-/// 仙辽术 (spend 10 Qi, channel, heal 10 HP; a hit before the heal lands cancels it). Played on the real sheets.
+/// 点穴 打穴冲指 (a slow, costly finger strike with a long recovery that seals the target's 外功 for a while) and
+/// 佛心法 (spend 20 Qi, channel, heal 20 HP; a hit before the heal lands cancels it). Played on the real sheets.
 /// </summary>
 public class DianxueHealTests
 {
@@ -24,7 +24,7 @@ public class DianxueHealTests
 
     private static readonly SlotInput None = SlotInput.None;
 
-    /// <summary>罗汉拳 □, 铁砂掌 △, 点穴 ○, 化绵掌 L1, 仙辽术 R1: the playtest loadout.</summary>
+    /// <summary>罗汉拳 □, 铁砂掌 △, 点穴 ○, 少林柔掌 L1, 佛心法 R1: the playtest loadout.</summary>
     private static Loadout Full()
     {
         var l = new Loadout(Book);
@@ -49,18 +49,20 @@ public class DianxueHealTests
         Assert.Equal(Sim.TicksPerSecond, Finger.RecoveryFrames); // Chan: about 1 s to recover, no skill cooldown
         Assert.True(Finger.SealFrames > 0);
         Assert.True(Finger.Damage > 0 && Finger.Damage < Jab.Damage + 1, "small damage");
-        Assert.True(Finger.Clashable); // Chan: light and clashable, so its wind-up can be read and clashed
-        Assert.Equal(Weight.Light, Finger.Weight);
+        Assert.True(Finger.Clashable); // Chan: clashable, so its wind-up can be read and clashed
+        Assert.Equal(Weight.Medium, Finger.Weight); // Chan, Dec 2026: a medium 中路 hit (was light)
         Assert.Equal(0, Finger.AdvanceCm); // stands still through the wind-up
-        Assert.InRange(Finger.LungeCm, 91, 199); // Chan: between the quick step (70 / 90 cm) and the 轻功 dash (200 cm)
+        Assert.InRange(Finger.LungeCm, 91, 259); // Chan: between the quick step (70 / 90 cm) and the 轻功 dash (260 cm)
     }
 
     [Fact]
-    public void Xianliao_shu_spends_10_qi_to_heal_10_hp_and_never_hits()
+    public void Foxin_fa_spends_20_qi_to_heal_20_hp_and_never_hits()
     {
+        // Chan: at least 20 Qi to heal 20 HP (was 10 for 10).
         Assert.Equal(Category.Lianqi, Heal.Category);
-        Assert.Equal(10, Heal.QiCost);
-        Assert.Equal(10, Heal.Heal);
+        Assert.Equal("佛心法 (healing 炼气)", Heal.Name);
+        Assert.Equal(20, Heal.QiCost);
+        Assert.Equal(20, Heal.Heal);
         Assert.Equal(0, Heal.ReachCm);
         Assert.True(Heal.StartupFrames >= 20 && Heal.ActiveFrames >= 30 && Heal.RecoveryFrames > 0, "a wind-up, a channel and a finish");
     }
@@ -164,7 +166,7 @@ public class DianxueHealTests
     [Fact]
     public void A_hit_during_fengxue_recovery_interrupts_it()
     {
-        // One's 封穴 whiffs from 300 cm away; Two walks in and jabs One during the 1 s recovery.
+        // One's 打穴冲指 whiffs from 300 cm away; Two walks in and jabs One during the 1 s recovery.
         var d = DuelAt(300);
         int recoveryStart = Finger.StartupFrames + Finger.ActiveFrames;
         for (int t = 0; t < recoveryStart + 5; t++) d.Step(t == 0 ? SlotInput.Press(Slot.Circle) : None, None);
@@ -194,7 +196,7 @@ public class DianxueHealTests
         int hitTick = -1;
         for (int t = 0; t < Finger.TotalFrames && hitTick < 0; t++)
             if (d.Step(t == 0 ? SlotInput.Press(Slot.Circle) : None, None).Any(h => h.Landed)) hitTick = t;
-        Assert.True(hitTick > 0, "封穴 should land from 120 cm");
+        Assert.True(hitTick > 0, "打穴冲指 should land from 120 cm");
         int free = -1;
         for (int t = hitTick + 1; t < hitTick + Finger.TotalFrames && free < 0; t++)
         {
@@ -233,7 +235,7 @@ public class DianxueHealTests
         for (; t < Finger.TotalFrames - 1; t++)
         {
             d.Step(None, None);
-            Assert.False(d.One.CanAct, $"free on tick {t} after a blocked 封穴");
+            Assert.False(d.One.CanAct, $"free on tick {t} after a blocked 打穴冲指");
         }
     }
 
@@ -340,30 +342,30 @@ public class DianxueHealTests
         Assert.False(d.Two.IsSealed);
     }
 
-    // ---------- 仙辽术 ----------
+    // ---------- 佛心法 ----------
 
     [Fact]
-    public void Xianliao_shu_heals_10_hp_when_its_channel_ends_and_spends_10_qi_at_the_start()
+    public void Foxin_fa_heals_20_hp_when_its_channel_ends_and_spends_20_qi_at_the_start()
     {
         var f = new Fighter(Full(), 120, maxQi: 100, qi: 25);
         f.TakeHit(30, 0);
         f.Tick(SlotInput.Press(Slot.R1));
         Assert.Same(Heal, f.Technique);
-        Assert.Equal(15, f.Qi);
+        Assert.Equal(5, f.Qi);
         int healedOn = -1;
         for (int frame = 1; frame < Heal.TotalFrames; frame++)
         {
             f.Tick(None);
-            if (f.HealedThisTick > 0) { Assert.Equal(-1, healedOn); healedOn = frame; Assert.Equal(10, f.HealedThisTick); }
+            if (f.HealedThisTick > 0) { Assert.Equal(-1, healedOn); healedOn = frame; Assert.Equal(20, f.HealedThisTick); }
         }
         Assert.Equal(Heal.StartupFrames + Heal.ActiveFrames, healedOn);
-        Assert.Equal(100, f.Hp);
+        Assert.Equal(110, f.Hp);
     }
 
     [Fact]
-    public void Xianliao_shu_never_heals_above_max_hp()
+    public void Foxin_fa_never_heals_above_max_hp()
     {
-        var f = new Fighter(Full(), 120, maxQi: 100, qi: 10);
+        var f = new Fighter(Full(), 120, maxQi: 100, qi: 20);
         f.TakeHit(4, 0);
         f.Tick(SlotInput.Press(Slot.R1));
         for (int frame = 1; frame < Heal.TotalFrames; frame++) f.Tick(None);
@@ -371,18 +373,18 @@ public class DianxueHealTests
     }
 
     [Fact]
-    public void Xianliao_shu_needs_10_qi()
+    public void Foxin_fa_needs_20_qi()
     {
-        var f = new Fighter(Full(), 120, maxQi: 100, qi: 9);
+        var f = new Fighter(Full(), 120, maxQi: 100, qi: 19);
         f.Tick(SlotInput.Press(Slot.R1));
         Assert.False(f.State.IsInMove());
-        Assert.Equal(9, f.Qi);
+        Assert.Equal(19, f.Qi);
     }
 
     [Fact]
     public void A_hit_during_the_channel_cancels_the_heal_and_the_qi_is_lost()
     {
-        var d = DuelAt(120, oneQi: 20);
+        var d = DuelAt(120, oneQi: 30);
         d.One.TakeHit(30, 0);
         int hpBefore = d.One.Hp;
         // One starts healing on tick 0; Two throws 罗汉拳 hit 1 on tick 40, landing mid-channel.
@@ -415,18 +417,18 @@ public class DianxueHealTests
     [Fact]
     public void The_brain_heals_when_hurt_with_qi_and_well_out_of_reach()
     {
-        var d = DuelAt(400, twoQi: 20);
+        var d = DuelAt(400, twoQi: 30);
         d.Two.TakeHit(30, 0);
         var brain = new Brain(Style(heal: 100), 1);
         Run(d, brain, Heal.TotalFrames + 5);
-        Assert.Equal(100, d.Two.Hp);
+        Assert.Equal(110, d.Two.Hp);
         Assert.Equal(10, d.Two.Qi);
     }
 
     [Fact]
     public void The_brain_does_not_heal_in_reach()
     {
-        var d = DuelAt(150, twoQi: 20);
+        var d = DuelAt(150, twoQi: 30);
         d.Two.TakeHit(30, 0);
         var brain = new Brain(Style(heal: 100), 1);
         Run(d, brain, 120, each: _ => Assert.NotSame(Heal, d.Two.Technique));
@@ -435,7 +437,7 @@ public class DianxueHealTests
     [Fact]
     public void The_brain_punishes_your_heal()
     {
-        var d = DuelAt(120, oneQi: 20);
+        var d = DuelAt(120, oneQi: 30);
         d.One.TakeHit(30, 0);
         var brain = new Brain(Style(punish: 100), 1);
         bool healed = false;

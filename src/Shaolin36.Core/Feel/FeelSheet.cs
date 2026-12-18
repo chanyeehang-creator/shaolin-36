@@ -40,29 +40,68 @@ namespace Shaolin36.Core.Feel
         EnergyCancel,
         /// <summary>A held fighter breaks out of a grab with a grab of their own, or slips a 龙爪手 that ran out of taps.</summary>
         GrabBreak,
+        /// <summary>Chan's walls: a fighter pushed by an attack slams into the arena's edge.</summary>
+        Wall,
+        /// <summary>
+        /// A body knocked down or out hits the floor at the end of its fall (Chan, Dec 2026; look only: the game plays its
+        /// shake, spark and sound, never a freeze).
+        /// </summary>
+        Land,
+        /// <summary>
+        /// Chan's stun gauge (Dec 2026): the event that empties an enemy's stun gauge, so it's dizzy (not the KO hit, which is
+        /// <see cref="Ko"/>). The big beat: the enemy is open for stun_dizzy_frames.
+        /// </summary>
+        StunBreak,
     }
 
     /// <summary>The sounds the game can make for a strike (synthesised in game until there are real sound files).</summary>
+    /// <summary>
+    /// A feel event's sound. Chan's recordings (2026-12-14; files and timing in game/data/sounds.csv): <see cref="Hit"/>,
+    /// <see cref="Heavy"/>, <see cref="Block"/> and <see cref="Parry"/>. The rest are made in game, placeholders until recorded.
+    /// </summary>
     public enum FeelSound
     {
         None,
         Thud,
         Smack,
         Crack,
+        /// <summary>Recorded: a block (sounds.csv block).</summary>
         Block,
         Ring,
         Clang,
         Gong,
         /// <summary>A light rush of air, for a just dodge.</summary>
         Whoosh,
+        /// <summary>Recorded: a hit, light, medium or heavy as the strike's weight is (sounds.csv hit_light / hit_medium / hit_heavy).</summary>
+        Hit,
+        /// <summary>Recorded: the heavy hit, whatever the move's weight (a throw, a slam into the wall).</summary>
+        Heavy,
+        /// <summary>Recorded: a parry (sounds.csv parry).</summary>
+        Parry,
+        /// <summary>Recorded: the finishing hit, whatever it was (sounds.csv finisher; Chan 2026-12-14: you or the enemy beaten).</summary>
+        Finisher,
+        /// <summary>
+        /// Recorded: both moves' hit sounds at once, each by its own weight (Chan, Dec 2026: a clash has no sound of its own, just
+        /// the two hits). Written "hits" in the sheet.
+        /// </summary>
+        Hits,
+        /// <summary>Recorded: the perfect clash (sounds.csv perfect_clash; Chan, Dec 2026). Written "perfect_clash".</summary>
+        PerfectClash,
+        /// <summary>
+        /// Recorded: an enemy's stun gauge broken (sounds.csv stun_break; Chan, Dec 2026), instead of the hit's own sound.
+        /// Written "stun_break".
+        /// </summary>
+        StunBreak,
     }
 
     /// <summary>One row of the feel sheet: what one kind of strike looks, sounds and feels like.</summary>
     public sealed class FeelRow
     {
-        public FeelRow(FeelEvent @event, int hitStopFrames, int shakeCm, int pushCm, int sparkCm, FeelSound sound, int slowFrames = 0)
+        public FeelRow(FeelEvent @event, int hitStopFrames, int shakeCm, int pushCm, int sparkCm, FeelSound sound, int slowFrames = 0,
+            int slowPct = FeelSheet.DefaultSlowPct)
         {
             SlowFrames = slowFrames;
+            SlowPct = slowPct;
             Event = @event;
             HitStopFrames = hitStopFrames;
             ShakeCm = shakeCm;
@@ -88,10 +127,16 @@ namespace Shaolin36.Core.Feel
         public FeelSound Sound { get; }
 
         /// <summary>
-        /// Sim ticks the game then plays at half speed (a slowdown). Only the screen slows: the rules still run tick by
-        /// tick, so frame data and stamina are unchanged. The playtest slows only for your own just dodge.
+        /// Sim ticks the game then plays slowed (at <see cref="SlowPct"/>). Only the screen slows: the rules still run tick by
+        /// tick, so frame data and stamina are unchanged. The playtest slows for your own just dodge and for the knockout.
         /// </summary>
         public int SlowFrames { get; }
+
+        /// <summary>
+        /// How fast the slowdown plays, % of normal speed (50 = half): the screen shows a tick every 100 / SlowPct frames.
+        /// <see cref="SlowFrames"/> x 100 / SlowPct frames is how long it lasts (15 ticks at 25 = 60 frames, a second).
+        /// </summary>
+        public int SlowPct { get; }
     }
 
     /// <summary>The feel sheet (game/data/feel.csv): one row per <see cref="FeelEvent"/>.</summary>
@@ -102,6 +147,7 @@ namespace Shaolin36.Core.Feel
         public const int MaxPush = 100;
         public const int MaxSpark = 200;
         public const int MaxSlow = 120;
+        public const int DefaultSlowPct = 50;
 
         /// <summary>The sheet name of every event, in sheet order.</summary>
         public static readonly IReadOnlyDictionary<string, FeelEvent> EventNames = new Dictionary<string, FeelEvent>(StringComparer.Ordinal)
@@ -122,6 +168,9 @@ namespace Shaolin36.Core.Feel
             ["throw"] = FeelEvent.Throw,
             ["energy_cancel"] = FeelEvent.EnergyCancel,
             ["grab_break"] = FeelEvent.GrabBreak,
+            ["wall"] = FeelEvent.Wall,
+            ["land"] = FeelEvent.Land,
+            ["stun_break"] = FeelEvent.StunBreak,
         };
 
         public static readonly string[] Columns = { "event", "hitstop", "shake", "push", "spark", "sound" };
@@ -219,16 +268,27 @@ namespace Shaolin36.Core.Feel
                 int push = Number("push", FeelSheet.MaxPush);
                 int spark = Number("spark", FeelSheet.MaxSpark);
                 int slow = col.ContainsKey("slow") && Cell("slow").Length > 0 ? Number("slow", FeelSheet.MaxSlow) : 0;
+                int slowPct = FeelSheet.DefaultSlowPct;
+                if (col.ContainsKey("slow_pct") && Cell("slow_pct").Length > 0)
+                {
+                    slowPct = Number("slow_pct", 100);
+                    if (ok && slowPct < 10)
+                    {
+                        errors.Add($"line {lineNo} ({eventName}, slow_pct): must be from 10 to 100 (% of normal speed), got '{Cell("slow_pct")}'");
+                        ok = false;
+                    }
+                }
 
                 var soundRaw = Cell("sound");
-                if (!Enum.TryParse<FeelSound>(soundRaw, true, out var sound) || !Enum.IsDefined(typeof(FeelSound), sound)
+                // perfect_clash, stun_break: the sheet's words may have underscores between them.
+                if (!Enum.TryParse<FeelSound>(soundRaw.Replace("_", ""), true, out var sound) || !Enum.IsDefined(typeof(FeelSound), sound)
                     || int.TryParse(soundRaw, out _))
                 {
-                    errors.Add($"line {lineNo} ({eventName}, sound): unknown sound '{soundRaw}' (expected none, thud, smack, crack, block, ring, clang, gong or whoosh)");
+                    errors.Add($"line {lineNo} ({eventName}, sound): unknown sound '{soundRaw}' (expected none, hit, hits, heavy, block, parry, finisher, perfect_clash, stun_break, thud, smack, crack, ring, clang, gong or whoosh)");
                     ok = false;
                 }
 
-                if (ok) rows[e] = new FeelRow(e, hitStop, shake, push, spark, sound, slow);
+                if (ok) rows[e] = new FeelRow(e, hitStop, shake, push, spark, sound, slow, slowPct);
             }
 
             foreach (var pair in FeelSheet.EventNames)

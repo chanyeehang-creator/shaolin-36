@@ -7,6 +7,7 @@ using Shaolin36.Core.Combat;
 using Shaolin36.Core.Data;
 using Shaolin36.Core.Feel;
 using Shaolin36.Core.Fighters;
+using Shaolin36.Core.Looks;
 using Shaolin36.Core.Poses;
 using Shaolin36.Core.Runs;
 using Side = Shaolin36.Core.Combat.Side;
@@ -31,6 +32,9 @@ public partial class Arena : Node3D
     private static readonly Color RecoveryColor = new(0.25f, 0.35f, 0.95f);
     private static readonly Color HitstunColor = new(1.00f, 1.00f, 1.00f);
     private static readonly Color StaggerColor = new(0.85f, 0.30f, 0.95f);
+    private static readonly Color DizzyColor = new(0.95f, 0.85f, 0.35f);
+    private static readonly Color KneelColor = new(0.80f, 0.45f, 0.20f);
+    private static readonly Color WallColor = new(0.85f, 0.80f, 0.70f);
     private static readonly Color RecoilColor = new(0.55f, 0.55f, 0.60f);
     private static readonly Color QuickStepColor = new(0.70f, 1.00f, 0.85f);
     private static readonly Color InvincibleColor = new(0.85f, 1.00f, 1.00f);
@@ -76,18 +80,19 @@ public partial class Arena : Node3D
     private readonly List<FloatText> _floats = new();
 
     /// <summary>
-    /// The two moves of each category, as the pause menu switches them (Chan's brief: a second move for every category).
-    /// The first is the starting set; switching swaps it for the second on whatever button it sits on.
+    /// The moves of each category, as the pause menu switches them (Chan's brief: a second move for every category; 外功 has a
+    /// third, 扫堂腿, and a fourth, 鹤形拳: Chan 2026-12-17, to try on □ like the others, not on a button of its own). The first is
+    /// the starting set; switching swaps it for the next on whatever button it sits on, round and round.
     /// </summary>
-    private static readonly (string category, string first, string second)[] MoveSets =
+    private static readonly (string category, string[] moves)[] MoveSets =
     {
-        ("外功", "luohan_quan_1", "huxing_quan_1"),
-        ("内功", "tiesha_zhang", "shihou_gong"),
-        ("轻功", "qinggong_dash", "zongyun_ti"),
-        ("点穴", "fengxue", "wuxiang_zhi_1"),
-        ("防身", "timed_parry", "yingqi_gong"),
-        ("擒拿", "qinna_shou", "longzhua_shou"),
-        ("炼气", "xianliao_shu", "yijinjing"),
+        ("外功", new[] { "luohan_quan_1", "huxing_quan_1", "saotang_tui_1", "hexing_quan_1" }),
+        ("内功", new[] { "tiesha_zhang", "shihou_gong" }),
+        ("轻功", new[] { "qinggong_dash", "zongyun_ti" }),
+        ("点穴", new[] { "fengxue", "wuxiang_zhi_1" }),
+        ("防身", new[] { "timed_parry", "yingqi_gong" }),
+        ("擒拿", new[] { "qinna_shou", "longzhua_shou" }),
+        ("炼气", new[] { "xianliao_shu", "yijinjing" }),
     };
 
     /// <summary>Menu rows above the technique list: one per move set, then the opponent-moves row.</summary>
@@ -121,15 +126,39 @@ public partial class Arena : Node3D
     private bool _menuOpen;
     private int _menuRow;
     private bool _slowMotion;
-    /// <summary>Sim ticks still to play at half speed after your just dodge (feel.csv just_dodge slow).</summary>
-    private int _dodgeSlowTicks;
+    /// <summary>
+    /// Sim ticks still to play slowed (feel.csv slow): after your just dodge (half speed), or the knockout (Chan, 2026-12-14:
+    /// a second at quarter speed as the winner plays its move out).
+    /// </summary>
+    private int _feelSlowTicks;
+    /// <summary>In that slowdown, a tick every this many frames (feel.csv slow_pct: 50% = every 2).</summary>
+    private int _feelSlowEvery = 1;
+    /// <summary>The slowdown is a big moment's (the knockout, a stun gauge broken): the bodies glide between ticks.</summary>
+    private bool _feelSlowGlides;
     private int _physicsFrame;
+    /// <summary>Ticks shown so far, and frames since the last: in the knockout's slowdown the bodies glide between ticks.</summary>
+    private int _stepStamp, _framesSinceStep;
     private int _combo;
     private Side? _comboBy;
 
     private Mannequin _player = null!, _opponent = null!;
+    // The hero as a 3D model (null if it didn't load), shown instead of the player's stick figure while _modelOn (F5).
+    private FighterModel? _playerModel;
+    // The opponent as a 3D model by tier (FighterModel.EnemyTiers; Chan, 2026-12-11: easy for the novice 弟子, medium for the
+    // monk 武僧, one for the master 方丈 and every mini boss and boss), each loaded the first time a fight needs it and kept.
+    // Shown with the hero's (F5); the training dummy and a cleared chamber stay as they were.
+    private readonly Dictionary<string, FighterModel?> _enemyModels = new();
+    private FighterModel? _opponentModel;
+    private readonly HandSheet? _hands;
+    private readonly FaceSheet? _face;
+    private bool _modelOn;
     private MeshInstance3D _playerReach = null!, _opponentReach = null!;
-    private RichTextLabel _status = null!, _event = null!, _menu = null!;
+    /// <summary>
+    /// Whether a strike's hit area shows on the floor (the coloured wedge of its reach through the wind-up and the hit). Off:
+    /// Chan (2026-12-14) wants to feel the fight without them. F8 brings them back.
+    /// </summary>
+    private bool _showHitboxes;
+    private RichTextLabel _status = null!, _event = null!, _menu = null!, _chainLabel = null!;
     private Label _help = null!, _pad = null!;
     private ColorRect _menuBack = null!;
     private string _lastPadInput = "";
@@ -141,18 +170,25 @@ public partial class Arena : Node3D
     /// <param name="brains">The brain sheet: how each opponent plays. Practice starts against the "monk" row.</param>
     /// <param name="runSheet">The run sheet: the demo roguelike run the arena opens with (F4 switches to practice and back).</param>
     /// <param name="poses">The pose sheet: the mannequin's key poses for each move and state.</param>
+    /// <param name="upgrades">The skill-level sheet: what each move's Lv1-3 options do in the run.</param>
+    /// <param name="knacks">The 窍门 sheet: the passive knacks a run's Awakening doors offer.</param>
     /// <param name="runSeed">The run's seed (the game rolls one; the core's choices all follow from it).</param>
-    public Arena(Rules rules, IReadOnlyList<Technique> techniques, FeelSheet feel, BrainSheet brains, RunSheet runSheet, PoseSheet poses, int runSeed)
+    /// <param name="hands">The hand forms (hands.csv) the hero's 3D model shapes its fingers from.</param>
+    /// <param name="face">The face controls (face.csv) the hero's 3D model shapes its head by.</param>
+    public Arena(Rules rules, IReadOnlyList<Technique> techniques, FeelSheet feel, BrainSheet brains, RunSheet runSheet, PoseSheet poses, UpgradeSheet upgrades,
+        KnackSheet knacks, int runSeed, HandSheet? hands = null, FaceSheet? face = null, SoundSheet? sounds = null)
     {
+        _soundSheet = sounds;
+        _hands = hands;
+        _face = face;
         _rules = rules;
         _poses = poses;
         _feel = feel;
         _brains = brains;
         _opponentMode = System.Math.Max(0, brains.Styles.ToList().FindIndex(b => b.Id == "monk"));
         _book = new TechniqueBook(techniques);
-        // What can sit on a slot: everything that isn't a later hit of a string.
-        var followUps = new HashSet<string>(techniques.Where(t => t.HasNext).Select(t => t.Next));
-        _starters = techniques.Where(t => !followUps.Contains(t.Id)).ToList();
+        // What can sit on a slot: everything that isn't a later hit of a string or a jump's air move.
+        _starters = _book.Learnable.ToList();
 
         _playerLoadout = new Loadout(_book);
         _playerLoadout.Assign(Slot.Square, Find("luohan_quan_1"));
@@ -163,7 +199,7 @@ public partial class Arena : Node3D
         _playerLoadout.Assign(Slot.R1, Find("xianliao_shu"));
         _playerLoadout.Assign(Slot.R2, Find("qinna_shou"));
 
-        // The opponent gets the same starting techniques as you: 罗汉拳 on □, 铁砂掌 on △, 点穴 on ○, 轻功 dash on ✕, 化绵掌 on L1, 仙辽术 on R1,
+        // The opponent gets the same starting techniques as you: 罗汉拳 on □, 铁砂掌 on △, 点穴 on ○, 轻功 dash on ✕, 少林柔掌 on L1, 佛心法 on R1,
         // 擒拿手 on R2.
         // (The training dummy only ever presses □.)
         _dummyLoadout = new Loadout(_book);
@@ -176,9 +212,9 @@ public partial class Arena : Node3D
         _dummyLoadout.Assign(Slot.R2, Find("qinna_shou"));
         _dummy = TrainingDummy.FromRules(rules, Slot.Square);
         _doubleTap = new DoubleTap(rules.QuickStepTapWindow);
-        foreach (var (_, first, second) in MoveSets) { Find(first); Find(second); }
+        foreach (var (_, moves) in MoveSets) foreach (var id in moves) Find(id);
 
-        _run = new Run(runSheet, rules, _book, _starters, runSeed);
+        _run = new Run(runSheet, rules, _book, _starters, runSeed, upgrades, knacks);
         NewDuel();
     }
 
@@ -191,28 +227,53 @@ public partial class Arena : Node3D
     private void NewDuel()
     {
         _lean[0] = _lean[1] = 0;
-        _dodgeSlowTicks = 0;
+        // A new fight: the guard hand starts from the stance's own, to be walked in again.
+        _player?.NewFight();
+        _opponent?.NewFight();
+        _feelSlowTicks = 0;
+        _feelSlowGlides = false;
         _cameraPlaced = false;
         _doubleTap?.Reset();
         _overFrames = 0;
         _duel = RunFighting ? _run.StartFight() : RunRoaming ? RoamDuel() : Duel.Start(_rules, _playerLoadout, _dummyLoadout);
+        // Chan's stun gauge (Dec 2026): the practice opponent (and the dummy) is an enemy too: no stamina, a stun gauge (rules stun_max).
+        if (!RunFighting && !RunRoaming) _duel.Two.UseStunGauge(StunRules.FromRules(_rules));
+        // A cleared chamber keeps the floor its fight was on (a mini boss's is bigger); chamber 0 has a normal one.
+        if (RunRoaming) _duel.ArenaWidthCm = _run.Chamber > 0 && _floorWidthCm > 0 ? _floorWidthCm : _rules.ArenaWidth;
+        if (IsInsideTree()) BuildFloor(_duel.ArenaWidthCm);
         _healSeenTick[0] = _healSeenTick[1] = -1;
+        PickOpponentModel();
+        PickMusic();
         if (_healVoices[0] != null) { StopHealChannel(Side.One); StopHealChannel(Side.Two); }
         // A new seed each duel, counted up from 1: the brain's choices change from duel to duel but every run is repeatable.
         _duelNumber++;
-        _brain = RunFighting ? new Brain(RunBrainStyle, _run.Enemy!.BrainSeed) { OpeningFrames = _run.Enemy.OpeningFrames }
+        _brain = RunFighting ? new Brain(RunBrainStyle, _run.Enemy!.BrainSeed)
+            {
+                OpeningFrames = _run.Enemy.OpeningFrames, StepEscapePct = _run.Enemy.StepEscapePct, PausesOnStepIn = _run.Enemy.PausesOnStepIn,
+            }
+            .WithEscapeHits(_run.Enemy.EscapeHits, _run.Enemy.EscapeHitsFree)
             : RunRoaming || UsingDummy ? null : new Brain(_brains.Styles[_opponentMode], _duelNumber) { Active = _opponentActive };
-        // A brain opponent loses you when you jump over it (纵云梯) and finds you again after standing still its relock time.
+        // A brain opponent loses you when you jump over it (纵云梯): it notices after its reaction time, then turns round over its
+        // relock frames, backing away from you.
         _duel.Two.CanLoseLock = _brain != null;
-        _duel.Two.RelockFrames = _brain?.Style.Relock ?? 0;
+        _brain?.SetUpLockOn(_duel.Two);
+        // Chan's 架势: in practice the opponent's poise comes from its brain (novice light, monk medium, master heavy); a run's fight
+        // already has its enemy's from run.csv. You and the dummy have none.
+        if (!RunFighting) _brain?.SetUpPoise(_duel.Two, _rules);
+        // Its body's size comes from its brain, in a run too (brains.csv size: the monk is bigger; the dummy and you are 100%).
+        _brain?.SetUpSize(_duel.Two);
         // Single player, never PvP (Chan): you get the edge. Only the boss may block out of hitstun too.
         _duel.FavourOne(RunFighting && _run.Enemy!.IsBoss);
         // A cleared chamber (or chamber 0): nobody to fight, walk free with the camera.
         _duel.Roaming = RunRoaming;
+        // Chan's run (Dec 2026): a quick step held on runs, for you only (fights and roaming alike).
+        _duel.One.CanRun = true;
         if (RunRoaming) StartRoamFacing();
         _dummy.Attacks = _opponentActive && !RunRoaming; // roaming, nobody is there to attack you
         if (RunFighting) _brain!.Active = true;
         _clock = new FeelClock(_duel, _feel) { HitStopOn = _feelOn };
+        _thudFor[0] = _thudFor[1] = -1;
+        _thudKo[0] = _thudKo[1] = false;
         _combo = 0;
         _comboBy = null;
         ClearFloats();
@@ -278,25 +339,34 @@ public partial class Arena : Node3D
 
     public override void _Ready()
     {
-        AddChild(new WorldEnvironment
+        _world = new Godot.Environment
         {
-            Environment = new Godot.Environment
-            {
-                BackgroundMode = Godot.Environment.BGMode.Color,
-                BackgroundColor = new Color(0.16f, 0.17f, 0.20f),
-                AmbientLightSource = Godot.Environment.AmbientSource.Color,
-                AmbientLightColor = new Color(0.6f, 0.6f, 0.65f),
-            },
-        });
-        AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-50, -30, 0), ShadowEnabled = true });
+            BackgroundMode = Godot.Environment.BGMode.Color,
+            BackgroundColor = new Color(0.16f, 0.17f, 0.20f),
+            AmbientLightSource = Godot.Environment.AmbientSource.Color,
+            AmbientLightColor = new Color(0.6f, 0.6f, 0.65f),
+        };
+        AddChild(new WorldEnvironment { Environment = _world });
+        _sun = new DirectionalLight3D { RotationDegrees = ChamberRoom.SunDegrees, ShadowEnabled = true };
+        AddChild(_sun);
         _camera = new Camera3D { Fov = 55 };
         AddChild(_camera);
         BuildSounds();
         BuildHealSounds();
-        BuildFloor();
+        PickMusic();
+        BuildFloor(_duel.ArenaWidthCm);
 
         _player = Body("Player");
         _opponent = Body("Opponent");
+        _playerModel = FighterModel.Load(FighterModel.HeroPath, _hands, _face, out var modelProblem);
+        if (_playerModel != null)
+        {
+            _player.AddChild(_playerModel);
+            _player.Model = _playerModel;
+        }
+        else GD.PushWarning($"Hero model: {modelProblem}");
+        PickOpponentModel();
+        ShowModel(_modelOn);
         _playerReach = ReachBar();
         _opponentReach = ReachBar();
 
@@ -331,26 +401,94 @@ public partial class Arena : Node3D
             MouseFilter = Control.MouseFilterEnum.Ignore,
             Text = Legend,
         };
-        _menu = Rich(new Vector2(120, 140), new Vector2(900, 460));
-        _menu.Visible = false;
-        _menuBack = new ColorRect { Color = new Color(0, 0, 0, 0.8f), Position = new Vector2(100, 120), Size = new Vector2(940, 500), Visible = false };
-        foreach (var c in new Control[] { _status, _event, _pad, _help, legend, _menuBack, _menu }) hud.AddChild(c);
+        // Chan's combo chains: your chain's numbers and the hits in a row, at the right like a fighting game's counter.
+        _chainLabel = new RichTextLabel
+        {
+            AnchorLeft = 1, AnchorRight = 1,
+            OffsetLeft = -420, OffsetRight = -24, OffsetTop = 230, OffsetBottom = 380,
+            BbcodeEnabled = true,
+            ScrollActive = false,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            Visible = false,
+        };
+        // The pause menu fills most of the screen and scrolls (Chan, 2026-12-17: the list ran off the bottom, so 鹤形拳 at its end
+        // couldn't be seen): it follows the highlighted row, and the mouse wheel scrolls it too.
+        _menuBack = new ColorRect
+        {
+            Color = new Color(0, 0, 0, 0.8f), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore,
+            AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 60, OffsetTop = 40, OffsetRight = -60, OffsetBottom = -40,
+        };
+        _menu = new RichTextLabel
+        {
+            AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 80, OffsetTop = 56, OffsetRight = -80, OffsetBottom = -56,
+            BbcodeEnabled = true,
+            ScrollActive = true,
+            FitContent = false,
+            MouseFilter = Control.MouseFilterEnum.Pass,
+            Visible = false,
+        };
+        foreach (var c in new Control[] { _status, _event, _pad, _help, legend, _chainLabel, _menuBack, _menu }) hud.AddChild(c);
 
         _event.Text = _runMode ? "Demo run: choose your first move. (F4 switches to the practice arena.)" : "Walk any way with W/A/S/D or the left stick: the camera stays behind you, locked on to your opponent. Fight with your slot buttons. Tab / Start pauses: switch each category between its two moves (your opponent copies you), or pick the opponent. T / Select makes it stand still.";
         RefreshMenu();
     }
 
-    /// <summary>The square floor (arena_width each way), with a 1 m grid and a darker rim so movement reads at a glance.</summary>
-    private void BuildFloor()
+    /// <summary>The floor that is built, and how wide it is each way in cm (0 before the first).</summary>
+    private Node3D? _floor;
+    private int _floorWidthCm;
+
+    /// <summary>
+    /// The test chamber (Chan's sketches: a 藏经阁 hall in a prison maze; ChamberRoom), built round the floor, on by default;
+    /// F6 goes back to the plain floor. Look only.
+    /// </summary>
+    private ChamberRoom? _room;
+    private bool _roomOn = true;
+    /// <summary>The chamber's ink paint (Chan's sketches); F7 shows the grey blocks it was laid out with.</summary>
+    private bool _inkOn = true;
+    private Godot.Environment _world = null!;
+    private DirectionalLight3D _sun = null!;
+
+    /// <summary>Shows the chamber or the plain floor, with the light and background each was made for.</summary>
+    private void ShowRoom(bool on)
     {
-        float size = _rules.ArenaWidth / 100f;
-        AddChild(new MeshInstance3D
+        _roomOn = on;
+        if (_room != null) _room.Visible = on;
+        if (_floor != null) _floor.Visible = !on;
+        // The hall: white paper beyond it (Chan's ink look), brighter light inside.
+        _world.BackgroundColor = on ? new Color(0.95f, 0.95f, 0.95f) : new Color(0.16f, 0.17f, 0.20f);
+        _world.AmbientLightColor = on ? new Color(0.78f, 0.78f, 0.76f) : new Color(0.6f, 0.6f, 0.65f);
+        // In the hall the ink paint sets the shadow's tone itself (a full shadow = its grey wash); the blocks had soft ones.
+        if (_sun != null) _sun.ShadowOpacity = on && !_inkOn ? 0.45f : 1f;
+    }
+
+    /// <summary>Each frame: whatever of the chamber stands between the camera and the fighters is hidden.</summary>
+    private void RoomCutaway()
+    {
+        if (_room == null || !_roomOn || _camera == null) return;
+        SyncRoomExits();
+        var chest = new Vector3(0, 1.2f, 0);
+        _room.Cutaway(_camera.GlobalPosition, _player.GlobalPosition + chest, _opponent.GlobalPosition + chest);
+    }
+
+    /// <summary>
+    /// The square floor (<paramref name="widthCm"/> each way: arena_width, or boss_arena_width for a mini boss or the boss), with a
+    /// grid line every metre out from the middle and a darker rim so movement reads at a glance. Rebuilt only when the width changes.
+    /// </summary>
+    private void BuildFloor(int widthCm)
+    {
+        if (_floor != null && widthCm == _floorWidthCm) return;
+        _floor?.QueueFree();
+        _floor = new Node3D { Name = "Floor" };
+        AddChild(_floor);
+        _floorWidthCm = widthCm;
+        float size = widthCm / 100f;
+        _floor.AddChild(new MeshInstance3D
         {
             Mesh = new PlaneMesh { Size = new Vector2(size + 2, size + 2) },
             Position = new Vector3(0, -0.01f, 0),
             MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.22f, 0.19f, 0.16f) },
         });
-        AddChild(new MeshInstance3D
+        _floor.AddChild(new MeshInstance3D
         {
             Mesh = new PlaneMesh { Size = new Vector2(size, size) },
             MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.45f, 0.38f, 0.30f) },
@@ -360,20 +498,97 @@ public partial class Arena : Node3D
             AlbedoColor = new Color(0.36f, 0.30f, 0.24f),
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
         };
-        int lines = (int)size;
-        for (int i = 0; i <= lines; i++)
+        // A line every whole metre out from the middle (the middle ones thicker), and one along each edge.
+        var spots = new List<float>();
+        for (int m = -(int)(size / 2); m <= (int)(size / 2); m++) spots.Add(m);
+        if (size / 2 - (int)(size / 2) > 0.05f) { spots.Add(-size / 2); spots.Add(size / 2); }
+        foreach (float at in spots)
         {
-            float at = -size / 2 + i * size / lines;
             bool centre = System.Math.Abs(at) < 0.01f;
             var w = centre ? 0.05f : 0.02f;
-            AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(size, 0.004f, w) }, Position = new Vector3(0, 0.002f, at), MaterialOverride = lineMaterial });
-            AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(w, 0.004f, size) }, Position = new Vector3(at, 0.002f, 0), MaterialOverride = lineMaterial });
+            _floor.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(size, 0.004f, w) }, Position = new Vector3(0, 0.002f, at), MaterialOverride = lineMaterial });
+            _floor.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(w, 0.004f, size) }, Position = new Vector3(at, 0.002f, 0), MaterialOverride = lineMaterial });
         }
+        // The chamber round it, sized to this floor (a mini boss's and the boss's are bigger).
+        BuildRoom(widthCm, RoomExits);
+    }
+
+    /// <summary>How many ways out the chamber shows: the run's (Run.ExitDoorCount); none in the practice arena.</summary>
+    private int RoomExits => _runMode ? _run.ExitDoorCount : 0;
+
+    private void BuildRoom(int widthCm, int exits)
+    {
+        _room?.QueueFree();
+        _room = new ChamberRoom(widthCm, exits, _inkOn);
+        AddChild(_room);
+        ShowRoom(_roomOn);
+    }
+
+    /// <summary>
+    /// Rebuilds the chamber when the number of ways out changes (a new chamber), once no door is swinging open, so the far
+    /// wall always has exactly the doors that can be gone through (Chan).
+    /// </summary>
+    private void SyncRoomExits()
+    {
+        if (_room == null || _room.Exits == RoomExits || _room.Busy) return;
+        BuildRoom(_floorWidthCm, RoomExits);
+        if (RunRoaming) _room.UnlockExits();
+    }
+
+    /// <summary>Shows the player (and the opponent, if it has a model) as the 3D model (if it loaded) or as the stick figure.</summary>
+    private void ShowModel(bool on)
+    {
+        _modelOn = on && _playerModel != null;
+        if (_playerModel != null) _playerModel.Visible = _modelOn;
+        _player.FigureVisible = !_modelOn;
+        bool foe = _modelOn && _opponentModel != null;
+        if (_opponentModel != null) _opponentModel.Visible = foe;
+        _opponent.FigureVisible = !foe;
+    }
+
+    /// <summary>The opponent's model tier for this fight (null: none, the stick figure stays).</summary>
+    private string? OpponentTier()
+    {
+        if (RunRoaming || UsingDummy) return null;
+        if (RunFighting && (_run.Enemy!.IsBoss || _run.Enemy.IsMiniboss)) return "boss";
+        string brain = RunFighting ? _run.Enemy!.BrainId : _brains.Styles[_opponentMode].Id;
+        return brain switch { "novice" => "easy", "monk" => "medium", "master" => "boss", _ => null };
+    }
+
+    /// <summary>Puts this fight's opponent model on the opponent (loading it the first time), the others hidden.</summary>
+    private void PickOpponentModel()
+    {
+        if (_opponent == null || !IsInsideTree()) return;
+        var tier = OpponentTier();
+        FighterModel? model = null;
+        if (tier != null && !_enemyModels.TryGetValue(tier, out model))
+        {
+            model = FighterModel.Load(FighterModel.EnemyPath(tier), _hands, out var problem);
+            if (model == null) GD.PushWarning($"Enemy model ({tier}): {problem}");
+            else
+            {
+                model.Visible = false;
+                _opponent.AddChild(model);
+            }
+            _enemyModels[tier] = model;
+        }
+        if (_opponentModel != null && _opponentModel != model) _opponentModel.Visible = false;
+        _opponentModel = model;
+        _opponent.Model = model;
+        ShowModel(_modelOn);
+        model?.ResetSprings();
     }
 
     private Mannequin Body(string name)
     {
-        var m = new Mannequin { Name = name };
+        // Jogging at ease plays the pose sheet's jog cycle, moved on by the distance covered (jog_stride per cycle; look only).
+        // The guard hand's lock on the enemy's head (look only): only your fighter is given a head to lock on to (Place).
+        // The head's lock on the opponent (look only; the head_lock moves, 扫堂腿): both fighters look at each other (Place).
+        var m = new Mannequin
+        {
+            Name = name, JogStrideCm = _rules.JogStride, RunStrideCm = _rules.RunStride, RunStopFrames = _rules.RunStopFrames, GuardLockSteps = _rules.GuardLockSteps, GuardLockTurn = _rules.GuardLockTurn,
+            HeadLockTurn = _rules.HeadLockTurn, HeadLockBehind = _rules.HeadLockBehind,
+        };
         AddChild(m);
         return m;
     }
@@ -474,6 +689,41 @@ public partial class Arena : Node3D
             _slowMotion = !_slowMotion;
             return;
         }
+        if (command == Command.ModelToggle)
+        {
+            ShowModel(!_modelOn);
+            _event.Text = _playerModel == null ? "The hero's 3D model didn't load (see the Output panel)."
+                : _modelOn ? "3D model [b]on[/b]: you are 智诛, posed by poses.csv with hands.csv's hand shapes (your opponent too, if it has a model). F5 goes back to the stick figure."
+                : "Stick figure. F5 shows the 3D model.";
+            return;
+        }
+        if (command == Command.RoomToggle)
+        {
+            ShowRoom(!_roomOn);
+            if (_runMode) RefreshDoors();
+            _event.Text = _roomOn
+                ? "The test chamber [b]on[/b] (Chan's 藏经阁 prison hall; anything between the camera and the fighters hides). F6 goes back to the plain floor, F7 switches its ink paint and the grey blocks."
+                : "The plain floor. F6 shows the test chamber.";
+            return;
+        }
+        if (command == Command.HitboxToggle)
+        {
+            _showHitboxes = !_showHitboxes;
+            _event.Text = _showHitboxes
+                ? "Hit areas [b]on[/b]: a strike's reach shows as a coloured wedge on the floor through its wind-up and hit. F8 hides them."
+                : "Hit areas [b]off[/b]: no coloured wedges on the floor. F8 shows them.";
+            return;
+        }
+        if (command == Command.InkToggle)
+        {
+            _inkOn = !_inkOn;
+            if (_room != null) _room.Inked = _inkOn;
+            ShowRoom(_roomOn);
+            _event.Text = _inkOn
+                ? "The chamber's ink paint [b]on[/b]: flat ink tones, grey shadows and black lines, after Chan's sketches. F7 shows the grey blocks."
+                : "The chamber's grey blocks (the layout version). F7 brings back the ink paint.";
+            return;
+        }
         if (command == Command.FeelKit)
         {
             _feelOn = !_feelOn;
@@ -501,6 +751,8 @@ public partial class Arena : Node3D
             else if (slot != null) PutOnSlot(slot.Value);
             else if (sideways && _menuRow == OpponentRow)
                 NextOpponent(command == Command.MenuLeft ? -1 : 1);
+            else if (sideways && _menuRow >= SetRows && _menuRow < OpponentRow)
+                StepLevels(_starters[_menuRow - SetRows], command == Command.MenuLeft ? -1 : 1);
             RefreshMenu();
             return;
         }
@@ -511,31 +763,76 @@ public partial class Arena : Node3D
     private int OpponentRow => SetRows + _starters.Count;
     private int RestartRow => OpponentRow + 1;
 
-    /// <summary>Which of a category's two moves you have on a button: 0 the first, 1 the second, -1 neither.</summary>
+    /// <summary>Which of a category's moves you have on a button (its index in the set), or -1 for none.</summary>
     private int SetChoice(int set)
     {
-        var (_, first, second) = MoveSets[set];
+        var (_, moves) = MoveSets[set];
         foreach (var s in Slots.All)
-        {
-            if (_playerLoadout[s] == Find(first)) return 0;
-            if (_playerLoadout[s] == Find(second)) return 1;
-        }
+            for (int i = 0; i < moves.Length; i++)
+                if (_playerLoadout[s] == Find(moves[i])) return i;
         return -1;
     }
 
-    /// <summary>Swap a category's move for its other one, on whatever button it sits on (the opponent too, while it mirrors you).</summary>
+    /// <summary>Swap a category's move for the next one in its set, on whatever button it sits on (the opponent too, while it mirrors you).</summary>
     private void SwitchSet(int set)
     {
-        var (category, first, second) = MoveSets[set];
-        var a = Find(first);
-        var b = Find(second);
-        if (!_playerLoadout.Replace(a, b) && !_playerLoadout.Replace(b, a))
+        var (category, moves) = MoveSets[set];
+        int now = SetChoice(set);
+        if (now < 0)
         {
-            _event.Text = $"Neither {category} move is on a button: put one on a button below first.";
+            _event.Text = $"No {category} move is on a button: put one on a button below first.";
             return;
         }
+        var next = Find(moves[(now + 1) % moves.Length]);
+        _playerLoadout.Replace(Find(moves[now]), next);
         MirrorLoadout();
-        _event.Text = $"{category}: now {(SetChoice(set) == 1 ? b.Name : a.Name)}.";
+        _event.Text = $"{category}: now {next.Name}.";
+    }
+
+    /// <summary>
+    /// Practice (Chan, to try 罗汉拳's rework): the build of skill levels <paramref name="move"/> has: 0 = none, else 1 + the
+    /// options taken from Lv1 to its top level read as a binary number (A = 0, B = 1), so 1 is all A and the last all B.
+    /// -1 when it has some other set of levels (fewer than all).
+    /// </summary>
+    private int LevelBuild(Technique move)
+    {
+        var picks = _playerLoadout.PicksOf(move);
+        if (picks.Count == 0) return 0;
+        if (picks.Count != _run.Upgrades.MaxLevel(move.Id)) return -1;
+        return 1 + picks.Aggregate(0, (bits, p) => bits * 2 + (p.Option == 'B' ? 1 : 0));
+    }
+
+    /// <summary>"Lv1 A · Lv2 B ..." for the levels <paramref name="move"/> has, or "no levels".</summary>
+    private string LevelsText(Technique move)
+    {
+        var picks = _playerLoadout.PicksOf(move);
+        return picks.Count == 0 ? "no levels" : string.Join(" ", picks.Select(p => p.Option));
+    }
+
+    /// <summary>
+    /// Practice: ←/→ on a move's row steps through its whole builds (none, then every A/B choice at every level), so each
+    /// option can be tried without a run. Only moves whose every level is built.
+    /// </summary>
+    private void StepLevels(Technique move, int step)
+    {
+        var sheet = _run.Upgrades;
+        int max = sheet.MaxLevel(move.Id);
+        if (max == 0 || !Enumerable.Range(1, max).All(l => sheet.IsReady(move.Id, l)))
+        {
+            _event.Text = $"{move.Name}: no skill levels to try yet.";
+            return;
+        }
+        int builds = (1 << max) + 1;
+        int now = System.Math.Max(0, LevelBuild(move));
+        int next = (now + step + builds) % builds;
+        _playerLoadout.ClearPicks(move);
+        for (int level = 1; next > 0 && level <= max; level++)
+        {
+            bool b = (((next - 1) >> (max - level)) & 1) == 1;
+            _playerLoadout.AddPick(move, sheet.At(move.Id, level)[b ? 1 : 0]);
+        }
+        _event.Text = next == 0 ? $"{move.Name}: no levels." :
+            $"{move.Name}: " + string.Join("  ·  ", _playerLoadout.PicksOf(move).Select(p => $"{p.Label}: {p.Text}"));
     }
 
     private void ToggleMirror()
@@ -555,7 +852,7 @@ public partial class Arena : Node3D
         }
     }
 
-    /// <summary>The starting set on each button: 罗汉拳 □, 铁砂掌 △, 封穴 ○, dash ✕, 化绵掌 L1, 仙辽术 R1, 小擒拿手 R2.</summary>
+    /// <summary>The starting set on each button: 罗汉拳 □, 铁砂掌 △, 打穴冲指 ○, dash ✕, 少林柔掌 L1, 佛心法 R1, 小擒拿手 R2.</summary>
     private Technique? StartingSet(Slot s) => s switch
     {
         Slot.Square => Find("luohan_quan_1"),
@@ -604,32 +901,39 @@ public partial class Arena : Node3D
         if (!_menuOpen) return;
 
         var sb = new System.Text.StringBuilder();
-        sb.Append("[font_size=26][b]Loadout[/b][/font_size]   (the fight is paused)\n\n");
-        sb.Append("[b]Moves[/b]: pick a category with W/S, ↑/↓ or the D-pad, then ←/→ (or any button) switches between its two moves.\n");
+        int picked = 0; // the paragraph (text line) of the highlighted row, for the scroll
+        void Row(bool on, string line, bool wholeLine = true)
+        {
+            if (on) picked = Paragraph(sb);
+            sb.Append(!on ? $"   {line}\n" : wholeLine ? $"[color=#ffd11a]▶ {line}[/color]\n" : $"[color=#ffd11a]▶[/color] {line}\n");
+        }
+        sb.Append("[font_size=26][b]Loadout[/b][/font_size]   (the fight is paused)   [color=#aaaaaa]↑/↓ scrolls the list[/color]\n\n");
+        sb.Append("[b]Moves[/b]: pick a category with W/S, ↑/↓ or the D-pad, then ←/→ (or any button) switches to its next move.\n");
         for (int i = 0; i < MoveSets.Length; i++)
         {
-            var (category, first, second) = MoveSets[i];
+            var (category, moves) = MoveSets[i];
             int choice = SetChoice(i);
             string Pick(string id, int which) => choice == which ? $"[b][color=#7dffb0]【{Find(id).Name}】[/color][/b]" : Find(id).Name;
-            var line = $"{category}   {Pick(first, 0)}   /   {Pick(second, 1)}" + (choice < 0 ? "   (neither is on a button)" : "");
-            sb.Append(i == _menuRow ? $"[color=#ffd11a]▶[/color] {line}\n" : $"   {line}\n");
+            var line = $"{category}   {string.Join("   /   ", moves.Select((id, k) => Pick(id, k)))}" + (choice < 0 ? "   (none is on a button)" : "");
+            Row(i == _menuRow, line, wholeLine: false);
         }
         var mirrorLine = $"Opponent's moves: {(_opponentMirrors ? "[b]the same as yours[/b]" : "[b]the starting set[/b]")}  (←/→ to change)";
-        sb.Append(_menuRow == MoveSets.Length ? $"[color=#ffd11a]▶ {mirrorLine}[/color]\n" : $"   {mirrorLine}\n");
+        Row(_menuRow == MoveSets.Length, mirrorLine);
         sb.Append("\n[b]Buttons[/b]: choose a technique, then press the button you want it on. If something was already there, the two swap.\n");
+        sb.Append("←/→ on a technique tries its skill levels: no levels, then every build (A or B at each level, Lv1 first).\n");
         for (int i = 0; i < _starters.Count; i++)
         {
             var t = _starters[i];
             var on = Slots.All.Where(s => _playerLoadout[s] == t).Select(Slots.Label).ToList();
             var where = on.Count == 0 ? "not on a button" : "on " + string.Join(", ", on);
-            var line = $"{t.Name}  ·  {t.Category}  ·  {where}";
-            sb.Append(i + SetRows == _menuRow ? $"[color=#ffd11a]▶ {line}[/color]\n" : $"   {line}\n");
+            var line = $"{t.Name}  ·  {t.Category}  ·  {where}  ·  levels: {LevelsText(t)}";
+            Row(i + SetRows == _menuRow, line);
         }
         var what = UsingDummy ? "repeats 罗汉拳 where it stands" : "walks in, attacks, parries, steps aside";
         var dummyLine = $"Opponent: {OpponentName} ({what}){(_opponentActive ? "" : ", standing still")}  (any button or ←/→ to change and restart; Select or T: stand still)";
-        sb.Append(_menuRow == OpponentRow ? $"[color=#ffd11a]▶ {dummyLine}[/color]\n" : $"   {dummyLine}\n");
+        Row(_menuRow == OpponentRow, dummyLine);
         var restartLine = "Restart the duel  (press any button)";
-        sb.Append(_menuRow == RestartRow ? $"[color=#ffd11a]▶ {restartLine}[/color]\n" : $"   {restartLine}\n");
+        Row(_menuRow == RestartRow, restartLine);
 
         sb.Append("\n[b]Your buttons[/b]\n");
         foreach (var s in Slots.All)
@@ -639,6 +943,16 @@ public partial class Arena : Node3D
         }
         sb.Append("\nTab, Esc or the pad's Start button closes this screen.");
         _menu.Text = sb.ToString();
+        // Keep the highlighted row in view, with a few rows above it (the top rows show the heading too).
+        _menu.ScrollToParagraph(picked < 8 ? 0 : picked - 4);
+    }
+
+    /// <summary>How many text lines (paragraphs) the menu text holds so far: the next one's number.</summary>
+    private static int Paragraph(System.Text.StringBuilder sb)
+    {
+        int n = 0;
+        for (int i = 0; i < sb.Length; i++) if (sb[i] == '\n') n++;
+        return n;
     }
 
     // ---------------------------------------------------------------- the fixed tick
@@ -646,12 +960,28 @@ public partial class Arena : Node3D
     public override void _PhysicsProcess(double delta)
     {
         _physicsFrame++;
-        bool halfSpeed = _slowMotion || _dodgeSlowTicks > 0;
+        // A tick every frame; every second frame at half speed (F1); slower in a feel slowdown (a just dodge, a stun gauge
+        // broken, the knockout). A hit-stop freeze plays out at its own pace first: the slowdown starts after it.
+        bool slowNow = _feelSlowTicks > 0 && !(_clock.IsFrozen && !_duel.IsOver);
+        int every = slowNow ? _feelSlowEvery : _slowMotion ? 2 : 1;
         if (_duel.IsOver) _overFrames++;
-        if (!_menuOpen && !RunScreenUp && !(halfSpeed && _physicsFrame % 2 == 1))
+        if (!_menuOpen && !RunScreenUp && _framesSinceStep + 1 >= every)
         {
-            if (_dodgeSlowTicks > 0) _dodgeSlowTicks--;
+            if (slowNow) _feelSlowTicks--;
             Step();
+            LandingThuds();
+            _stepStamp++;
+            _framesSinceStep = 0;
+        }
+        else _framesSinceStep++;
+        // The knockout's slowdown: each body glides from what it showed toward the latest tick (look only), so a quarter
+        // speed plays smoothly instead of in jumps. Otherwise each frame shows the latest tick as it is.
+        bool glide = (_duel.IsOver || _feelSlowGlides) && slowNow && _feelSlowEvery > 1;
+        float tween = glide ? System.Math.Min(1f, (_framesSinceStep + 1f) / _feelSlowEvery) : 1f;
+        foreach (var body in new[] { _player, _opponent })
+        {
+            body.StepStamp = glide ? _stepStamp : -1;
+            body.Tween = tween;
         }
         Draw();
     }
@@ -661,14 +991,19 @@ public partial class Arena : Node3D
         if (_duel.IsOver)
         {
             _pending = 0;
+            // The knocked-out body falls on, lands and lies there (look only).
+            _duel.TickOver();
             return;
         }
 
         bool oneWasStunned = _duel.One.State == FighterState.Hitstun;
         bool twoWasStunned = _duel.Two.State == FighterState.Hitstun;
+        // Still reeling (hitstun, dizzy, kneeling, staggered): a hit now carries the combo on.
+        bool oneWasReeling = _duel.One.IsReeling, twoWasReeling = _duel.Two.IsReeling;
         bool oneWasExhausted = _duel.One.IsExhausted, twoWasExhausted = _duel.Two.IsExhausted;
         var oneMoveBefore = _duel.One.Technique;
         var twoMoveBefore = _duel.Two.Technique;
+        int oneChainBefore = _duel.One.ChainVersion;
         // Presses since the last tick, and what's held down now (for the 硬气功 guard).
         var input = new SlotInput(_pending, Controls.SlotsHeld());
         _pending = 0;
@@ -683,22 +1018,46 @@ public partial class Arena : Node3D
         var quickStep = _doubleTap.Update(DoubleTap.Cardinal(walk));
         // Roaming: the stick is relative to the free camera; you turn to face the way you go and walk (or step) forward.
         if (RunRoaming) RoamWalk(ref walk, ref quickStep);
-        if (_floatingText && quickStep != StepDirection.None && _duel.One.IsExhausted && !_duel.One.CanQuickStep && _duel.One.CanAct)
+        if (_floatingText && quickStep != StepDirection.None && _duel.One.IsExhausted && !_duel.One.CanQuickStep
+            && (_duel.One.CanAct || _duel.One.State == FighterState.Hitstun))
             Float(Side.One, "No stamina!", ExhaustedColor);
+        int tickBefore = _duel.Tick;
         var hits = _clock.Step(input, opponent.Slots, walk.WithQuickStep(quickStep), opponent.Move);
         if (_feelOn) foreach (var cue in _clock.Cues) PlayCue(cue);
         // Your own just dodge slows the screen for a moment (only the screen: the rules still run tick by tick).
         foreach (var cue in _clock.Cues)
-            if (_feelOn && cue.Hit.JustDodged && cue.Hit.Defender == Side.One) _dodgeSlowTicks = System.Math.Max(_dodgeSlowTicks, cue.Row.SlowFrames);
+        {
+            // The knockout (Chan, 2026-12-14): a second's dramatic slowdown, whoever fell; an enemy's stun gauge broken (Chan,
+            // Dec 2026): a quick one for the moment; your own just dodge: half a second.
+            bool big = cue.Row.Event == FeelEvent.Ko || cue.Row.Event == FeelEvent.StunBreak;
+            bool slows = big || cue.Hit.JustDodged && cue.Hit.Defender == Side.One;
+            if (_feelOn && slows && cue.Row.SlowFrames > 0)
+            {
+                _feelSlowTicks = System.Math.Max(_feelSlowTicks, cue.Row.SlowFrames);
+                _feelSlowEvery = System.Math.Max(1, (int)System.Math.Round(100.0 / cue.Row.SlowPct));
+                _feelSlowGlides = big;
+            }
+        }
         EscapeStarted(Side.One, oneWasStunned);
         EscapeStarted(Side.Two, twoWasStunned);
         foreach (var hit in hits)
         {
+            // Chan's walls: not a hit of the combo, so it neither adds to the count nor breaks it.
+            if (hit.Wall)
+            {
+                _event.Text = Describe(hit);
+                if (_floatingText) FloatsFor(hit);
+                continue;
+            }
             if (hit.Landed)
             {
-                bool comboing = hit.Attacker == Side.One ? twoWasStunned : oneWasStunned;
-                _combo = comboing && _comboBy == hit.Attacker ? _combo + 1 : 1;
-                _comboBy = hit.Attacker;
+                // Only hits that made them reel count (Chan): one their poise or armor held neither adds nor breaks the count.
+                if (hit.Flinched)
+                {
+                    bool comboing = hit.Attacker == Side.One ? twoWasReeling : oneWasReeling;
+                    _combo = comboing && _comboBy == hit.Attacker ? _combo + 1 : 1;
+                    _comboBy = hit.Attacker;
+                }
             }
             else
             {
@@ -710,10 +1069,22 @@ public partial class Arena : Node3D
 
         HealsThisTick(Side.One, oneMoveBefore, hits);
         HealsThisTick(Side.Two, twoMoveBefore, hits);
+        MoveSoundsThisTick(Side.One);
+        MoveSoundsThisTick(Side.Two);
+        QuickStepSoundsThisTick(Side.One);
+        QuickStepSoundsThisTick(Side.Two);
         EmpoweredStarted(Side.One, oneMoveBefore);
         EmpoweredStarted(Side.Two, twoMoveBefore);
+        QiChainStarted(oneChainBefore);
+        KnacksThisTick(Side.One);
         ExhaustionChanged(Side.One, oneWasExhausted);
         ExhaustionChanged(Side.Two, twoWasExhausted);
+        // Hit-stop doesn't step the duel: only a real tick says what the stun gauge did.
+        if (_duel.Tick != tickBefore)
+        {
+            StunThisTick(Side.One);
+            StunThisTick(Side.Two);
+        }
 
         if (RunRoaming) UpdateDoorHint();
         if (_duel.IsOver && _runMode)
@@ -729,10 +1100,18 @@ public partial class Arena : Node3D
         }
     }
 
-    /// <summary>Say so when a fighter dashes out of hitstun (a combo escape).</summary>
+    /// <summary>Say so when a fighter dashes or quick-steps out of hitstun (a combo escape).</summary>
     private void EscapeStarted(Side side, bool wasStunned)
     {
         var f = _duel[side];
+        if (wasStunned && f.EscapedHitstun && f.State == FighterState.QuickStep && f.QuickStepFrame == 0)
+        {
+            _event.Text = side == Side.One
+                ? $"[color=#ccffff][b]Escaped![/b][/color] You quick-stepped out of the combo ({f.QuickStepStamina} stamina). No just dodge from an escape."
+                : "[color=#ccffff][b]Your opponent stepped out[/b][/color] of your combo.";
+            if (_floatingText) Float(side, "Escape!", InvincibleColor);
+            return;
+        }
         if (!wasStunned || !f.EscapedHitstun || f.MoveFrame != 0) return;
         _event.Text = side == Side.One
             ? $"[color=#ccffff][b]Escaped![/b][/color] You broke out of the combo with {f.Technique!.Name} ({f.Technique.StaminaCost} stamina). No just dodge from an escape."
@@ -748,7 +1127,9 @@ public partial class Arena : Node3D
         {
             var t = PlayerLoadout[s];
             if (!input.IsPressed(s) || t == null) continue;
-            if (f.IsSealedFrom(t)) Float(Side.One, t.Category == Category.Qinggong ? "轻功 locked!" : "外功 sealed!", SealColor);
+            if (f.IsSealedFrom(t))
+                Float(Side.One, t.Category == Category.Qinggong ? (f.IsPetrified ? "Petrified!" : "轻功 locked!")
+                    : t.Category == Category.Neigong ? "内功 sealed!" : t.IsGrab ? "No grabs!" : "外功 sealed!", SealColor);
             else if (f.Qi < t.QiCost) Float(Side.One, $"Need {t.QiCost} Qi", QiColor);
             else continue;
             return;
@@ -770,16 +1151,20 @@ public partial class Arena : Node3D
         if (f.Technique != before && f.Technique != null && (f.Technique.IsHeal || f.Technique.IsBuff)) PlayHealChannel(side);
         if (f.BuffedThisTick)
         {
-            PlayHealDone(side);
+            PlayHealDone(side, buff: true);
             _event.Text = $"[color=#ffd640][b]{f.Technique!.Name}[/b][/color] {(you ? "Your" : "Your opponent's")} damage is x{f.BuffDamagePct / 100.0:0.0#} for {Seconds(f.BuffFramesLeft)}.";
             if (_floatingText) Float(side, $"易筋经 x{f.BuffDamagePct / 100.0:0.0#}!", QiColor);
             return;
         }
-        if (f.HealedThisTick > 0)
+        if (f.HealedThisTick > 0 || f.CleansedThisTick)
         {
-            PlayHealDone(side);
-            _event.Text = $"[color=#7dffb0][b]{f.Technique!.Name}[/b][/color] {(you ? "You heal" : "Your opponent heals")} {f.HealedThisTick} HP.";
+            PlayHealDone(side, buff: false);
+            _event.Text = $"[color=#7dffb0][b]{f.Technique!.Name}[/b][/color] {(you ? "You heal" : "Your opponent heals")} {f.HealedThisTick} HP."
+                + (f.CleansedThisTick ? " Debuffs cleared." : "")
+                + (f.ArmorBuffFrames > 0 && f.Technique.Level.HealArmorFrames > 0 ? $" Hyper armor for {Seconds(f.ArmorBuffFrames)}." : "")
+                + (f.IsHasted && f.Technique.Level.HealHasteFrames > 0 ? $" Fast walking for {Seconds(f.HasteFrames)}." : "");
             if (_floatingText) Float(side, $"+{f.HealedThisTick} HP", HealColor);
+            if (_floatingText && f.CleansedThisTick) Float(side, "Debuffs cleared!", HealColor);
             return;
         }
         if (before == null || !(before.IsHeal || before.IsBuff) || f.Technique == before) return;
@@ -822,6 +1207,60 @@ public partial class Arena : Node3D
         }
     }
 
+    /// <summary>Say so when a 窍门 kicks in: 山穷仙境 turning Qi into stamina, 濒死逢生 standing you back up.</summary>
+    private void KnacksThisTick(Side side)
+    {
+        var f = _duel[side];
+        if (f.SecondWindThisTick > 0)
+        {
+            _event.Text += $"\n[color=#ffd640][b]山穷仙境![/b][/color] All your Qi became {f.SecondWindThisTick} stamina: you're not exhausted.";
+            if (_floatingText) Float(side, $"山穷仙境 +{f.SecondWindThisTick} stamina", StaminaColor);
+        }
+        if (f.LastStandThisTick > 0)
+        {
+            _event.Text = $"[color=#ffd640][b]濒死逢生![/b][/color] Knocked out, but all your Qi turned into {f.LastStandThisTick} HP (once a chamber).";
+            if (_floatingText) Float(side, $"濒死逢生 +{f.LastStandThisTick} HP", HealColor);
+        }
+    }
+
+    /// <summary>Say so when 无招如意 (窍门) paid Qi to chain your last press.</summary>
+    private void QiChainStarted(int chainBefore)
+    {
+        var f = _duel.One;
+        if (f.ChainVersion == chainBefore || f.Chain.Count == 0 || !f.Chain[f.Chain.Count - 1].QiChain) return;
+        int cost = f.Loadout.KnackOf(KnackIds.WuzhaoRuyi)?.Value("qi_cost") ?? 0;
+        _event.Text = $"[color=#ffd640][b]Qi chain![/b][/color] 无招如意 spent {cost} Qi to chain {f.Technique!.Name} from its first hit.";
+        if (_floatingText) Float(Side.One, $"Qi chain! -{cost} Qi", QiColor);
+    }
+
+    private static readonly Color StunColor = new(1.00f, 0.70f, 0.25f);
+    private static readonly Color StunDizzyColor = new(1.00f, 0.30f, 0.30f);
+
+    /// <summary>
+    /// Chan's stun gauge (Dec 2026): the stun an enemy lost this tick floats over it ("-20 stun"); emptied, "DIZZY!" and what
+    /// it means; the dizzy over, its gauge is full again.
+    /// </summary>
+    private void StunThisTick(Side side)
+    {
+        var f = _duel[side];
+        if (!f.HasStunGauge || _duel.IsOver) return;
+        bool you = side == Side.One;
+        if (_floatingText && f.StunLostThisTick > 0) Float(side, $"-{f.StunLostThisTick} stun", StunColor);
+        if (f.StunBrokeThisTick)
+        {
+            if (_floatingText) Float(side, "DIZZY!", StunDizzyColor);
+            _event.Text += you
+                ? "\n[color=#ff4d4d][b]Stun broken: you're dizzy![/b][/color]"
+                : $"\n[color=#ff4d4d][b]Stun broken: your opponent is dizzy for {Seconds(f.DizzyFramesLeft)}![/b][/color] It can't act or " +
+                  $"escape, every hit makes it reel, grabs catch, and it takes {f.StunRules!.DizzyDamagePct - 100}% extra damage. Go!";
+        }
+        if (f.DizzyEndedThisTick)
+        {
+            _event.Text += you ? "\nYou shake off the dizzy." : "\nYour opponent shakes off the dizzy: its stun gauge is full again.";
+            if (_floatingText) Float(side, "Recovered", StunColor);
+        }
+    }
+
     /// <summary>Say so when a fighter runs out of stamina or gets their breath back.</summary>
     private void ExhaustionChanged(Side side, bool wasExhausted)
     {
@@ -831,7 +1270,7 @@ public partial class Arena : Node3D
         if (f.IsExhausted)
         {
             _event.Text += you
-                ? "\n[color=#ff8c1a][b]You're exhausted![/b][/color] No moves (and no 化绵掌) until your stamina is back to " +
+                ? "\n[color=#ff8c1a][b]You're exhausted![/b][/color] No moves (and no 少林柔掌) until your stamina is back to " +
                   $"{_rules.ExhaustedUntil}. You walk slower and take {_rules.ExhaustedDamagePct - 100}% extra damage. Stand still to recover faster."
                 : $"\n[color=#ff8c1a][b]Your opponent is exhausted![/b][/color] It can't attack or parry, and takes {_rules.ExhaustedDamagePct - 100}% extra damage. Punish it!";
             if (_floatingText) Float(side, "Exhausted!", ExhaustedColor);
@@ -843,11 +1282,25 @@ public partial class Arena : Node3D
         }
     }
 
+    /// <summary>
+    /// What a fighter lost to a drain, in words: "<paramref name="stamina"/> stamina", or for an enemy with a stun gauge (Chan,
+    /// Dec 2026) the stun it lost this tick.
+    /// </summary>
+    private string WornOff(Side side, int stamina)
+    {
+        var f = _duel[side];
+        return f.HasStunGauge ? $"{f.StunLostThisTick} stun" : $"{stamina} stamina";
+    }
+
     private string Describe(HitEvent hit)
     {
         bool mine = hit.Attacker == Side.One;
         var name = hit.Technique.Name;
 
+        if (hit.Grab == GrabPhase.TooHeavy)
+            return mine
+                ? $"[color=#ffd11a][b]Too heavy![/b][/color] Your {name} can't move your opponent: it's still standing firm. Stagger it first (a perfect parry), or hit it until it stumbles."
+                : $"[color=#ccffff][b]Too heavy![/b][/color] Your opponent's {name} couldn't catch you. Punish its recovery!";
         if (hit.Grab == GrabPhase.Broken)
             return mine
                 ? $"[color=#ccffff][b]Broke free![/b][/color] Your {name} broke out of the grab. Both of you reel back."
@@ -861,7 +1314,9 @@ public partial class Arena : Node3D
             bool throughParry = hit.DefenderTechnique != null && hit.DefenderTechnique.Category == Category.Fangshen;
             var breakHint = hit.Technique.IsMultiGrab
                 ? $" Press your grab button to break out before its 2nd strike."
-                : $" Press your grab button to break out before the throw ({Seconds(hit.Technique.HoldFrames)}).";
+                : hit.Technique.BreakFrames > 0
+                    ? $" Press your grab button to break out now, before the lock sets ({Seconds(hit.Technique.BreakFrames)})."
+                    : $" Press your grab button to break out before the throw ({Seconds(hit.Technique.HoldFrames)}).";
             return mine
                 ? hit.Technique.IsMultiGrab
                     ? $"[color=#e67333][b]Grabbed![/b][/color] {name} caught your opponent{(throughParry ? " right through its guard" : "")}. [b]Tap your grab button[/b] to strike, up to {hit.Technique.GrabHits} times (the last knocks down)."
@@ -877,6 +1332,36 @@ public partial class Arena : Node3D
                 : $"[color=#ff6666][b]{name} strike {count}/{hit.Technique.GrabHits}:[/b] {hit.Damage} damage.{down}[/color]" +
                   (_duel[hit.Attacker].HoldCanBeBroken ? " Press your grab button to break out now!" : hit.KnockedDown ? "" : " Too late to break out.");
         }
+        if (hit.Wall)
+        {
+            var kneel = hit.Knelt
+                ? mine
+                    ? $" [color=#cc7333][b]It kneels, out of breath![/b][/color] It can't act or escape for {Seconds(hit.HitstunFrames)}: get in and hit it (your first hit ends the kneel)."
+                    : $" [color=#cc7333][b]You kneel, out of breath![/b][/color] You can't act or escape for {Seconds(hit.HitstunFrames)}; the next hit ends it."
+                : mine ? "" : " Get off the wall!";
+            return mine
+                ? $"[color=#ffb347][b]Wall![/b] Your {name} slammed your opponent into the wall: {hit.Damage} damage and {WornOff(hit.Defender, hit.StaminaLost)}.[/color]{kneel}"
+                : $"[color=#ff6666][b]Wall![/b] Its {name} slammed you into the wall: {hit.Damage} damage and {hit.StaminaLost} stamina.[/color]{kneel}";
+        }
+        if (hit.Wave)
+        {
+            var reach = $"{_rules.WaveReach} cm";
+            if (hit.Guarded)
+                return mine
+                    ? $"[color=#33bfff][b]Wave blocked.[/b][/color] Your opponent's guard took the wave from your {name}."
+                    : $"[color=#33bfff][b]Wave blocked.[/b][/color] Your guard took the wave from {name}.";
+            if (hit.HitstunFrames == 0)
+                return mine
+                    ? $"[color=#ffb347][b]Wave![/b][/color] Your {name} rocked your opponent, but its armor held."
+                    : $"[color=#33ff59][b]Armor held[/b][/color] against the wave from {name}.";
+            return mine
+                ? $"[color=#ffb347][b]Wave![/b] Your {name} staggered your opponent for {Seconds(hit.HitstunFrames)}. Hit it now![/color]"
+                : $"[color=#ff6666][b]Wave![/b] {name} staggered you for {Seconds(hit.HitstunFrames)}.[/color] No damage: a guard or a parry blocks it, or keep {reach} away.";
+        }
+        if (hit.Parry == ParryOutcome.PerfectParry && hit.DefenderTechnique != null && hit.DefenderTechnique.IsGuard)
+            return mine
+                ? $"[color=#33ff59][b]PERFECT PARRY![/b][/color] Your opponent's 硬气功 went up just in time and caught your {name}. You're staggered."
+                : $"[color=#33ff59][b]PERFECT PARRY![/b][/color] Your 硬气功 went up just in time and caught {name}; your opponent is staggered and lost {WornOff(hit.Attacker, hit.ParryEffect!.AttackerStaminaLoss)}. Hit it now!";
         if (hit.Guarded)
         {
             var through = hit.Damage > 0 ? $"{hit.Damage} damage through it" : "no damage";
@@ -886,10 +1371,14 @@ public partial class Arena : Node3D
         }
         if (hit.Grab == GrabPhase.Thrown)
             return mine
-                ? $"[color=#ffb347][b]Thrown![/b] {name}: {hit.Damage} damage, sent {hit.KnockbackCm} cm{(hit.KnockedDown ? " and knocked down. Nothing can hit it on the floor: wait for it to get up" : "")}.[/color]"
+                ? $"[color=#ffb347][b]Thrown![/b] {name}: {hit.Damage} damage, sent {hit.KnockbackCm} cm{(hit.KnockedDown ? $" and knocked down. Only a 下路 strike hits it on the floor ({_rules.DownHitsMax} at most)" : "")}.[/color]"
                 : $"[color=#ff6666][b]Thrown![/b] {name}: {hit.Damage} damage, sent {hit.KnockbackCm} cm.[/color]" +
                   (hit.KnockedDown ? $"\n[b]You're down.[/b] In {Seconds(_rules.DownMin)}: press any button to rise, or hold a direction to roll away (both invincible)." : "");
 
+        if (hit.JustDodged && hit.EarlyDodge)
+            return mine
+                ? $"[color=#ccffff][b]Just dodged.[/b][/color] Your opponent read your {name} and dashed clear before it came out (+{hit.DefenderQiGained} Qi to it)."
+                : $"[color=#ccffff][b]JUST DODGE![/b][/color] You read {name} and dashed clear before it came out. +{hit.DefenderQiGained} Qi.";
         if (hit.JustDodged)
             return mine
                 ? $"[color=#ccffff][b]Just dodged.[/b][/color] Your opponent's 轻功 dash slipped your {name} (+{hit.DefenderQiGained} Qi to it)."
@@ -901,7 +1390,7 @@ public partial class Arena : Node3D
                 return mine
                     ? $"[color=#33ff59][b]PERFECT PARRY![/b][/color] Your opponent caught your {name}. You're staggered."
                     : $"[color=#33ff59][b]PERFECT PARRY![/b][/color] You stopped {name}; your opponent is staggered. Hit it now! " +
-                      $"Your {hit.ParryEffect!.DefenderStaminaRefund} stamina came back and your opponent lost {hit.ParryEffect.AttackerStaminaLoss}.";
+                      $"Your {hit.ParryEffect!.DefenderStaminaRefund} stamina came back and your opponent lost {WornOff(hit.Attacker, hit.ParryEffect.AttackerStaminaLoss)}.";
             case ParryOutcome.Parried:
                 return mine
                     ? $"[color=#33bfff][b]Blocked.[/b][/color] Your opponent blocked your {name}{(hit.Damage > 0 ? $" ({hit.Damage} damage got through)" : "")}; your string can carry on."
@@ -918,8 +1407,8 @@ public partial class Arena : Node3D
                 return "[color=#ffd640][b]ENERGY MEETS ENERGY![/b][/color] The two pure energy moves cancel out.";
             case ClashOutcome.PerfectClash:
                 return mine
-                    ? "[color=#33ff59][b]PERFECT CLASH![/b][/color] You broke your opponent's wind-up. It's wide open!"
-                    : "[color=#ff6666][b]PERFECT CLASH[/b][/color] by your opponent: your wind-up was broken.";
+                    ? $"[color=#33ff59][b]PERFECT CLASH![/b][/color] You broke your opponent's wind-up and your {name} carries on. It's wide open: keep your string going!"
+                    : $"[color=#ff6666][b]PERFECT CLASH[/b][/color] by your opponent: your wind-up was broken and its {name} carries on.";
             case ClashOutcome.TargetWins:
                 return mine
                     ? $"[color=#ff6666][b]Clash lost.[/b][/color] Your {name} was lighter and got knocked aside."
@@ -938,6 +1427,23 @@ public partial class Arena : Node3D
             seal += mine
                 ? $"\n[color=#c58cff][b]困 Locked![/b][/color] Your opponent can't quick step or use 轻功, and walks at half speed, for {Seconds(hit.CrippleFrames)}."
                 : $"\n[color=#c58cff][b]困 Locked![/b][/color] No quick step and no 轻功 (dash, 纵云梯) for {Seconds(hit.CrippleFrames)}; you walk at half speed.";
+        seal += Afflicted(hit.Afflictions, mine);
+        if (hit.DownHit)
+            return mine
+                ? $"[color=#ffb347][b]Floor hit![/b] Your {(hit.Technique.Height == HitHeight.Low ? "下路 " : "")}{name} struck your opponent lying down: {hit.Damage} damage. It stays down.[/color]{seal}"
+                : $"[color=#ff6666][b]Floor hit![/b] {name} struck you lying down: {hit.Damage} damage.[/color] Get up or roll away!{seal}";
+        if (mine && hit.PoiseHeld)
+            return $"[color=#ffb347]{clash}You hit with {name}: {hit.Damage} damage,[/color] but your opponent stands firm: no flinch, and it can hit back. Keep hitting until it stumbles, or stagger it.{seal}";
+        if (mine && hit.Stumbled)
+            return $"[color=#ffb347]{clash}You hit with {name}: {hit.Damage} damage. [b]It stumbles![/b] Its footing is broken: now your hits push, knock down and grab.[/color]{combo}{seal}";
+        if (hit.Swept)
+            return mine
+                ? $"[color=#ffb347]You hit with {name}: {hit.Damage} damage. [b]Swept![/b] Its legs are gone, poise or not: it's down. Quick-step in and strike it on the floor with 下路 ({_rules.DownHitsMax} at most).[/color]{combo}{seal}"
+                : $"[color=#ff6666]{name} hit you: {hit.Damage} damage. [b]Swept![/b][/color] You're down: rise or roll away before its 下路 kicks land.{combo}{seal}";
+        if (hit.Dizzied)
+            return mine
+                ? $"[color=#ffb347]You hit with {name}: {hit.Damage} damage. [color=#f2d959][b]Dizzy![/b][/color] Your opponent can't act or escape for {Seconds(hit.HitstunFrames)}: get in and hit it (your first hit ends the dizzy).[/color]{combo}{seal}"
+                : $"[color=#ff6666]{name} hit you: {hit.Damage} damage. [color=#f2d959][b]Dizzy![/b][/color] You can't act or escape for {Seconds(hit.HitstunFrames)}; the next hit ends it.[/color]{combo}{seal}";
         if (mine)
             return $"[color=#ffb347]{clash}You hit with {name}: {hit.Damage} damage.[/color]{combo}{seal}";
 
@@ -946,6 +1452,25 @@ public partial class Arena : Node3D
             && hit.DefenderTechnique.PerfectParryFrames > 0
             ? line + "\n" + MissedParry(hit.DefenderTechnique, hit.DefenderMoveFrame)
             : line;
+    }
+
+    /// <summary>The event lines for the skill levels' debuffs a hit put on (<paramref name="mine"/>: on your opponent).</summary>
+    private string Afflicted(Afflictions? a, bool mine)
+    {
+        if (a == null) return "";
+        string who = mine ? "Your opponent" : "You";
+        var text = "";
+        if (a.AttackDownFrames > 0)
+            text += $"\n[color=#c58cff][b]弱 Attack down![/b][/color] {who} deal{(mine ? "s" : "")} {100 - _rules.AttackDownPct}% less damage for {Seconds(a.AttackDownFrames)}.";
+        if (a.DefenseDownFrames > 0)
+            text += $"\n[color=#c58cff][b]破 Defense down![/b][/color] {who} take{(mine ? "s" : "")} {_rules.DefenseDownPct - 100}% more damage for {Seconds(a.DefenseDownFrames)}.";
+        if (a.NoGrabFrames > 0)
+            text += $"\n[color=#c58cff][b]禁擒 No grabs![/b][/color] {who} can't use 擒拿 for {Seconds(a.NoGrabFrames)}.";
+        if (a.NeigongSealFrames > 0)
+            text += $"\n[color=#c58cff][b]封内 内功 sealed![/b][/color] {who} can't use 内功 for {Seconds(a.NeigongSealFrames)}.";
+        if (a.PetrifyFrames > 0)
+            text += $"\n[color=#c58cff][b]石 Petrified![/b][/color] {who} can't walk, quick step or use 轻功 for {Seconds(a.PetrifyFrames)}; attacks still work.";
+        return text;
     }
 
     /// <summary>How far a block was from the perfect parry: "N frame(s) early" or "N frame(s) late".</summary>
@@ -960,8 +1485,8 @@ public partial class Arena : Node3D
         int windowStart = parry.StartupFrames;
         int windowEnd = parry.StartupFrames + parry.ActiveFrames; // first frame after the window
         return frame < windowStart
-            ? $"化绵掌 [b]too late[/b]: it was still winding up. Press {windowStart - frame} frame(s) earlier."
-            : $"化绵掌 [b]too early[/b]: the window had closed. Press {frame - windowEnd + 1} frame(s) later.";
+            ? $"少林柔掌 [b]too late[/b]: it was still winding up. Press {windowStart - frame} frame(s) earlier."
+            : $"少林柔掌 [b]too early[/b]: the window had closed. Press {frame - windowEnd + 1} frame(s) later.";
     }
 
     // ---------------------------------------------------------------- floating debug text
@@ -973,7 +1498,7 @@ public partial class Arena : Node3D
     private static readonly Color QiColor = new(1.00f, 0.84f, 0.25f);
     /// <summary>The 点穴 seal: its icon by the HP bar and its floating text.</summary>
     private static readonly Color SealColor = new(0.77f, 0.55f, 1.00f);
-    /// <summary>A 炼气 heal: its channel colour and its "+10 HP".</summary>
+    /// <summary>A 炼气 heal: its channel colour and its "+N HP".</summary>
     private static readonly Color HealColor = new(0.49f, 1.00f, 0.69f);
     /// <summary>Wind-up of a Qi-empowered move with hyper armor: deep gold instead of yellow.</summary>
     private static readonly Color ArmorColor = new(0.85f, 0.55f, 0.05f);
@@ -984,6 +1509,13 @@ public partial class Arena : Node3D
         var attacker = hit.Attacker;
         var defender = hit.Defender;
 
+        if (hit.Wall)
+        {
+            Float(defender, $"Wall! -{hit.Damage}", WallColor);
+            if (hit.StaminaLost > 0) Float(defender, $"-{hit.StaminaLost} stamina", StaminaColor);
+            if (hit.Knelt) Float(defender, "Kneel!", KneelColor);
+            return;
+        }
         if (hit.Grab == GrabPhase.Caught)
         {
             Float(defender, "Grabbed!", GrabColor);
@@ -1001,13 +1533,27 @@ public partial class Arena : Node3D
             Float(defender, "Slipped free", InvincibleColor);
             return;
         }
+        if (hit.Grab == GrabPhase.TooHeavy)
+        {
+            Float(defender, "Too heavy!", GrabColor);
+            return;
+        }
+        if (hit.Wave)
+        {
+            Float(attacker, "Wave!", QiColor);
+            if (hit.Guarded) Float(defender, "Blocked!", ParryColor);
+            else if (hit.HitstunFrames > 0) Float(defender, "Stagger!", StaggerColor);
+            else Float(defender, "Armor!", QiColor);
+            return;
+        }
         if (hit.Guarded)
         {
             Float(defender, hit.Damage > 0 ? $"Guarded -{hit.Damage}" : "Guarded!", ParryColor);
             return;
         }
         if (hit.Grab == GrabPhase.Thrown) Float(defender, "Thrown!", GrabColor);
-        if (hit.KnockedDown) Float(defender, "Down!", DownColor);
+        if (hit.KnockedDown) Float(defender, hit.Swept ? "Swept!" : "Down!", DownColor);
+        if (hit.DownHit) Float(defender, "Floor hit!", DownColor);
 
         if (hit.JustDodged)
         {
@@ -1020,9 +1566,9 @@ public partial class Arena : Node3D
         {
             case ParryOutcome.PerfectParry:
                 Float(defender, "Parried!", ParryPerfectColor);
-                Float(defender, $"+{hit.ParryEffect!.DefenderStaminaRefund} stamina", StaminaColor);
+                if (hit.ParryEffect!.DefenderStaminaRefund > 0) Float(defender, $"+{hit.ParryEffect.DefenderStaminaRefund} stamina", StaminaColor);
                 Float(attacker, "Stagger!", StaggerColor);
-                Float(attacker, $"-{hit.ParryEffect.AttackerStaminaLoss} stamina", StaminaColor);
+                if (_duel[attacker].UsesStamina) Float(attacker, $"-{hit.ParryEffect.AttackerStaminaLoss} stamina", StaminaColor);
                 if (hit.DefenderQiGained > 0) Float(defender, $"+{hit.DefenderQiGained} Qi", QiColor);
                 return;
             case ParryOutcome.Parried:
@@ -1059,8 +1605,19 @@ public partial class Arena : Node3D
             Float(defender, $"-{hit.Damage}{(hit.Empowered ? $" (x{hit.Technique.EmpowerDamagePct / 100.0:0.#})" : "")}{(hit.DefenderExhausted ? " (exhausted)" : "")}",
                 defender == Side.One ? DamageOnYouColor : DamageOnDummyColor);
             if (hit.DefenderArmored) Float(defender, "Armor!", QiColor);
+            if (hit.PoiseHeld) Float(defender, "Unmoved", new Color(0.75f, 0.75f, 0.75f));
+            if (hit.Stumbled) Float(defender, "Stumble!", StaggerColor);
+            if (hit.Dizzied) Float(defender, "Dizzy!", DizzyColor);
             if (hit.SealFrames > 0) Float(defender, "封 外功 sealed!", SealColor);
             if (hit.CrippleFrames > 0) Float(defender, "困 轻功 locked!", SealColor);
+            if (hit.Afflictions is { } a)
+            {
+                if (a.AttackDownFrames > 0) Float(defender, "弱 Attack down!", SealColor);
+                if (a.DefenseDownFrames > 0) Float(defender, "破 Defense down!", SealColor);
+                if (a.NoGrabFrames > 0) Float(defender, "禁擒 No grabs!", SealColor);
+                if (a.NeigongSealFrames > 0) Float(defender, "封内 内功 sealed!", SealColor);
+                if (a.PetrifyFrames > 0) Float(defender, "石 Petrified!", SealColor);
+            }
             if (hit.DefenderTechnique != null && hit.DefenderTechnique.PerfectParryFrames > 0)
                 Float(defender, hit.DefenderMoveFrame < hit.DefenderTechnique.StartupFrames ? "Too late!" : "Too early!",
                     new Color(1, 1, 1));
@@ -1085,7 +1642,8 @@ public partial class Arena : Node3D
             Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
             NoDepthTest = true,
         };
-        var start = at + new Vector3(0, 2.3f + young * 0.35f, 0);
+        // Above the head, a bigger body's too (brains.csv size).
+        var start = at + new Vector3(0, 2.3f * Mathf.Max(1f, f.SizePct / 100f) + young * 0.35f, 0);
         label.Position = start;
         AddChild(label);
         _floats.Add(new FloatText { Label = label, Start = start });
@@ -1094,6 +1652,7 @@ public partial class Arena : Node3D
     public override void _Process(double delta)
     {
         UpdateFeel((float)delta);
+        RoomCutaway();
         for (int i = _floats.Count - 1; i >= 0; i--)
         {
             var t = _floats[i];
@@ -1124,28 +1683,31 @@ public partial class Arena : Node3D
     {
         Place(_player, _playerReach, Side.One, PlayerColor);
         Place(_opponent, _opponentReach, Side.Two, DummyColor);
+        FootstepsThisFrame(Side.One, _player);
+        FootstepsThisFrame(Side.Two, _opponent);
         // Roaming a chamber there is nobody else: the hidden fighter Two isn't shown.
         _opponent.Visible = !RunRoaming;
         if (RunRoaming) _opponentReach.Visible = false;
 
         _status.Text =
-            $"[b]You[/b]    HP {Bar(_duel.One)}{SealIcon(_duel.One)}{LockIcon(_duel.One)}{BuffIcon(_duel.One)}  stamina {StaminaBar(_duel.One)}  Qi {QiBar(_duel.One)}  {Doing(_duel.One)}\n" +
-            $"[b]Foe[/b]   HP {Bar(_duel.Two)}{SealIcon(_duel.Two)}{LockIcon(_duel.Two)}{BuffIcon(_duel.Two)}  stamina {StaminaBar(_duel.Two)}  Qi {QiBar(_duel.Two)}  {Doing(_duel.Two)}\n" +
+            $"[b]You[/b]    HP {Bar(_duel.One)}{StatusIcons(_duel.One)}  stamina {StaminaBar(_duel.One)}  Qi {QiBar(_duel.One)}  {Doing(_duel.One)}\n" +
+            $"[b]Foe[/b]   HP {Bar(_duel.Two)}{StatusIcons(_duel.Two)}  {GaugeBar(_duel.Two)}  Qi {QiBar(_duel.Two)}  {Doing(_duel.Two)}\n" +
             (_runMode ? RunStatusLine() : "") +
             $"Distance {_duel.DistanceCm} cm   ·   {OpponentName}: {(_opponentActive || RunFighting ? Thinking() : "[color=#ffd11a]standing still[/color]")}   ·   tick {_duel.Tick}{(_clock.IsFrozen ? " [color=#ffd11a](hit-stop)[/color]" : "")}   ·   feel kit {(_feelOn ? "on" : "[color=#ffd11a]off[/color]")} (F3){(_slowMotion ? "   ·   [color=#ffd11a]half speed (F1)[/color]" : "")}";
 
         if (RunRoaming)
             _status.Text =
-                $"[b]You[/b]    HP {Bar(_duel.One)}{SealIcon(_duel.One)}{BuffIcon(_duel.One)}  stamina {StaminaBar(_duel.One)}  Qi {QiBar(_duel.One)}  {Doing(_duel.One)}\n" +
+                $"[b]You[/b]    HP {Bar(_duel.One)}{StatusIcons(_duel.One)}  stamina {StaminaBar(_duel.One)}  Qi {QiBar(_duel.One)}  {Doing(_duel.One)}\n" +
                 RunStatusLine() + "Walk with the left stick or W/A/S/D (the way the camera looks)  ·  turn the camera: right stick or Z / C  ·  at a door: □ goes through";
         if (RunScreenUp) _status.Text = ""; // a run screen is up: no duel to show
+        DrawChain();
         // The status wraps on a narrow window: keep the event line and pad line just under it, never on top of it.
         float below = 12 + Mathf.Max(88f, _status.GetContentHeight()) + 2;
         _event.Position = new Vector2(16, below);
         _pad.Position = new Vector2(16, below + Mathf.Max(70f, _event.GetContentHeight()));
         _pad.Text = Controls.PadStatus() + (_lastPadInput.Length > 0 ? $"   ·   last pad input: {_lastPadInput}" : "");
         _help.Text =
-            (_runMode ? "Demo run (F4: practice arena)  ·  " : "Practice arena (F4: back to the demo run)  ·  ") + "Walk any way: W/A/S/D, arrows, D-pad or left stick (forward = toward your opponent)  ·  Quick step: double-tap a direction  ·  ✕ 轻功 (aim with a direction; the dash breaks combos, 纵云梯 jumps over)  ·  ○ 点穴  ·  R1 炼气  ·  R2 擒拿 (beats parry and guard; grabbed: press a grab to break out)  ·  L1 防身 (硬气功: hold)  ·  Knocked down: any button rises, a direction rolls  ·  " + (_runMode ? "Pause: Tab / Esc / pad Start  ·  " : "Pause menu (switch each category's move): Tab / Esc / pad Start  ·  Opponent still/fight: T / pad Select  ·  Restart: Enter  ·  ") + "Half speed: F1  ·  Floating text: F2  ·  Feel kit: F3\n" +
+            (_runMode ? "Demo run (F4: practice arena)  ·  " : "Practice arena (F4: back to the demo run)  ·  ") + "Walk any way: W/A/S/D, arrows, D-pad or left stick (forward = toward your opponent)  ·  Quick step: double-tap a direction  ·  ✕ 轻功 (aim with a direction; the dash breaks combos, 纵云梯 jumps over)  ·  ○ 点穴  ·  R1 炼气  ·  R2 擒拿 (beats parry and guard; grabbed: press a grab to break out)  ·  L1 防身 (硬气功: hold)  ·  Knocked down: any button rises, a direction rolls  ·  " + (_runMode ? "Pause: Tab / Esc / pad Start  ·  " : "Pause menu (switch each category's move): Tab / Esc / pad Start  ·  Opponent still/fight: T / pad Select  ·  Restart: Enter  ·  ") + "Half speed: F1  ·  Floating text: F2  ·  Feel kit: F3  ·  3D model: F5  ·  Chamber: F6  ·  Ink paint: F7  ·  Hit areas: F8\n" +
             "Buttons: " + string.Join("   ", Slots.All.Where(s => PlayerLoadout[s] != null)
                 .Select(s => $"{Slots.Label(s)} {PlayerLoadout[s]!.Name}{UpgradeMark(PlayerLoadout, PlayerLoadout[s]!)} ({Controls.LabelOf(s)})"));
     }
@@ -1163,26 +1725,41 @@ public partial class Arena : Node3D
         var feet = Floor(f.Position);
         // Hit reaction: lean back from the feet, away from the way the fighter faces (see ArenaFeel.cs).
         float lean = Mathf.DegToRad(LeanDegrees(side));
-        // Placeholder roll away: spin about the body's long axis while lying down.
-        float spin = f.State == FighterState.Rolling ? Mathf.Tau * 1.5f * (f.GetUpFrame + 1) / f.GetUpTotalFrames : 0f;
-        var basis = new Basis(Vector3.Up, Yaw(f.Facing)) * new Basis(Vector3.Right, lean) * new Basis(Vector3.Up, spin);
-        // Lying down, lift by the body's thickness so it rests on the floor instead of sinking into it.
-        var lift = new Vector3(0, 0.15f * Mathf.Sin(lean), 0);
+        var basis = new Basis(Vector3.Up, Yaw(f.Facing)) * new Basis(Vector3.Right, lean);
+        // A bigger body (brains.csv size) is drawn that much bigger, its feet on the floor where they were.
+        float size = f.SizePct / 100f;
+        if (f.SizePct != 100) basis = basis.Scaled(new Vector3(size, size, size));
+        // Leaning back from a hit, lift by the body's thickness so it doesn't sink into the floor.
+        var lift = new Vector3(0, 0.15f * size * Mathf.Sin(lean), 0);
         // 纵云梯: up and over on the rules' own curve (jump_height at the top; above strike_top nothing can reach you).
-        lift.Y += _duel.HeightCm(f) / 100f;
-        body.Transform = new Transform3D(basis, feet + lift);
-        body.Show(f, _poses);
+        // 瞬身术: a float through the dash's flight (dash_float_height; look only). 鹤形拳's kick: its hop (look only).
+        // Knocked down: the fall's arc (down_fall_height).
+        lift.Y += (_duel.HeightCm(f) + _duel.DashLiftCm(f) + _duel.HopLiftCm(f) + _duel.FallLiftCm(f)) / 100f;
+        body.Transform = new Transform3D(basis, body.Glided(feet + lift));
+        // Held by the forearm (小擒拿手's grip, look only): the held arm reaches into the grabber's hand (as shown this frame).
+        var grip = GripHold.Of(f, _duel[side == Side.One ? Side.Two : Side.One]);
+        var other = side == Side.One ? _opponent : _player;
+        body.Grip = grip.Permille > 0 ? (other.GripPoint(grip.Hand, grip.ToHand, grip.ToPermille / 1000f), grip.Arm, grip.Permille / 1000f) : null;
+        // Chan's guard hand lock: as you walk in your stance, your guard hand slowly turns to point at the opponent's head.
+        body.Show(f, _poses, side == Side.One ? _opponent.HeadCentre : null, (side == Side.One ? _opponent : _player).HeadCentre);
         var cue = WindUpCues.Of(f);
         var color = cue != WindUpCue.None && !f.HasArmor ? CueColor(cue, _duel.Tick) : ColorOf(f, idle);
         // The wind-up glows brighter as the strike nears, so you can read when it lands as well as what it is.
         float glow = cue == WindUpCue.None ? 0f : 0.15f + 0.65f * WindUpCues.Progress(f) / 1000f;
         body.Paint(color, color, glow);
+        // The hero's 3D model (F5) can show the wind-up colour too: a glowing rim and a coloured outline (brief F). Off
+        // since 2026-12-08: Chan found it unnecessary and not good-looking on the ink model, so the model stays plain ink.
+        if (body.Model != null)
+        {
+            var (tell, amount) = ShowModelTells ? ModelTell(f, _duel.Tick) : (Colors.White, 0f);
+            body.Model.Tell(tell, amount);
+        }
 
         var t = f.Technique;
-        bool show = t != null && t.ReachCm > 0 && !f.IsHolding && (f.State == FighterState.Startup || f.State == FighterState.Active);
+        bool show = _showHitboxes && t != null && t.ReachCm > 0 && !f.IsHolding && (f.State == FighterState.Startup || f.State == FighterState.Active);
         reach.Visible = show;
         if (!show) return;
-        float length = t!.ReachCm / 100f;
+        float length = f.Sized(t!.ReachCm) / 100f;
         reach.Mesh = Wedge(t.HitAngle);
         reach.Transform = new Transform3D(new Basis(Vector3.Up, Yaw(f.Facing)).Scaled(new Vector3(length, 1, length)),
             feet + new Vector3(0, 0.03f, 0));
@@ -1190,6 +1767,25 @@ public partial class Arena : Node3D
             f.State == FighterState.Active ? new Color(ActiveColor, 0.6f)
             : WindUpCues.Of(f) != WindUpCue.None ? new Color(CueColor(WindUpCues.Of(f), _duel.Tick), 0.4f)
             : new Color(StartupColor, 0.35f);
+    }
+
+    /// <summary>
+    /// Whether the hero's 3D model shows the wind-up colours (brief F). Off: Chan's ruling of 2026-12-08 ("kinda unnecessary
+    /// and not good looking after some test ... remove it for now"). The stick figures keep theirs. `pose-shots.bat tells
+    /// --model` still films the look.
+    /// </summary>
+    private static readonly bool ShowModelTells = false;
+
+    /// <summary>
+    /// The wind-up tell the 3D model can show (brief F): the stick figure's wind-up colour (the cue's, or the armour's) and how
+    /// strongly, building to the strike as the stick figure's glow does. Only the wind-up: the stick figure's other state
+    /// colours (recovery, hitstun and so on) stay off the model, so the ink stays ink. Amount 0 when it isn't winding up.
+    /// </summary>
+    internal static (Color color, float amount) ModelTell(Fighter f, long tick)
+    {
+        var cue = WindUpCues.Of(f);
+        if (cue == WindUpCue.None) return (Colors.White, 0f);
+        return (f.HasArmor ? ArmorColor : CueColor(cue, tick), 0.15f + 0.65f * WindUpCues.Progress(f) / 1000f);
     }
 
     /// <summary>The wind-up colour for a cue; a grab flashes, every <see cref="FlashTicks"/> ticks.</summary>
@@ -1222,6 +1818,8 @@ public partial class Arena : Node3D
             case FighterState.Recovery: return RecoveryColor;
             case FighterState.Hitstun: return HitstunColor;
             case FighterState.Stagger: return StaggerColor;
+            case FighterState.Dizzy: return DizzyColor;
+            case FighterState.Kneel: return KneelColor;
             case FighterState.Recoil: return RecoilColor;
             case FighterState.QuickStep: return QuickStepColor;
             case FighterState.Grabbed: return GrabColor;
@@ -1246,6 +1844,25 @@ public partial class Arena : Node3D
         return f.IsExhausted ? text + $" [color=#ff8c1a][b]EXHAUSTED[/b] until {_rules.ExhaustedUntil}[/color]" : text;
     }
 
+    /// <summary>An enemy's stun gauge (Chan, Dec 2026), or stamina for a fighter without one.</summary>
+    private string GaugeBar(Fighter f) => f.HasStunGauge ? "stun " + StunBar(f) : "stamina " + StaminaBar(f);
+
+    /// <summary>
+    /// The stun gauge in amber. Dizzy (emptied): the bar is the dizzy's time left, in red, with DIZZY and the seconds.
+    /// </summary>
+    private static string StunBar(Fighter f)
+    {
+        const int width = 16;
+        if (f.IsStunDizzy)
+        {
+            int left = (int)System.Math.Round(width * (double)f.DizzyFramesLeft / f.StunRules!.DizzyFrames);
+            return $"[color=#ff4d4d]{new string('█', left)}[/color][color=#444444]{new string('█', width - left)}[/color] " +
+                   $"[color=#ff4d4d][b]DIZZY[/b] {Seconds(f.DizzyFramesLeft)}[/color]";
+        }
+        int filled = (int)System.Math.Round(width * (double)f.StunGauge / f.MaxStunGauge);
+        return $"[color=#ffb340]{new string('█', filled)}[/color][color=#444444]{new string('█', width - filled)}[/color] {f.StunGauge}/{f.MaxStunGauge}";
+    }
+
     /// <summary>The 点穴 debuff icon by the HP bar: 【封】 and the seconds left while 外功 is sealed.</summary>
     private static string SealIcon(Fighter f) =>
         f.IsSealed ? $" [bgcolor=#3a2352][color=#c58cff][b]【封】[/b][/color][/bgcolor][color=#c58cff]{Seconds(f.SealedFrames)}[/color]" : "";
@@ -1258,7 +1875,65 @@ public partial class Arena : Node3D
     private static string BuffIcon(Fighter f) =>
         f.IsBuffed ? $" [bgcolor=#4a3a10][color=#ffd640][b]【气 x{f.BuffDamagePct / 100.0:0.0#}】[/b][/color][/bgcolor][color=#ffd640]{Seconds(f.BuffFramesLeft)}[/color]" : "";
 
-    /// <summary>Qi in gold, spent by 铁砂掌's empowered version and by 仙辽术.</summary>
+    /// <summary>A debuff icon (purple) by the HP bar while <paramref name="frames"/> is above 0: 【label】 and the seconds left.</summary>
+    private static string DebuffIcon(int frames, string label) =>
+        frames > 0 ? $" [bgcolor=#3a2352][color=#c58cff][b]【{label}】[/b][/color][/bgcolor][color=#c58cff]{Seconds(frames)}[/color]" : "";
+
+    /// <summary>A buff icon (gold) by the HP bar while <paramref name="frames"/> is above 0.</summary>
+    /// <summary>How long the chain counter stays up after your last link or hit (0.75 s).</summary>
+    private const int ChainLingerTicks = 45;
+
+    private int _chainVersionSeen = -1, _chainUntilTick = -1, _comboShown;
+
+    /// <summary>
+    /// Chan's combo chains: while you chain (and a moment after), your chain's numbers (1 › 2 › 3 ...; the hit under way
+    /// bright, a 无招如意 Qi chain in gold with 气) and, from 2, the hits your combo landed in a row on your opponent.
+    /// </summary>
+    private void DrawChain()
+    {
+        var f = _duel.One;
+        if (f.ChainVersion != _chainVersionSeen)
+        {
+            _chainVersionSeen = f.ChainVersion;
+            _chainUntilTick = _duel.Tick + ChainLingerTicks;
+        }
+        int combo = _duel.Two.ComboHitsTaken;
+        if (combo > _comboShown || combo >= 2)
+        {
+            if (combo > _comboShown) _chainUntilTick = Mathf.Max(_chainUntilTick, _duel.Tick + ChainLingerTicks);
+            _comboShown = Mathf.Max(_comboShown, combo);
+        }
+        bool live = f.State.IsInMove() && f.Technique!.Chains;
+        bool show = !RunRoaming && !RunScreenUp && f.Chain.Count > 0 && (live || _duel.Tick < _chainUntilTick);
+        _chainLabel.Visible = show;
+        if (!show)
+        {
+            _comboShown = combo;
+            return;
+        }
+        var links = string.Join(" [color=#777777]›[/color] ", f.Chain.Select((l, i) =>
+        {
+            bool now = live && i == f.Chain.Count - 1;
+            string color = l.QiChain ? (now ? "#ffe066" : "#b89b3a") : (now ? "#ffffff" : "#9a9a9a");
+            return $"[color={color}]{(l.QiChain ? "气" : "")}{l.Number}[/color]";
+        }));
+        var hits = _comboShown >= 2 ? $"\n[font_size=22][color=#ffd640]{_comboShown} hits[/color][/font_size]" : "";
+        _chainLabel.Text = $"[right][font_size=15][color=#bbbbbb]连招 chain[/color][/font_size]\n[font_size=36][b]{links}[/b][/font_size]{hits}[/right]";
+    }
+
+    private static string GoodIcon(int frames, string label) =>
+        frames > 0 ? $" [bgcolor=#4a3a10][color=#ffd640][b]【{label}】[/b][/color][/bgcolor][color=#ffd640]{Seconds(frames)}[/color]" : "";
+
+    /// <summary>
+    /// Every debuff and buff on <paramref name="f"/>, by the HP bar: 【封】 外功 sealed, 【封内】 内功 sealed, 【禁擒】 no grabs, 【困】
+    /// movement lock, 【石】 petrified, 【弱】 attack down, 【破】 defense down; 【气】 易筋经, 【金刚】 hyper armor, 【疾】 fast walking.
+    /// </summary>
+    private static string StatusIcons(Fighter f) =>
+        SealIcon(f) + DebuffIcon(f.NeigongSealedFrames, "封内") + DebuffIcon(f.NoGrabFrames, "禁擒") + LockIcon(f)
+        + DebuffIcon(f.PetrifiedFrames, "石") + DebuffIcon(f.AttackDownFrames, "弱") + DebuffIcon(f.DefenseDownFrames, "破")
+        + BuffIcon(f) + GoodIcon(f.ArmorBuffFrames, "金刚") + GoodIcon(f.HasteFrames, "疾");
+
+    /// <summary>Qi in gold, spent by 铁砂掌's empowered version and by 佛心法.</summary>
     private static string QiBar(Fighter f)
     {
         const int width = 10;
@@ -1273,9 +1948,10 @@ public partial class Arena : Node3D
         if (_brain == null) return "repeating 罗汉拳";
         switch (_brain.Intent)
         {
-            case BrainIntent.Closing: return "closing in";
-            case BrainIntent.Waiting: return "waiting for its moment";
-            case BrainIntent.Circling: return "circling you";
+            case BrainIntent.Closing: return "[color=#ff9966]coming in to attack[/color]";
+            case BrainIntent.Waiting: return "watching you";
+            case BrainIntent.Circling: return "circling you, watching";
+            case BrainIntent.BackingOff: return "backing off to watch you";
             case BrainIntent.Attacking: return "attacking";
             case BrainIntent.Punishing: return "[color=#ff6666]punishing your opening[/color]";
             case BrainIntent.Parrying: return "[color=#33bfff]saw your strike, parrying[/color]";
@@ -1284,15 +1960,18 @@ public partial class Arena : Node3D
             case BrainIntent.Dodging: return "saw your strike, stepping aside";
             case BrainIntent.Resting: return "[color=#ff8c1a]backing off to breathe[/color]";
             case BrainIntent.Escaping: return "[color=#ccffff]dashed out of your combo[/color]";
-            case BrainIntent.Healing: return "[color=#7dffb0]healing with 仙辽术: hit it to break it![/color]";
+            case BrainIntent.SteppingOut: return "[color=#ccffff]stepped out of your combo[/color]";
+            case BrainIntent.Healing: return "[color=#7dffb0]healing with 佛心法: hit it to break it![/color]";
             case BrainIntent.GettingUp: return "getting up off the floor";
             case BrainIntent.Grabbing: return "[color=#e67333]going for a grab: strike it or step back[/color]";
             case BrainIntent.Guarding: return "[color=#33bfff]holding its 硬气功 guard: grab it or get behind it[/color]";
             case BrainIntent.BreakingOut: return "[color=#ccffff]breaking out of your grab[/color]";
             case BrainIntent.Clawing: return "[color=#e67333]holding you in 龙爪手: press your grab to break out![/color]";
             case BrainIntent.Searching: return "[color=#ccffff]lost you after your jump: hit it from behind![/color]";
-            case BrainIntent.Turning: return "[color=#ccffff]found you, turning round[/color]";
+            case BrainIntent.Turning: return "[color=#ccffff]turning round to find you: hit it before it faces you![/color]";
             case BrainIntent.Buffing: return "[color=#ffd640]channelling 易筋经: hit it to break it![/color]";
+            case BrainIntent.Pausing: return "[color=#99ff99]you stepped in: it waits a moment, strike first![/color]";
+            case BrainIntent.Jumping: return "leaping (纵云梯)";
             default: return "still";
         }
     }
@@ -1304,7 +1983,9 @@ public partial class Arena : Node3D
                 ? $"{f.Technique.Name} · holding · strike {f.GrabHitsDone}/{f.Technique.GrabHits} · lets go in {f.HoldFramesLeft} frames"
                 : $"{f.Technique.Name} · holding · throw in {f.HoldFramesLeft} frames";
         if (f.State == FighterState.Grabbed)
-            return "[color=#e67333]grabbed · press a grab button to break out[/color]";
+            return f.GrabbedBy?.HoldCanBeBroken == true
+                ? "[color=#e67333]grabbed · press a grab button to break out[/color]"
+                : "[color=#e67333]grabbed · locked: too late to break out[/color]";
         if (f.State.IsInMove() && f.Technique!.IsGuard && f.State != FighterState.Recovery)
             return $"{f.Technique.Name} · [color=#33bfff]guarding[/color] (hold the button)";
         if (f.State == FighterState.KnockedDown)

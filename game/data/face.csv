@@ -1,0 +1,28 @@
+# Face shape (脸型): basic edits to the hero's 3D head, made in the face studio (scripts\face-studio.bat). Look only: the game
+# moves the head's skin by these when it loads the model (fights, pose shots, the hand and face studios); the rules never see them.
+# The eyes, brows, nose, mouth and ears are left alone: every area below stops short of them (they are painted from Chan's drawing).
+#
+# value, min, max: how far the area moves at its middle, in whole millimetres; 0 is the head as the model was made. The studio
+#   writes "value"; min and max are the slider's ends.
+# centre_x, centre_y, centre_z: the middle of the area, in centimetres in the model's own space (x toward his left, y up from the
+#   floor, z toward his face). A control whose centre is off the middle (x not 0) works on both sides of the face, mirrored.
+# reach_x, reach_y, reach_z: the area's radii, in centimetres. The control moves its full value within about a third of them and
+#   eases to nothing at their edge, so the skin stays smooth.
+# move_x, move_y, move_z: which way the area moves for a plus value (a direction; for a two-sided control plus x is outward).
+# Measured on art-source/work/20261208_char_zhizhu_12_face.glb (crown 179 cm, chin 154.6 cm, cheekbones about 5.8 cm out).
+# 2026-12-10: the hero now has head 3 (art-source/work/20261210_char_zhizhu_17_head3_face_c.glb, same crown and chin), kept
+# exactly as made (Chan), so every value is 0. The areas were measured on the old head and haven't been re-measured for head 3.
+# Chan's values on the old head (2026-12-08): cheekbone_width 4, cheek_fullness 2, jaw_width 1, jaw_corner_height 1,
+# chin_width 2, chin_length -1, chin_forward -4.
+control,title,group,value,min,max,centre_x,centre_y,centre_z,reach_x,reach_y,reach_z,move_x,move_y,move_z
+head_width,头宽 head width,头 Head,0,-12,12,7.4,174,-4,5.5,6.5,8.5,1,0,0
+crown_height,头顶高 crown height,头 Head,0,-15,15,0,179,-3,9,7,11,0,1,0
+back_of_head,后脑 back of the head,头 Head,0,-15,15,0,170,-12.4,9,9,7.5,0,0,-1
+forehead,额头 forehead,头 Head,0,-8,8,0,174,7,6,4.5,4,0,0,1
+cheekbone_width,颧骨宽 cheekbone width,颧骨与脸颊 Cheekbones and cheeks,0,-8,8,5.8,163.8,2.5,3,2.5,4,1,0,0
+cheek_fullness,脸颊饱满 cheek fullness,颧骨与脸颊 Cheekbones and cheeks,0,-6,6,4.2,160.5,5.5,2.2,2.3,2.5,0.55,0,0.83
+jaw_width,下颌宽 jaw width,下颌与下巴 Jaw and chin,0,-10,10,5.4,158.5,-0.5,3,3.2,4.5,1,0,0
+jaw_corner_height,下颌角高 jaw corner height,下颌与下巴 Jaw and chin,0,-10,10,5.4,158.5,-0.5,3,3.2,4.5,0,1,0
+chin_width,下巴宽 chin width,下颌与下巴 Jaw and chin,0,-6,6,1.8,155.5,6,2.2,2,3,1,0,0
+chin_length,下巴长 chin length,下颌与下巴 Jaw and chin,0,-10,10,0,154.6,5.5,4,2.5,4,0,-1,0
+chin_forward,下巴前后 chin forward,下颌与下巴 Jaw and chin,0,-8,8,0,155.8,6.5,3.5,2.5,3,0,0,1

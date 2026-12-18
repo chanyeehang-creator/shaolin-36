@@ -345,5 +345,31 @@ public class FeelTests
         var ok = FeelCsv.Parse(SheetText());
         Assert.True(ok.Ok, string.Join("\n", ok.Errors));
         Assert.Equal(0, ok.Sheet![FeelEvent.Hit].SlowFrames);
+        Assert.Equal(FeelSheet.DefaultSlowPct, ok.Sheet![FeelEvent.Hit].SlowPct);
+    }
+
+    [Theory]
+    [InlineData("", 50, true)]
+    [InlineData("25", 25, true)]
+    [InlineData("100", 100, true)]
+    [InlineData("9", 0, false)]
+    [InlineData("101", 0, false)]
+    public void The_slowdowns_speed_is_a_percent_of_normal_from_10_to_100_half_if_left_empty(string cell, int pct, bool valid)
+    {
+        var text = SheetText().Replace("event,hitstop,shake,push,spark,sound,note", "event,hitstop,shake,push,spark,sound,slow,slow_pct,note")
+            .Replace(",smack,test", ",smack,0,,test").Replace("ko,4,2,0,20,smack,0,,test", $"ko,4,2,0,20,smack,15,{cell},test");
+        var r = FeelCsv.Parse(text);
+        Assert.Equal(valid, r.Ok);
+        if (valid) Assert.Equal(pct, r.Sheet![FeelEvent.Ko].SlowPct);
+        else Assert.Contains(r.Errors, e => e.Contains("slow_pct"));
+    }
+
+    [Fact]
+    public void The_knockout_slows_the_screen_for_a_second()
+    {
+        // Chan (2026-12-14): a dramatic slowdown of one second as the winner plays its move out, then normal speed.
+        var ko = RealSheet()[FeelEvent.Ko];
+        Assert.True(ko.SlowPct < 50, "slower than the just dodge's half speed");
+        Assert.InRange(ko.SlowFrames * 100 / ko.SlowPct, 55, 65);
     }
 }

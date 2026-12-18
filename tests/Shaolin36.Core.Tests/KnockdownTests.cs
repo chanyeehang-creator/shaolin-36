@@ -7,7 +7,8 @@ using Xunit;
 namespace Shaolin36.Core.Tests;
 
 /// <summary>
-/// Knocked down (the 擒拿手 throw): lying on the floor, nothing can hit you (no move has hits_down yet). After down_min
+/// Knocked down (the 擒拿手 throw): lying on the floor, only 下路 strikes can hit you (Chan), at most down_hits_max times a
+/// knockdown, damage only: you stay down and your time down isn't extended. After down_min
 /// frames any button rises and a direction rolls away, both invincible; after down_max you rise by yourself; exhausted, you
 /// stay down until stamina is back to exhausted_until. Played on the real sheets.
 /// </summary>
@@ -55,12 +56,21 @@ public class KnockdownTests
         new(id, id, Category.Waigong, Weight.Medium, false, 5, 3, 10, 0, 0, 5, 0, 7, false, 20, 120,
             knockdown: knockdown, hitsDown: hitsDown, knockbackCm: 0);
 
-    // ---------- Nothing hits you on the floor ----------
+    // ---------- Only 下路 hits you on the floor ----------
 
     [Fact]
-    public void No_move_on_the_sheet_hits_a_downed_fighter_yet()
+    public void Only_the_sheets_low_strikes_hit_a_downed_fighter()
     {
-        Assert.All(Sheet, t => Assert.False(t.HitsDown, $"{t.Id} has hits_down"));
+        Assert.All(Sheet, t => Assert.Equal(t.Height == HitHeight.Low && !t.IsGrab || t.HitsDownOnSheet && !t.IsGrab, t.HitsDown));
+        Assert.True(T("huxing_quan_1").HitsDown); // 虎形拳 1's pounce is 下路 (Chan)
+        Assert.False(T("luohan_quan_1").HitsDown);
+        Assert.False(T("longzhua_shou").HitsDown); // a grab never catches a fighter on the floor, whatever its strikes' heights
+    }
+
+    /// <summary>Two has landed from the knockdown's fall (rules down_fall_frames): step One idle until then.</summary>
+    private static void Landed(Duel d)
+    {
+        while (d.Two.DownRules!.IsFalling(d.Two)) d.Step(None, None);
     }
 
     [Fact]
@@ -90,13 +100,66 @@ public class KnockdownTests
     public void A_hits_down_move_deals_damage_and_leaves_them_down()
     {
         var d = Downed(Strike("stomp", hitsDown: true));
+        Landed(d);
         var hits = new List<HitEvent>();
         for (int i = 0; i < 10; i++) hits.AddRange(d.Step(i == 0 ? P(Slot.L2) : None, None));
         var hit = Assert.Single(hits);
         Assert.True(hit.Landed);
         Assert.Equal(7, hit.Damage);
         Assert.Equal(0, hit.HitstunFrames);
+        Assert.True(hit.DownHit);
+        Assert.Equal(0, hit.KnockbackCm); // lying down, nobody slides them along the floor
         Assert.Equal(FighterState.KnockedDown, d.Two.State);
+    }
+
+    private static Technique LowStrike(string id = "sweep", int knockback = 60) =>
+        new(id, id, Category.Waigong, Weight.Medium, false, 5, 3, 10, 0, 0, 5, 0, 7, false, 20, 120,
+            knockbackCm: knockback, heights: new[] { HitHeight.Low });
+
+    [Fact]
+    public void A_low_strike_hits_a_downed_fighter_with_no_push_and_the_floor_flinch_is_recorded()
+    {
+        var d = Downed(LowStrike());
+        Landed(d);
+        int at = d.Two.DownFrame;
+        var hits = new List<HitEvent>();
+        for (int i = 0; i < 10; i++) hits.AddRange(d.Step(i == 0 ? P(Slot.L2) : None, None));
+        var hit = Assert.Single(hits);
+        Assert.True(hit.Landed && hit.DownHit);
+        Assert.Equal(7, hit.Damage);
+        Assert.Equal(0, hit.KnockbackCm);
+        Assert.Equal(1, d.Two.DownHitsTaken);
+        Assert.InRange(d.Two.DownHitAt, at, d.Two.DownFrame);
+        Assert.Equal(FighterState.KnockedDown, d.Two.State);
+    }
+
+    [Fact]
+    public void A_low_strike_passes_over_a_fighter_still_falling()
+    {
+        var d = Downed(LowStrike());
+        Assert.True(Rules.DownFallFrames > 10, "the sheet's fall is long enough to test");
+        for (int i = 0; i < 9; i++) Assert.Empty(d.Step(i == 0 ? P(Slot.L2) : None, None)); // lands on frame 6-8: still falling
+        Assert.Equal(Rules.HpMax, d.Two.Hp);
+    }
+
+    [Fact]
+    public void A_downed_fighter_takes_at_most_down_hits_max_and_the_time_down_is_not_extended()
+    {
+        var d = Downed(LowStrike(), twoQi: 0);
+        Landed(d);
+        int landed = 0;
+        // Strike again as soon as the last one has recovered, for as long as they lie there (no buttons: they rise at down_max).
+        while (d.Two.State == FighterState.KnockedDown)
+        {
+            var press = d.One.State == FighterState.Idle ? P(Slot.L2) : None;
+            landed += d.Step(press, None).Count(h => h.Landed);
+        }
+        Assert.Equal(Rules.DownHitsMax, landed);
+
+        // They rose on their own on the same tick as a fighter nobody hit.
+        var calm = Downed(LowStrike(), twoQi: 0);
+        while (calm.Two.State == FighterState.KnockedDown) calm.Step(None, None);
+        Assert.Equal(calm.Tick, d.Tick);
     }
 
     // ---------- Getting up ----------
@@ -120,6 +183,59 @@ public class KnockdownTests
         var d = Downed();
         Assert.Equal(Rules.DownMax - 1, GetUpTick(d));
         Assert.Equal(FighterState.Rising, d.Two.State);
+    }
+
+    [Fact]
+    public void Left_alone_the_rise_is_the_slower_natural_one_and_a_button_rises_quick()
+    {
+        // Chan (Dec 2026): no button, the natural rise (onto a hand and a knee, then up); a button, the kip-up.
+        Assert.True(Rules.RiseNaturalFrames > Rules.RiseFrames);
+        var d = Downed();
+        int up = GetUpTick(d);
+        Assert.True(d.Two.RisesNaturally);
+        Assert.Equal(Rules.RiseNaturalFrames, d.Two.GetUpTotalFrames);
+        while (d.Two.State == FighterState.Rising) d.Step(None, None);
+        Assert.Equal(up + Rules.RiseNaturalFrames, d.Tick - 1);
+        var quick = Downed();
+        GetUpTick(quick, _ => P(Slot.L1));
+        Assert.False(quick.Two.RisesNaturally);
+        Assert.Equal(Rules.RiseFrames, quick.Two.GetUpTotalFrames);
+    }
+
+    [Fact]
+    public void A_roll_travels_while_it_tumbles_slow_fast_slow_and_rises_where_it_stopped()
+    {
+        // Chan (2026-12-14): it skated along on its feet as it stood up. Now roll_distance goes over roll_slide_frames, eased.
+        Assert.InRange(Rules.RollSlideFrames, 1, Rules.RollFrames - 1);
+        var d = Downed();
+        GetUpTick(d, twoMove: MoveInput.WalkBack);
+        var steps = new List<int>();
+        int last = d.DistanceCm;
+        while (d.Two.State == FighterState.Rolling)
+        {
+            d.Step(None, None);
+            steps.Add(d.DistanceCm - last);
+            last = d.DistanceCm;
+        }
+        int slide = Rules.RollSlideFrames;
+        Assert.True(steps.Count >= slide);
+        Assert.True(steps[0] < steps[slide / 2], $"starts slow: {string.Join(",", steps)}");
+        Assert.True(steps[slide - 2] < steps[slide / 2], $"slows down as the feet plant: {string.Join(",", steps)}");
+        Assert.All(steps.Skip(slide), s => Assert.Equal(0, s));
+    }
+
+    [Fact]
+    public void A_rolls_share_of_its_distance_eases_in_and_out_over_its_slide_frames()
+    {
+        var down = new DownRules(10, 100, 20, 24, 150, rollSlideFrames: 12);
+        Assert.Equal(12, down.RollSlideFrames);
+        Assert.Equal(0, down.RollCmAfter(0));
+        Assert.Equal(75, down.RollCmAfter(6));      // halfway through, halfway there
+        Assert.Equal(150, down.RollCmAfter(12));
+        Assert.Equal(150, down.RollCmAfter(20));
+        Assert.True(down.RollCmAfter(1) < 150 / 12, "the first frame goes less than an even share");
+        Assert.Equal(24, new DownRules(10, 100, 20, 24, 150).RollSlideFrames);           // 0 = the whole roll
+        Assert.Equal(24, new DownRules(10, 100, 20, 24, 150, rollSlideFrames: 40).RollSlideFrames);
     }
 
     [Fact]

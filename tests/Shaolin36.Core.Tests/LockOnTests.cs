@@ -9,14 +9,14 @@ using Xunit;
 namespace Shaolin36.Core.Tests;
 
 /// <summary>
-/// Chan: jumping over the opponent with 纵云梯 makes them lose you. They keep going the way they were moving or attacking, and only
-/// lock back on after standing still (novice 3 s, monk 1.5 s, master at once), or when they get hit or knocked down. Locking back on
-/// they still take a moment to turn round instead of snapping to face you.
+/// Chan: jumping over the opponent with 纵云梯 makes them lose you. They keep going the way they were moving or attacking for their
+/// reaction time, then notice and turn round to you gradually (novice 1 s, monk 0.75 s, master 0.5 s), backing away to keep their
+/// distance as they turn: not frozen standing still, not snapping round. Getting hit or knocked down finds you at once.
 /// </summary>
 public class LockOnTests
 {
     private static readonly Rules Rules = RulesCsv.Parse(string.Join("\n",
-        File.ReadAllLines(GameDataTests.SheetPath("rules.csv")).Select(l => l.StartsWith("opponent_ready,") ? "opponent_ready,0,test" : l))).Rules!;
+        GameDataTests.SteadyWalkRuleLines().Select(l => l.StartsWith("opponent_ready,") ? "opponent_ready,0,test" : l))).Rules!;
     private static readonly TechniqueBook Book =
         new(TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques);
     private static readonly BrainSheet Brains = BrainCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("brains.csv"))).Sheet!;
@@ -32,14 +32,18 @@ public class LockOnTests
         return l;
     }
 
-    /// <summary>One jumps over Two from 150 cm; Two can lose its lock and relocks after <paramref name="relock"/> still frames.</summary>
-    private static Duel Jumped(int relock, MoveInput twoMove, bool canLose = true)
+    /// <summary>
+    /// One jumps over Two from 150 cm (the button and the stick held forward all the way: the whole jump); Two can lose its lock,
+    /// notices <paramref name="relock"/> frames after it lands and turns round at <paramref name="turn"/> frames per half turn.
+    /// </summary>
+    private static Duel Jumped(int relock, MoveInput twoMove, bool canLose = true, int turn = 0)
     {
         var d = new Duel(Rules, Set(), Set(), 0, 150);
         d.Two.CanLoseLock = canLose;
         d.Two.RelockFrames = relock;
-        d.Step(SlotInput.Press(Slot.Cross), SlotInput.None);
-        while (d.One.IsAirborne) d.Step(SlotInput.None, SlotInput.None, MoveInput.None, twoMove);
+        d.Two.JumpTurnFrames = turn;
+        d.Step(SlotInput.Press(Slot.Cross), SlotInput.None, MoveInput.WalkForward, MoveInput.None);
+        while (d.One.IsAirborne) d.Step(SlotInput.Hold(Slot.Cross), SlotInput.None, MoveInput.WalkForward, twoMove);
         return d;
     }
 
@@ -65,21 +69,36 @@ public class LockOnTests
         Assert.True(TwoFacesOne(d) > 0.99);
     }
 
-    [Fact]
-    public void Walking_on_keeps_it_lost_and_carries_it_away_the_way_it_was_going()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void It_notices_after_its_relock_time_whatever_it_does_then_turns_round_slowly(bool walking)
     {
-        var d = Jumped(30, MoveInput.WalkForward);
+        const int relock = 30;
+        var move = walking ? MoveInput.WalkForward : MoveInput.None;
+        var d = Jumped(relock, move, turn: 45);
+        int lost = 0;
+        while (!d.Two.IsLockedOn) { d.Step(SlotInput.None, SlotInput.None, MoveInput.None, move); lost++; Assert.True(lost < 200); }
+        Assert.Equal(relock, lost);
+        Assert.True(d.Two.IsTurning);
+        Assert.True(d.Two.IsTurningFromJump);
+    }
+
+    [Fact]
+    public void Walking_on_while_it_hasnt_noticed_carries_it_away_the_way_it_was_going()
+    {
+        var d = Jumped(60, MoveInput.WalkForward);
         int x = d.Two.XCm;
-        for (int i = 0; i < 120; i++) d.Step(SlotInput.None, SlotInput.None, MoveInput.None, MoveInput.WalkForward);
+        for (int i = 0; i < 50; i++) d.Step(SlotInput.None, SlotInput.None, MoveInput.None, MoveInput.WalkForward);
         Assert.False(d.Two.IsLockedOn);
         Assert.True(d.Two.XCm < x - 100, $"walked on away from One: {x} -> {d.Two.XCm}");
         Assert.True(TwoFacesOne(d) < -0.9);
     }
 
     [Fact]
-    public void Attacking_in_the_wrong_direction_doesnt_count_as_standing_still()
+    public void Attacking_before_it_notices_goes_the_way_it_faces_and_whiffs()
     {
-        var d = Jumped(30, MoveInput.None);
+        var d = Jumped(600, MoveInput.None);
         var strike = T("huxing_quan_1");
         // Its 虎形拳 leaps off the way it faces, away from One, and the hit whiffs.
         var hits = d.Step(SlotInput.None, SlotInput.Press(Slot.Square)).ToList();
@@ -89,39 +108,50 @@ public class LockOnTests
         Assert.True(TwoFacesOne(d) < -0.9);
     }
 
-    [Fact]
-    public void Standing_still_its_relock_time_locks_back_on_then_it_turns_round_over_relock_turn_frames()
+    [Theory]
+    [InlineData(45)]
+    [InlineData(0)] // none of its own: the rules' relock_turn_frames
+    public void Noticing_by_itself_it_turns_round_over_its_jump_turn_frames_per_half_turn(int turn)
     {
-        const int relock = 30;
-        var d = Jumped(relock, MoveInput.None);
-        int still = 0;
-        while (!d.Two.IsLockedOn) { d.Step(SlotInput.None, SlotInput.None); still++; }
-        Assert.Equal(relock + 1, still);
-        Assert.True(d.Two.IsTurning);
-
+        int expect = turn > 0 ? turn : Rules.RelockTurnFrames;
+        var d = Jumped(0, MoveInput.None, turn: turn);
         int turning = 0;
-        while (d.Two.IsTurning) { d.Step(SlotInput.None, SlotInput.None); turning++; Assert.True(turning < 120); }
-        Assert.InRange(turning, Rules.RelockTurnFrames - 2, Rules.RelockTurnFrames + 2);
+        while (!d.Two.IsLockedOn || d.Two.IsTurning) { d.Step(SlotInput.None, SlotInput.None); turning++; Assert.True(turning < 200); }
+        Assert.InRange(turning, expect - 2, expect + 2);
         Assert.True(TwoFacesOne(d) > 0.99);
     }
 
     [Fact]
     public void Half_way_through_the_turn_it_faces_side_on()
     {
-        var d = Jumped(0, MoveInput.None);
+        const int turn = 45;
+        var d = Jumped(0, MoveInput.None, turn: turn);
         d.Step(SlotInput.None, SlotInput.None);
         Assert.True(d.Two.IsTurning);
-        for (int i = 0; i < Rules.RelockTurnFrames / 2; i++) d.Step(SlotInput.None, SlotInput.None);
+        for (int i = 0; i < turn / 2; i++) d.Step(SlotInput.None, SlotInput.None);
         Assert.InRange(TwoFacesOne(d), -0.35, 0.35);
     }
 
     [Fact]
-    public void A_relock_of_zero_finds_you_as_soon_as_it_stops()
+    public void A_relock_of_zero_notices_the_next_frame_even_walking()
     {
         var d = Jumped(0, MoveInput.WalkForward);
         Assert.False(d.Two.IsLockedOn);
-        d.Step(SlotInput.None, SlotInput.None);
+        d.Step(SlotInput.None, SlotInput.None, MoveInput.None, MoveInput.WalkForward);
         Assert.True(d.Two.IsLockedOn);
+    }
+
+    [Fact]
+    public void Walking_back_while_it_turns_round_backs_away_from_you_not_the_way_it_faces()
+    {
+        var d = Jumped(0, MoveInput.None, turn: 60);
+        d.Step(SlotInput.None, SlotInput.None);
+        Assert.True(d.Two.IsTurning);
+        int before = d.DistanceCm;
+        for (int i = 0; i < 30; i++) d.Step(SlotInput.None, SlotInput.None, MoveInput.None, MoveInput.WalkBack);
+        Assert.True(d.Two.IsTurning);
+        // Facing away from One at first, a back walk relative to its facing would have walked it into One.
+        Assert.True(d.DistanceCm > before + 80, $"{before} -> {d.DistanceCm}");
     }
 
     [Fact]
@@ -136,41 +166,73 @@ public class LockOnTests
             hits.AddRange(d.Step(SlotInput.None, SlotInput.None));
         Assert.Contains(hits, h => h.Landed && h.Attacker == Side.One);
         Assert.True(d.Two.IsLockedOn);
+        Assert.False(d.Two.IsTurningFromJump, "hit, it turns at the usual speed");
     }
 
     [Fact]
-    public void The_brain_sheet_gives_novice_3_s_monk_1_5_s_and_master_no_wait()
+    public void Getting_hit_in_its_slow_turn_turns_it_the_rest_of_the_way_at_the_usual_speed()
     {
-        Assert.Equal(180, Brains.Find("novice")!.Relock);
-        Assert.Equal(90, Brains.Find("monk")!.Relock);
-        Assert.Equal(0, Brains.Find("master")!.Relock);
+        var d = Jumped(0, MoveInput.None, turn: 120);
+        d.Step(SlotInput.None, SlotInput.None);
+        Assert.True(d.Two.IsTurningFromJump);
+        while (d.One.State != FighterState.Idle) d.Step(SlotInput.None, SlotInput.None);
+        var strike = T("huxing_quan_1");
+        var hits = d.Step(SlotInput.Press(Slot.Square), SlotInput.None).ToList();
+        for (int i = 0; i < strike.StartupFrames + strike.ActiveFrames && !hits.Any(h => h.Landed); i++)
+            hits.AddRange(d.Step(SlotInput.None, SlotInput.None));
+        Assert.Contains(hits, h => h.Landed && h.Attacker == Side.One);
+        Assert.False(d.Two.IsTurningFromJump);
+    }
+
+    [Fact]
+    public void The_brain_sheet_turns_the_novice_round_in_1_s_the_monk_in_0_75_s_and_the_master_in_0_5_s()
+    {
+        Assert.Equal(60, Brains.Find("novice")!.Relock);
+        Assert.Equal(45, Brains.Find("monk")!.Relock);
+        Assert.Equal(30, Brains.Find("master")!.Relock);
     }
 
     [Theory]
     [InlineData("novice")]
     [InlineData("monk")]
     [InlineData("master")]
-    public void A_brain_that_loses_you_stops_finds_you_by_its_relock_time_and_turns_round(string id)
+    public void A_brain_that_loses_you_notices_in_its_reaction_time_then_backs_away_as_it_turns_round(string id)
     {
         var style = Brains.Find(id)!;
         var d = new Duel(Rules, Set(), Set(), 0, 150);
-        d.Two.CanLoseLock = true;
-        d.Two.RelockFrames = style.Relock;
         var brain = new Brain(style, 7) { Active = true };
-        bool lost = false, searched = false;
-        int landed = -1, found = -1;
-        while (d.Tick < 600 && !d.IsOver)
+        brain.SetUpLockOn(d.Two);
+        Assert.True(d.Two.CanLoseLock);
+        bool lost = false;
+        int landed = -1, found = -1, faced = -1, freeTurning = 0, stoodStill = 0, distFound = 0, distFaced = 0;
+        while (d.Tick < 600 && !d.IsOver && faced < 0)
         {
             var b = brain.Think(d, Side.Two);
-            d.Step(d.Tick == 0 ? SlotInput.Press(Slot.Cross) : SlotInput.None, b.Slots, MoveInput.None, b.Move);
+            bool jumping = d.Tick == 0 || d.One.IsAirborne;
+            var at = d.Two.Position;
+            bool free = d.Two.IsTurning && d.Two.State == FighterState.Idle;
+            d.Step(d.Tick == 0 ? SlotInput.Press(Slot.Cross) : jumping ? SlotInput.Hold(Slot.Cross) : SlotInput.None, b.Slots,
+                jumping ? MoveInput.WalkForward : MoveInput.None, b.Move);
+            if (free)
+            {
+                freeTurning++;
+                Assert.Equal(BrainIntent.Turning, brain.Intent);
+                if (d.Two.Position == at) stoodStill++;
+            }
             if (!d.Two.IsLockedOn && !lost) { lost = true; landed = d.Tick; }
-            if (brain.Intent == BrainIntent.Searching) searched = true;
-            if (lost && found < 0 && d.Two.IsLockedOn) found = d.Tick;
+            if (lost && found < 0 && d.Two.IsLockedOn) { found = d.Tick; distFound = d.DistanceCm; }
+            if (found > 0 && faced < 0 && !d.Two.IsTurning) { faced = d.Tick; distFaced = d.DistanceCm; }
         }
         Assert.True(lost, "lost track of the jump");
-        Assert.True(found > 0, "found One again");
-        // It notices it has lost you within its reaction time, stops, then waits its relock time (plus whatever move it was finishing).
-        Assert.InRange(found - landed, style.Relock, style.Relock + style.Reaction + 60);
-        if (style.Relock > 0) Assert.True(searched);
+        // It notices its reaction time after you land (whatever it was doing), not after standing still for seconds.
+        Assert.Equal(style.Reaction, found - landed);
+        Assert.True(faced > 0, "faced One again");
+        // Turned round in about its relock frames (a half turn), 0.5-1 s, ...
+        Assert.InRange(freeTurning, style.Relock - 3, style.Relock + 3);
+        Assert.InRange(freeTurning, 27, 63);
+        // ... backing away all the while: never standing still, and further away at the end.
+        Assert.Equal(0, stoodStill);
+        Assert.True(distFaced > distFound + style.Relock * 2, $"{distFound} -> {distFaced} cm");
+        Assert.True(TwoFacesOne(d) > 0.99);
     }
 }

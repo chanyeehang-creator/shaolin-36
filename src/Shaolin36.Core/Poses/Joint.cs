@@ -6,7 +6,11 @@ namespace Shaolin36.Core.Poses
     /// </summary>
     public enum Joint
     {
-        /// <summary>Turn (yaw) of the whole body, legs and all; lean (pitch) and tilt (roll) bend the body at the waist, leaving the legs alone.</summary>
+        /// <summary>
+        /// Turn (yaw) of the whole body, legs and all; lean (pitch) and tilt (roll) bend the body at the waist, leaving the legs
+        /// alone. The yaw goes to ±360 and turns the short way, like <see cref="Body"/>: with the figure laid out flat it spins
+        /// it round its own head-to-feet line (a corkscrew), where the body's yaw spins it round the upright (a propeller).
+        /// </summary>
         Hips,
         /// <summary>The upper body, on top of the hips.</summary>
         Chest,
@@ -19,11 +23,28 @@ namespace Shaolin36.Core.Poses
         KneeR,
         LegL,
         KneeL,
+        /// <summary>
+        /// The right hand: its shape (a hand form from hands.csv: a fist, a palm, sword fingers...) and the wrist. Pitch bends the
+        /// hand toward the palm (minus bends it back, as in an upright palm); yaw turns the forearm, plus turning the palm
+        /// down when the arm points forward (0: the palm faces in, as the arm hangs; 90: palm down, a flat fist; -90: palm up);
+        /// roll tips the hand toward the little finger (minus toward the thumb). Look only: the stick figure has no hands; the
+        /// 3D model shows them.
+        /// </summary>
+        HandR,
+        /// <summary>The left hand, as <see cref="HandR"/> (the same signs on both sides).</summary>
+        HandL,
+        /// <summary>
+        /// The whole figure turned over around the hips, for rolls and flips: pitch turns it forward (head first: 360 is a full
+        /// forward roll or front flip, minus a backflip), roll turns it over to its right (a cartwheel), yaw spins it.
+        /// Angles go to ±360, so key poses can carry it all the way round. Turned over, whatever part of the body is lowest
+        /// rests on the floor instead of the feet.
+        /// </summary>
+        Body,
     }
 
     public static class Joints
     {
-        public const int Count = 11;
+        public const int Count = 14;
 
         /// <summary>The joint's name in the pose sheet.</summary>
         public static string Name(Joint j)
@@ -40,7 +61,10 @@ namespace Shaolin36.Core.Poses
                 case Joint.LegR: return "leg_r";
                 case Joint.KneeR: return "knee_r";
                 case Joint.LegL: return "leg_l";
-                default: return "knee_l";
+                case Joint.KneeL: return "knee_l";
+                case Joint.HandR: return "hand_r";
+                case Joint.HandL: return "hand_l";
+                default: return "body";
             }
         }
 

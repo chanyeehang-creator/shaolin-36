@@ -17,3 +17,8 @@ project/assembly_name="Shaolin36"
 [physics]
 
 common/physics_ticks_per_second=60
+
+[rendering]
+
+; The chamber's ink lines read each part's number from the roughness buffer (ink_lines.gdshader); the limiter would change it.
+anti_aliasing/screen_space_roughness_limiter/enabled=false

@@ -340,8 +340,11 @@ public class FloorTests
     {
         var sheet = TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv")));
         Assert.True(sheet.Ok, string.Join("\n", sheet.Errors));
-        // Pure energy (狮吼功) is the exception: a ring all round you, by design.
-        foreach (var t in sheet.Techniques.Where(t => t.ReachCm > 0 && !t.IsEnergy))
+        // Pure energy (狮吼功) is the exception: a ring all round you, by design. 扫堂腿's charged sweep is wider (150), but its
+        // long wind-up still leaves time to step out of it.
+        foreach (var t in sheet.Techniques.Where(t => t.ReachCm > 0 && !t.IsEnergy && !t.Sweep))
             Assert.InRange(t.HitAngle, 30, 120);
+        foreach (var t in sheet.Techniques.Where(t => t.Sweep))
+            Assert.InRange(t.HitAngle, 30, 150);
     }
 }

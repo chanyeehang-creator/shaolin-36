@@ -7,8 +7,8 @@ stamina_regen,25,Stamina per second while walking or reeling from a hit (none wh
 stamina_regen_still,40,Stamina per second while standing still
 stamina_regen_delay,30,Frames after your last move (or last stamina lost) before regen starts
 exhausted_until,50,At 0 stamina you are exhausted until it refills to this: no moves that cost stamina (so no parry: your guard is broken)
-exhausted_damage_pct,120,Damage taken while exhausted (100 = normal)
-exhausted_walk_pct,50,Walking speed while exhausted (100 = normal)
+exhausted_damage_pct,120,Damage taken while exhausted (100 = normal). A dizzy enemy (its stun gauge emptied) takes this too (Chan)
+exhausted_walk_pct,50,The opponents' walking speed while exhausted (100 = normal). You always walk at full speed: out of breath you just can't quick step 轻功 or attack (Chan)
 qi_max,100,Max Qi
 qi_start,0,Qi at the start of a run
 qi_per_hit,2,Qi for landing a hit
@@ -16,21 +16,22 @@ clash_recoil_frames,14,Same weight: both recoil this long
 clash_recoil_stamina,5,Same weight: both lose this much stamina
 clash_lose_stagger,24,Lighter move: its owner is staggered this long
 clash_lose_stamina,8,Lighter move: its owner loses this much stamina
-clash_perfect_stagger,40,Perfect clash: the target is staggered this long
-clash_perfect_recovery,6,Perfect clash: the striker recovers in this many frames
+clash_perfect_stagger,40,Perfect clash: the target is staggered this long. The striker doesn't flinch (Chan): its move carries on through its hit and recovery (no damage) and can chain its string's next hit
 clash_perfect_qi,10,Perfect clash: the striker gains this much Qi
 clash_recoil_push,25,Same weight: each fighter is pushed back this many cm (a real reset: 110 cm apart becomes 160)
 parry_recovery,5,Parry: after a block the defender recovers in this many frames (Chan's balance patch: was 8)
 parry_perfect_recovery,4,Perfect parry: the defender recovers in this many frames
 parry_perfect_stagger,30,Perfect parry: the attacker is staggered this long
-parry_perfect_drain,15,Perfect parry: the attacker loses this much stamina (the defender's parry cost is refunded)
+parry_perfect_drain,15,Perfect parry: the attacker loses this much stamina (the defender's parry cost is refunded). An enemy has no stamina: it loses stun_perfect_parry stun instead
 parry_perfect_qi,10,Perfect parry: the defender gains this much Qi
+parry_guard_hold,30,少林柔掌 (look only): after a plain block the guard holds with its hands swapped this many frames (0.5 s) unless you walk or act; press it again meanwhile and it keeps the hands as they are, and the next block swaps them back (Chan)
 input_buffer,6,A press made while busy is kept this many frames and used as soon as it can be (chain window or idle)
 knockback_frames,8,Knockback and clash pushes slide the fighter back over this many frames (8 = 0.13 s)
-walk_speed,200,Walking speed in cm per second (only while idle). The same every way for both fighters, so your back walk keeps pace with the opponent's forward walk (Chan); opponents walk back slower (cpu_walk_back_pct)
+walk_speed,301,Walking speed in cm per second (only while idle) roaming with no enemy about (a jog; Chan, 14 Dec 2026: the Mixamo "Jog Forward" clip's own pace at our size, was 260) or with walk_stride 0; in a fight it walks at fight_walk_speed instead and the percentages below scale its pace
 min_distance,80,Fighters can't walk closer than this many cm (the capsules touch at 80)
 start_distance,300,How far apart a duel starts in cm. Out of every attack's reach (the longest is 铁砂掌: 130 + 20 step-in) so nobody can be hit the moment a duel starts (Chan's playtest: was 110)
-arena_width,1400,The fight floor is a square this many cm each way (14 m); fighters stop at the edges
+arena_width,980,The fight floor is a square this many cm each way (9.8 m; Chan: 30% smaller than the old 14 m) for every fight but a mini boss's or the boss's, and the practice arena; fighters stop at the edges. A cleared chamber you walk about keeps its fight's floor
+boss_arena_width,1400,A mini boss or the boss fights on a bigger square floor: this many cm each way (14 m). At least arena_width
 dummy_pause,40,Playtest dummy: idle frames between its 罗汉拳 strings
 dummy_chain_frame,0,Playtest dummy: chain-window frame it chains on (0 = first frame and a true combo; 7 leaves gaps you can parry)
 quick_step_distance,70,Quick step (double-tap a direction): how far a forward or back step goes in cm. A short step, not a roll or a dash
@@ -44,19 +45,81 @@ quick_step_side_distance,90,Quick step: how far a left or right step goes in cm 
 just_dodge_qi,5,Qi for a just dodge: a strike passing through your 轻功 dash's invincible frames. Not from a dash out of hitstun (a combo escape)
 down_min,20,Knocked down (the 擒拿手 throw): frames on the floor before you can get up (0.33 s). Nothing can hit you while you're down
 down_max,90,Knocked down: after this many frames you rise by yourself (1.5 s). Exhausted you stay down until stamina is back to exhausted_until
-rise_frames,20,Quick rise (any button once you can get up): frames to stand (0.33 s); invincible
+rise_frames,20,Quick rise (any button once you can get up): frames to stand (0.33 s), a kip-up 鲤鱼打挺; invincible. Lying there until down_max rises naturally instead (rise_natural_frames)
 roll_frames,24,Roll away (hold a direction once you can get up): frames the roll takes (0.4 s); invincible
 roll_distance,150,Roll away: how far it goes in cm (the way the stick is held: back rolls away from your opponent)
+roll_slide_frames,13,Roll away (Chan 2026-12-14: it skated along on its feet): of roll_frames, how many the body travels roll_distance: slow as it rocks back, fastest going over, slowing to a stop as the feet plant (the roll keys plant them here, 55%); then it rises where it is
 block_stamina_light,6,硬气功 guard: stamina a blocked light strike costs (stamina is only lost when hit; at 0 the guard drops)
 block_stamina_medium,10,硬气功 guard: stamina a blocked medium strike costs
 block_stamina_heavy,16,硬气功 guard: stamina a blocked heavy or pure energy strike costs
-block_heavy_damage_pct,50,Every block (化绵掌's block frames and 硬气功): heavy and energy strikes still deal this % of their damage (light and medium deal none). A perfect parry takes nothing
+block_heavy_damage_pct,50,Every block (少林柔掌's block frames and 硬气功): heavy and energy strikes still deal this % of their damage (light and medium deal none). A perfect parry takes nothing
 cripple_walk_pct,50,无相劫指 movement lock: walking speed while locked (no quick step and no 轻功 at all)
 grab_strike_gap,12,龙爪手: fewest frames between two strikes while holding (0.2 s); taps sooner are buffered
-grab_break_recoil,20,Grab break-out (press any grab while held): both fighters recoil this long (0.33 s)
+grab_break_recoil,14,Grab break-out (press any grab while held): both fighters step back and can't act this long (0.23 s, like a quick step; Chan: a step back to the stance, not a reel)
 grab_break_push,40,Grab break-out: each fighter steps back this many cm (Street Fighter style; from touching 80 cm they end about 160 apart)
-relock_turn_frames,18,纵云梯: once an opponent who lost you finds you again it turns back round over this many frames per half turn (0.3 s), not at once
+relock_turn_frames,18,An opponent that finds you again after losing you (hit or grabbed after your 纵云梯; or a side quick step) turns back round over this many frames per half turn (0.3 s), not at once. Noticing by itself that you jumped over it, it turns slower and backs away: brains.csv relock
 side_step_lose_frames,30,A left or right quick step makes the opponent lose you for this many frames (0.5 s) like 纵云梯 does, then it turns back round (relock_turn_frames). Forward and back steps don't. Hitting it finds you at once (Chan)
-cpu_walk_back_pct,90,Opponents walk backwards at this % of walk_speed (90 = 180 cm/s against your 200 forward) so you can catch them; they quick-step or dash to catch you (Chan)
-jump_height,240,纵云梯: how high your feet rise at the top of the jump in cm (was 160 on screen). The jump is a curve over its startup + active frames
+cpu_walk_back_pct,90,Opponents walk backwards in a fight at this % of fight_walk_speed (90 = 175 cm/s against your 194 forward) so you can catch them; they quick-step or dash to catch you (Chan)
+jump_height,240,纵云梯: how high your feet rise at the top of the jump in cm (was 160 on screen) when you hold the button to the top (15 frames). The jump is a curve over its startup + active frames
+jump_cut_gravity_pct,300,纵云梯 (Chan: hold the button for the full height): let go on the way up and the rest of the rise slows this many % as hard as the fall (300 = 3 times) so it tops out lower and lands sooner. A tap is a hop about 1 m high and 0.25 s in the air; 100 = letting go changes nothing
 strike_top,150,Strikes and grabs reach up to this height in cm: while a 纵云梯 has your feet this high (frames 7 to 23 of its 30 in the air at jump_height 240) nothing can touch you
+dash_ease_frames,8,瞬身术: the last this-many frames of a 轻功 dash's slide slow down evenly to a gentle touchdown (Chan: it stopped dead on landing; 5 until 2026-12-11, when the leap went 40% slower). The frames before them go a little faster so the whole distance still takes the same frames; 0 = one speed all the way. 纵云梯 always keeps one speed
+dash_drift_frames,14,瞬身术 (Chan 2026-12-11: inertia): the slide carries on this many frames into the recovery as it spins on the floor, still slowing down evenly as one slow-down with dash_ease_frames: it touches down still moving and comes to rest after. The distance in the air stays the dash's; 14 adds about 50 cm to its 260 (a fifth). 0 = it stops on touchdown. Never more than the recovery; 纵云梯 never drifts
+brain_press_beyond,15,Opponents going in to attack press their move as soon as you're in its full reach (reach + step-in + lunge), or up to this many cm beyond it if the string's next hits step far enough forward to still catch you (Chan: no more standing face to face doing nothing)
+down_fall_frames,18,Knocked down: the fall (Chan: kicked flying). A knockdown's knockback slides over this many frames (0.3 s) as the body falls back through the air to lie face up. Part of down_min. 0 = slides over knockback_frames and lies down at once
+down_fall_height,30,Knocked down (look only): how high the body flies at the top of its fall in cm
+swept_fall_height,8,Swept (Chan's sweep: 扫堂腿's charged kick takes the legs) (look only): how high the body is taken off its feet at the top of the fall in cm. The legs fly out and it drops onto its back over the same down_fall_frames, lower than a knock-back-down's arc
+head_lock_turn,80,The head's lock on the opponent (Chan, look only; the moves with head_lock in techniques.csv, 扫堂腿 for now): during the move the head turns from where the pose points it to look the opponent's way, level (Chan 2026-12-14: not up or down at their head), at most this many degrees (it eases in at the move's start and out over its last recovery frames). 0 = off
+head_lock_behind,150,The head's lock (head_lock_turn; look only): when the opponent is more than this many degrees round from where the body faces (behind it), the head doesn't look and keeps the pose's own; it eases off over the 30 degrees before
+poise_light,0,Chan's 架势 (poise; hidden): a light enemy's (novice; common and 顿悟 Awakening doors) and yours. 0 = every hit makes you flinch. Which an enemy has is the poise column in brains.csv
+poise_medium,2,A medium enemy's poise (monk; rare doors). While it has poise left a hit only deals damage: no hitstun or push and it isn't interrupted
+poise_heavy,4,A heavy enemy's poise (master; mini bosses and the boss). The hit that takes the last of it makes them stumble (its own hitstun); only later hits push or knock down
+poise_damage_light,1,Poise a light hit takes away. Blocked hits and hits on hyper armor take none; pure energy never takes any (Chan)
+poise_damage_medium,2,Poise a medium hit takes away
+poise_damage_heavy,4,Poise a heavy hit takes away
+poise_refill_frames,30,Broken poise fills back up once the fighter has been free (not reeling or down) this many frames in a row (Chan: 0.5 s). Poise that isn't broken never comes back
+dizzy_frames,60,Chan's dizzy: a dizzy hit on you (a techniques.csv dizzy move: none now; 狮吼功's dizzy is gone (Chan, Dec 2026); kept for enemy-only moves to come) with no poise left and not blocking leaves you dizzy this many frames (1 s): the head shakes, you can't act or escape (no 轻功, no parry) and your stamina doesn't refill; the first hit ends it. Not on an enemy: it has a stun gauge
+wall_min_cut,20,Chan's walls: the floor's edges are invisible walls. A fighter hits the wall when the edge cuts off at least this many cm of the push from one attack (a landed hit's knockback, a knock-back-down or a throw; not a clash recoil or a grab's pull). 0 = no wall collisions
+wall_stamina_pct,30,A wall collision takes this % of the fighter's max stamina (Chan: very high stamina damage). No extra stun: the hit's own hitstun still runs. An enemy (no stamina) loses this % of its stun gauge instead and never kneels: emptied it is dizzy
+wall_damage,3,A wall collision deals this much damage (Chan: small)
+kneel_frames,45,A wall collision that exhausts a fighter on their feet makes them kneel this many frames (0.75 s): they can't act or escape. The first hit ends it, into that hit's own reaction. Only the collision that empties the stamina kneels: one already exhausted doesn't kneel again
+down_hits_max,2,Chan: a fighter lying knocked down can be hit by 下路 strikes (and 狮吼功) at most this many times per knockdown; each is damage only, they stay down and their time down is not extended. 0 = no hits on the floor
+walk_stride,220,Walking in a fight (Chan 2026-12-14: the legs of the Mixamo Standing Walk clips; the upper body stays in the stance): one walk cycle forward (a step of each foot) carries the body this many cm; the Standing Walk Forward clip's own stride at our size. The body walks steadily at fight_walk_speed and the legs go round the cycle by the distance; so the planted foot stays put and the body moves only as the legs do. 0 = a steady walk at walk_speed; legs still. The walk keys in poses.csv are made for the strides (scripts/mixamo_keys.py block): change them together. The walk before the Mixamo walks is git tag default-walk
+walk_back_stride,169,Walking backwards in a fight: one walk cycle's cm (the Standing Walk Back clip's own stride)
+walk_right_stride,193,Walking right in a fight: one walk cycle's cm (the Standing Walk Right clip's own stride). The diagonals' keys blend their neighbours: their stride comes out of these
+walk_left_stride,193,Walking left in a fight: one walk cycle's cm (Standing Walk Right played backwards: Mixamo's Standing Walk Left walks with the right foot ahead; the opposite of our stance; its own stride is 181)
+fight_walk_speed,194,Walking in a fight: the body's speed in cm per second every way (Chan 2026-12-14: the Standing Walk Forward clip's own pace; at least the first walk's 88; the first Mixamo walk was 72). The legs go round faster where the stride is shorter: forward 194 / 220 = 0.88 cycles a second (the clip's own); back 1.15 (its clip 0.83); right and left 1.01 (0.83): never slower than the clips. Tired; crippled; hasted or behind a 硬气功 guard it walks slower or faster and the legs keep pace
+jog_stride,251,Jogging (look only): with no enemy about (roaming) the fighter stands at ease and jogs at walk_speed instead of its stance walk; one jog cycle (a stride of each foot) carries it this many cm (the "Jog Forward" clip's own stride, was 182). The jog keys in poses.csv are made from that clip for it
+guard_lock_steps,4,The guard hand's lock on the enemy's head (Chan, look only): walking in a fight, the left (guard) hand slowly turns to point at the enemy's head, all the way after this many steps (a step of one foot: half a walk cycle) from the stance's own hand in poses.csv. Standing still or a quick step keeps it; any move (轻功 too), a hit, a fall or a parry's guard drops it back to the stance's own hand, to be walked in again. Counted by the steps, so a slow walk takes as many. 0 = off (and a steady walk, walk_stride 0, never locks on)
+guard_lock_turn,25,The guard hand's lock (guard_lock_steps; look only): the most it turns the guard arm at the shoulder toward the enemy's head, in degrees (Chan: subtle). Near or far, up a jump or down on the floor, past this it turns this far and no more
+dash_float_height,35,瞬身术 (look only): how far a 轻功 dash lifts the body at the top of its flight in cm. Through the flight it turns over around its hips at standing height (laid out flat at about an opponent's waist) and floats up this much more. Hits ignore it: after its invincible frames it can be hit as on the floor (Chan)
+attack_down_pct,70,Attack down (a skill level's debuff: 狮吼功 Lv1 A and 龙爪手 Lv3 A): while it lasts the debuffed fighter's hits deal this % of their damage (70 = 30% less, Chan)
+defense_down_pct,130,Defense down (狮吼功 Lv1 B): while it lasts the debuffed fighter takes this % of every hit's damage (130 = 30% more, Chan)
+haste_walk_pct,200,佛心法 Lv3 B: after a finished heal you walk at this % of your usual speed for the buff's time (200 = double, Chan)
+guard_walk_pct,50,硬气功 Lv2 B: you can walk while you hold the guard, at this % of the usual walk (the legs step as usual; Chan: a small walking distance)
+guard_parry_frames,6,硬气功 Lv3 B: a strike that meets your guard within this many frames of pressing it (0.1 s) is a perfect parry: it staggers the striker like 少林柔掌's (parry_perfect_*); later it is a normal block
+wave_reach,150,The energy wave of 易筋经 Lv2 B (when the buff lands) and of 纵云梯's dive kick (when it lands): it catches anyone within this many cm all round (Chan: a small radius)
+wave_stagger,60,The energy wave: whoever it catches is staggered this many frames (1 s). No damage; a 硬气功 guard or a 少林柔掌 parry in its window blocks it, and a dodge's invincible frames slip it
+double_jump_pct,50,纵云梯 Lv3 A: the double jump rises this % of jump_height above where you tap, and goes this % of the jump's distance (Chan: 50% of the first jump)
+dodge_cancel_pct,50,Dodge cancel (Chan): once a move's hit is done and this % of its recovery has passed, a quick step or a 轻功 move (瞬身术 or 纵云梯) can cut the rest short. Yours only; never 铁砂掌 or 狮吼功 (techniques.csv dodge_cancel), 轻功 or 炼气. 50 = from the middle of the recovery; 100 = never
+run_speed,660,Chan's run (Dec 2026): double-tap a direction and keep holding it; once the quick step's slide is over you run, steered any way the stick is held, until you let go. Speed in cm per second (the Mixamo "Fast Run" clip's own pace at our size). 0 = no running. Only the player runs
+run_stride,352,Running (look only): one run cycle (a stride of each foot) carries the body this many cm (the "Fast Run" clip's own stride). The run keys in poses.csv are made for it
+run_stamina,10,Running: stamina it costs per second (no refill while running or braking). Out of stamina you stop and are exhausted
+run_stop_frames,30,Running: frames the stop takes after you let go (0.5 s): braking, then settling into your stance and turning back to face the opponent (Chan; the "Run To Stop" clip)
+run_stop_slide,18,Running: of the stop's frames, how many the body still slides, slowing evenly from the run's speed (660 x 18 / 2 = 99 cm, the clip's own braking distance). Holding the stick again after these walks off at once
+run_turn,12,Running: the most degrees a frame the run turns toward the way the stick is held (12 = half a turn in 15 frames)
+rise_natural_frames,40,Knocked down: frames the natural rise takes (0.67 s; no button pressed, after down_max): sitting up onto the hands, turning onto a hand and knee, then standing (Chan; the "Getting Up" clip, sped up). Invincible. A button rises quicker (rise_frames, the kip-up 鲤鱼打挺)
+down_land_frames,16,Knocked down (look only): frames the landing takes after the fall: the thud, one small bounce, then settling flat (part of the time down; nothing changes in play)
+down_bounce_height,8,Knocked down (look only): how high the body bounces off the floor on landing in cm
+pushback_min,50,Hit reactions (look only): a landed hit that pushes its target at least this many cm back shows the push-back stumble (skidding, losing balance, catching it) instead of its plain hit reaction. 0 = never
+stun_max,240,Chan's stun gauge (Dec 2026): a practice opponent's max stun gauge (the lowest difficulty's: three whole 罗汉拳 strings); a run's enemies get theirs from run.csv (enemy_stun 240; rare_stun 360; miniboss_stun 480; boss_stun 720). Enemies have no stamina: their moves are free and they never tire
+stun_regen,10,The stun gauge comes back this much per second (Chan: slowly). Only while the enemy stands idle or walks: attacking; parrying or guarding; being hit or staggered; held; on the floor or getting up; quick steps; dashes; jumps; grabs and 炼气 all freeze it until they're over
+stun_dizzy_frames,180,An enemy whose stun gauge reaches 0 is dizzy this many frames (Chan: 3 s; was 5 s): it can't act or escape; hits react as usual (push and knockdown too) and the time runs on through them and on the floor (it rises by itself after down_max still dizzy); it takes exhausted_damage_pct damage; its poise is gone so every hit makes it reel and grabs catch. Then its gauge is full again
+stun_light,20,Stun a landed light hit takes from an enemy's gauge (techniques.csv stun overrides it for one hit: 罗汉拳 2 and 3 take 10). A block or a parry takes none (Chan); poise and hyper armor don't stop it
+stun_medium,40,Stun a landed medium hit takes (Chan: 罗汉拳 4's 40 is the middle every move is measured against)
+stun_heavy,70,Stun a landed heavy hit takes (铁砂掌)
+stun_energy,70,Stun a landed pure energy hit takes (狮吼功: it dizzies no one any more (Chan, Dec 2026))
+stun_perfect_parry,40,Stun an enemy loses when you parry its strike perfectly (少林柔掌; 硬气功's guard parry). Instead of parry_perfect_drain's stamina (Chan: raised from 30, Dec 2026)
+stun_perfect_clash,40,Stun an enemy loses when your strike meets its move in a perfect clash (Chan: raised from 30, Dec 2026)
+stun_clash_recoil,10,Stun an enemy loses in a same-weight clash where both bounce off (instead of clash_recoil_stamina; Chan: raised from 5, Dec 2026)
+stun_clash_lost,15,Stun an enemy loses when its lighter move loses a clash (instead of clash_lose_stamina; Chan: raised from 8, Dec 2026). Broken through, it also takes the winning hit's own stun
