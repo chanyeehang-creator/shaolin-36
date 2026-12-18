@@ -95,10 +95,22 @@ def _lift_of(deg):
     return (deg - LIFT_START) * 1000 // (LIFT_FULL - LIFT_START)
 
 
+def _wrap(a):
+    a %= 360
+    return a - 360 if a > 180 else a
+
+
+def leg_raise(p, s):
+    """FootLift.Raise: how far leg s swings from straight down (the larger of pitch and roll), read the short way round
+    (180 - pitch, roll + 180 is the same leg), so a leg written the long way lifts as the same leg written the short way."""
+    l = _g(p, "leg_" + s)
+    return min(max(abs(_wrap(l[0])), abs(_wrap(l[2]))), max(abs(_wrap(180 - l[0])), abs(_wrap(l[2] + 180))))
+
+
 def foot_lift(p):
     """FootLift.Of: 0 (both feet stand) to 1000 (one foot fully up)."""
-    r = _lift_of(max(abs(_g(p, "leg_r")[0]), abs(_g(p, "leg_r")[2])))
-    l = _lift_of(max(abs(_g(p, "leg_l")[0]), abs(_g(p, "leg_l")[2])))
+    r = _lift_of(leg_raise(p, "r"))
+    l = _lift_of(leg_raise(p, "l"))
     return abs(r - l)
 
 
@@ -187,7 +199,7 @@ def solve(p, plant=True):
         # up instead of the standing leg crouching to meet it (a knee raise or kick on its way up or down).
         floor = min(right, left)
         high -= up[hi]
-        raise_ = lambda s_: max(abs(_g(p, "leg_" + s_)[0]), abs(_g(p, "leg_" + s_)[2]))
+        raise_ = lambda s_: leg_raise(p, s_)
         hang = 0.0
         if high - floor > 0.005:
             hang = min(1.0, max(0.0, (35 - raise_(lo)) / 15)) * min(1.0, max(0.0, (raise_(hi) - 40) / 15))
@@ -273,7 +285,7 @@ def check(name, p):
     warn = []
     for s in "rl":
         leg = _g(p, "leg_" + s)
-        raise_ = max(abs(leg[0]), abs(leg[2]))
+        raise_ = leg_raise(p, s)
         if LIFT_START < raise_ < LIFT_FULL:
             warn.append(f"leg_{s} swings {raise_} degrees: between {LIFT_START} and {LIFT_FULL} its foot half-lifts")
     if not turned_over(p):
