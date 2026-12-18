@@ -16,8 +16,11 @@ namespace Shaolin36.Core.Poses
         public ReplayFrame(Pose pose, bool plantFeet, bool restOnFloor, int forwardCm, int sideCm, int upCm, int facingForward,
             int facingSide, string label, bool active, Pose foePose, bool foePlantFeet, bool foeRestOnFloor, int foeForwardCm,
             int foeSideCm, int foeUpCm, int foeFacingForward, int foeFacingSide, int headLock = 0,
-            int foeGripHand = 0, int foeGrippedArm = 0, int foeGrip = 0, int foeGripToHand = 0, int foeGripTo = 0)
+            int foeGripHand = 0, int foeGrippedArm = 0, int foeGrip = 0, int foeGripToHand = 0, int foeGripTo = 0,
+            int hopCm = 0, int foeHopCm = 0)
         {
+            HopCm = hopCm;
+            FoeHopCm = foeHopCm;
             FoeGripToHand = foeGripToHand;
             FoeGripTo = foeGripTo;
             HeadLock = headLock;
@@ -57,6 +60,15 @@ namespace Shaolin36.Core.Poses
 
         /// <summary>Lifted off the floor: a jump, 瞬身术's float, a knockdown's fall.</summary>
         public int UpCm { get; }
+
+        /// <summary>
+        /// The part of <see cref="UpCm"/> that is a jumping strike's hop (鹤形拳's kick): the feet stay planted, on the hop's
+        /// height instead of the floor, so the figure leaves the floor with it.
+        /// </summary>
+        public int HopCm { get; }
+
+        /// <summary>The other fighter's <see cref="HopCm"/>.</summary>
+        public int FoeHopCm { get; }
 
         public int FacingForward { get; }
         public int FacingSide { get; }
@@ -189,7 +201,7 @@ namespace Shaolin36.Core.Poses
             return new ReplayFrame(mine, plant, rest, at.XCm, at.ZCm, Lift(duel, me), me.Facing.X, me.Facing.Z, label,
                 me.State == FighterState.Active && !me.IsHolding,
                 theirs, foePlant, foeRest, foeAt.XCm, foeAt.ZCm, Lift(duel, foe), foe.Facing.X, foe.Facing.Z, headLock,
-                grip.Hand, grip.Arm, grip.Permille, grip.ToHand, grip.ToPermille);
+                grip.Hand, grip.Arm, grip.Permille, grip.ToHand, grip.ToPermille, me.HopLiftCm, foe.HopLiftCm);
         }
 
         /// <summary>How the game stands a figure (Mannequin.Show): feet planted on the ground, a 瞬身术 turning over in the air.</summary>
@@ -199,7 +211,7 @@ namespace Shaolin36.Core.Poses
             return (!f.IsAirborne && !flying && !f.IsDown && !f.State.IsGroundState(), !flying);
         }
 
-        private static int Lift(Duel duel, Fighter f) => duel.HeightCm(f) + duel.DashLiftCm(f) + duel.FallLiftCm(f);
+        private static int Lift(Duel duel, Fighter f) => duel.HeightCm(f) + duel.DashLiftCm(f) + duel.HopLiftCm(f) + duel.FallLiftCm(f);
 
         /// <summary>
         /// What a fighter's move is doing this tick and where it has moved, as the pose-shot strips label it: "hit 1 wind-up 3/19"
@@ -209,7 +221,7 @@ namespace Shaolin36.Core.Poses
         {
             var t = me.Technique;
             string moved = $"{me.XCm:+0;-0;+0} cm" + (me.ZCm != 0 ? $" side {me.ZCm:+0;-0}" : "");
-            int up = duel.HeightCm(me) + duel.DashLiftCm(me);
+            int up = duel.HeightCm(me) + duel.DashLiftCm(me) + duel.HopLiftCm(me);
             if (up > 0) moved += $" up {up}";
             if (t != null && t.IsGrab || apart) moved = $"{duel.DistanceCm} cm apart";
             if (t == null) return me.SteppingBack ? $"step back\n{moved}" : $"done\n{moved}";

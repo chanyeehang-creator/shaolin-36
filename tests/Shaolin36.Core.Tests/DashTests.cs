@@ -225,6 +225,54 @@ public class DashTests
         Assert.Equal(0, tired.One.XCm);
     }
 
+    // ---------- A perfect dodge loses them (Chan, 2026-12-17) ----------
+
+    private static double Turned(FloorPoint a, FloorPoint b) =>
+        Math.Abs(Math.Atan2((double)a.X * b.Z - (double)a.Z * b.X, (double)a.X * b.X + (double)a.Z * b.Z) * 180 / Math.PI);
+
+    [Fact]
+    public void A_just_dodge_loses_them_till_its_lose_lock_after_you_touch_down_your_hits_and_all()
+    {
+        // "Perfect dodge should also lose track from opponent briefly": they don't turn round on you as you land. Dash past
+        // their side as their punch comes (an early just dodge on the press), then punch them from there.
+        Assert.Equal(60, Dash.LoseLockFrames);
+        var d = DuelAt(110);
+        d.Two.CanLoseLock = true;
+        var facing = d.Two.Facing;
+        const int press = 2;
+        int found = press + Dash.StartupFrames + Dash.ActiveFrames + Dash.LoseLockFrames; // touchdown + lose_lock
+        var hits = new List<HitEvent>();
+        bool stoodLost = false;
+        for (int t = 0; t < found; t++)
+        {
+            bool free = t > press && d.One.State == FighterState.Idle;
+            hits.AddRange(d.Step(t == press ? Cross : free ? Square : None, t == 0 ? Square : None,
+                t >= press && t < press + 4 ? MoveInput.WalkRight : MoveInput.None, MoveInput.None));
+            if (t < press) continue;
+            Assert.False(d.Two.IsLockedOn, $"found you on tick {t}");
+            Assert.InRange(Turned(facing, d.Two.Facing), 0, 1);
+            stoodLost |= d.Two.State == FighterState.Idle; // free (their punch over), and still not turning to you
+        }
+        Assert.Contains(hits, h => h.JustDodged && h.Defender == Side.One);
+        Assert.True(stoodLost);
+        Assert.Contains(hits, h => h.Attacker == Side.One && h.Landed); // hit in the back, still lost
+        Assert.True(Turned(d.Two.Facing, d.One.Position - d.Two.Position) > 90, "you weren't behind them");
+        d.Step(None, None);
+        Assert.True(d.Two.IsLockedOn);
+    }
+
+    [Fact]
+    public void A_dash_that_dodges_nothing_doesnt_lose_them()
+    {
+        var d = DuelAt(300);
+        d.Two.CanLoseLock = true;
+        for (int t = 0; t < Dash.TotalFrames; t++)
+        {
+            d.Step(t == 0 ? Cross : None, None, t < 4 ? MoveInput.WalkRight : MoveInput.None, MoveInput.None);
+            Assert.True(d.Two.IsLockedOn, $"lost you on tick {t}");
+        }
+    }
+
     // ---------- Invincible frames ----------
 
     [Fact]

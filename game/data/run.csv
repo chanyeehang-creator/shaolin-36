@@ -40,7 +40,10 @@ enemy_hp,80,The first enemy's HP
 enemy_hp_step,6,Each later chamber's enemy has this much more HP (80 + 6 a chamber: 188 by chamber 19)
 miniboss_hp_bonus,40,A mini boss has this much more HP than that chamber's enemy
 boss_hp,300,The boss has this HP instead (was 200)
-enemy_stamina,100,Every enemy's max stamina
+enemy_stun,240,Chan's stun gauge (Dec 2026): a common or uncommon door's enemy's max stun gauge (Chan: the lowest difficulty is the base; three whole 罗汉拳 strings of 80 empty it on the 12th hit). Enemies have no stamina (their moves are free and they never tire); hits wear the gauge down (rules.csv stun_*) and at 0 they're dizzy for stun_dizzy_frames
+rare_stun,360,A rare door's enemy's max stun gauge (Chan: medium difficulty takes 1.5 times as long as the base)
+miniboss_stun,480,A mini boss's max stun gauge (Chan: 2 times the base)
+boss_stun,720,The boss's max stun gauge (Chan: 3 times the base)
 enemy_qi,100,Every enemy's max Qi
 enemy_qi_start,0,Qi every enemy starts a fight with (Chan: 0)
 enemy_tiger_from,3,From this fight on the enemy's 外功 can be any of enemy_waigong; before it always enemy_first

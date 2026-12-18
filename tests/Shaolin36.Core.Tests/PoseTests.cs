@@ -294,6 +294,77 @@ public class PoseTests
         Assert.True(right);
     }
 
+    [Theory]
+    [InlineData(50, -12, -34, 130, 168, 146)]   // 罗汉拳 s2's crossing leg (Chan, 2026-12-15), standing
+    [InlineData(49, -55, -73, 131, 125, 107)]   // ...and its sit, standing
+    [InlineData(-90, 20, 10, -90, -160, -170)]  // a leg swung straight back: lifted either way
+    public void A_leg_written_the_long_way_round_lifts_its_foot_as_the_same_leg_written_the_short_way(
+        int pitch, int yaw, int roll, int longPitch, int longYaw, int longRoll)
+    {
+        var r = PoseCsv.Parse(Header + $"short,leg_r,{pitch},{yaw},{roll}\nlong,leg_r,{longPitch},{longYaw},{longRoll}\n");
+        Assert.True(r.Ok, string.Join("\n", r.Errors));
+        var shortWay = r.Sheet!.Find("short")!;
+        var longWay = r.Sheet!.Find("long")!;
+        Assert.Equal(FootLift.Raise(shortWay, Joint.LegR), FootLift.Raise(longWay, Joint.LegR));
+        Assert.Equal(FootLift.Of(shortWay, out _), FootLift.Of(longWay, out _));
+        Assert.Equal(System.Math.Max(System.Math.Abs(pitch), System.Math.Abs(roll)), FootLift.Raise(longWay, Joint.LegR));
+    }
+
+    private static int Wrap(int degrees)
+    {
+        degrees %= 360;
+        return degrees > 180 ? degrees - 360 : degrees <= -180 ? degrees + 360 : degrees;
+    }
+
+    /// <summary>
+    /// Chan, 2026-12-15: "legs suddenly kick out" between 罗汉拳 s2's keys. A key blends into the next angle by angle, so a leg
+    /// written the long way round (130, 168, 146) next to one written the short way (17, 4, 24) swings through every angle in
+    /// between and kicks out, though both keys look right. No leg in a move may blend a longer way than writing either key the
+    /// other way would (the wind-up into the strike snaps, so it doesn't count).
+    /// </summary>
+    [Fact]
+    public void No_leg_swings_the_long_way_round_between_two_keys_of_a_move()
+    {
+        var sheet = RealPoses();
+        int[] Other(int[] x) => new[] { Wrap(180 - x[0]), Wrap(x[1] + 180), Wrap(x[2] + 180) };
+        int Apart(int[] x, int[] y) => System.Math.Abs(x[0] - y[0]) + System.Math.Abs(x[1] - y[1]) + System.Math.Abs(x[2] - y[2]);
+        var found = new List<string>();
+        foreach (var t in SheetTechniques())
+        {
+            var keys = new List<(string name, Pose pose, bool snaps)> { ("the stance", sheet.Stance, false) };
+            foreach (var phase in new[] { MovePhase.WindUp, MovePhase.Strike, MovePhase.Recovery })
+            {
+                var own = sheet.KeysOf(t, phase);
+                for (int i = 0; i < own.Count; i++)
+                    keys.Add(($"{t.Id} {phase} @{own[i].Percent}", own[i].Pose, phase == MovePhase.Strike && i == 0 && own[i].Percent == 0));
+            }
+            keys.Add(("the stance", sheet.Stance, false));
+            for (int i = 1; i < keys.Count; i++)
+            {
+                if (keys[i].snaps) continue;
+                foreach (var leg in new[] { Joint.LegR, Joint.LegL })
+                {
+                    var a = new[] { keys[i - 1].pose.Pitch(leg), keys[i - 1].pose.Yaw(leg), keys[i - 1].pose.Roll(leg) };
+                    var b = new[] { keys[i].pose.Pitch(leg), keys[i].pose.Yaw(leg), keys[i].pose.Roll(leg) };
+                    int asWritten = Apart(a, b);
+                    int best = System.Math.Min(Apart(Other(a), b), System.Math.Min(Apart(a, Other(b)), Apart(Other(a), Other(b))));
+                    if (best < asWritten)
+                        found.Add($"{Joints.Name(leg)} from {keys[i - 1].name} ({string.Join(",", a)}) to {keys[i].name} ({string.Join(",", b)}): "
+                            + $"{asWritten} degrees as written, {best} with one of them written the other way round");
+                }
+            }
+        }
+        Assert.True(found.Count == 0, string.Join("\n", found.Distinct()));
+    }
+
+    [Fact]
+    public void A_kick_written_past_straight_out_still_lifts_its_foot()
+    {
+        Assert.Equal(1000, FootLift.Of(Legs(120, 0), out bool right));
+        Assert.True(right);
+        Assert.Equal(120, FootLift.Raise(Legs(120, 0), Joint.LegR));
+    }
+
     [Fact]
     public void Both_legs_raised_the_same_stand_on_both_feet()
     {
@@ -309,8 +380,17 @@ public class PoseTests
         // first frame to its last active one, so only its landing (its recovery keys) stands.
         var lifted = new[]
         {
-            "luohan_quan_1.windup", "luohan_quan_1.windup@100", "luohan_quan_3.windup", "luohan_quan_3.windup@100", "luohan_quan_3.strike",
+            "luohan_quan_1.windup", "luohan_quan_1.windup@100",
+            // Chan's 罗汉拳 rework: the charged palm's wind-up keeps hit 1's raised knee, and Chan's charged 4th hit raises the left knee
+            // at the top of its wind-up. (The triple palm's running steps hold their feet up by the knee's roll: they stand here.)
+            "luohan_quan_1c.windup@62", "luohan_quan_1c.windup@100", "luohan_quan_4c.windup@100",
+            // Chan's forward kick (Lv2 A): the left knee high at the top of its wind-up, then the right leg kicks.
+            "luohan_quan_f1.windup@100", "luohan_quan_f1.strike", "luohan_quan_f1.strike@100", // (Chan's studio key: the kick held)
+            "luohan_quan_3.windup", "luohan_quan_3.windup@100", "luohan_quan_3.strike",
             "huxing_quan_1.strike", "huxing_quan_3.windup@100",
+            // 虎形拳's levels (Chan 2026-12-17): the charged pounces are hit 1's own keys (the back leg flies up), and the double
+            // punch starts on the left leg with the right knee raised.
+            "huxing_quan_1c.strike", "huxing_quan_1h.strike", "huxing_quan_f2a.windup@50",
             "wuxiang_zhi_2.windup@100", "wuxiang_zhi_2.strike", "wuxiang_zhi_2.recovery@30", // 无相劫指 2's knee raise
             "qinna_shou.throw", "qinna_shou.throw@22", "qinna_shou.throw@50", // 小擒拿手's kick
             // ...and its held fighter down on one knee: the front thigh level (so the back knee can rest on the floor), the front foot standing.
@@ -326,6 +406,11 @@ public class PoseTests
             "saotang_tui_2.strike@100", // (Chan 2026-12-08: kick 2's turn carries on to its end in the drop, then stops a moment)
             "saotang_tui_2.recovery@14", "saotang_tui_2.recovery@36", "saotang_tui_2.recovery@46",
             "saotang_tui_c.windup@100", "saotang_tui_c.strike", "saotang_tui_c.strike@100", "saotang_tui_c.recovery@50",
+            // 鹤形拳 (Chan 2026-12-17): the crane's ready stance on one leg (the knee rising from windup@40), and the hopping kick
+            // until it lands (recovery@25 holds the landing foot up by its knee's roll: it stands here).
+            "hexing_quan_1.windup@40", "hexing_quan_1.windup@100", "hexing_quan_1.strike", "hexing_quan_1.recovery@5",
+            "hexing_quan_2.windup@30", "hexing_quan_2.windup@65", "hexing_quan_2.windup@100", "hexing_quan_2.strike",
+            "hexing_quan_2.strike@100",
         };
         foreach (var name in sheet.Names)
         {

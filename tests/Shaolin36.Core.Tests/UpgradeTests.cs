@@ -44,15 +44,16 @@ public class UpgradeTests
     // ---------------------------------------------------------------- the sheet
 
     [Fact]
-    public void The_sheet_has_three_levels_of_A_and_B_for_all_15_moves_and_passes_the_check()
+    public void The_sheet_has_A_and_B_levels_for_all_15_moves_three_each_and_four_for_luohan_quan_and_huxing_quan_and_passes_the_check()
     {
         Assert.True(Sheet.Ok, string.Join("\n", Sheet.Errors));
         var s = Sheet.Sheet!;
         Assert.Empty(s.Check(Book));
         var moves = s.Options.Select(o => o.MoveId).Distinct().ToList();
         Assert.Equal(15, moves.Count);
-        Assert.All(moves, m => Assert.Equal(3, s.MaxLevel(m)));
-        Assert.Equal(15 * 3 * 2, s.Options.Count);
+        // Chan's 罗汉拳 rework (Dec 2026): it levels up four times, and so does 虎形拳 (2026-12-17); the rest three.
+        Assert.All(moves, m => Assert.Equal(m == "luohan_quan_1" || m == "huxing_quan_1" ? 4 : 3, s.MaxLevel(m)));
+        Assert.Equal(15 * 3 * 2 + 2 + 2, s.Options.Count);
         Assert.All(s.Options, o => Assert.False(string.IsNullOrWhiteSpace(o.Text)));
     }
 
@@ -174,8 +175,9 @@ public class UpgradeTests
     public void A_level_on_one_hit_of_a_string_leaves_the_others_alone()
     {
         var l = With((Slot.Square, "huxing_quan_1"));
-        l.AddPick(T("huxing_quan_1"), Sheet.Sheet!.At("huxing_quan_1", 1)[1]); // first hit lunges 20% further
-        Assert.Equal(150, l.Effective(T("huxing_quan_1")).LungeCm);
+        l.AddPick(T("huxing_quan_1"), Sheet.Sheet!.At("huxing_quan_1", 1)[0]); // levels go in order: Lv1 A (the charge) first
+        l.AddPick(T("huxing_quan_1"), Sheet.Sheet!.At("huxing_quan_1", 2)[1]); // the first hit goes through blocks (Chan, 2026-12-17)
+        Assert.True(l.Effective(T("huxing_quan_1")).Level.Unblockable);
         Assert.Same(T("huxing_quan_2"), l.Effective(T("huxing_quan_2")));
         Assert.Same(T("huxing_quan_3"), l.Effective(T("huxing_quan_3")));
     }
@@ -253,7 +255,8 @@ public class UpgradeTests
         Assert.Contains(plain, h => h.Landed && h.Defender == Side.Two);
 
         var leveled = With((Slot.Square, "huxing_quan_1"));
-        leveled.AddPick(T("huxing_quan_1"), Sheet.Sheet!.At("huxing_quan_1", 1)[0]);
+        leveled.AddPick(T("huxing_quan_1"), Sheet.Sheet!.At("huxing_quan_1", 1)[0]); // levels go in order (a tap never charges)
+        leveled.AddPick(T("huxing_quan_1"), Sheet.Sheet!.At("huxing_quan_1", 2)[0]); // 虎形拳 Lv2 A (Chan, 2026-12-17; was Lv1 A)
         var hits = Fight(leveled, out var d);
         Assert.DoesNotContain(hits, h => h.Defender == Side.Two);
         Assert.Equal(Rules.HpMax, d.Two.Hp);

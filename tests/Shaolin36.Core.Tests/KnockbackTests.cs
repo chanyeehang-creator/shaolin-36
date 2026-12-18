@@ -190,7 +190,7 @@ public class KnockbackTests
     {
         var d = RunString(130);
         Assert.Equal(new[] { "luohan_quan_1", "luohan_quan_2", "luohan_quan_3", "luohan_quan_4" }, d.Hits.Select(h => h.Technique.Id));
-        var hits = Sheet().Values.Where(t => t.Id.StartsWith("luohan_quan_")).ToList();
+        var hits = new[] { 1, 2, 3, 4 }.Select(n => Sheet()[$"luohan_quan_{n}"]).ToList();
         int pushed = hits.Sum(t => t.KnockbackCm), stepped = hits.Sum(t => t.AdvanceCm + t.LungeCm);
         Assert.Equal(130 + pushed - stepped, d.DistanceCm);
     }

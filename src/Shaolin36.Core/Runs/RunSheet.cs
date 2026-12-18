@@ -22,7 +22,7 @@ namespace Shaolin36.Core.Runs
             "rarity_common", "rarity_uncommon", "rarity_rare", "three_doors_pct",
             "moves_before_miniboss", "trial_choices", "awakening_choices",
             "band_rooms", "boss_moves",
-            "enemy_hp", "enemy_hp_step", "miniboss_hp_bonus", "boss_hp", "enemy_stamina", "enemy_qi", "enemy_qi_start", "enemy_tiger_from",
+            "enemy_hp", "enemy_hp_step", "miniboss_hp_bonus", "boss_hp", "enemy_stun", "rare_stun", "miniboss_stun", "boss_stun", "enemy_qi", "enemy_qi_start", "enemy_tiger_from",
             "miniboss_opening", "boss_opening", "miniboss_step_escape", "boss_step_escape",
             "boss_escape_hits", "boss_escape_hits_free",
         };
@@ -123,7 +123,26 @@ namespace Shaolin36.Core.Runs
 
         /// <summary>The same when the combo caught the boss doing nothing (<see cref="Brains.Brain.EscapeHitsFree"/>).</summary>
         public int BossEscapeHitsFree => N("boss_escape_hits_free");
-        public int EnemyStamina => N("enemy_stamina");
+        /// <summary>Chan's stun gauge (Dec 2026): an enemy's max stun gauge (enemies have no stamina).</summary>
+        public int EnemyStun => N("enemy_stun");
+
+        /// <summary>A rare door's enemy's max stun gauge (Chan: medium difficulty, 1.5 times the base).</summary>
+        public int RareStun => N("rare_stun");
+
+        /// <summary>A mini boss's max stun gauge.</summary>
+        public int MinibossStun => N("miniboss_stun");
+
+        /// <summary>The boss's max stun gauge.</summary>
+        public int BossStun => N("boss_stun");
+
+        /// <summary>The max stun gauge of an enemy of <paramref name="tier"/> (common and uncommon doors share the base).</summary>
+        public int StunOf(EnemyTier tier) => tier switch
+        {
+            EnemyTier.Boss => BossStun,
+            EnemyTier.Miniboss => MinibossStun,
+            EnemyTier.Rare => RareStun,
+            _ => EnemyStun,
+        };
         public int EnemyQi => N("enemy_qi");
         public int EnemyQiStart => N("enemy_qi_start");
         /// <summary>From this fight on, the enemy's 外功 is any of <see cref="EnemyWaigong"/>; before it, <see cref="EnemyFirst"/>.</summary>
@@ -280,7 +299,8 @@ namespace Shaolin36.Core.Runs
             if (MinibossStepEscape > 100 || BossStepEscape > 100) errors.Add("miniboss_step_escape and boss_step_escape: a chance, 0 to 100");
             if (BossEscapeHits > Brains.BrainStyle.MaxEscapeHits || BossEscapeHitsFree > Brains.BrainStyle.MaxEscapeHits)
                 errors.Add($"boss_escape_hits and boss_escape_hits_free: 0 (never) to {Brains.BrainStyle.MaxEscapeHits} hits");
-            if (EnemyStamina < 1) errors.Add("enemy_stamina: at least 1");
+            if (new[] { EnemyStun, RareStun, MinibossStun, BossStun }.Any(s => s < 1 || s > 1000))
+                errors.Add("enemy_stun, rare_stun, miniboss_stun and boss_stun: 1 to 1000");
             if (EnemyQiStart > EnemyQi) errors.Add("enemy_qi_start: above enemy_qi");
             return errors;
         }

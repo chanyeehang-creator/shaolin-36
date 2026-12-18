@@ -19,8 +19,11 @@ namespace Shaolin36.Core.Data
             {
                 if (_byId.ContainsKey(t.Id)) throw new ArgumentException($"two techniques have the id '{t.Id}'", nameof(techniques));
                 _byId[t.Id] = t;
+                _order.Add(t);
             }
         }
+
+        private readonly List<Technique> _order = new List<Technique>();
 
         public int Count => _byId.Count;
 
@@ -28,38 +31,45 @@ namespace Shaolin36.Core.Data
         public IEnumerable<Technique> All => _byId.Values;
 
         /// <summary>
-        /// Every move that can sit on a button (be learnt, taught, given to an enemy): everything but a later hit of a string and
-        /// a jump's air moves.
+        /// Every move that can sit on a button (be learnt, taught, given to an enemy): everything but a later hit of a string, a
+        /// jump's air moves and a hit only a skill level adds (<see cref="Technique.UpgradeOf"/>).
         /// </summary>
         public IEnumerable<Technique> Learnable
         {
             get
             {
                 var followUps = new HashSet<string>(_byId.Values.SelectMany(t => t.FollowUps), StringComparer.Ordinal);
-                return _byId.Values.Where(t => !followUps.Contains(t.Id) && !t.Air).ToList();
+                return _byId.Values.Where(t => !followUps.Contains(t.Id) && !t.Air && !t.IsUpgradeHit).ToList();
             }
         }
 
-        /// <summary>True if <paramref name="id"/> is a later hit of a string or a jump's air move (never on a button).</summary>
-        public bool IsFollowUp(string id) => _byId.Values.Any(t => t.FollowUps.Contains(id)) || Find(id)?.Air == true;
+        /// <summary>
+        /// True if <paramref name="id"/> is a later hit of a string, a jump's air move or a hit a skill level adds (never on a button).
+        /// </summary>
+        public bool IsFollowUp(string id) =>
+            _byId.Values.Any(t => t.FollowUps.Contains(id)) || Find(id)?.Air == true || Find(id)?.IsUpgradeHit == true;
 
         /// <summary>The technique with this id, or null if there is none.</summary>
         public Technique? Find(string id) => _byId.TryGetValue(id, out var t) ? t : null;
 
         /// <summary>
         /// Every hit of the move <paramref name="move"/> starts (its first hit): the string's hits in order, each followed by its
-        /// charged version if it has one (扫堂腿). Skill levels change all of these. A hit the book doesn't have ends it.
+        /// charged version if it has one (扫堂腿); then each hit a skill level of it adds (<see cref="Technique.UpgradeOf"/>, in sheet
+        /// order) and the hits after it not yet listed. Skill levels change all of these. A hit the book doesn't have ends a string.
         /// </summary>
         public IEnumerable<Technique> HitsOf(Technique move)
         {
             if (move == null) throw new ArgumentNullException(nameof(move));
             var seen = new HashSet<string>(StringComparer.Ordinal);
-            for (var hit = move; hit != null && seen.Add(hit.Id); hit = hit.HasNext ? Find(hit.Next) : null)
-            {
-                yield return hit;
-                var charged = hit.HasCharge ? Find(hit.Charge) : null;
-                if (charged != null && seen.Add(charged.Id)) yield return charged;
-            }
+            var starts = new List<Technique> { move };
+            if (!move.IsUpgradeHit) starts.AddRange(_order.Where(t => t.UpgradeOf == move.Id));
+            foreach (var start in starts)
+                for (var hit = start; hit != null && seen.Add(hit.Id); hit = hit.HasNext ? Find(hit.Next) : null)
+                {
+                    yield return hit;
+                    var charged = hit.HasCharge ? Find(hit.Charge) : null;
+                    if (charged != null && seen.Add(charged.Id)) yield return charged;
+                }
         }
 
         /// <summary>The next hit of <paramref name="technique"/>'s string, or null if it ends the string.</summary>

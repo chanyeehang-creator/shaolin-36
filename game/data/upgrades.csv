@@ -17,6 +17,14 @@
 #   fighter lying down: 扫堂腿 Lv1 B)
 # Blocking or parrying with it: block_drain_stamina=N, block_heal=N, block_qi=N, block_damage=N (back to the striker),
 #   parry_stagger_add=N (frames on a perfect parry's stagger)
+# Chan's stun gauge (Dec 2026): enemies have no stamina, so drain_stamina and block_drain_stamina take that much from an enemy's
+#   stun gauge instead (1 for 1). The keys keep their names. Chan raised these a little (Dec 2026): 15 -> 20, 25 -> 35, 40 -> 50,
+#   20 -> 25.
+# Chan's 罗汉拳 rework (Dec 2026): stun_pct (a landed hit's stun, of its own), and links that add a hit only this move's levels
+#   have (techniques.csv upgrade_of): charge@hit=<id> (holding the button turns that hit into the charged row; with
+#   charge_at@hit=N, the wind-up frame the charge starts on), next@hit=<id> (a next hit: a 5th), forward@hit=<id> and
+#   sideways@hit=<id> (a press with the stick held toward the opponent, or to the left or right, starts that hit instead).
+#   A move may have more than three levels (罗汉拳 has four).
 # Dodging with it: just_dodge=1 (a jump's i-frames earn a just dodge), just_dodge_qi=N (instead of rules just_dodge_qi),
 #   just_dodge_stagger=N, just_dodge_heal=N. Landing a jump: land_buff_frames=N land_buff_pct=N (a 易筋经-style buff)
 # Debuffs a landed hit puts on the defender (a grab: its throw, or 龙爪手's last strike), in frames (60 = 1 s): attack_down=N
@@ -33,27 +41,33 @@
 # offered when both its options are built, and levels go in order, so a move whose Lv1 isn't built can't level yet.
 move,level,option,text,effects
 # ---- 外功
-luohan_quan_1,1,A,First hit gains hyper armor,armor@luohan_quan_1=1
-luohan_quan_1,1,B,First hit ignores the enemy's block,unblockable@luohan_quan_1=1
-luohan_quan_1,2,A,2nd and 3rd hits deal double damage,damage_pct@luohan_quan_2=200 damage_pct@luohan_quan_3=200
-luohan_quan_1,2,B,2nd and 3rd hits gain double Qi,qi_gain_pct@luohan_quan_2=200 qi_gain_pct@luohan_quan_3=200
-luohan_quan_1,3,A,4th hit knocks the enemy down,knockdown@luohan_quan_4=1
-luohan_quan_1,3,B,4th hit pushes the enemy further back,knockback_pct@luohan_quan_4=150
-huxing_quan_1,1,A,First hit is invincible all through its wind-up,invincible_startup@huxing_quan_1=1
-huxing_quan_1,1,B,First hit lunges 20% further,lunge_pct@huxing_quan_1=120
-huxing_quan_1,2,A,2nd hit drains 15 of the opponent's stamina,drain_stamina@huxing_quan_2=15
-huxing_quan_1,2,B,2nd hit drains 10 of the opponent's Qi,drain_qi@huxing_quan_2=10
-huxing_quan_1,3,A,3rd hit staggers for 1 s on hit (not when blocked),stagger_frames@huxing_quan_3=60
-huxing_quan_1,3,B,3rd hit deals double damage,damage_pct@huxing_quan_3=200
+luohan_quan_1,1,A,Hold the 1st hit to charge it: a heavy low-stance palm with high stun,charge@luohan_quan_1=luohan_quan_1c charge_at@luohan_quan_1=8
+luohan_quan_1,1,B,Hold the 4th hit to charge it: an elbow that pushes very far and gains more Qi,charge@luohan_quan_4=luohan_quan_4c charge_at@luohan_quan_4=8 qi_gain_pct@luohan_quan_4c=200
+luohan_quan_1,2,A,2nd and 3rd hits deal double damage,damage_pct@luohan_quan_2=200 damage_pct@luohan_quan_3=200 damage_pct@luohan_quan_s2=200
+luohan_quan_1,2,B,2nd and 3rd hits deal double stun,stun_pct@luohan_quan_2=200 stun_pct@luohan_quan_3=200 stun_pct@luohan_quan_s2=200
+luohan_quan_1,3,A,Attack moving toward the enemy: a low kick that also hits them on the floor,forward@luohan_quan_1=luohan_quan_f1
+luohan_quan_1,3,B,Attack moving sideways: circle to their side unhittable and strike twice from there,sideways@luohan_quan_1=luohan_quan_s1
+luohan_quan_1,4,A,A 5th hit: a heavy punch that knocks down an enemy whose poise is broken (more Qi),next@luohan_quan_4=luohan_quan_5a qi_gain_pct@luohan_quan_5a=200
+luohan_quan_1,4,B,A 5th hit: a triple palm from one press with very high stun,next@luohan_quan_4=luohan_quan_5b1
+# 虎形拳 (Chan, 2026-12-17, docs/action list.docx Lv up 2-5; the hits are in techniques.csv under 虎形拳's skill levels). Was:
+#   Lv1 invincible wind-up / lunge +20%, Lv2 2nd hit drains 20 stun / 10 Qi, Lv3 3rd hit staggers 1 s / double damage.
+huxing_quan_1,1,A,Hold the 1st hit to charge it in the tiger pose: the same pounce leaping twice as far,charge@huxing_quan_1=huxing_quan_1c charge_at@huxing_quan_1=9
+huxing_quan_1,1,B,Hold the 1st hit to charge it in the tiger pose: a heavy pounce with much more stun (less Qi),charge@huxing_quan_1=huxing_quan_1h charge_at@huxing_quan_1=9 qi_gain_pct@huxing_quan_1h=50
+huxing_quan_1,2,A,The 1st hit (not charged) is unhittable all through its wind-up,invincible_startup@huxing_quan_1=1
+huxing_quan_1,2,B,The 1st hit (not charged) goes through blocks,unblockable@huxing_quan_1=1
+huxing_quan_1,3,A,2nd hit with the stick toward the enemy: a fast double punch from one press,forward@huxing_quan_2=huxing_quan_f2a qi_gain_pct@huxing_quan_f2a=50 qi_gain_pct@huxing_quan_f2b=50
+huxing_quan_1,3,B,2nd hit with the stick to the side: a claw sweep to the left then press again for one to the right (more Qi),sideways@huxing_quan_2=huxing_quan_s2 qi_gain_pct@huxing_quan_s2=150 qi_gain_pct@huxing_quan_s3=150
+huxing_quan_1,4,A,A 4th hit: four spinning claws from one press that can't be cut short,next@huxing_quan_3=huxing_quan_4a1 next@huxing_quan_s3=huxing_quan_4a1 qi_gain_pct@huxing_quan_4a1=50 qi_gain_pct@huxing_quan_4a2=50 qi_gain_pct@huxing_quan_4a3=50 qi_gain_pct@huxing_quan_4a4=50
+huxing_quan_1,4,B,A 4th hit: a crouching heavy blow with high stun that staggers,next@huxing_quan_3=huxing_quan_4b next@huxing_quan_s3=huxing_quan_4b stagger_frames@huxing_quan_4b=60
 # 扫堂腿 (Chan, 力之房): kicks 1 and 2 (tap) are saotang_tui_1 and _2; the charged sweep (held) is saotang_tui_c.
 saotang_tui_1,1,A,Normal kicks reach 25% further,reach_pct@saotang_tui_1=125 reach_pct@saotang_tui_2=125
 saotang_tui_1,1,B,Normal kicks deal double damage to an opponent lying down,down_damage_pct@saotang_tui_1=200 down_damage_pct@saotang_tui_2=200
 saotang_tui_1,2,A,The charged sweep has hyper armor,armor@saotang_tui_c=1
 saotang_tui_1,2,B,The charged sweep's wind-up is half as long,startup_pct@saotang_tui_c=50
 saotang_tui_1,3,A,2nd kick pushes very far (50 -> 200 cm),knockback_pct@saotang_tui_2=400
-saotang_tui_1,3,B,The charged sweep drains 40 of the opponent's stamina,drain_stamina@saotang_tui_c=40
+saotang_tui_1,3,B,The charged sweep drains 50 of the opponent's stun gauge,drain_stamina@saotang_tui_c=50
 # ---- 内功
-tiesha_zhang,1,A,Drains 25 of the opponent's stamina on hit,drain_stamina=25
+tiesha_zhang,1,A,Drains 35 of the opponent's stun gauge on hit,drain_stamina=35
 tiesha_zhang,1,B,Drains 15 of the opponent's Qi on hit,drain_qi=15
 tiesha_zhang,2,A,Take 50% less damage while doing it,damage_taken_pct=50
 tiesha_zhang,2,B,Costs 50% less stamina,stamina_pct=50
@@ -81,7 +95,7 @@ zongyun_ti,3,B,Tap again in the air: dive kick (5 Qi),dive_kick=1
 # ---- 防身
 timed_parry,1,A,Costs 50% less stamina,stamina_pct=50
 timed_parry,1,B,Heavy and energy hits let 50% less damage through,block_through_pct=50
-timed_parry,2,A,A block or parry drains 15 of the opponent's stamina,block_drain_stamina=15
+timed_parry,2,A,A block or parry drains 20 of the opponent's stun gauge,block_drain_stamina=20
 timed_parry,2,B,A perfect parry staggers the opponent 1 s longer,parry_stagger_add=60
 timed_parry,3,A,A block or parry heals 5 HP,block_heal=5
 timed_parry,3,B,A block or parry deals 10 damage back,block_damage=10
@@ -94,13 +108,13 @@ yingqi_gong,3,B,Guarding at parry timing parries,guard_parry=1
 # ---- 擒拿
 qinna_shou,1,A,Grabs from 25% further,reach_pct=125
 qinna_shou,1,B,The throw deals 30% more damage,damage_pct=130
-qinna_shou,2,A,A grab drains 20 stamina even if they escape,drain_stamina=20
+qinna_shou,2,A,A grab drains 25 stun even if they escape,drain_stamina=25
 qinna_shou,2,B,Invincible all through the wind-up,invincible_startup=1
 qinna_shou,3,A,The throw stops their grabs for 3 s,no_grab=180
 qinna_shou,3,B,A hit gives 5 Qi,hit_qi=5
 longzhua_shou,1,A,Grabs from 25% further,reach_pct=125
 longzhua_shou,1,B,Each strike deals 30% more damage,damage_pct=130
-longzhua_shou,2,A,A grab drains 20 stamina even if they escape,drain_stamina=20
+longzhua_shou,2,A,A grab drains 25 stun even if they escape,drain_stamina=25
 longzhua_shou,2,B,A grab that holds costs no stamina,grab_refund=1
 longzhua_shou,3,A,3rd strike: attack down for 3 s (deals 30% less),attack_down=180
 longzhua_shou,3,B,3rd strike knocks them down,knockdown=1

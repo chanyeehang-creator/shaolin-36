@@ -189,12 +189,20 @@ public class AdvanceTests
         // 虎形拳 leaps (Chan: each hit a leap forward, farther than 罗汉拳), so up to 50; its first hit pounces almost as far
         // as 打穴冲指's lunge, a little less (Chan), and hit 2's wind-up rolls after the opponent that pounce knocked back.
         int lunge = sheet.Single(t => t.Id == "fengxue").LungeCm;
-        foreach (var t in sheet.Where(t => t.Category == Category.Waigong))
-            Assert.InRange(t.AdvanceCm + t.LungeCm, 5, t.Id == "huxing_quan_1" ? lunge - 1 : t.Id.StartsWith("huxing") ? 50 : 30);
-        // 罗汉拳 steps on the hit, not in the wind-up (Chan: the punch or kick drives the body forward).
+        // Chan's two 罗汉拳 gap closers (2026-12-15): the forward kick slides in over its wind-up (80 cm, then its lunge) and the
+        // triple palm runs 33 cm a palm; both still go less far than 打穴冲指's lunge.
+        // 鹤形拳's kick hops in about as far as f1's slide (Chan 2026-12-17); its ready stance is no strike.
+        var gapClosers = new[] { "luohan_quan_f1", "luohan_quan_5b1", "luohan_quan_5b2", "luohan_quan_5b3", "hexing_quan_2" };
+        // 虎形拳 Lv1 A (Chan, 2026-12-17): the charged pounce leaps twice as far as the tap's ("greatly increase lunge distance").
+        Assert.Equal(2 * sheet.Single(t => t.Id == "huxing_quan_1").LungeCm, sheet.Single(t => t.Id == "huxing_quan_1c").LungeCm);
+        foreach (var t in sheet.Where(t => t.Category == Category.Waigong && !t.Ready && t.Id != "huxing_quan_1c"))
+            Assert.InRange(t.AdvanceCm + t.LungeCm, 5,
+                t.Id == "huxing_quan_1" || t.Id == "huxing_quan_1h" || gapClosers.Contains(t.Id) ? lunge - 1 : t.Id.StartsWith("huxing") ? 50 : 30);
+        // 罗汉拳 steps on the hit, not in the wind-up (Chan: the punch or kick drives the body forward), except the forward
+        // kick's slide in.
         foreach (var t in sheet.Where(t => t.Id.StartsWith("luohan_quan_")))
         {
-            Assert.Equal(0, t.AdvanceCm);
+            Assert.Equal(t.Id == "luohan_quan_f1" ? 80 : 0, t.AdvanceCm);
             Assert.True(t.LungeCm > 0, t.Id);
         }
         // 虎形拳 (Chan, from the reference footage): hit 1 stands in the tiger pose, then pounces on the hit; hit 2 rolls forward

@@ -17,8 +17,28 @@ namespace Shaolin36.Core.Poses
         /// <summary>A leg swung this far is fully off the floor: the thigh is about level with the hip. A deep horse stance stays below it.</summary>
         public const int FullDegrees = 85;
 
-        /// <summary>How far a leg swings away from straight down: the larger of its pitch and its roll.</summary>
-        public static int Raise(Pose p, Joint leg) => Math.Max(Math.Abs(p.Pitch(leg)), Math.Abs(p.Roll(leg)));
+        /// <summary>How far a leg swings away from straight down: the larger of its pitch and its roll, read the short way round.</summary>
+        public static int Raise(Pose p, Joint leg) => Raise(p.Pitch(leg), p.Roll(leg));
+
+        /// <summary>
+        /// How far a leg at <paramref name="pitch"/> and <paramref name="roll"/> swings from straight down: the larger of the two.
+        /// Every leg can be written two ways (pitch, yaw, roll and 180 - pitch, yaw + 180, roll + 180 are the same leg), so it is
+        /// read the way that swings it less: a leg written the long way round (130, 168, 146: the leg 50, -12, -34) lifts its
+        /// foot exactly as the same leg written the short way (Chan, 2026-12-15: the hand studio wrote 罗汉拳 s2's crossing leg
+        /// the long way, and the game took it for a kick).
+        /// </summary>
+        public static int Raise(int pitch, int roll)
+        {
+            int asWritten = Math.Max(Math.Abs(Wrap(pitch)), Math.Abs(Wrap(roll)));
+            int otherWay = Math.Max(Math.Abs(Wrap(180 - pitch)), Math.Abs(Wrap(roll + 180)));
+            return Math.Min(asWritten, otherWay);
+        }
+
+        private static int Wrap(int degrees)
+        {
+            degrees %= 360;
+            return degrees > 180 ? degrees - 360 : degrees <= -180 ? degrees + 360 : degrees;
+        }
 
         /// <summary>0 (standing) to 1000 (off the floor) for one leg's raise, ignoring the other leg.</summary>
         public static int OfRaise(int degrees)

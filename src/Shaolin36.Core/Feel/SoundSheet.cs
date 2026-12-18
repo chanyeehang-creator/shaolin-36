@@ -150,6 +150,12 @@ namespace Shaolin36.Core.Feel
         public const string Finisher = "finisher";
 
         /// <summary>
+        /// Chan (Dec 2026): <see cref="PerfectClash"/> for a perfect clash (feel.csv perfect_clash), and <see cref="StunBreak"/> as an
+        /// enemy's stun gauge breaks, instead of the hit's own sound (feel.csv stun_break).
+        /// </summary>
+        public const string PerfectClash = "perfect_clash", StunBreak = "stun_break";
+
+        /// <summary>
         /// 炼气 (Chan 2026-12-14): <see cref="Lianqi"/> as a heal or buff starts channelling (cut short if it's broken), then
         /// <see cref="LianqiBuff"/> as a buff goes up (易筋经) or <see cref="LianqiHeal"/> as a heal lands (佛心法).
         /// </summary>
@@ -161,8 +167,8 @@ namespace Shaolin36.Core.Feel
         /// <summary>Every id the game plays by name (besides move ids).</summary>
         public static readonly string[] Named =
         {
-            HitLight, HitMedium, HitHeavy, Block, Parry, WhooshLight, WhooshMedium, WhooshHeavy, Finisher, Lianqi, LianqiBuff,
-            LianqiHeal, JogSteps, RunSteps, QuickStepLead, QuickStepFollow, MusicFight, MusicBoss,
+            HitLight, HitMedium, HitHeavy, Block, Parry, WhooshLight, WhooshMedium, WhooshHeavy, Finisher, PerfectClash, StunBreak,
+            Lianqi, LianqiBuff, LianqiHeal, JogSteps, RunSteps, QuickStepLead, QuickStepFollow, MusicFight, MusicBoss,
         };
 
         private readonly List<SoundFile> _all;
@@ -203,11 +209,14 @@ namespace Shaolin36.Core.Feel
         {
             switch (sound)
             {
-                case FeelSound.Hit: return new[] { HitLight, HitMedium, HitHeavy };
+                case FeelSound.Hit:
+                case FeelSound.Hits: return new[] { HitLight, HitMedium, HitHeavy };
                 case FeelSound.Heavy: return new[] { HitHeavy };
                 case FeelSound.Block: return new[] { Block };
                 case FeelSound.Parry: return new[] { Parry };
                 case FeelSound.Finisher: return new[] { Finisher };
+                case FeelSound.PerfectClash: return new[] { PerfectClash };
+                case FeelSound.StunBreak: return new[] { StunBreak };
                 default: return Array.Empty<string>();
             }
         }

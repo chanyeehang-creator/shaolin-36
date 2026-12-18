@@ -264,9 +264,18 @@ public class PoiseTests
         Assert.Equal(roar.Damage, hit.Damage);
         Assert.Equal(2, firm.Two.Poise);
 
+        // No poise left: the real roar (no dizzy since Chan took it off, Dec 2026) makes them reel.
         var light = Vs(0, 150, With((Slot.Triangle, "shihou_gong")), oneQi: roar.QiCost);
-        Assert.True(Run(light, 40, At(0, Slot.Triangle)).First(h => h.Landed).Dizzied);
-        Assert.Equal(FighterState.Dizzy, light.Two.State);
+        Assert.False(Run(light, 40, At(0, Slot.Triangle)).First(h => h.Landed).Dizzied);
+        Assert.Equal(FighterState.Hitstun, light.Two.State);
+
+        // A dizzy move (the old dizzying roar) dizzies them.
+        var dizzyBook = GameDataTests.DizzyRoarBook();
+        var dizzying = new Loadout(dizzyBook);
+        dizzying.Assign(Slot.Triangle, dizzyBook.Find("shihou_gong")!);
+        var dizzied = Vs(0, 150, dizzying, oneQi: roar.QiCost);
+        Assert.True(Run(dizzied, 40, At(0, Slot.Triangle)).First(h => h.Landed).Dizzied);
+        Assert.Equal(FighterState.Dizzy, dizzied.Two.State);
     }
 
     [Fact]

@@ -824,13 +824,20 @@ namespace Shaolin36.Core.Poses
         /// <summary>
         /// The move's key poses timed to its frame data. For a 轻功 dash, <paramref name="way"/> turns its keys the way it leaps
         /// (see <see cref="DashWay"/>): the run-up a share at a time, the flight all the way, and the spin on the floor on round
-        /// to facing the opponent. The default shows them as posed.
+        /// to facing the opponent. The default shows them as posed; <paramref name="mirrored"/> plays them left for right
+        /// (<see cref="Fighter.PosesMirrored"/>: 罗汉拳's side attack circling right).
         /// </summary>
-        public MoveTimeline TimelineOf(Technique t, DashWay way = default)
+        public MoveTimeline TimelineOf(Technique t, DashWay way = default, bool mirrored = false)
         {
             var windUp = KeysOf(t, MovePhase.WindUp);
             var flight = KeysOf(t, MovePhase.Strike);
             var recovery = KeysOf(t, MovePhase.Recovery);
+            if (mirrored)
+            {
+                windUp = Mirrored(windUp);
+                flight = Mirrored(flight);
+                recovery = Mirrored(recovery);
+            }
             if (way.AsPosed) return MoveTimeline.Of(t, windUp, flight, recovery, Stance);
             var turnedWindUp = new MoveKey[windUp.Count];
             for (int i = 0; i < windUp.Count; i++)
@@ -1032,8 +1039,8 @@ namespace Shaolin36.Core.Poses
                         return MoveTimeline.Of(t, tell[(int)MovePhase.WindUp], KeysOf(t, MovePhase.Strike), KeysOf(t, MovePhase.Recovery), Stance)
                             .At(f.MoveFrame, entry ?? Stance);
                     return joinedAt > 0
-                        ? TimelineOf(t, DashWay.Of(f)).At(f.MoveFrame, entry ?? Stance, joinedAt)
-                        : MovePose(t, ShownFrame(f, t), entry, DashWay.Of(f));
+                        ? TimelineOf(t, DashWay.Of(f), f.PosesMirrored).At(f.MoveFrame, entry ?? Stance, joinedAt)
+                        : MovePose(t, ShownFrame(f, t), entry, DashWay.Of(f), f.PosesMirrored);
                 }
                 case FighterState.Hitstun:
                     // The hit that broke their poise (Chan's stumble) has its own pose, if the sheet has one.
@@ -1304,8 +1311,11 @@ namespace Shaolin36.Core.Poses
             return MoveTimeline.Segment(total, keys, Stance).At(total - f.StunFramesLeft, entry ?? Stance);
         }
 
-        /// <summary>The pose on frame <paramref name="frame"/> of a move (see <see cref="MoveTimeline"/>), a dash flying <paramref name="way"/>.</summary>
-        public Pose MovePose(Technique t, int frame, Pose? entry = null, DashWay way = default) =>
-            TimelineOf(t, way).At(frame, entry ?? Stance);
+        /// <summary>
+        /// The pose on frame <paramref name="frame"/> of a move (see <see cref="MoveTimeline"/>), a dash flying <paramref name="way"/>,
+        /// played left for right if <paramref name="mirrored"/>.
+        /// </summary>
+        public Pose MovePose(Technique t, int frame, Pose? entry = null, DashWay way = default, bool mirrored = false) =>
+            TimelineOf(t, way, mirrored).At(frame, entry ?? Stance);
     }
 }

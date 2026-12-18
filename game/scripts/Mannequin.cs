@@ -15,7 +15,7 @@ public partial class Mannequin : Node3D
 {
     // Body sizes in metres (about 1.78 m tall).
     private const float HipHeight = 0.96f;
-    private const float ThighLength = 0.44f, ShinLength = 0.44f, FootDrop = 0.05f;
+    public const float ThighLength = 0.44f, ShinLength = 0.44f, FootDrop = 0.05f;
     public const float UpperArmLength = 0.29f, ForearmLength = 0.27f;
     private const float ShoulderWidth = 0.20f, ShoulderHeight = 0.44f, HipWidth = 0.10f;
 
@@ -125,6 +125,9 @@ public partial class Mannequin : Node3D
 
     /// <summary>The chest's turn in the world, as posed now (the frame the arms' angles turn in).</summary>
     public Basis ChestBasis => _chest.GlobalBasis;
+
+    /// <summary>The hips' turn in the world (the frame the legs hang in: the hips' yaw, not their bend or tilt).</summary>
+    public Basis HipsBasis => _hips.GlobalBasis;
 
     private Node3D NodeOf(Segment p) => p switch
     {
@@ -290,6 +293,7 @@ public partial class Mannequin : Node3D
         // 瞬身术 flies: it turns over around its hips instead of resting on the floor.
         bool flying = f.IsInDashFlight;
         LastFooting = (!f.IsAirborne && !flying && !f.IsDown && !f.State.IsGroundState(), !flying);
+        HopUp = f.HopLiftCm / 100f;
         ApplyFigure(pose, LastFooting.plantFeet, LastFooting.restOnFloor);
         AimGuard(lockOn);
         AimHead(lookAt, _tracker.HeadLock);
@@ -452,6 +456,13 @@ public partial class Mannequin : Node3D
     public (bool plantFeet, bool restOnFloor) LastFooting { get; private set; } = (true, true);
 
     /// <summary>
+    /// A jumping strike's hop (techniques.csv hop, 鹤形拳's kick; look only), metres: the planted feet stand that high above the
+    /// floor this frame, so the model leaves the floor with the figure (it keeps its lowest sole on the floor otherwise). Set by
+    /// <see cref="Show"/> from the fighter, or by <see cref="Apply"/>'s hopUp. The caller lifts the figure itself by as much.
+    /// </summary>
+    public float HopUp { get; private set; }
+
+    /// <summary>
     /// Sets every joint to <paramref name="p"/> (a pose gallery or tool can call this directly). With
     /// <paramref name="plantFeet"/>, the lower foot rests on the floor and the other knee straightens until that foot
     /// reaches it too, so stances stand on both feet (a knee's roll keeps its foot that many cm up instead: a walking step,
@@ -460,8 +471,9 @@ public partial class Mannequin : Node3D
     /// lowest part of the body rests on the floor; without <paramref name="restOnFloor"/> (瞬身术's flight) it turns over around
     /// its hips at their standing height instead, never dipping below the floor.
     /// </summary>
-    public void Apply(Pose p, bool plantFeet = true, bool restOnFloor = true, Vector3? lookAt = null, int lookShare = 0)
+    public void Apply(Pose p, bool plantFeet = true, bool restOnFloor = true, Vector3? lookAt = null, int lookShare = 0, float hopUp = 0)
     {
+        HopUp = hopUp;
         ApplyFigure(p, plantFeet, restOnFloor);
         AimHead(lookAt, lookShare);
         ApplyGrip(p);

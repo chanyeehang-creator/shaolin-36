@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace Shaolin36.Core.Data
 {
@@ -19,7 +20,7 @@ namespace Shaolin36.Core.Data
         };
 
         /// <summary>Columns a sheet may leave out; an empty cell means the default (no empowered version).</summary>
-        public static readonly string[] OptionalColumns = { "empower_qi", "empower_damage_pct", "empower_armor", "knockback", "hit_angle", "advance", "dash", "invincible", "escape", "seal", "heal", "lunge", "hold", "knockdown", "hits_down", "early_block", "hit_recovery", "jump", "cripple", "auto_chain", "guard", "grab_hits", "buff", "buff_damage_pct", "lunge_stops", "recovery_advance", "evade_cancel", "hold_distance", "break_frames", "hold_drag", "drag_from", "dodge_window_pct", "double_jump", "dive_kick", "air", "chain", "dodge_cancel", "height", "dizzy", "sweep", "charge", "charge_frames", "charge_at", "chain_at", "head_lock", "grip", "dash_from", "side" };
+        public static readonly string[] OptionalColumns = { "empower_qi", "empower_damage_pct", "empower_armor", "knockback", "hit_angle", "advance", "dash", "invincible", "escape", "seal", "heal", "lunge", "hold", "knockdown", "hits_down", "early_block", "hit_recovery", "jump", "cripple", "auto_chain", "guard", "grab_hits", "buff", "buff_damage_pct", "lunge_stops", "recovery_advance", "evade_cancel", "hold_distance", "break_frames", "hold_drag", "drag_from", "dodge_window_pct", "double_jump", "dive_kick", "air", "chain", "dodge_cancel", "height", "dizzy", "sweep", "charge", "charge_frames", "charge_at", "chain_at", "head_lock", "grip", "dash_from", "side", "stun", "upgrade_of", "circle", "lose_lock", "circle_in", "ready", "hop", "hop_from" };
 
         /// <summary>Most a hit can push the defender back, in centimetres.</summary>
         public const int MaxKnockback = 500;
@@ -29,6 +30,9 @@ namespace Shaolin36.Core.Data
 
         /// <summary>Most a 轻功 dash can carry the fighter, in centimetres.</summary>
         public const int MaxDash = 600;
+
+        /// <summary>Highest a move's look-only hop (techniques.csv hop) can leap, in centimetres.</summary>
+        public const int MaxHop = 200;
 
         /// <summary>Longest 点穴 seal, in frames (30 s).</summary>
         public const int MaxSeal = 1800;
@@ -253,6 +257,16 @@ namespace Shaolin36.Core.Data
                 bool hitsDown = Cell("hits_down").Length != 0 && Bool("hits_down");
                 bool dizzy = Cell("dizzy").Length != 0 && Bool("dizzy");
                 bool sweep = Cell("sweep").Length != 0 && Bool("sweep");
+                int stun = Cell("stun").Length == 0 ? -1 : Int("stun");
+                // Chan's 罗汉拳 rework: a hit a skill level adds, the side attack's circle, and the lock it takes off them.
+                var upgradeOf = Cell("upgrade_of");
+                int circle = Cell("circle").Length == 0 ? 0 : Int("circle");
+                int loseLock = Cell("lose_lock").Length == 0 ? 0 : Int("lose_lock");
+                int circleIn = Cell("circle_in").Length == 0 ? 0 : Int("circle_in");
+                bool ready = Cell("ready").Length != 0 && Bool("ready");
+                int hop = Cell("hop").Length == 0 ? 0 : Int("hop");
+                int hopFrom = Cell("hop_from").Length == 0 ? 0 : Int("hop_from");
+                if (stun > 1000) rowErrors.Add($"'stun' must be 1000 or less, got {stun}");
                 var charge = Cell("charge");
                 int chargeFrames = Cell("charge_frames").Length == 0 ? 0 : Int("charge_frames");
                 int chargeAt = Cell("charge_at").Length == 0 ? 0 : Int("charge_at");
@@ -343,6 +357,7 @@ namespace Shaolin36.Core.Data
                 if (dizzy && knockdown) rowErrors.Add("a hit can't both 'dizzy' and 'knockdown': pick one");
                 if (dizzy && hold > 0) rowErrors.Add("a grab can't 'dizzy' (yet): leave it false");
                 if (sweep && reach == 0) rowErrors.Add("'sweep' is set but 'reach' is 0, so the move never hits");
+                if (stun >= 0 && reach == 0) rowErrors.Add("'stun' is set but 'reach' is 0, so the move never hits");
                 if (sweep && (knockdown || dizzy)) rowErrors.Add("a sweep already knocks down: leave 'knockdown' and 'dizzy' false");
                 if (sweep && hold > 0) rowErrors.Add("a grab can't 'sweep': leave it false");
                 if (sweep && (heights.Count != 1 || heights[0] != HitHeight.Low))
@@ -354,8 +369,9 @@ namespace Shaolin36.Core.Data
                 if (chargeFrames < 0) rowErrors.Add($"'charge_frames' ({chargeFrames}) can't be negative");
                 if (chargeFrames > 0 && chargeFrames >= startup)
                     rowErrors.Add($"'charge_frames' ({chargeFrames}) must be shorter than 'startup' ({startup}): the charge is the start of the wind-up, the swing comes after it");
-                if (chargeFrames > 0 && (next.Length > 0 || reach == 0 || hold > 0))
-                    rowErrors.Add("a charged hit ('charge_frames') is one strike: it needs a 'reach', and no 'next' or 'hold'");
+                // A charged hit may go on to a next hit (Chan: 罗汉拳 1's charged hit chains into 罗汉拳 2), but it's one strike.
+                if (chargeFrames > 0 && (reach == 0 || hold > 0))
+                    rowErrors.Add("a charged hit ('charge_frames') is one strike: it needs a 'reach', and no 'hold'");
                 if (chargeAt != 0 && charge.Length == 0) rowErrors.Add("'charge_at' is set but 'charge' is empty: there's no charge to start");
                 if (chargeAt < 0 || chargeAt > startup)
                     rowErrors.Add($"'charge_at' ({chargeAt}) must be a frame of the wind-up: 1 to 'startup' ({startup}), or empty for the last");
@@ -420,6 +436,26 @@ namespace Shaolin36.Core.Data
                         ? $"'height' gives {heights.Count} heights but the grab strikes {grabHits} times: give one for all, or one per strike"
                         : $"'height' gives {heights.Count} heights: only a multi-strike grab ('grab_hits') can have one per strike");
                 if (dodgeCancel && !cancelCategory) rowErrors.Add("a 轻功 or 炼气 move can't be dodge-cancelled (Chan): leave 'dodge_cancel' empty or false");
+                if (upgradeOf.Length > 0 && upgradeOf == id) rowErrors.Add("'upgrade_of' cannot be the technique itself");
+                if (circle < 0 || circle > MaxDash) rowErrors.Add($"'circle' ({circle}) must be 0 to {MaxDash} cm");
+                if (circle > 0 && (reach == 0 || hold > 0 || dash > 0 || advance > 0))
+                    rowErrors.Add("only a strike ('reach', not a grab) with no 'dash' or 'advance' can 'circle' round the opponent");
+                if (loseLock < 0 || loseLock > MaxSeal) rowErrors.Add($"'lose_lock' ({loseLock}) must be 0 to {MaxSeal} frames");
+                if (loseLock > 0 && reach == 0 && dash == 0)
+                    rowErrors.Add("'lose_lock' is set but 'reach' and 'dash' are 0: only an attack (as it starts) or a 瞬身术 dash (on a just dodge) takes the lock off them");
+                if (circleIn < 0 || circleIn > MaxDash) rowErrors.Add($"'circle_in' ({circleIn}) must be 0 to {MaxDash} cm");
+                if (circleIn > 0 && circle == 0) rowErrors.Add("'circle_in' is set but 'circle' is 0: only a move that circles round them closes in as it goes");
+                if (ready && (reach > 0 || dash > 0 || heal > 0 || buff > 0 || guard))
+                    rowErrors.Add("a ready stance ('ready') has no hit: it needs 'reach' 0, and no 'dash', 'heal', 'buff' or 'guard'");
+                if (ready && next.Length == 0) rowErrors.Add("a ready stance ('ready') needs a 'next': the hit pressing its button again unleashes");
+                if (ready && chainNumber > 0) rowErrors.Add("a ready stance ('ready') isn't a link of a chain (Chan): leave 'chain' empty");
+                if (ready && recovery < 2) rowErrors.Add("a ready stance ('ready') holds on its first recovery frame: it needs 'recovery' of 2 frames or more");
+                if (hop < 0 || hop > MaxHop) rowErrors.Add($"'hop' ({hop}) must be 0 to {MaxHop} cm");
+                if (hop > 0 && (reach == 0 || dash > 0 || hold > 0))
+                    rowErrors.Add("only a strike ('reach', not a grab or a 'dash') can 'hop' off the floor");
+                if (hopFrom < 0 || hopFrom >= startup + active)
+                    rowErrors.Add($"'hop_from' ({hopFrom}) must be a frame of the startup or the active frames (0 to {startup + active - 1})");
+                if (hopFrom > 0 && hop == 0) rowErrors.Add("'hop_from' is set but 'hop' is 0, so the move never leaves the floor");
 
                 if (rowErrors.Count > 0)
                 {
@@ -432,7 +468,7 @@ namespace Shaolin36.Core.Data
                     startup, active, recovery, window, perfect, stamina, qi, damage, clashable,
                     hitstun, reach, next, chain, perfectParry, empowerQi, empowerPct, empowerArmor, knockback, hitAngle, advance, dash, invincible, escape, seal, heal, lunge, hold, knockdown, hitsDown, earlyBlock, hitRecovery,
                     jump, cripple, autoChain, guard, grabHits, buff, buffPct, lungeStops, recoveryAdvance, evadeCancel, holdDistance, breakFrames, holdDrag, dragFrom, dodgeWindowPct,
-                    doubleJump, diveKick, air, chainNumber, dodgeCancel, heights, dizzy, sweep, charge, chargeFrames, chargeAt, chainAt, headLock, gripHand, grippedArm, handoverHand, handoverFrom, handoverTo, dashFrom, sides));
+                    doubleJump, diveKick, air, chainNumber, dodgeCancel, heights, dizzy, sweep, charge, chargeFrames, chargeAt, chainAt, headLock, gripHand, grippedArm, handoverHand, handoverFrom, handoverTo, dashFrom, sides, stun, upgradeOf, forward: "", sideways: "", circleCm: circle, loseLockFrames: loseLock, circleInCm: circleIn, ready: ready, hopCm: hop, hopFrom: hopFrom));
             }
 
             foreach (var (line, id, next) in chains)
@@ -446,10 +482,13 @@ namespace Shaolin36.Core.Data
             foreach (var t in techniques)
             {
                 if (!t.HasNext || !hitsById.TryGetValue(t.Next, out var n)) continue;
+                // A ready stance (鹤形拳 1, Chan) is no link of the chain: the string's numbers start at the hit it unleashes.
+                if (t.Ready) continue;
                 if (t.Chains != n.Chains)
                     errors.Add($"{t.Id}: 'chain' is {(t.Chains ? t.ChainNumber.ToString(CultureInfo.InvariantCulture) : "empty")} but its next hit {n.Id} has {(n.Chains ? n.ChainNumber.ToString(CultureInfo.InvariantCulture) : "none")}: number every hit of a string, or none");
-                else if (t.Chains && n.ChainNumber <= t.ChainNumber)
-                    errors.Add($"{t.Id}: its next hit {n.Id} has 'chain' {n.ChainNumber}, which must be higher than {t.ChainNumber}");
+                // One press, one link (Chan, 罗汉拳's triple palm): a hit that goes on by itself may keep its number.
+                else if (t.Chains && (t.AutoChain ? n.ChainNumber < t.ChainNumber : n.ChainNumber <= t.ChainNumber))
+                    errors.Add($"{t.Id}: its next hit {n.Id} has 'chain' {n.ChainNumber}, which must be higher than {t.ChainNumber}{(t.AutoChain ? " (or the same: it goes on by itself)" : "")}");
             }
 
             // A jump's air moves: each names an 'air' row of the right kind, and every 'air' row is some jump's.
@@ -485,8 +524,18 @@ namespace Shaolin36.Core.Data
                 else if (to.Category != t.Category) errors.Add($"{t.Id}: 'charge' is '{t.Charge}', which must be the same category");
             }
             foreach (var t in techniques)
-                if (t.ChargeFrames > 0 && !charged.Contains(t.Id))
-                    errors.Add($"{t.Id}: 'charge_frames' is set, but no hit names it as its 'charge'");
+                if (t.ChargeFrames > 0 && !charged.Contains(t.Id) && !t.IsUpgradeHit)
+                    errors.Add($"{t.Id}: 'charge_frames' is set, but no hit names it as its 'charge' (or give it an 'upgrade_of': a skill level links it)");
+
+            // Chan's 罗汉拳 rework: a hit a skill level adds belongs to a move on a button of the same category.
+            foreach (var t in techniques)
+            {
+                if (!t.IsUpgradeHit) continue;
+                if (!byId.TryGetValue(t.UpgradeOf, out var of)) errors.Add($"{t.Id}: 'upgrade_of' is '{t.UpgradeOf}', but no technique has that id");
+                else if (of.IsUpgradeHit) errors.Add($"{t.Id}: 'upgrade_of' is '{t.UpgradeOf}', which is itself a level's hit: name the move on the button");
+                else if (of.Category != t.Category) errors.Add($"{t.Id}: 'upgrade_of' is '{t.UpgradeOf}', which must be the same category");
+                else if (techniques.Any(o => o.FollowUps.Contains(of.Id))) errors.Add($"{t.Id}: 'upgrade_of' is '{t.UpgradeOf}', a later hit of a string: name the move on the button (its first hit)");
+            }
 
             return new Result(techniques, errors);
         }

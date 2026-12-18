@@ -81,11 +81,12 @@ public partial class Arena : Node3D
 
     /// <summary>
     /// The moves of each category, as the pause menu switches them (Chan's brief: a second move for every category; 外功 has a
-    /// third, 扫堂腿). The first is the starting set; switching swaps it for the next on whatever button it sits on, round and round.
+    /// third, 扫堂腿, and a fourth, 鹤形拳: Chan 2026-12-17, to try on □ like the others, not on a button of its own). The first is
+    /// the starting set; switching swaps it for the next on whatever button it sits on, round and round.
     /// </summary>
     private static readonly (string category, string[] moves)[] MoveSets =
     {
-        ("外功", new[] { "luohan_quan_1", "huxing_quan_1", "saotang_tui_1" }),
+        ("外功", new[] { "luohan_quan_1", "huxing_quan_1", "saotang_tui_1", "hexing_quan_1" }),
         ("内功", new[] { "tiesha_zhang", "shihou_gong" }),
         ("轻功", new[] { "qinggong_dash", "zongyun_ti" }),
         ("点穴", new[] { "fengxue", "wuxiang_zhi_1" }),
@@ -132,6 +133,8 @@ public partial class Arena : Node3D
     private int _feelSlowTicks;
     /// <summary>In that slowdown, a tick every this many frames (feel.csv slow_pct: 50% = every 2).</summary>
     private int _feelSlowEvery = 1;
+    /// <summary>The slowdown is a big moment's (the knockout, a stun gauge broken): the bodies glide between ticks.</summary>
+    private bool _feelSlowGlides;
     private int _physicsFrame;
     /// <summary>Ticks shown so far, and frames since the last: in the knockout's slowdown the bodies glide between ticks.</summary>
     private int _stepStamp, _framesSinceStep;
@@ -228,10 +231,13 @@ public partial class Arena : Node3D
         _player?.NewFight();
         _opponent?.NewFight();
         _feelSlowTicks = 0;
+        _feelSlowGlides = false;
         _cameraPlaced = false;
         _doubleTap?.Reset();
         _overFrames = 0;
         _duel = RunFighting ? _run.StartFight() : RunRoaming ? RoamDuel() : Duel.Start(_rules, _playerLoadout, _dummyLoadout);
+        // Chan's stun gauge (Dec 2026): the practice opponent (and the dummy) is an enemy too: no stamina, a stun gauge (rules stun_max).
+        if (!RunFighting && !RunRoaming) _duel.Two.UseStunGauge(StunRules.FromRules(_rules));
         // A cleared chamber keeps the floor its fight was on (a mini boss's is bigger); chamber 0 has a normal one.
         if (RunRoaming) _duel.ArenaWidthCm = _run.Chamber > 0 && _floorWidthCm > 0 ? _floorWidthCm : _rules.ArenaWidth;
         if (IsInsideTree()) BuildFloor(_duel.ArenaWidthCm);
@@ -405,9 +411,22 @@ public partial class Arena : Node3D
             MouseFilter = Control.MouseFilterEnum.Ignore,
             Visible = false,
         };
-        _menu = Rich(new Vector2(120, 140), new Vector2(900, 460));
-        _menu.Visible = false;
-        _menuBack = new ColorRect { Color = new Color(0, 0, 0, 0.8f), Position = new Vector2(100, 120), Size = new Vector2(940, 500), Visible = false };
+        // The pause menu fills most of the screen and scrolls (Chan, 2026-12-17: the list ran off the bottom, so 鹤形拳 at its end
+        // couldn't be seen): it follows the highlighted row, and the mouse wheel scrolls it too.
+        _menuBack = new ColorRect
+        {
+            Color = new Color(0, 0, 0, 0.8f), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore,
+            AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 60, OffsetTop = 40, OffsetRight = -60, OffsetBottom = -40,
+        };
+        _menu = new RichTextLabel
+        {
+            AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 80, OffsetTop = 56, OffsetRight = -80, OffsetBottom = -56,
+            BbcodeEnabled = true,
+            ScrollActive = true,
+            FitContent = false,
+            MouseFilter = Control.MouseFilterEnum.Pass,
+            Visible = false,
+        };
         foreach (var c in new Control[] { _status, _event, _pad, _help, legend, _chainLabel, _menuBack, _menu }) hud.AddChild(c);
 
         _event.Text = _runMode ? "Demo run: choose your first move. (F4 switches to the practice arena.)" : "Walk any way with W/A/S/D or the left stick: the camera stays behind you, locked on to your opponent. Fight with your slot buttons. Tab / Start pauses: switch each category between its two moves (your opponent copies you), or pick the opponent. T / Select makes it stand still.";
@@ -732,6 +751,8 @@ public partial class Arena : Node3D
             else if (slot != null) PutOnSlot(slot.Value);
             else if (sideways && _menuRow == OpponentRow)
                 NextOpponent(command == Command.MenuLeft ? -1 : 1);
+            else if (sideways && _menuRow >= SetRows && _menuRow < OpponentRow)
+                StepLevels(_starters[_menuRow - SetRows], command == Command.MenuLeft ? -1 : 1);
             RefreshMenu();
             return;
         }
@@ -766,6 +787,52 @@ public partial class Arena : Node3D
         _playerLoadout.Replace(Find(moves[now]), next);
         MirrorLoadout();
         _event.Text = $"{category}: now {next.Name}.";
+    }
+
+    /// <summary>
+    /// Practice (Chan, to try 罗汉拳's rework): the build of skill levels <paramref name="move"/> has: 0 = none, else 1 + the
+    /// options taken from Lv1 to its top level read as a binary number (A = 0, B = 1), so 1 is all A and the last all B.
+    /// -1 when it has some other set of levels (fewer than all).
+    /// </summary>
+    private int LevelBuild(Technique move)
+    {
+        var picks = _playerLoadout.PicksOf(move);
+        if (picks.Count == 0) return 0;
+        if (picks.Count != _run.Upgrades.MaxLevel(move.Id)) return -1;
+        return 1 + picks.Aggregate(0, (bits, p) => bits * 2 + (p.Option == 'B' ? 1 : 0));
+    }
+
+    /// <summary>"Lv1 A · Lv2 B ..." for the levels <paramref name="move"/> has, or "no levels".</summary>
+    private string LevelsText(Technique move)
+    {
+        var picks = _playerLoadout.PicksOf(move);
+        return picks.Count == 0 ? "no levels" : string.Join(" ", picks.Select(p => p.Option));
+    }
+
+    /// <summary>
+    /// Practice: ←/→ on a move's row steps through its whole builds (none, then every A/B choice at every level), so each
+    /// option can be tried without a run. Only moves whose every level is built.
+    /// </summary>
+    private void StepLevels(Technique move, int step)
+    {
+        var sheet = _run.Upgrades;
+        int max = sheet.MaxLevel(move.Id);
+        if (max == 0 || !Enumerable.Range(1, max).All(l => sheet.IsReady(move.Id, l)))
+        {
+            _event.Text = $"{move.Name}: no skill levels to try yet.";
+            return;
+        }
+        int builds = (1 << max) + 1;
+        int now = System.Math.Max(0, LevelBuild(move));
+        int next = (now + step + builds) % builds;
+        _playerLoadout.ClearPicks(move);
+        for (int level = 1; next > 0 && level <= max; level++)
+        {
+            bool b = (((next - 1) >> (max - level)) & 1) == 1;
+            _playerLoadout.AddPick(move, sheet.At(move.Id, level)[b ? 1 : 0]);
+        }
+        _event.Text = next == 0 ? $"{move.Name}: no levels." :
+            $"{move.Name}: " + string.Join("  ·  ", _playerLoadout.PicksOf(move).Select(p => $"{p.Label}: {p.Text}"));
     }
 
     private void ToggleMirror()
@@ -834,7 +901,13 @@ public partial class Arena : Node3D
         if (!_menuOpen) return;
 
         var sb = new System.Text.StringBuilder();
-        sb.Append("[font_size=26][b]Loadout[/b][/font_size]   (the fight is paused)\n\n");
+        int picked = 0; // the paragraph (text line) of the highlighted row, for the scroll
+        void Row(bool on, string line, bool wholeLine = true)
+        {
+            if (on) picked = Paragraph(sb);
+            sb.Append(!on ? $"   {line}\n" : wholeLine ? $"[color=#ffd11a]▶ {line}[/color]\n" : $"[color=#ffd11a]▶[/color] {line}\n");
+        }
+        sb.Append("[font_size=26][b]Loadout[/b][/font_size]   (the fight is paused)   [color=#aaaaaa]↑/↓ scrolls the list[/color]\n\n");
         sb.Append("[b]Moves[/b]: pick a category with W/S, ↑/↓ or the D-pad, then ←/→ (or any button) switches to its next move.\n");
         for (int i = 0; i < MoveSets.Length; i++)
         {
@@ -842,24 +915,25 @@ public partial class Arena : Node3D
             int choice = SetChoice(i);
             string Pick(string id, int which) => choice == which ? $"[b][color=#7dffb0]【{Find(id).Name}】[/color][/b]" : Find(id).Name;
             var line = $"{category}   {string.Join("   /   ", moves.Select((id, k) => Pick(id, k)))}" + (choice < 0 ? "   (none is on a button)" : "");
-            sb.Append(i == _menuRow ? $"[color=#ffd11a]▶[/color] {line}\n" : $"   {line}\n");
+            Row(i == _menuRow, line, wholeLine: false);
         }
         var mirrorLine = $"Opponent's moves: {(_opponentMirrors ? "[b]the same as yours[/b]" : "[b]the starting set[/b]")}  (←/→ to change)";
-        sb.Append(_menuRow == MoveSets.Length ? $"[color=#ffd11a]▶ {mirrorLine}[/color]\n" : $"   {mirrorLine}\n");
+        Row(_menuRow == MoveSets.Length, mirrorLine);
         sb.Append("\n[b]Buttons[/b]: choose a technique, then press the button you want it on. If something was already there, the two swap.\n");
+        sb.Append("←/→ on a technique tries its skill levels: no levels, then every build (A or B at each level, Lv1 first).\n");
         for (int i = 0; i < _starters.Count; i++)
         {
             var t = _starters[i];
             var on = Slots.All.Where(s => _playerLoadout[s] == t).Select(Slots.Label).ToList();
             var where = on.Count == 0 ? "not on a button" : "on " + string.Join(", ", on);
-            var line = $"{t.Name}  ·  {t.Category}  ·  {where}";
-            sb.Append(i + SetRows == _menuRow ? $"[color=#ffd11a]▶ {line}[/color]\n" : $"   {line}\n");
+            var line = $"{t.Name}  ·  {t.Category}  ·  {where}  ·  levels: {LevelsText(t)}";
+            Row(i + SetRows == _menuRow, line);
         }
         var what = UsingDummy ? "repeats 罗汉拳 where it stands" : "walks in, attacks, parries, steps aside";
         var dummyLine = $"Opponent: {OpponentName} ({what}){(_opponentActive ? "" : ", standing still")}  (any button or ←/→ to change and restart; Select or T: stand still)";
-        sb.Append(_menuRow == OpponentRow ? $"[color=#ffd11a]▶ {dummyLine}[/color]\n" : $"   {dummyLine}\n");
+        Row(_menuRow == OpponentRow, dummyLine);
         var restartLine = "Restart the duel  (press any button)";
-        sb.Append(_menuRow == RestartRow ? $"[color=#ffd11a]▶ {restartLine}[/color]\n" : $"   {restartLine}\n");
+        Row(_menuRow == RestartRow, restartLine);
 
         sb.Append("\n[b]Your buttons[/b]\n");
         foreach (var s in Slots.All)
@@ -869,6 +943,16 @@ public partial class Arena : Node3D
         }
         sb.Append("\nTab, Esc or the pad's Start button closes this screen.");
         _menu.Text = sb.ToString();
+        // Keep the highlighted row in view, with a few rows above it (the top rows show the heading too).
+        _menu.ScrollToParagraph(picked < 8 ? 0 : picked - 4);
+    }
+
+    /// <summary>How many text lines (paragraphs) the menu text holds so far: the next one's number.</summary>
+    private static int Paragraph(System.Text.StringBuilder sb)
+    {
+        int n = 0;
+        for (int i = 0; i < sb.Length; i++) if (sb[i] == '\n') n++;
+        return n;
     }
 
     // ---------------------------------------------------------------- the fixed tick
@@ -876,12 +960,14 @@ public partial class Arena : Node3D
     public override void _PhysicsProcess(double delta)
     {
         _physicsFrame++;
-        // A tick every frame; every second frame at half speed (F1); slower in a feel slowdown (a just dodge, the knockout).
-        int every = _feelSlowTicks > 0 ? _feelSlowEvery : _slowMotion ? 2 : 1;
+        // A tick every frame; every second frame at half speed (F1); slower in a feel slowdown (a just dodge, a stun gauge
+        // broken, the knockout). A hit-stop freeze plays out at its own pace first: the slowdown starts after it.
+        bool slowNow = _feelSlowTicks > 0 && !(_clock.IsFrozen && !_duel.IsOver);
+        int every = slowNow ? _feelSlowEvery : _slowMotion ? 2 : 1;
         if (_duel.IsOver) _overFrames++;
         if (!_menuOpen && !RunScreenUp && _framesSinceStep + 1 >= every)
         {
-            if (_feelSlowTicks > 0) _feelSlowTicks--;
+            if (slowNow) _feelSlowTicks--;
             Step();
             LandingThuds();
             _stepStamp++;
@@ -890,7 +976,7 @@ public partial class Arena : Node3D
         else _framesSinceStep++;
         // The knockout's slowdown: each body glides from what it showed toward the latest tick (look only), so a quarter
         // speed plays smoothly instead of in jumps. Otherwise each frame shows the latest tick as it is.
-        bool glide = _duel.IsOver && _feelSlowTicks > 0 && _feelSlowEvery > 1;
+        bool glide = (_duel.IsOver || _feelSlowGlides) && slowNow && _feelSlowEvery > 1;
         float tween = glide ? System.Math.Min(1f, (_framesSinceStep + 1f) / _feelSlowEvery) : 1f;
         foreach (var body in new[] { _player, _opponent })
         {
@@ -935,17 +1021,21 @@ public partial class Arena : Node3D
         if (_floatingText && quickStep != StepDirection.None && _duel.One.IsExhausted && !_duel.One.CanQuickStep
             && (_duel.One.CanAct || _duel.One.State == FighterState.Hitstun))
             Float(Side.One, "No stamina!", ExhaustedColor);
+        int tickBefore = _duel.Tick;
         var hits = _clock.Step(input, opponent.Slots, walk.WithQuickStep(quickStep), opponent.Move);
         if (_feelOn) foreach (var cue in _clock.Cues) PlayCue(cue);
         // Your own just dodge slows the screen for a moment (only the screen: the rules still run tick by tick).
         foreach (var cue in _clock.Cues)
         {
-            // The knockout (Chan, 2026-12-14): a second's dramatic slowdown, whoever fell; your own just dodge: half a second.
-            bool slows = cue.Row.Event == FeelEvent.Ko || cue.Hit.JustDodged && cue.Hit.Defender == Side.One;
+            // The knockout (Chan, 2026-12-14): a second's dramatic slowdown, whoever fell; an enemy's stun gauge broken (Chan,
+            // Dec 2026): a quick one for the moment; your own just dodge: half a second.
+            bool big = cue.Row.Event == FeelEvent.Ko || cue.Row.Event == FeelEvent.StunBreak;
+            bool slows = big || cue.Hit.JustDodged && cue.Hit.Defender == Side.One;
             if (_feelOn && slows && cue.Row.SlowFrames > 0)
             {
                 _feelSlowTicks = System.Math.Max(_feelSlowTicks, cue.Row.SlowFrames);
                 _feelSlowEvery = System.Math.Max(1, (int)System.Math.Round(100.0 / cue.Row.SlowPct));
+                _feelSlowGlides = big;
             }
         }
         EscapeStarted(Side.One, oneWasStunned);
@@ -989,6 +1079,12 @@ public partial class Arena : Node3D
         KnacksThisTick(Side.One);
         ExhaustionChanged(Side.One, oneWasExhausted);
         ExhaustionChanged(Side.Two, twoWasExhausted);
+        // Hit-stop doesn't step the duel: only a real tick says what the stun gauge did.
+        if (_duel.Tick != tickBefore)
+        {
+            StunThisTick(Side.One);
+            StunThisTick(Side.Two);
+        }
 
         if (RunRoaming) UpdateDoorHint();
         if (_duel.IsOver && _runMode)
@@ -1137,6 +1233,34 @@ public partial class Arena : Node3D
         if (_floatingText) Float(Side.One, $"Qi chain! -{cost} Qi", QiColor);
     }
 
+    private static readonly Color StunColor = new(1.00f, 0.70f, 0.25f);
+    private static readonly Color StunDizzyColor = new(1.00f, 0.30f, 0.30f);
+
+    /// <summary>
+    /// Chan's stun gauge (Dec 2026): the stun an enemy lost this tick floats over it ("-20 stun"); emptied, "DIZZY!" and what
+    /// it means; the dizzy over, its gauge is full again.
+    /// </summary>
+    private void StunThisTick(Side side)
+    {
+        var f = _duel[side];
+        if (!f.HasStunGauge || _duel.IsOver) return;
+        bool you = side == Side.One;
+        if (_floatingText && f.StunLostThisTick > 0) Float(side, $"-{f.StunLostThisTick} stun", StunColor);
+        if (f.StunBrokeThisTick)
+        {
+            if (_floatingText) Float(side, "DIZZY!", StunDizzyColor);
+            _event.Text += you
+                ? "\n[color=#ff4d4d][b]Stun broken: you're dizzy![/b][/color]"
+                : $"\n[color=#ff4d4d][b]Stun broken: your opponent is dizzy for {Seconds(f.DizzyFramesLeft)}![/b][/color] It can't act or " +
+                  $"escape, every hit makes it reel, grabs catch, and it takes {f.StunRules!.DizzyDamagePct - 100}% extra damage. Go!";
+        }
+        if (f.DizzyEndedThisTick)
+        {
+            _event.Text += you ? "\nYou shake off the dizzy." : "\nYour opponent shakes off the dizzy: its stun gauge is full again.";
+            if (_floatingText) Float(side, "Recovered", StunColor);
+        }
+    }
+
     /// <summary>Say so when a fighter runs out of stamina or gets their breath back.</summary>
     private void ExhaustionChanged(Side side, bool wasExhausted)
     {
@@ -1156,6 +1280,16 @@ public partial class Arena : Node3D
             _event.Text += you ? "\nYou have your breath back." : "\nYour opponent has its breath back.";
             if (_floatingText) Float(side, "Breath back", StaminaColor);
         }
+    }
+
+    /// <summary>
+    /// What a fighter lost to a drain, in words: "<paramref name="stamina"/> stamina", or for an enemy with a stun gauge (Chan,
+    /// Dec 2026) the stun it lost this tick.
+    /// </summary>
+    private string WornOff(Side side, int stamina)
+    {
+        var f = _duel[side];
+        return f.HasStunGauge ? $"{f.StunLostThisTick} stun" : $"{stamina} stamina";
     }
 
     private string Describe(HitEvent hit)
@@ -1206,7 +1340,7 @@ public partial class Arena : Node3D
                     : $" [color=#cc7333][b]You kneel, out of breath![/b][/color] You can't act or escape for {Seconds(hit.HitstunFrames)}; the next hit ends it."
                 : mine ? "" : " Get off the wall!";
             return mine
-                ? $"[color=#ffb347][b]Wall![/b] Your {name} slammed your opponent into the wall: {hit.Damage} damage and {hit.StaminaLost} stamina.[/color]{kneel}"
+                ? $"[color=#ffb347][b]Wall![/b] Your {name} slammed your opponent into the wall: {hit.Damage} damage and {WornOff(hit.Defender, hit.StaminaLost)}.[/color]{kneel}"
                 : $"[color=#ff6666][b]Wall![/b] Its {name} slammed you into the wall: {hit.Damage} damage and {hit.StaminaLost} stamina.[/color]{kneel}";
         }
         if (hit.Wave)
@@ -1227,7 +1361,7 @@ public partial class Arena : Node3D
         if (hit.Parry == ParryOutcome.PerfectParry && hit.DefenderTechnique != null && hit.DefenderTechnique.IsGuard)
             return mine
                 ? $"[color=#33ff59][b]PERFECT PARRY![/b][/color] Your opponent's 硬气功 went up just in time and caught your {name}. You're staggered."
-                : $"[color=#33ff59][b]PERFECT PARRY![/b][/color] Your 硬气功 went up just in time and caught {name}; your opponent is staggered and lost {hit.ParryEffect!.AttackerStaminaLoss} stamina. Hit it now!";
+                : $"[color=#33ff59][b]PERFECT PARRY![/b][/color] Your 硬气功 went up just in time and caught {name}; your opponent is staggered and lost {WornOff(hit.Attacker, hit.ParryEffect!.AttackerStaminaLoss)}. Hit it now!";
         if (hit.Guarded)
         {
             var through = hit.Damage > 0 ? $"{hit.Damage} damage through it" : "no damage";
@@ -1256,7 +1390,7 @@ public partial class Arena : Node3D
                 return mine
                     ? $"[color=#33ff59][b]PERFECT PARRY![/b][/color] Your opponent caught your {name}. You're staggered."
                     : $"[color=#33ff59][b]PERFECT PARRY![/b][/color] You stopped {name}; your opponent is staggered. Hit it now! " +
-                      $"Your {hit.ParryEffect!.DefenderStaminaRefund} stamina came back and your opponent lost {hit.ParryEffect.AttackerStaminaLoss}.";
+                      $"Your {hit.ParryEffect!.DefenderStaminaRefund} stamina came back and your opponent lost {WornOff(hit.Attacker, hit.ParryEffect.AttackerStaminaLoss)}.";
             case ParryOutcome.Parried:
                 return mine
                     ? $"[color=#33bfff][b]Blocked.[/b][/color] Your opponent blocked your {name}{(hit.Damage > 0 ? $" ({hit.Damage} damage got through)" : "")}; your string can carry on."
@@ -1434,7 +1568,7 @@ public partial class Arena : Node3D
                 Float(defender, "Parried!", ParryPerfectColor);
                 if (hit.ParryEffect!.DefenderStaminaRefund > 0) Float(defender, $"+{hit.ParryEffect.DefenderStaminaRefund} stamina", StaminaColor);
                 Float(attacker, "Stagger!", StaggerColor);
-                Float(attacker, $"-{hit.ParryEffect.AttackerStaminaLoss} stamina", StaminaColor);
+                if (_duel[attacker].UsesStamina) Float(attacker, $"-{hit.ParryEffect.AttackerStaminaLoss} stamina", StaminaColor);
                 if (hit.DefenderQiGained > 0) Float(defender, $"+{hit.DefenderQiGained} Qi", QiColor);
                 return;
             case ParryOutcome.Parried:
@@ -1557,7 +1691,7 @@ public partial class Arena : Node3D
 
         _status.Text =
             $"[b]You[/b]    HP {Bar(_duel.One)}{StatusIcons(_duel.One)}  stamina {StaminaBar(_duel.One)}  Qi {QiBar(_duel.One)}  {Doing(_duel.One)}\n" +
-            $"[b]Foe[/b]   HP {Bar(_duel.Two)}{StatusIcons(_duel.Two)}  stamina {StaminaBar(_duel.Two)}  Qi {QiBar(_duel.Two)}  {Doing(_duel.Two)}\n" +
+            $"[b]Foe[/b]   HP {Bar(_duel.Two)}{StatusIcons(_duel.Two)}  {GaugeBar(_duel.Two)}  Qi {QiBar(_duel.Two)}  {Doing(_duel.Two)}\n" +
             (_runMode ? RunStatusLine() : "") +
             $"Distance {_duel.DistanceCm} cm   ·   {OpponentName}: {(_opponentActive || RunFighting ? Thinking() : "[color=#ffd11a]standing still[/color]")}   ·   tick {_duel.Tick}{(_clock.IsFrozen ? " [color=#ffd11a](hit-stop)[/color]" : "")}   ·   feel kit {(_feelOn ? "on" : "[color=#ffd11a]off[/color]")} (F3){(_slowMotion ? "   ·   [color=#ffd11a]half speed (F1)[/color]" : "")}";
 
@@ -1598,8 +1732,9 @@ public partial class Arena : Node3D
         // Leaning back from a hit, lift by the body's thickness so it doesn't sink into the floor.
         var lift = new Vector3(0, 0.15f * size * Mathf.Sin(lean), 0);
         // 纵云梯: up and over on the rules' own curve (jump_height at the top; above strike_top nothing can reach you).
-        // 瞬身术: a float through the dash's flight (dash_float_height; look only). Knocked down: the fall's arc (down_fall_height).
-        lift.Y += (_duel.HeightCm(f) + _duel.DashLiftCm(f) + _duel.FallLiftCm(f)) / 100f;
+        // 瞬身术: a float through the dash's flight (dash_float_height; look only). 鹤形拳's kick: its hop (look only).
+        // Knocked down: the fall's arc (down_fall_height).
+        lift.Y += (_duel.HeightCm(f) + _duel.DashLiftCm(f) + _duel.HopLiftCm(f) + _duel.FallLiftCm(f)) / 100f;
         body.Transform = new Transform3D(basis, body.Glided(feet + lift));
         // Held by the forearm (小擒拿手's grip, look only): the held arm reaches into the grabber's hand (as shown this frame).
         var grip = GripHold.Of(f, _duel[side == Side.One ? Side.Two : Side.One]);
@@ -1707,6 +1842,25 @@ public partial class Arena : Node3D
         var color = f.IsExhausted ? "#ff8c1a" : "#66d9ff";
         var text = $"[color={color}]{new string('█', filled)}[/color][color=#444444]{new string('█', width - filled)}[/color] {f.Stamina}/{f.MaxStamina}";
         return f.IsExhausted ? text + $" [color=#ff8c1a][b]EXHAUSTED[/b] until {_rules.ExhaustedUntil}[/color]" : text;
+    }
+
+    /// <summary>An enemy's stun gauge (Chan, Dec 2026), or stamina for a fighter without one.</summary>
+    private string GaugeBar(Fighter f) => f.HasStunGauge ? "stun " + StunBar(f) : "stamina " + StaminaBar(f);
+
+    /// <summary>
+    /// The stun gauge in amber. Dizzy (emptied): the bar is the dizzy's time left, in red, with DIZZY and the seconds.
+    /// </summary>
+    private static string StunBar(Fighter f)
+    {
+        const int width = 16;
+        if (f.IsStunDizzy)
+        {
+            int left = (int)System.Math.Round(width * (double)f.DizzyFramesLeft / f.StunRules!.DizzyFrames);
+            return $"[color=#ff4d4d]{new string('█', left)}[/color][color=#444444]{new string('█', width - left)}[/color] " +
+                   $"[color=#ff4d4d][b]DIZZY[/b] {Seconds(f.DizzyFramesLeft)}[/color]";
+        }
+        int filled = (int)System.Math.Round(width * (double)f.StunGauge / f.MaxStunGauge);
+        return $"[color=#ffb340]{new string('█', filled)}[/color][color=#444444]{new string('█', width - filled)}[/color] {f.StunGauge}/{f.MaxStunGauge}";
     }
 
     /// <summary>The 点穴 debuff icon by the HP bar: 【封】 and the seconds left while 外功 is sealed.</summary>

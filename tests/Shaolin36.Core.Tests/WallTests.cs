@@ -348,9 +348,13 @@ public class WallTests
     [Fact]
     public void A_roar_that_walls_a_dizzy_fighter_out_of_breath_kneels_them_for_the_rest_of_the_dizzy()
     {
-        // 狮吼功 from 200 cm: Two at 450 is pushed 80 cm (10 a tick): to the wall in 4 ticks, 20 cut off 2 ticks later.
-        var roar = Book.Find("shihou_gong")!;
-        var d = new Duel(Sheet, With(Slot.Triangle, "shihou_gong"), new Loadout(Book), 250, 450, roar.QiCost, null);
+        // 狮吼功 from 200 cm: Two at 450 is pushed 80 cm (10 a tick): to the wall in 4 ticks, 20 cut off 2 ticks later. The old
+        // dizzying roar (Chan took its dizzy off, Dec 2026; a dizzy move works so still).
+        var book = GameDataTests.DizzyRoarBook();
+        var roar = book.Find("shihou_gong")!;
+        var one = new Loadout(book);
+        one.Assign(Slot.Triangle, roar);
+        var d = new Duel(Sheet, one, new Loadout(book), 250, 450, roar.QiCost, null);
         for (int i = 0; i < roar.StartupFrames - 1; i++) d.Step(i == 0 ? SlotInput.Press(Slot.Triangle) : None, None);
         d.Two.LoseStamina(d.Two.Stamina - 20);
         var hits = RunSheet(d, Slot.Triangle, x => x.Hits.Any(h => h.Wall));

@@ -371,7 +371,16 @@ public class ChainTests
         var expected = new Dictionary<string, int>
         {
             ["luohan_quan_1"] = 1, ["luohan_quan_2"] = 2, ["luohan_quan_3"] = 3, ["luohan_quan_4"] = 4,
+            // Chan's 罗汉拳 rework: the hits its levels add keep the number of the hit they stand in for; the 5th hits are 5.
+            ["luohan_quan_1c"] = 1, ["luohan_quan_4c"] = 4, ["luohan_quan_f1"] = 1, ["luohan_quan_s1"] = 1, ["luohan_quan_s2"] = 2,
+            ["luohan_quan_5a"] = 5, ["luohan_quan_5b1"] = 5, ["luohan_quan_5b2"] = 5, ["luohan_quan_5b3"] = 5,
             ["huxing_quan_1"] = 1, ["huxing_quan_2"] = 2, ["huxing_quan_3"] = 3,
+            // 虎形拳's levels (Chan, 2026-12-17): the same, the double punch both 2, the claw sweeps 2 and 3, the 4th hits 4.
+            ["huxing_quan_1c"] = 1, ["huxing_quan_1h"] = 1, ["huxing_quan_f2a"] = 2, ["huxing_quan_f2b"] = 2, ["huxing_quan_s2"] = 2,
+            ["huxing_quan_s3"] = 3, ["huxing_quan_4a1"] = 4, ["huxing_quan_4a2"] = 4, ["huxing_quan_4a3"] = 4, ["huxing_quan_4a4"] = 4,
+            ["huxing_quan_4b"] = 4,
+            // 鹤形拳 (Chan): the ready stance has none; the count starts at the kick it unleashes.
+            ["hexing_quan_2"] = 1, ["hexing_quan_3"] = 2, ["hexing_quan_4"] = 3,
             ["saotang_tui_1"] = 1, ["saotang_tui_2"] = 2, ["saotang_tui_c"] = 1,
             ["tiesha_zhang"] = 5, ["shihou_gong"] = 5, ["fengxue"] = 1, ["wuxiang_zhi_1"] = 2, ["wuxiang_zhi_2"] = 3,
             ["qinna_shou"] = 4, ["longzhua_shou"] = 2,

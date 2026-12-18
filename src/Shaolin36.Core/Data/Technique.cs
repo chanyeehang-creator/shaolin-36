@@ -93,8 +93,28 @@ namespace Shaolin36.Core.Data
             int handoverFromPct = 0,
             int handoverToPct = 0,
             int dashFrom = 0,
-            IReadOnlyList<HitSide>? sides = null)
+            IReadOnlyList<HitSide>? sides = null,
+            int stun = -1,
+            string upgradeOf = "",
+            string forward = "",
+            string sideways = "",
+            int circleCm = 0,
+            int loseLockFrames = 0,
+            int circleInCm = 0,
+            bool ready = false,
+            int hopCm = 0,
+            int hopFrom = 0)
         {
+            StunOnSheet = stun < 0 ? -1 : stun;
+            UpgradeOf = upgradeOf ?? "";
+            Forward = forward ?? "";
+            Sideways = sideways ?? "";
+            CircleCm = circleCm;
+            LoseLockFrames = loseLockFrames;
+            CircleInCm = circleInCm;
+            Ready = ready;
+            HopCm = hopCm;
+            HopFromFrame = hopFrom;
             _sides = sides == null || sides.Count == 0 ? NoSides : new List<HitSide>(sides).ToArray();
             DashFromFrame = dashFrom;
             HandoverHand = handoverHand;
@@ -396,6 +416,74 @@ namespace Shaolin36.Core.Data
         /// Only a 下路 hit sweeps.
         /// </summary>
         public bool Sweep { get; }
+
+        /// <summary>
+        /// Chan's stun gauge (Dec 2026): the stun a landed hit takes from an enemy's gauge, from the sheet's stun cell; -1 (empty) =
+        /// by its weight (<see cref="Rules.StunOf"/>: stun_light, stun_medium, stun_heavy, stun_energy).
+        /// </summary>
+        public int StunOnSheet { get; }
+
+        /// <summary>
+        /// Chan's 罗汉拳 rework (Dec 2026): the move on the button whose skill levels add this hit (techniques.csv upgrade_of), or ""
+        /// for a move of its own. Such a hit is never learnt or put on a button: a level links it in (upgrades.csv next=, charge=,
+        /// forward=, sideways=), and the move's levels change it like the rest of its string (<see cref="TechniqueBook.HitsOf"/>).
+        /// </summary>
+        public string UpgradeOf { get; }
+
+        /// <summary>True for a hit only a skill level adds (<see cref="UpgradeOf"/>).</summary>
+        public bool IsUpgradeHit => UpgradeOf.Length > 0;
+
+        /// <summary>
+        /// 罗汉拳 Lv3 A (Chan): the hit this one becomes when it starts from a press with the stick held toward the opponent, or "".
+        /// Only a skill level sets it (upgrades.csv forward=).
+        /// </summary>
+        public string Forward { get; }
+
+        /// <summary>
+        /// 罗汉拳 Lv3 B (Chan): the hit this one becomes when it starts from a press with the stick held to the left or right, or "".
+        /// Only a skill level sets it (upgrades.csv sideways=).
+        /// </summary>
+        public string Sideways { get; }
+
+        /// <summary>
+        /// Chan's side attack (罗汉拳 Lv3 B): centimetres the fighter circles round the other fighter over the wind-up, to the side the
+        /// stick was held (techniques.csv circle; 0 = none), still facing them: measured at the distance it started from, so the turn
+        /// round them is the same however far it closes in (<see cref="CircleInCm"/>).
+        /// </summary>
+        public int CircleCm { get; }
+
+        /// <summary>
+        /// Chan's side attack (2026-12-17): centimetres the circle closes in toward them over the wind-up, a share each frame (larger
+        /// first) as it goes round, stopping at min_distance (techniques.csv circle_in; 0 = it keeps the distance it started at), so
+        /// the hit comes from close at their side.
+        /// </summary>
+        public int CircleInCm { get; }
+
+        /// <summary>
+        /// A ready stance (techniques.csv ready; Chan 2026-12-17, 鹤形拳 1): no hit; it plays its startup into the stance and holds
+        /// there, on its first recovery frame, until its button is pressed again (its next hit), a quick step or a 轻功 move takes
+        /// you out of it (evade_cancel), or a hit interrupts it. It carries no chain number, so nothing chains from it but its own
+        /// next hit, and it turns to keep facing them while held.
+        /// </summary>
+        public bool Ready { get; }
+
+        /// <summary>
+        /// Look only (techniques.csv hop; Chan 2026-12-17, 鹤形拳's jumping kick): how high in cm the body leaps off the floor. It
+        /// leaves the floor on startup frame <see cref="HopFromFrame"/>, peaks halfway and is down again on the first recovery
+        /// frame, in an arc. 0 = it stays on the floor. Hits ignore it: it is no 纵云梯, and low attacks still reach.
+        /// </summary>
+        public int HopCm { get; }
+
+        /// <summary>The frame of the move its <see cref="HopCm"/> leap leaves the floor on (techniques.csv hop_from; 0 = the press).</summary>
+        public int HopFromFrame { get; }
+
+        /// <summary>
+        /// Frames the other fighter loses you for (techniques.csv lose_lock; 0 = none): an attack's from its first frame (罗汉拳's side
+        /// attack); a 瞬身术 dash's after it touches down, when it just-dodged their strike (Chan 2026-12-17: the perfect dodge). One who can lose you (an
+        /// enemy) keeps facing where you were for the whole time, this move's own hits and yours after it too (Chan: like 纵云梯,
+        /// it loses track of you for a moment), then turns back round at relock_turn_frames.
+        /// </summary>
+        public int LoseLockFrames { get; }
 
         /// <summary>
         /// The charged version of this hit (扫堂腿, Chan), or "" for none: still holding the button on this hit's wind-up frame
@@ -740,6 +828,8 @@ namespace Shaolin36.Core.Data
         /// </summary>
         public int StringReachFrom(System.Func<string, Technique?> find)
         {
+            // A ready stance (鹤形拳 1) stands where it is: the string's reach is its unleashed hit's.
+            if (Ready) return HasNext ? find(Next)?.StringReachFrom(find) ?? 0 : 0;
             // Every step only ever shrinks or keeps the gap as the start comes closer, so count down to the first start that works.
             int far = ReachCm + AdvanceCm + LungeCm;
             while (far > 0 && !StringReaches(far, find)) far--;

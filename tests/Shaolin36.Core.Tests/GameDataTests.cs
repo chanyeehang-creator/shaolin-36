@@ -19,6 +19,27 @@ public class GameDataTests
     /// <summary>The game's rules.csv text with a steady walk (see <see cref="SteadyWalkRuleLines"/>).</summary>
     internal static string SteadyWalkRulesText() => string.Join("\n", SteadyWalkRuleLines());
 
+    /// <summary>
+    /// The game's techniques.csv text with 狮吼功 dizzying as it did until Chan took its dizzy off (Dec 2026), for the tests of
+    /// the dizzy itself: no move on the sheet has it now, but it stays for the enemy-only moves to come that dizzy you.
+    /// </summary>
+    internal static string DizzyRoarTechniquesText()
+    {
+        var lines = File.ReadAllLines(SheetPath("techniques.csv"));
+        var header = lines.First(l => l.StartsWith("id,name,")).Split(',');
+        int dizzy = Array.IndexOf(header, "dizzy");
+        return string.Join("\n", lines.Select(l =>
+        {
+            if (!l.StartsWith("shihou_gong,")) return l;
+            var cells = l.Split(',');
+            cells[dizzy] = "true";
+            return string.Join(",", cells);
+        }));
+    }
+
+    /// <summary>The moves of <see cref="DizzyRoarTechniquesText"/>: 狮吼功 dizzies as it used to.</summary>
+    internal static TechniqueBook DizzyRoarBook() => new(TechniqueCsv.Parse(DizzyRoarTechniquesText()).Techniques);
+
     private static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

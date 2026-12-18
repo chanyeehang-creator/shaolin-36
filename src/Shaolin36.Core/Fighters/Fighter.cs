@@ -264,6 +264,12 @@ namespace Shaolin36.Core.Fighters
 
         private bool _lostToJump; // lost to a 纵云梯 (not a side quick step): it turns round slowly when it notices
 
+        /// <summary>
+        /// True while it has lost the other fighter to a move's lose_lock (罗汉拳's side attack, a 瞬身术 perfect dodge): being hit
+        /// doesn't find them before the time runs out (a grab or a knockdown still does).
+        /// </summary>
+        public bool LostThroughHits { get; private set; }
+
         /// <summary>Lost the other fighter to a 纵云梯: keep facing this way for <see cref="RelockFrames"/>, then turn round slowly.</summary>
         public void LoseLock()
         {
@@ -271,18 +277,21 @@ namespace Shaolin36.Core.Fighters
             IsTurning = false;
             IsTurningFromJump = false;
             _lostToJump = true;
+            LostThroughHits = false;
             LostFramesLeft = RelockFrames;
         }
 
         /// <summary>
-        /// Lost the other fighter for <paramref name="frames"/> frames (a left or right quick step): it keeps facing this way and finds
-        /// them again when the time runs out, standing still or not. Does nothing if already lost or for 0 frames.
+        /// Lost the other fighter for <paramref name="frames"/> frames (a left or right quick step; a move's lose_lock, which
+        /// <paramref name="throughHits"/>): it keeps facing this way and finds them again when the time runs out, standing still or
+        /// not. Does nothing if already lost or for 0 frames.
         /// </summary>
-        public void LoseLockFor(int frames)
+        public void LoseLockFor(int frames, bool throughHits = false)
         {
             if (!IsLockedOn || frames <= 0) return;
             LoseLock();
             _lostToJump = false;
+            LostThroughHits = throughHits;
             LostFramesLeft = frames;
         }
 
@@ -387,6 +396,7 @@ namespace Shaolin36.Core.Fighters
             IsTurningFromJump = slow;
             LostFramesLeft = 0;
             _lostToJump = false;
+            LostThroughHits = false;
         }
 
         /// <summary>Facing the other fighter again: normal tracking resumes.</summary>
@@ -1036,6 +1046,41 @@ namespace Shaolin36.Core.Fighters
         public int DashRight { get; private set; }
 
         /// <summary>
+        /// Chan's side attack (罗汉拳 Lv3 B): which way the current move circles round the other fighter (<see cref="Technique.CircleCm"/>),
+        /// 1 to the right, -1 to the left (the stick when it started; left with none, the way it's posed). 0 for a move that
+        /// doesn't circle.
+        /// </summary>
+        public int CircleWay { get; private set; }
+
+        /// <summary>
+        /// True while this fighter's move plays its key poses mirrored, left for right (look only). Chan's side attack (罗汉拳 Lv3 B)
+        /// is posed circling to the left (the right leg cuts across, a right back-hand chop, a clockwise spin); circling to the
+        /// right plays it mirrored, and so do the upgrade-only hits it chains into (its cross-legged punch). The string's own hits
+        /// after them (罗汉拳 3 and 4) play as posed.
+        /// </summary>
+        public bool PosesMirrored { get; private set; }
+
+        /// <summary>True on the wind-up frames of a move that circles round the other fighter (<see cref="Technique.CircleCm"/>).</summary>
+        public bool IsCircling => State == FighterState.Startup && Technique!.CircleCm > 0;
+
+        /// <summary>
+        /// The hit a fresh press of <paramref name="move"/> (the move on a button) starts, by the stick (Chan's 罗汉拳 Lv3): held to the
+        /// left or right, its <see cref="Technique.Sideways"/> hit; held toward the opponent, its <see cref="Technique.Forward"/> hit;
+        /// else (or when that hit can't be used now) the move itself.
+        /// </summary>
+        public Technique Directional(Technique move)
+        {
+            if (move == null) throw new ArgumentNullException(nameof(move));
+            if (!_stick.IsWalking || Loadout.Book == null) return move;
+            var mine = Loadout.Effective(move);
+            int forward = _stick.Forward, right = Math.Abs(_stick.Right);
+            string id = mine.Sideways.Length > 0 && right > 0 && right >= Math.Abs(forward) ? mine.Sideways
+                : mine.Forward.Length > 0 && forward > 0 && forward > right ? mine.Forward : "";
+            var variant = id.Length > 0 ? Loadout.Book.Find(id) : null;
+            return variant != null && CanUse(variant) ? variant : move;
+        }
+
+        /// <summary>
         /// 纵云梯: how many frames the jump button was held from take-off before it was let go (the <see cref="Combat.Duel"/> cuts
         /// the rise short from there), or -1 while it is still held (or not jumping). Pressing it again in the air changes nothing.
         /// </summary>
@@ -1083,6 +1128,31 @@ namespace Shaolin36.Core.Fighters
         public bool IsHoldingGuard =>
             State.IsInMove() && Technique!.IsGuard && MoveFrame == Technique.StartupFrames + Technique.ActiveFrames - 1 && _held && !IsExhausted;
 
+        /// <summary>
+        /// True while held in a ready stance (<see cref="Data.Technique.Ready"/>, 鹤形拳 1): on its first recovery frame, where it
+        /// stays until its button is pressed again (the next hit), a quick step or a 轻功 move cuts it (evade_cancel), or a hit
+        /// interrupts it. The Duel keeps it facing the other fighter.
+        /// </summary>
+        public bool IsHoldingReady =>
+            State == FighterState.Recovery && Technique!.Ready && MoveFrame == Technique.StartupFrames + Technique.ActiveFrames;
+
+        /// <summary>
+        /// A jumping strike (look only; techniques.csv hop, 鹤形拳's kick): how high this fighter's leap lifts the body off the
+        /// floor this tick, in cm. It leaves the floor on the move's hop_from frame, peaks halfway and is down on its first
+        /// recovery frame, in an arc. 0 otherwise. Hits ignore it. The figure stands its feet on the leap's height, not the floor.
+        /// </summary>
+        public int HopLiftCm
+        {
+            get
+            {
+                var t = Technique;
+                if (!State.IsInMove() || t == null || t.HopCm == 0) return 0;
+                int total = t.StartupFrames + t.ActiveFrames - t.HopFromFrame, p = MoveFrame - t.HopFromFrame;
+                if (total <= 0 || p <= 0 || p >= total) return 0;
+                return (int)(4L * t.HopCm * p * (total - p) / ((long)total * total));
+            }
+        }
+
         /// <summary>True while a held 硬气功 guard may walk (硬气功 Lv2 B): the Duel walks it, and it keeps facing the other fighter.</summary>
         public bool CanGuardWalk => IsHoldingGuard && Technique!.Level.GuardWalk;
 
@@ -1109,8 +1179,8 @@ namespace Shaolin36.Core.Fighters
         /// <summary>True while the current move was started out of hitstun (a combo escape). Such a dash never earns a just dodge.</summary>
         public bool EscapedHitstun { get; private set; }
 
-        /// <summary>The stamina numbers, or null when this fighter doesn't use stamina.</summary>
-        public StaminaRules? StaminaRules { get; }
+        /// <summary>The stamina numbers, or null when this fighter doesn't use stamina (an enemy with a stun gauge).</summary>
+        public StaminaRules? StaminaRules { get; private set; }
 
         public bool UsesStamina => StaminaRules != null;
 
@@ -1125,6 +1195,124 @@ namespace Shaolin36.Core.Fighters
         /// fighter can't start moves that cost stamina, walks slower and takes extra damage.
         /// </summary>
         public bool IsExhausted { get; private set; }
+
+        /// <summary>
+        /// Chan's stun gauge (Dec 2026), or null for a fighter without one (you). An enemy given one (<see cref="UseStunGauge"/>)
+        /// has no stamina: its moves are free and it never tires. Hits wear the gauge down (<see cref="TakeStunDamage"/>); at 0 it
+        /// is dizzy for <see cref="Fighters.StunRules.DizzyFrames"/> (<see cref="DizzyFramesLeft"/>), then the gauge is full again.
+        /// </summary>
+        public StunRules? StunRules { get; private set; }
+
+        /// <summary>True for an enemy with a stun gauge (and no stamina).</summary>
+        public bool HasStunGauge => StunRules != null;
+
+        /// <summary>The full stun gauge; 0 without one.</summary>
+        public int MaxStunGauge => StunRules?.Max ?? 0;
+
+        /// <summary>Stun gauge left, from <see cref="MaxStunGauge"/> down to 0 (0 through a dizzy).</summary>
+        public int StunGauge { get; private set; }
+
+        /// <summary>
+        /// Frames of the stun break's dizzy left (0 = not dizzy from a stun break). Through it the fighter can't act, escape, rise
+        /// by a button or roll; hits react as usual and the time runs on through them (on the floor too), and whenever nothing else
+        /// holds them they stand in <see cref="FighterState.Dizzy"/>, the head shaking. It ends with the gauge full again.
+        /// </summary>
+        public int DizzyFramesLeft { get; private set; }
+
+        /// <summary>True through the stun break's dizzy (<see cref="DizzyFramesLeft"/>).</summary>
+        public bool IsStunDizzy => DizzyFramesLeft > 0;
+
+        /// <summary>Stun gauge lost on this tick, for the screen.</summary>
+        public int StunLostThisTick { get; private set; }
+
+        /// <summary>True on the tick the stun gauge reached 0 (the dizzy started), for the screen and the feel.</summary>
+        public bool StunBrokeThisTick { get; private set; }
+
+        /// <summary>True on the tick a stun break's dizzy ran out (the gauge is full again).</summary>
+        public bool DizzyEndedThisTick { get; private set; }
+
+        /// <summary>Stun regen owed but not yet paid, in sixtieths of a point.</summary>
+        private int _stunSixtieths;
+
+        /// <summary>
+        /// Make this fighter an enemy with a stun gauge (Chan, Dec 2026): stamina off (moves free, never exhausted), the gauge full.
+        /// </summary>
+        public void UseStunGauge(StunRules rules)
+        {
+            StunRules = rules ?? throw new ArgumentNullException(nameof(rules));
+            StaminaRules = null;
+            Stamina = 0;
+            IsExhausted = false;
+            StunGauge = rules.Max;
+            DizzyFramesLeft = 0;
+            _stunSixtieths = 0;
+        }
+
+        /// <summary>
+        /// A hit (or a drain) takes <paramref name="amount"/> from the stun gauge (never below 0). Nothing while dizzy, KO'd or
+        /// without a gauge. Reaching 0 breaks it: dizzy for stun_dizzy_frames, the poise gone with it (so every hit makes them
+        /// reel and a grab catches). Reeling, held or on the floor, the dizzy shows once that's over; otherwise it starts now,
+        /// stopping whatever they were doing. Returns the stun taken.
+        /// </summary>
+        public int TakeStunDamage(int amount)
+        {
+            if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount), amount, "stun damage cannot be negative");
+            if (!HasStunGauge || amount == 0 || IsStunDizzy || Hp == 0) return 0;
+            int taken = Math.Min(amount, StunGauge);
+            StunGauge -= taken;
+            StunLostThisTick += taken;
+            if (StunGauge > 0) return taken;
+            DizzyFramesLeft = StunRules!.DizzyFrames;
+            StunBrokeThisTick = true;
+            _stunSixtieths = 0;
+            if (MaxPoise > 0)
+            {
+                Poise = 0;
+                PoiseBroken = true;
+                _poiseFreeFrames = 0;
+            }
+            if (!State.IsStunned() && !State.IsGroundState()) Stun(FighterState.Dizzy, DizzyFramesLeft);
+            return taken;
+        }
+
+        /// <summary>
+        /// The stun break's dizzy, a tick on (after <see cref="Advance"/>): it counts down; when it runs out the gauge is full again
+        /// and a fighter standing dizzy is free. Until then, a fighter whatever held them let go of (a hit's hitstun over, risen
+        /// from the floor, released) is back in <see cref="FighterState.Dizzy"/> for the time left.
+        /// </summary>
+        private void TickDizzy()
+        {
+            if (DizzyFramesLeft <= 0) return;
+            if (--DizzyFramesLeft == 0)
+            {
+                StunGauge = MaxStunGauge;
+                DizzyEndedThisTick = true;
+                if (State == FighterState.Dizzy)
+                {
+                    StunFramesLeft = 0;
+                    State = FighterState.Idle;
+                }
+                return;
+            }
+            if (State == FighterState.Idle) Stun(FighterState.Dizzy, DizzyFramesLeft);
+        }
+
+        /// <summary>
+        /// The stun gauge comes back stun_regen a second (Chan), only while standing idle or walking: a move, a quick step, a run,
+        /// reeling, held, on the floor or getting up all freeze it until they're over. Not through a dizzy (it refills at the end).
+        /// </summary>
+        private void RegenStun()
+        {
+            if (!HasStunGauge || IsStunDizzy || StunGauge >= MaxStunGauge || State != FighterState.Idle || IsRunning || IsStoppingRun)
+            {
+                _stunSixtieths = 0;
+                return;
+            }
+            _stunSixtieths += StunRules!.RegenPerSecond;
+            int points = _stunSixtieths / Sim.TicksPerSecond;
+            _stunSixtieths %= Sim.TicksPerSecond;
+            StunGauge = Math.Min(MaxStunGauge, StunGauge + points);
+        }
 
         /// <summary>Ticks in a row with no move and no stamina lost (counts up to the regen delay).</summary>
         private int _restTicks;
@@ -1252,6 +1440,9 @@ namespace Shaolin36.Core.Fighters
                 into = t.AutoChain || !t.HasNext ? null : Loadout.Book.NextOf(t);
             else
                 into = t.Chains && !t.IsGrab ? Loadout[slot]?.ChainEntryAfter(t.ChainNumber, Loadout.Book.Find) : null;
+            // 虎形拳 Lv3 (Chan, 2026-12-17): a later hit may have stick variants too (its 2nd hit: toward them a double punch, to
+            // the side the claw sweeps), picked by the stick as it is chained into, like a fresh press's (Directional).
+            if (into != null && CanUse(into)) into = Directional(into);
             return into != null && CanUse(into) ? into : null;
         }
 
@@ -1316,6 +1507,7 @@ namespace Shaolin36.Core.Fighters
                 return GetUpFrame + 1 >= GetUpTotalFrames ? FighterState.Idle : State;
             if (State == FighterState.QuickStep)
                 return QuickStepFrame + 1 >= QuickStepRules!.TotalFrames ? FighterState.Idle : FighterState.QuickStep;
+            if (IsHoldingReady) return State;
             if (State.IsInMove())
                 return MoveFrame + 1 >= MoveEndFrame ? FighterState.Idle : PhaseAt(Technique!, MoveFrame + 1);
             if (State.IsStunned())
@@ -1341,6 +1533,9 @@ namespace Shaolin36.Core.Fighters
             AirMoveStartedThisTick = false;
             SecondWindThisTick = 0;
             LastStandThisTick = 0;
+            StunLostThisTick = 0;
+            StunBrokeThisTick = false;
+            DizzyEndedThisTick = false;
             if (SealedFrames > 0) SealedFrames--;
             if (CrippledFrames > 0) CrippledFrames--;
             if (PetrifiedFrames > 0) PetrifiedFrames--;
@@ -1354,6 +1549,7 @@ namespace Shaolin36.Core.Fighters
             _held = Slot != null && input.IsHeld(Slot.Value);
             if (!_held) _chargeHeld = false;
             Advance();
+            TickDizzy();
             if (!IsReeling) ComboHitsTaken = 0;
             RefillPoise();
             TryAutoChain();
@@ -1362,6 +1558,7 @@ namespace Shaolin36.Core.Fighters
             {
                 TryGetUp(input);
                 Regen(walking);
+                RegenStun();
                 return;
             }
 
@@ -1388,6 +1585,7 @@ namespace Shaolin36.Core.Fighters
             }
 
             Regen(walking);
+            RegenStun();
         }
 
         /// <summary>
@@ -1477,6 +1675,18 @@ namespace Shaolin36.Core.Fighters
         private void TryGetUp(SlotInput input)
         {
             if (!CanGetUp) return;
+            // Dizzy from a stun break (Chan): no button rise and no roll; it lies there until down_max and rises by itself,
+            // still dizzy if time is left.
+            if (IsStunDizzy)
+            {
+                if (DownFrame < DownRules!.MaxFrames) return;
+                State = FighterState.Rising;
+                RisesNaturally = true;
+                DownFrame = -1;
+                GetUpFrame = 0;
+                ClearBuffer();
+                return;
+            }
             if (_stick.IsWalking)
             {
                 State = FighterState.Rolling;
@@ -1532,7 +1742,8 @@ namespace Shaolin36.Core.Fighters
         /// as usual, so not while exhausted, and not while 无相劫指 has the fighter locked.
         /// </summary>
         public bool CanQuickStepOutOfHitstun =>
-            State == FighterState.Hitstun && StepsInHitstun && QuickStepRules != null && (!IsExhausted || QuickStepRules.Stamina == 0) && !IsRooted;
+            State == FighterState.Hitstun && StepsInHitstun && QuickStepRules != null && (!IsExhausted || QuickStepRules.Stamina == 0) && !IsRooted
+            && !IsStunDizzy;
 
         /// <summary>What a quick step costs this fighter: the rules' quick-step stamina, or less with 身轻如燕 (窍门).</summary>
         public int QuickStepStamina => QuickStepRules == null ? 0 : Lighter(QuickStepRules.Stamina);
@@ -1614,6 +1825,8 @@ namespace Shaolin36.Core.Fighters
         private bool TryAct(SlotInput input)
         {
             if (!input.Any) return false;
+            // Dizzy from a stun break (Chan): no escape, no grab break-out, nothing until it's over.
+            if (IsStunDizzy) return false;
 
             // 龙爪手: each tap of the grab's slot while holding strikes and restarts the hold.
             if (IsHolding && Technique!.IsMultiGrab && Slot != null)
@@ -1738,7 +1951,8 @@ namespace Shaolin36.Core.Fighters
                 if (!input.IsPressed(slot)) continue;
                 var technique = Loadout[slot];
                 if (technique == null || !CanUse(technique)) continue;
-                Start(slot, technique);
+                // 罗汉拳 Lv3 (Chan): the stick held toward them or to the side starts that hit instead.
+                Start(slot, Directional(technique));
                 return true;
             }
             return false;
@@ -1758,7 +1972,9 @@ namespace Shaolin36.Core.Fighters
         public bool CanAfford(Technique technique)
         {
             technique = Loadout.Effective(technique);
-            return (!IsExhausted || technique.StaminaCost == 0 && !technique.IsGuard || technique.Level.UsableExhausted) && Qi >= technique.QiCost;
+            // A free move works out of breath, but not a guard nor a ready stance: you'd stand in it with no stamina to get out.
+            return (!IsExhausted || technique.StaminaCost == 0 && !technique.IsGuard && !technique.Ready || technique.Level.UsableExhausted)
+                && Qi >= technique.QiCost;
         }
 
         /// <summary>
@@ -1873,6 +2089,8 @@ namespace Shaolin36.Core.Fighters
                 damage = Pct(damage, calm.Value("damage_taken_pct"));
             // Defense down (a skill level's debuff on this fighter): it takes more.
             if (IsDefenseDown) damage = (damage * DefenseDownPct + 50) / 100;
+            // Dizzy from a stun break (Chan): the same bonus as an exhausted fighter's.
+            if (IsStunDizzy) return (damage * StunRules!.DizzyDamagePct + 50) / 100;
             return IsExhausted ? (damage * StaminaRules!.ExhaustedDamagePct + 50) / 100 : damage;
         }
 
@@ -1986,6 +2204,7 @@ namespace Shaolin36.Core.Fighters
         {
             // Combo chain (Chan): a fresh move starts a new chain; each numbered hit is a link.
             if (!chained) _chain.Clear();
+            bool mirroredBefore = chained && PosesMirrored;
             if (technique.Chains)
             {
                 _chain.Add(new ChainLink(technique.ChainNumber, qiChain, technique.Id));
@@ -2021,6 +2240,8 @@ namespace Shaolin36.Core.Fighters
             _keptChain = SlotInput.None;
             // 扫堂腿 (Chan): a press counts as held, so the charge is armed until the button is let go.
             _chargeHeld = technique.HasCharge;
+            CircleWay = technique.CircleCm == 0 ? 0 : _stick.Right > 0 ? 1 : -1;
+            PosesMirrored = CircleWay > 0 || (CircleWay == 0 && mirroredBefore && technique.IsUpgradeHit);
             if (technique.IsDash)
             {
                 // No direction held: a dash goes straight at the other fighter, a 纵云梯 straight up (steered once the stick is held).
@@ -2072,6 +2293,11 @@ namespace Shaolin36.Core.Fighters
                 && _held && !IsExhausted)
             {
                 // 硬气功: held, the guard stays up on its last active frame.
+                MoveTicks++;
+            }
+            else if (IsHoldingReady)
+            {
+                // A ready stance (鹤形拳 1): it waits on its first recovery frame for the button again, a step or a hit.
                 MoveTicks++;
             }
             else if (State.IsInMove())

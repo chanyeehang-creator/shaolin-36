@@ -100,6 +100,17 @@ namespace Shaolin36.Core.Fighters
         }
 
         /// <summary>
+        /// Take back every skill level of <paramref name="move"/> (practice, Chan: to try the levels one build at a time): its
+        /// hits play as the sheet has them again.
+        /// </summary>
+        public void ClearPicks(Technique move)
+        {
+            if (move == null) throw new ArgumentNullException(nameof(move));
+            _picks.Remove(move.Id);
+            foreach (var hit in Book != null ? Book.HitsOf(move) : new[] { move }) _upgraded.Remove(hit.Id);
+        }
+
+        /// <summary>
         /// The hit this loadout's fighter actually plays for <paramref name="hit"/>: its skill-level copy (more damage, cheaper,
         /// longer reach ...) or the sheet's technique when no level changes it.
         /// </summary>

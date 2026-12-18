@@ -32,6 +32,18 @@ namespace Shaolin36.Core.Data
             "heal_cleanse", "heal_armor", "heal_haste", "buff_stamina_pct", "exhausted_use",
             // new actions
             "dash_twice", "double_jump", "dive_kick", "guard_walk", "guard_parry", "channel_cancel", "buff_wave",
+            // Chan's 罗汉拳 rework: more stun, a charge frame, and hits a level links in (Links)
+            "stun_pct", "charge_at", "next", "charge", "forward", "sideways",
+        };
+
+        /// <summary>
+        /// The keys that link a hit in (Chan's 罗汉拳 rework): key@hit=<technique id> sets that hit's next hit (a 5th hit), its charged
+        /// version (charge; with charge_at for the frame it starts on), or what it becomes from a press with the stick held toward
+        /// the opponent (forward) or to the side (sideways). The hit linked in is one of the move's own (techniques.csv upgrade_of).
+        /// </summary>
+        public static readonly IReadOnlyCollection<string> Links = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "next", "charge", "forward", "sideways",
         };
 
         /// <summary>The keys that switch something on (1) or off (0).</summary>
@@ -55,6 +67,7 @@ namespace Shaolin36.Core.Data
             int heal = t.Heal, seal = t.SealFrames, invincible = t.InvincibleFrames, buffDamage = t.BuffDamagePct, buffFrames = t.BuffFrames;
             bool knockdown = t.Knockdown, evadeCancel = t.EvadeCancel;
             int chargeFrames = t.ChargeFrames, chargeAt = t.ChargeAtOnSheet;
+            string next = t.Next, charge = t.Charge, forward = t.Forward, sideways = t.Sideways;
             var level = t.Level.Copy();
             foreach (var e in effects)
             {
@@ -130,6 +143,12 @@ namespace Shaolin36.Core.Data
                     case "guard_parry": level.GuardParry = on; break;
                     case "channel_cancel": level.ChannelCancel = on; break;
                     case "buff_wave": level.BuffWave = on; break;
+                    case "stun_pct": level.StunPct = Pct(level.StunPct, v); break;
+                    case "charge_at": chargeAt = v; break;
+                    case "next": next = e.Link; break;
+                    case "charge": charge = e.Link; break;
+                    case "forward": forward = e.Link; break;
+                    case "sideways": sideways = e.Link; break;
                     default: throw new ArgumentException($"'{e.Key}' is not a skill effect", nameof(effects));
                 }
             }
@@ -182,6 +201,14 @@ namespace Shaolin36.Core.Data
             if ((level.GuardWalk || level.GuardParry) && !t.IsGuard) Fail("a 'guard_' effect on a move that isn't a 硬气功 guard");
             if (level.ChannelCancel && t.Category != Category.Lianqi) Fail("'channel_cancel' on a move that isn't 炼气");
             if (level.BuffWave && !t.IsBuff) Fail("'buff_wave' on a move that isn't a 易筋经 buff");
+            if (level.StunPct != 100 && !hits) Fail("'stun_pct' on a move that never hits");
+            if (charge.Length > 0 && (!hits || t.IsGrab)) Fail("a 'charge' on a move that isn't a strike");
+            if (charge.Length > 0 && chargeFrames > 0) Fail("a 'charge' on a charged hit (it can't be charged again)");
+            if (charge == t.Id || next == t.Id || forward == t.Id || sideways == t.Id) Fail("a link to the hit itself");
+            if (chargeAt != 0 && charge.Length == 0) Fail("'charge_at' on a hit with no charge");
+            if (chargeAt < 0 || chargeAt > startup) Fail($"'charge_at' ({chargeAt}) not a frame of the wind-up (1 to {startup})");
+            if ((forward.Length > 0 || sideways.Length > 0) && !hits) Fail("a 'forward' or 'sideways' hit on a move that never hits");
+            if (next.Length > 0 && t.ChainWindowFrames == 0) Fail($"a 'next' hit ({next}) on a hit with no chain_window to press it in");
 
             var copy = new Technique(
                 t.Id, t.Name, t.Category, t.Weight, t.IsWeapon,
@@ -189,7 +216,7 @@ namespace Shaolin36.Core.Data
                 stamina, qi, damage, t.Clashable,
                 hitstunFrames: t.HitstunFrames,
                 reachCm: reach,
-                next: t.Next,
+                next: next,
                 chainWindowFrames: t.ChainWindowFrames,
                 perfectParryFrames: t.PerfectParryFrames,
                 empowerQi: t.EmpowerQi,
@@ -232,7 +259,7 @@ namespace Shaolin36.Core.Data
                 heights: t.Heights,
                 dizzy: t.Dizzy,
                 sweep: t.Sweep,
-                charge: t.Charge,
+                charge: charge,
                 chargeFrames: chargeFrames,
                 chargeAt: chargeAt,
                 chainAt: t.ChainAt,
@@ -242,7 +269,17 @@ namespace Shaolin36.Core.Data
                 handoverHand: t.HandoverHand,
                 handoverFromPct: t.HandoverFromPct,
                 handoverToPct: t.HandoverToPct,
-                dashFrom: t.DashFromFrame);
+                dashFrom: t.DashFromFrame,
+                stun: t.StunOnSheet,
+                upgradeOf: t.UpgradeOf,
+                forward: forward,
+                sideways: sideways,
+                circleCm: t.CircleCm,
+                loseLockFrames: t.LoseLockFrames,
+                circleInCm: t.CircleInCm,
+                ready: t.Ready,
+                hopCm: t.HopCm,
+                hopFrom: t.HopFromFrame);
             copy.Level = level;
             return copy;
         }

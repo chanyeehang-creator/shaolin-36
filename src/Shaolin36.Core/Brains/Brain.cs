@@ -168,6 +168,8 @@ namespace Shaolin36.Core.Brains
         private int _grabPressTick = -1;           // tick to press the grab button in that window, or -1
         private Slot? _planned;                    // the attack (or grab) it decided to go in with, or null while it watches
         private bool _resetting;                   // its own attack is over: backing off to its watch distance before it watches
+        private int _backOffFor = int.MinValue;   // the attack (its first tick) the back-off below was decided for
+        private bool _backingOff;                  // after that attack it backs off (BrainStyle.BackOff)
         private FloorPoint? _foeLastPosition;      // where the other fighter stood on the tick before
         private bool _pauseArmed = true;           // the next time you come in on it in its reach, it pauses
         private int _notComingInTicks;             // ticks in a row, in its reach, you haven't come any closer
@@ -234,6 +236,12 @@ namespace Shaolin36.Core.Brains
 
         private int _openUntil = -1;
 
+        /// <summary>The tick its observe pause after its own attack ends (<see cref="BrainStyle.Observe"/>).</summary>
+        private int _observeUntil = -1;
+
+        /// <summary>True while it watches you after an attack of its own before it attacks again (<see cref="BrainStyle.Observe"/>).</summary>
+        public bool IsObserving(int tick) => tick < _observeUntil;
+
         /// <summary>False makes it stand still and press nothing, for practising on it.</summary>
         public bool Active { get; set; } = true;
 
@@ -262,12 +270,28 @@ namespace Shaolin36.Core.Brains
             int distance = duel.DistanceCm;
             WatchStepIn(duel, me, foe, distance);
 
-            // Its own attack under way: afterwards it backs off to watch (Chan: never left face to face doing nothing).
-            if (me.State.IsInMove() && me.Technique!.ReachCm > 0) _resetting = true;
+            // Its own attack under way: afterwards it backs off to watch (Chan: never left face to face doing nothing), if its
+            // style says so (back_off, decided once an attack; Chan, Dec 2026: an easy opponent stands its ground).
+            if (me.State.IsInMove() && me.Technique!.ReachCm > 0)
+            {
+                int start = MoveStart(me, duel.Tick);
+                if (start != _backOffFor)
+                {
+                    _backOffFor = start;
+                    _backingOff = _dice.Chance(Style.BackOff);
+                }
+                if (_backingOff) _resetting = true;
+            }
 
             // Its own attack under way: the opening runs OpeningFrames past its last frame.
             if (OpeningFrames > 0 && me.State.IsInMove() && me.Technique!.ReachCm > 0) _openUntil = duel.Tick + OpeningFrames;
             bool selfOpen = IsOpen(duel.Tick);
+            // Chan's rhythm: the observe pause runs Observe past its attack's last frame. Its string carries on as usual (1. below,
+            // before any of this is asked), but nothing new is pressed in the attack's last frames either (a press there would
+            // buffer straight into the next attack, with no pause at all).
+            bool attacking = me.State.IsInMove() && me.Technique!.ReachCm > 0;
+            if (Style.Observe > 0 && attacking) _observeUntil = duel.Tick + Style.Observe;
+            bool observing = Style.Observe > 0 && (attacking || IsObserving(duel.Tick));
             if (selfOpen)
             {
                 // No defending: drop anything planned, and never answer a strike started now, even after the opening.
@@ -439,6 +463,12 @@ namespace Shaolin36.Core.Brains
                     }
                 }
                 _charging = _charging && me.ChargedFrom == null && t.HasCharge;
+                // A ready stance (鹤形拳 1): once it's set, the next hit comes at once (a foe has no use for waiting in it).
+                if (me.IsHoldingReady && me.Slot != null && me.Loadout.Book != null)
+                {
+                    var unleash = me.Loadout.Book.NextOf(t);
+                    if (unleash != null && me.CanUse(unleash)) return Press(me.Slot.Value, BrainIntent.Attacking);
+                }
                 if (next == FighterState.Recovery && t.HasNext && !t.AutoChain && me.Slot != null && me.Loadout.Book != null)
                 {
                     int recoveryFrame = me.MoveFrame + 1 - t.StartupFrames - t.ActiveFrames;
@@ -632,7 +662,7 @@ namespace Shaolin36.Core.Brains
             bool foeDown = foe.State.IsGroundState();
             bool healing = seen.Technique != null && seen.Technique.IsHeal && seen.State != FighterState.Recovery;
             bool open = healing || seen.State == FighterState.Recovery || seen.State.IsStunned() && seen.State != FighterState.Hitstun;
-            if (open && !foeDown && seen.StartTick != _decidedOpening)
+            if (open && !foeDown && !observing && seen.StartTick != _decidedOpening)
             {
                 var punisher = PickAttack(me, foe, distance);
                 if (punisher != null)
@@ -647,7 +677,7 @@ namespace Shaolin36.Core.Brains
             // strike (Chan); otherwise it waits for them to stand.
             if (foeDown)
             {
-                var onFloor = StrikeDown(duel, me, foe, distance);
+                var onFloor = observing ? null : StrikeDown(duel, me, foe, distance);
                 if (onFloor != null) return onFloor.Value;
                 Intent = BrainIntent.Waiting;
                 _circle = 0;
@@ -661,11 +691,11 @@ namespace Shaolin36.Core.Brains
                 _circle = 0;
                 return BrainInput.None;
             }
-            if (_planned != null) return GoIn(duel, me, foe, distance);
+            if (_planned != null && !observing) return GoIn(duel, me, foe, distance);
 
             // Watching, it sees you step in to the reach of one of its attacks (its PressReach): it attacks at once (Chan). Not
             // in its opening: that one is yours to punish.
-            if (!selfOpen && SeesYouStepIn(me))
+            if (!selfOpen && !observing && SeesYouStepIn(me))
             {
                 var answer = PickAttack(me, foe, distance, duel.Rules.BrainPressBeyond);
                 if (answer != null)
@@ -681,13 +711,14 @@ namespace Shaolin36.Core.Brains
                 _choiceTicksLeft = Style.ThinkEvery;
                 _circle = 0;
                 // Decide to go in: with a grab (if you can be grabbed) or with an attack, the move picked now.
-                var grab = GrabSlot(me, foe, 0);
+                // Observing after its own attack (Chan's rhythm): no going in yet, only watching (or a guess parry).
+                var grab = observing ? null : GrabSlot(me, foe, 0);
                 if (grab != null && _dice.Chance(Style.Grab))
                 {
                     _planned = grab;
                     return GoIn(duel, me, foe, distance, fresh: true);
                 }
-                var attack = PickAttack(me, foe, 0);
+                var attack = observing ? null : PickAttack(me, foe, 0);
                 if (attack != null && _dice.Chance(Style.Aggression))
                 {
                     _planned = attack;

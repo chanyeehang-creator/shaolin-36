@@ -161,7 +161,8 @@ foreach (var t in techniques.Techniques.Where(t => t.HasNext))
 {
     var next = byId[t.Next];
     int link = t.LinkFramesInto(next);
-    var verdict = link > 0
+    var verdict = t.Ready ? "a ready stance: no hit to link from, it waits for the press"
+        : link > 0
         ? $"links if chained within the first {link} of {t.ChainWindowFrames} chain frames"
         : "never links: the defender always gets a gap";
     Console.WriteLine($"  {t.Id} -> {next.Id}: {verdict}");

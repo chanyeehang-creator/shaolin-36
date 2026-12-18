@@ -90,9 +90,9 @@ public class SecondMoveTests
         Assert.True(roar.IsEnergy);
         Assert.Equal(15, roar.QiCost); // Chan's roguelike update: was 5
         Assert.Equal(20, roar.Damage);
-        // Chan's poise update: a 中路 hit that pushes and leaves them dizzy (no knockdown), and strikes a fighter lying down too.
+        // Chan's poise update: a 中路 hit that pushes (no knockdown), and strikes a fighter lying down too. No dizzy (Chan, Dec 2026).
         Assert.False(roar.Knockdown);
-        Assert.True(roar.Dizzy);
+        Assert.False(roar.Dizzy);
         Assert.True(roar.HitsDown);
         Assert.Equal(HitHeight.Mid, roar.Height);
         Assert.Equal(80, roar.KnockbackCm);
@@ -214,7 +214,7 @@ public class SecondMoveTests
     // ---------- 狮吼功 ----------
 
     [Fact]
-    public void Shihou_gong_needs_15_Qi_hits_for_20_and_leaves_them_dizzy()
+    public void Shihou_gong_needs_15_Qi_hits_for_20_and_pushes_them_reeling()
     {
         var broke = DuelOf(Second(), Second(), 200, oneQi: 14);
         RunTo(broke, 2, one: At(0, Slot.Triangle));
@@ -227,10 +227,10 @@ public class SecondMoveTests
         Assert.Equal(T("shihou_gong").StartupFrames, roar.Tick);
         Assert.Equal(20, roar.Damage);
         Assert.False(roar.KnockedDown);
-        Assert.True(roar.Dizzied);
-        Assert.Equal(Rules.DizzyFrames, roar.HitstunFrames);
+        Assert.False(roar.Dizzied); // Chan (Dec 2026): the roar dizzies no one any more
+        Assert.Equal(T("shihou_gong").HitstunFrames, roar.HitstunFrames);
         Assert.Equal(T("shihou_gong").KnockbackCm, roar.KnockbackCm);
-        Assert.Equal(FighterState.Dizzy, d.Two.State);
+        Assert.Equal(FighterState.Hitstun, d.Two.State);
     }
 
     [Fact]
@@ -251,7 +251,7 @@ public class SecondMoveTests
         }
         var hit = Assert.Single(hits, h => h.Attacker == Side.One);
         Assert.InRange(hit.Tick, roar.StartupFrames + 6, roar.StartupFrames + roar.ActiveFrames - 1);
-        Assert.True(hit.Dizzied);
+        Assert.True(hit.Landed);
     }
 
     [Fact]

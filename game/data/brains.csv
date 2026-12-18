@@ -15,9 +15,10 @@
 # perfect     = when it parries, the chance it aims for the perfect part of the window (otherwise the plain block part).
 # step        = the chance it quick-steps to the side to slip a strike it didn't parry; also, going in to attack, the chance per choice of a quick step (or dash) forward to close a long gap.
 # circle      = at each choice where it doesn't attack, the chance it circles round you instead of standing its ground, watching.
-# rest_below  = below this much stamina it stops attacking and backs off to 250 cm to breathe (it still parries if it can pay).
+# rest_below  = below this much stamina it stops attacking and backs off to 250 cm to breathe. Only a brain playing a fighter with stamina: an enemy
+#               has none since Chan's stun gauge (Dec 2026), never tires and never backs off to rest (it pauses to observe instead: observe).
 # guess       = at each choice in your reach where it doesn't attack, the chance it throws its parry on a guess, the way a person predicts a strike
-#               too fast to react to (罗汉拳 hit 1 lands in 13 frames, quicker than anyone reacts). A wrong guess costs it 10 stamina and leaves it open: bait it and punish.
+#               too fast to react to (罗汉拳 hit 1 lands in 13 frames, quicker than anyone reacts). A wrong guess leaves it open (an enemy pays no stamina for it now): bait it and punish.
 # heavy       = when it attacks, the chance it picks a heavy technique (such as 铁砂掌) over a lighter one. With enough Qi it always uses the empowered one.
 # heal        = rolled every think_every frames while it is hurt by at least a heal's worth and 60 cm beyond your longest reach (打穴冲指's lunge reaches 255 cm, so that's 315 cm; resting, it backs off that far to heal) (you not mid-move):
 #               the chance it channels its 炼气 heal (佛心法, 20 Qi for 20 HP). Hit it in the 1.5 s before the heal lands to cancel it.
@@ -64,7 +65,15 @@
 #               walking steps are that much longer and slower (the same speed), and it keeps that much more room (min_distance, both
 #               sizes averaged). Its quick steps, dashes and knockback are as yours; its figure and 3D model are drawn that much bigger.
 #               In a run the enemy has its brain's size: the rare door's monk is big, the mini boss and boss (master) are not.
-id,name,reaction,think_every,aggression,punish,chain,parry,perfect,step,circle,rest_below,heavy,guess,heal,grab,clash,break,relock,get_up_min,get_up_max,step_in_pause,cross_chain,escape_hits,escape_hits_free,down_hit,poise,charge,size,note
-novice,弟子 (novice),24,30,35,30,60,15,20,10,40,20,15,5,20,0,5,0,60,60,90,20,0,12,9,0,light,25,100,Slow to react and rarely parries: for learning the duel
-monk,武僧 (monk),18,20,50,60,80,40,35,20,50,25,25,15,40,20,15,40,45,60,90,20,35,10,7,40,medium,35,115,The baseline opponent: reacts like a person and parries about 2 strikes in 5
-master,方丈 (master),12,12,60,90,90,65,60,30,50,30,25,25,60,30,35,80,30,30,60,20,60,8,6,70,heavy,45,100,Sharp: reacts fast, clashes and parries often and punishes almost every opening
+# observe = Chan's rhythm (Dec 2026): enemies never tire now (no stamina), but they don't attack forever. After each attack of its own
+#           (a strike or a grab, its whole string) it watches you this many frames before it attacks again: no going in, no punishing,
+#           no answering your step in with an attack. It still defends (parry, guard, clash, dodge, escape). That pause is your opening:
+#           long for an easy opponent, short for a hard one (0-180; empty = 0 = none). Starting values: novice 90 (1.5 s), monk 60
+#           (1 s), master 30 (0.5 s).
+# back_off = chance (0-100%) that after an attack of its own it steps back out of its reach before it watches (so it isn't left
+#           face to face doing nothing). Chan (Dec 2026): an easy opponent doesn't: it stands its ground right there, and its
+#           observe pause is yours to punish up close. Decided once an attack. Empty = 100 (always). novice 0, monk and master 100.
+id,name,reaction,think_every,aggression,punish,chain,parry,perfect,step,circle,rest_below,heavy,guess,heal,grab,clash,break,relock,get_up_min,get_up_max,step_in_pause,cross_chain,escape_hits,escape_hits_free,down_hit,poise,charge,size,observe,back_off,note
+novice,弟子 (novice),24,30,35,30,60,15,20,10,40,20,15,5,20,0,5,0,60,60,90,20,0,12,9,0,light,25,100,90,0,Slow to react and rarely parries: for learning the duel
+monk,武僧 (monk),18,20,50,60,80,40,35,20,50,25,25,15,40,20,15,40,45,60,90,20,35,10,7,40,medium,35,115,60,100,The baseline opponent: reacts like a person and parries about 2 strikes in 5
+master,方丈 (master),12,12,60,90,90,65,60,30,50,30,25,25,60,30,35,80,30,30,60,20,60,8,6,70,heavy,45,100,30,100,Sharp: reacts fast, clashes and parries often and punishes almost every opening

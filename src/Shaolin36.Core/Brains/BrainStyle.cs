@@ -18,8 +18,12 @@ namespace Shaolin36.Core.Brains
         public BrainStyle(string id, string name, int reaction, int thinkEvery, int aggression, int punish, int chain,
             int parry, int perfect, int step, int circle, int restBelow, int heavy, int guess = 0, int heal = 0, int grab = 0, int clash = 0, int breakOut = 0, int relock = 0,
             int getUpMin = 0, int getUpMax = 0, int stepInPause = 0, int crossChain = 0, int escapeHits = 0, int escapeHitsFree = 0, int downHit = 0,
-            Weight poise = Weight.Light, int charge = 0, int size = 100)
+            Weight poise = Weight.Light, int charge = 0, int size = 100, int observe = 0, int backOff = 100)
         {
+            if (backOff < 0 || backOff > 100) throw new ArgumentOutOfRangeException(nameof(backOff), backOff, "a chance from 0 to 100%");
+            BackOff = backOff;
+            if (observe < 0 || observe > MaxObserve) throw new ArgumentOutOfRangeException(nameof(observe), observe, $"from 0 to {MaxObserve} frames");
+            Observe = observe;
             if (size < Fighter.MinSizePct || size > Fighter.MaxSizePct)
                 throw new ArgumentOutOfRangeException(nameof(size), size, $"a body size from {Fighter.MinSizePct} to {Fighter.MaxSizePct}%");
             Size = size;
@@ -150,6 +154,24 @@ namespace Shaolin36.Core.Brains
         /// <inheritdoc cref="GetUpMin"/>
         public int GetUpMax { get; }
 
+        /// <summary>Longest observe pause the sheet allows: 3 s.</summary>
+        public const int MaxObserve = 180;
+
+        /// <summary>
+        /// Chan's rhythm (Dec 2026, with the stun gauge: enemies never tire, but they don't attack forever): after each attack of its
+        /// own ends (a strike or a grab, its whole string), it watches you this many frames before it attacks again: no going in,
+        /// no punishing, no answering your step in with an attack. It still defends (parry, guard, clash, dodge, escape). That
+        /// pause is your opening: long for an easy opponent, short for a hard one. 0 = none.
+        /// </summary>
+        public int Observe { get; }
+
+        /// <summary>
+        /// Chance (0-100%) that after an attack of its own it steps back out of its reach before it watches (Chan: so it isn't left
+        /// face to face doing nothing). Chan (Dec 2026): an easy opponent doesn't: it stands its ground right there, and the
+        /// observe pause is yours to punish. Decided once an attack. 100 = always (the default), 0 = never.
+        /// </summary>
+        public int BackOff { get; }
+
         /// <summary>Longest step-in pause the sheet allows: 1 s.</summary>
         public const int MaxStepInPause = 60;
 
@@ -219,7 +241,7 @@ namespace Shaolin36.Core.Brains
         };
 
         /// <summary>Columns a sheet may leave out (an empty or missing cell is 0).</summary>
-        public static readonly string[] OptionalColumns = { "heal", "grab", "clash", "break", "relock", "get_up_min", "get_up_max", "step_in_pause", "cross_chain", "escape_hits", "escape_hits_free", "down_hit", "poise", "charge", "size" };
+        public static readonly string[] OptionalColumns = { "heal", "grab", "clash", "break", "relock", "get_up_min", "get_up_max", "step_in_pause", "cross_chain", "escape_hits", "escape_hits_free", "down_hit", "poise", "charge", "size", "observe", "back_off" };
 
         private readonly List<BrainStyle> _styles;
 
@@ -343,6 +365,8 @@ namespace Shaolin36.Core.Brains
                 int downHit = Cell("down_hit").Length == 0 ? 0 : Pct("down_hit");
                 int charge = Cell("charge").Length == 0 ? 0 : Pct("charge");
                 int size = Cell("size").Length == 0 ? 100 : Number("size", Fighter.MinSizePct, Fighter.MaxSizePct, "% of your size");
+                int observe = Cell("observe").Length == 0 ? 0 : Number("observe", 0, BrainStyle.MaxObserve, " frames");
+                int backOff = Cell("back_off").Length == 0 ? 100 : Number("back_off", 0, 100, "%");
                 var poise = Weight.Light;
                 var poiseCell = Cell("poise");
                 if (poiseCell.Length > 0 && !PoiseNames.TryGetValue(poiseCell, out poise))
@@ -360,7 +384,7 @@ namespace Shaolin36.Core.Brains
                 if (ok)
                     styles.Add(new BrainStyle(id, name.Length > 0 ? name : id, reaction, thinkEvery, aggression, punish, chain,
                         parry, perfect, step, circle, restBelow, heavy, guess, heal, grab, clash, breakOut, relock, getUpMin, getUpMax, stepInPause,
-                        crossChain, escapeHits, escapeHitsFree, downHit, poise, charge, size));
+                        crossChain, escapeHits, escapeHitsFree, downHit, poise, charge, size, observe, backOff));
             }
 
             if (errors.Count == 0 && styles.Count == 0) errors.Add($"line {lines.Count}: no brain rows, expected at least one");

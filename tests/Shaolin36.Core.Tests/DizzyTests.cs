@@ -11,14 +11,15 @@ namespace Shaolin36.Core.Tests;
 /// Chan's dizzy and the new 狮吼功 (poise update, step 3, Dec 2026). 狮吼功 is a 中路 energy ring that no longer knocks down: on a
 /// standing fighter with no poise left who isn't blocking it pushes them 80 cm and leaves them dizzy for dizzy_frames (60, 1 s). Dizzy: the
 /// head shakes, they can't act or escape, their stamina doesn't refill, and the first hit ends it into that hit's own reaction.
-/// The ring also strikes a fighter lying down in range (damage only). Played on the real sheets.
+/// The ring also strikes a fighter lying down in range (damage only). Played on the real sheets, but with 狮吼功 dizzying as it
+/// did: Chan took its dizzy off (Dec 2026), and no move has one now, but the dizzy stays for the enemy-only moves to come.
 /// </summary>
 public class DizzyTests
 {
     private static readonly Rules Rules = RulesCsv.Parse(string.Join("\n",
         File.ReadAllLines(GameDataTests.SheetPath("rules.csv")).Select(l => l.StartsWith("opponent_ready,") ? "opponent_ready,0,test" : l))).Rules!;
-    private static readonly TechniqueBook Book =
-        new(TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques);
+    /// <summary>The real moves, with 狮吼功 dizzying as it used to (<see cref="GameDataTests.DizzyRoarBook"/>).</summary>
+    private static readonly TechniqueBook Book = GameDataTests.DizzyRoarBook();
     private static readonly PoseSheet Poses = PoseCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("poses.csv"))).Sheet!;
 
     private static Technique T(string id) => Book.Find(id)!;
@@ -70,19 +71,23 @@ public class DizzyTests
     // ---------- The sheets ----------
 
     [Fact]
-    public void Shihou_gong_is_a_mid_energy_ring_that_dizzies_and_hits_the_floor_and_nothing_else_dizzies()
+    public void Shihou_gong_is_a_mid_energy_ring_that_pushes_and_hits_the_floor_and_no_move_on_the_sheet_dizzies()
     {
-        var roar = Roar;
+        var real = new TechniqueBook(TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques);
+        var roar = real.Find("shihou_gong")!;
         Assert.True(roar.IsEnergy);
         Assert.Equal(Technique.FullCircle, roar.HitAngle);
         Assert.Equal(HitHeight.Mid, roar.Height);
-        Assert.True(roar.Dizzy);
+        Assert.False(roar.Dizzy); // Chan (Dec 2026): no dizzy any more, on anyone
         Assert.False(roar.Knockdown);
-        Assert.Equal(80, roar.KnockbackCm); // Chan: the push stays, alongside the dizzy
+        Assert.Equal(80, roar.KnockbackCm); // Chan: the push stays
+        Assert.Equal(30, roar.HitstunFrames);
         Assert.True(roar.HitsDown);
         Assert.Equal(15, roar.QiCost); // Chan: the Qi cost stays
         Assert.Equal(60, Rules.DizzyFrames);
-        Assert.Equal(new[] { "shihou_gong" }, Book.All.Where(t => t.Dizzy).Select(t => t.Id));
+        Assert.DoesNotContain(real.All, t => t.Dizzy);
+        // The tests below play the old dizzying roar.
+        Assert.True(Roar.Dizzy);
     }
 
     [Theory]

@@ -777,7 +777,9 @@ namespace Shaolin36.Core.Runs
             for (int i = 0; i < count - 1 && i < others.Count && i < free.Count; i++) loadout.Assign(free[i], others[i]);
 
             int hp = boss ? Sheet.BossHp : Sheet.EnemyHp + (n - 1) * Sheet.EnemyHpStep + (miniboss ? Sheet.MinibossHpBonus : 0);
-            var stats = new FighterStats(hp, hp, Sheet.EnemyStamina, Sheet.EnemyQi, Sheet.EnemyQiStart);
+            // Chan's stun gauge: an enemy has no stamina; a harder tier's gauge is bigger (rare 1.5x, mini boss 2x, boss 3x).
+            int stun = Sheet.StunOf(tier);
+            var stats = FighterStats.Enemy(hp, hp, stun, Sheet.EnemyQi, Sheet.EnemyQiStart);
             int opening = miniboss ? Sheet.MinibossOpening : boss ? Sheet.BossOpening : 0;
             int stepEscape = miniboss ? Sheet.MinibossStepEscape : boss ? Sheet.BossStepEscape : 0;
             return new EnemyPlan(n, boss, miniboss, loadout, stats, Sheet.BrainOf(tier), unchecked(Seed * 100 + n), opening, stepEscape, tier,

@@ -484,7 +484,7 @@ public class SaotangTests
         Assert.Equal(11, b2.Effective(Charged).ChargeFrames);
 
         Assert.Equal(200, Levelled('A', 'A', 'A').Effective(Kick2).KnockbackCm);
-        Assert.Equal(40, Levelled('A', 'A', 'B').Effective(Charged).Level.DrainStamina);
+        Assert.Equal(50, Levelled('A', 'A', 'B').Effective(Charged).Level.DrainStamina); // Chan: 40 -> 50 (Dec 2026)
     }
 
     [Fact]

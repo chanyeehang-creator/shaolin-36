@@ -47,6 +47,11 @@ namespace Shaolin36.Core.Feel
         /// shake, spark and sound, never a freeze).
         /// </summary>
         Land,
+        /// <summary>
+        /// Chan's stun gauge (Dec 2026): the event that empties an enemy's stun gauge, so it's dizzy (not the KO hit, which is
+        /// <see cref="Ko"/>). The big beat: the enemy is open for stun_dizzy_frames.
+        /// </summary>
+        StunBreak,
     }
 
     /// <summary>The sounds the game can make for a strike (synthesised in game until there are real sound files).</summary>
@@ -75,6 +80,18 @@ namespace Shaolin36.Core.Feel
         Parry,
         /// <summary>Recorded: the finishing hit, whatever it was (sounds.csv finisher; Chan 2026-12-14: you or the enemy beaten).</summary>
         Finisher,
+        /// <summary>
+        /// Recorded: both moves' hit sounds at once, each by its own weight (Chan, Dec 2026: a clash has no sound of its own, just
+        /// the two hits). Written "hits" in the sheet.
+        /// </summary>
+        Hits,
+        /// <summary>Recorded: the perfect clash (sounds.csv perfect_clash; Chan, Dec 2026). Written "perfect_clash".</summary>
+        PerfectClash,
+        /// <summary>
+        /// Recorded: an enemy's stun gauge broken (sounds.csv stun_break; Chan, Dec 2026), instead of the hit's own sound.
+        /// Written "stun_break".
+        /// </summary>
+        StunBreak,
     }
 
     /// <summary>One row of the feel sheet: what one kind of strike looks, sounds and feels like.</summary>
@@ -153,6 +170,7 @@ namespace Shaolin36.Core.Feel
             ["grab_break"] = FeelEvent.GrabBreak,
             ["wall"] = FeelEvent.Wall,
             ["land"] = FeelEvent.Land,
+            ["stun_break"] = FeelEvent.StunBreak,
         };
 
         public static readonly string[] Columns = { "event", "hitstop", "shake", "push", "spark", "sound" };
@@ -262,10 +280,11 @@ namespace Shaolin36.Core.Feel
                 }
 
                 var soundRaw = Cell("sound");
-                if (!Enum.TryParse<FeelSound>(soundRaw, true, out var sound) || !Enum.IsDefined(typeof(FeelSound), sound)
+                // perfect_clash, stun_break: the sheet's words may have underscores between them.
+                if (!Enum.TryParse<FeelSound>(soundRaw.Replace("_", ""), true, out var sound) || !Enum.IsDefined(typeof(FeelSound), sound)
                     || int.TryParse(soundRaw, out _))
                 {
-                    errors.Add($"line {lineNo} ({eventName}, sound): unknown sound '{soundRaw}' (expected none, hit, heavy, block, parry, finisher, thud, smack, crack, ring, clang, gong or whoosh)");
+                    errors.Add($"line {lineNo} ({eventName}, sound): unknown sound '{soundRaw}' (expected none, hit, hits, heavy, block, parry, finisher, perfect_clash, stun_break, thud, smack, crack, ring, clang, gong or whoosh)");
                     ok = false;
                 }
 

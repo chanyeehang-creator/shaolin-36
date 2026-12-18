@@ -39,6 +39,8 @@ namespace Shaolin36.Core.Data
             "swept_fall_height", "head_lock_turn", "head_lock_behind",
             "run_speed", "run_stride", "run_stamina", "run_stop_frames", "run_stop_slide", "run_turn",
             "rise_natural_frames", "down_land_frames", "down_bounce_height", "pushback_min", "roll_slide_frames",
+            "stun_max", "stun_regen", "stun_dizzy_frames", "stun_light", "stun_medium", "stun_heavy", "stun_energy",
+            "stun_perfect_parry", "stun_perfect_clash", "stun_clash_recoil", "stun_clash_lost",
         };
 
         private readonly Dictionary<string, int> _values;
@@ -360,10 +362,62 @@ namespace Shaolin36.Core.Data
         public int PoiseRefillFrames => V("poise_refill_frames");
 
         /// <summary>
-        /// Chan's dizzy: how long a dizzy hit (狮吼功) leaves its fighter dizzy, in frames. They can't act or escape and their
-        /// stamina doesn't refill; the first hit ends it (into that hit's own reaction).
+        /// Chan's dizzy: how long a dizzy hit (狮吼功) leaves you dizzy, in frames (an enemy has a stun gauge instead and isn't
+        /// dizzied by it). You can't act or escape and your stamina doesn't refill; the first hit ends it (into that hit's own reaction).
         /// </summary>
         public int DizzyFrames => V("dizzy_frames");
+
+        /// <summary>
+        /// Chan's stun gauge (Dec 2026): an enemy's (a practice opponent's, the dummy's) max stun gauge. Enemies have no stamina; a
+        /// run's enemies get theirs from run.csv (enemy_stun, miniboss_stun, boss_stun).
+        /// </summary>
+        public int StunMax => V("stun_max");
+
+        /// <summary>Stun gauge an enemy gets back per second, only while standing idle or walking (anything else freezes it).</summary>
+        public int StunRegen => V("stun_regen");
+
+        /// <summary>
+        /// An enemy whose stun gauge reaches 0 is dizzy this many frames (Chan: 5 s): hits react as usual and the time runs on
+        /// through them, on the floor too; it can't act or escape, takes exhausted_damage_pct damage, and its gauge refills at the end.
+        /// </summary>
+        public int StunDizzyFrames => V("stun_dizzy_frames");
+
+        /// <summary>Stun a light hit takes from an enemy's gauge (unless its techniques.csv stun cell says otherwise).</summary>
+        public int StunLight => V("stun_light");
+
+        /// <summary>Stun a medium hit takes (Chan: 罗汉拳 4's 40 is the middle every move is measured against).</summary>
+        public int StunMedium => V("stun_medium");
+
+        /// <summary>Stun a heavy hit takes.</summary>
+        public int StunHeavy => V("stun_heavy");
+
+        /// <summary>Stun a pure energy hit takes (狮吼功: it no longer dizzies an enemy, Chan; it takes a lot of stun instead).</summary>
+        public int StunEnergy => V("stun_energy");
+
+        /// <summary>Stun an enemy loses when you parry its strike perfectly (少林柔掌, or 硬气功's guard parry).</summary>
+        public int StunPerfectParry => V("stun_perfect_parry");
+
+        /// <summary>Stun an enemy loses when your strike meets its move in a perfect clash.</summary>
+        public int StunPerfectClash => V("stun_perfect_clash");
+
+        /// <summary>Stun an enemy loses in a same-weight clash, both bouncing off (instead of clash_recoil_stamina).</summary>
+        public int StunClashRecoil => V("stun_clash_recoil");
+
+        /// <summary>Stun an enemy loses when its lighter move loses a clash (instead of clash_lose_stamina).</summary>
+        public int StunClashLost => V("stun_clash_lost");
+
+        /// <summary>
+        /// The stun a landed hit of <paramref name="move"/> takes from an enemy's gauge: its techniques.csv stun cell, or by its
+        /// weight (stun_light, stun_medium, stun_heavy, stun_energy); times a skill level's stun_pct (rounded half up).
+        /// </summary>
+        public int StunOf(Technique move)
+        {
+            if (move == null) throw new ArgumentNullException(nameof(move));
+            int stun = move.StunOnSheet >= 0 ? move.StunOnSheet
+                : move.Weight == Weight.Energy ? StunEnergy
+                : move.Weight == Weight.Heavy ? StunHeavy : move.Weight == Weight.Medium ? StunMedium : StunLight;
+            return move.Level.StunPct == 100 ? stun : (stun * move.Level.StunPct + 50) / 100;
+        }
 
         /// <summary>
         /// Chan's walls: the arena's edges are invisible walls. When they cut off at least this many centimetres of the push from
@@ -617,6 +671,13 @@ namespace Shaolin36.Core.Data
                     $"must be between 1 and 'roll_frames' ({values["roll_frames"]})");
                 Check(values["down_bounce_height"] <= 100, "down_bounce_height", "must be 100 cm or less");
                 Check(values["pushback_min"] <= 500, "pushback_min", "must be 500 cm or less (0 = never)");
+                Check(values["stun_max"] >= 1 && values["stun_max"] <= 1000, "stun_max", "must be between 1 and 1000");
+                Check(values["stun_regen"] <= 1000, "stun_regen", "must be 1000 a second or less (0 = it never comes back)");
+                Check(values["stun_dizzy_frames"] >= 1 && values["stun_dizzy_frames"] <= 1200, "stun_dizzy_frames",
+                    "must be between 1 and 1200 frames (20 s)");
+                foreach (var key in new[] { "stun_light", "stun_medium", "stun_heavy", "stun_energy", "stun_perfect_parry", "stun_perfect_clash",
+                             "stun_clash_recoil", "stun_clash_lost" })
+                    Check(values[key] <= 1000, key, "must be 1000 or less");
             }
 
             return new Result(errors.Count == 0 ? new Rules(values) : null, errors);

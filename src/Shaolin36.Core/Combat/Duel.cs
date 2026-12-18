@@ -214,6 +214,13 @@ namespace Shaolin36.Core.Combat
         public bool Swept { get; }
 
         /// <summary>
+        /// Chan's stun gauge (Dec 2026): true if this event emptied an enemy's stun gauge, so it's dizzy (stun_dizzy_frames): the
+        /// defender's, or the attacker's when it was what happened to the attacker (your perfect parry of its strike, a clash it
+        /// lost). Set by the duel once the tick's events are in. <see cref="Fighters.Fighter.StunLostThisTick"/> has the amounts.
+        /// </summary>
+        public bool StunBroke { get; internal set; }
+
+        /// <summary>
         /// Chan's walls: not a strike. The defender, pushed by the attacker's <see cref="Technique"/>, hit the arena's edge (it cut off
         /// wall_min_cut or more of the push). They took <see cref="Damage"/> (wall_damage) and lost <see cref="StaminaLost"/> stamina
         /// (wall_stamina_pct of their max), with no extra stun. Not <see cref="Landed"/>: it isn't a hit of the combo.
@@ -409,6 +416,10 @@ namespace Shaolin36.Core.Combat
         private readonly bool[] _wallNow = new bool[2];
         private readonly int[] _advanceLeft = new int[2];
         private readonly int[] _advanceTicks = new int[2];
+        private readonly int[] _circleLeft = new int[2];
+        private readonly int[] _circleTicks = new int[2];
+        private readonly double[] _circleFrom = new double[2]; // the distance the circle started at (floor units): its turn is measured there
+        private readonly int[] _circleInLeft = new int[2];
         private readonly int[] _quickStepLeft = new int[2];
         private readonly int[] _quickStepTicks = new int[2];
         private readonly int[] _dashLeft = new int[2];
@@ -439,11 +450,14 @@ namespace Shaolin36.Core.Combat
             Rules = rules;
             _fighters = new[]
             {
-                new Fighter(one, oneStats.MaxHp, onePositionCm, rules.InputBuffer, StaminaRules.FromRules(rules).WithMax(oneStats.MaxStamina),
+                new Fighter(one, oneStats.MaxHp, onePositionCm, rules.InputBuffer, StaminaOf(rules, oneStats),
                     oneStats.MaxQi, oneStats.Qi, QuickStepRules.FromRules(rules), DownRules.FromRules(rules), oneStats.Hp),
-                new Fighter(two, twoStats.MaxHp, twoPositionCm, rules.InputBuffer, StaminaRules.FromRules(rules).WithMax(twoStats.MaxStamina),
+                new Fighter(two, twoStats.MaxHp, twoPositionCm, rules.InputBuffer, StaminaOf(rules, twoStats),
                     twoStats.MaxQi, twoStats.Qi, QuickStepRules.FromRules(rules), DownRules.FromRules(rules), twoStats.Hp),
             };
+            // An enemy (Chan, Dec 2026): a stun gauge instead of stamina.
+            if (oneStats.HasStunGauge) One.UseStunGauge(StunRules.FromRules(rules, oneStats.MaxStun));
+            if (twoStats.HasStunGauge) Two.UseStunGauge(StunRules.FromRules(rules, twoStats.MaxStun));
             One.GrabStrikeGap = Two.GrabStrikeGap = rules.GrabStrikeGap;
             One.DodgeCancelPct = Two.DodgeCancelPct = rules.DodgeCancelPct;
             _arenaWidth = rules.ArenaWidth;
@@ -453,6 +467,10 @@ namespace Shaolin36.Core.Combat
         }
 
         public Rules Rules { get; }
+
+        /// <summary>The stamina numbers for a fighter with <paramref name="stats"/>: the rules' at its max, or none for an enemy with a stun gauge.</summary>
+        private static StaminaRules? StaminaOf(Rules rules, FighterStats stats) =>
+            stats.HasStunGauge ? null : StaminaRules.FromRules(rules).WithMax(stats.MaxStamina);
 
         private int _arenaWidth;
 
@@ -604,6 +622,17 @@ namespace Shaolin36.Core.Combat
         }
 
         /// <summary>
+        /// A jumping strike (look only; techniques.csv hop, 鹤形拳's kick): how high <paramref name="f"/>'s leap lifts the body off
+        /// the floor this tick, in cm. It leaves the floor on the move's hop_from frame, peaks halfway and is down on its first
+        /// recovery frame, in an arc. 0 otherwise. Hits ignore it.
+        /// </summary>
+        public int HopLiftCm(Fighter f)
+        {
+            if (f == null) throw new ArgumentNullException(nameof(f));
+            return f.HopLiftCm;
+        }
+
+        /// <summary>
         /// Knocked down (look only): how high <paramref name="f"/> flies in the fall's arc this tick, in centimetres (0 at the
         /// knockdown and on landing, down_fall_height at the top). Hits ignore it: nothing can hit a fighter who's down.
         /// </summary>
@@ -662,7 +691,7 @@ namespace Shaolin36.Core.Combat
             TouchDownEarly(f);
             f.StopStepping();
             Run(side, MoveInput.None); // running, it brakes
-            var step = RunStep(f) + AdvanceStep(side) + LungeStep(side) + RecoveryAdvanceStep(side) + DashStep(side)
+            var step = RunStep(f) + AdvanceStep(side) + CircleStep(side) + LungeStep(side) + RecoveryAdvanceStep(side) + DashStep(side)
                 + QuickStepStep(side) + PushStep(side);
             _wallNow[(int)side] = false;
             if (!step.IsZero) f.Position = ClampToArena(f.Position + step);
@@ -735,6 +764,9 @@ namespace Shaolin36.Core.Combat
             // A left or right quick step: a fighter who can lose you loses you for a moment (side_step_lose_frames).
             SideStepLoseLock(One, Two);
             SideStepLoseLock(Two, One);
+            // A move with lose_lock (罗汉拳's side attack, Chan): the other fighter loses you as it starts.
+            MoveLoseLock(One, Two);
+            MoveLoseLock(Two, One);
             One.CountLost();
             Two.CountLost();
             // Running (Chan): a quick step held on runs; steered by the stick; let go, it brakes and turns back to the opponent.
@@ -748,8 +780,8 @@ namespace Shaolin36.Core.Combat
             // 瞬身术 pressed inside a strike's floor wedge in its dodge window: a just dodge now, before anyone moves this tick.
             EarlyDodge(Side.One, broken);
             EarlyDodge(Side.Two, broken);
-            var stepOne = WalkStep(One, Two, moveOne) + RunStep(One) + AdvanceStep(Side.One) + LungeStep(Side.One) + RecoveryAdvanceStep(Side.One) + DashStep(Side.One) + RollStep(Side.One) + QuickStepStep(Side.One) + PushStep(Side.One);
-            var stepTwo = WalkStep(Two, One, moveTwo) + RunStep(Two) + AdvanceStep(Side.Two) + LungeStep(Side.Two) + RecoveryAdvanceStep(Side.Two) + DashStep(Side.Two) + RollStep(Side.Two) + QuickStepStep(Side.Two) + PushStep(Side.Two);
+            var stepOne = WalkStep(One, Two, moveOne) + RunStep(One) + AdvanceStep(Side.One) + CircleStep(Side.One) + LungeStep(Side.One) + RecoveryAdvanceStep(Side.One) + DashStep(Side.One) + RollStep(Side.One) + QuickStepStep(Side.One) + PushStep(Side.One);
+            var stepTwo = WalkStep(Two, One, moveTwo) + RunStep(Two) + AdvanceStep(Side.Two) + CircleStep(Side.Two) + LungeStep(Side.Two) + RecoveryAdvanceStep(Side.Two) + DashStep(Side.Two) + RollStep(Side.Two) + QuickStepStep(Side.Two) + PushStep(Side.Two);
             Move(stepOne, stepTwo);
             LandJump(Side.One);
             LandJump(Side.Two);
@@ -758,6 +790,7 @@ namespace Shaolin36.Core.Combat
             if (_wallNow[1]) broken.Add(WallHit(Side.Two));
             if (IsOver)
             {
+                MarkStun(broken);
                 _hits.AddRange(broken);
                 Tick++;
                 return broken;
@@ -812,13 +845,34 @@ namespace Shaolin36.Core.Combat
             if (!IsOver) Waves(Side.One, landed);
             if (!IsOver) Waves(Side.Two, landed);
 
-            // Hit, grabbed or knocked down: a fighter who lost you finds you again (and turns back).
+            // Hit, grabbed or knocked down: a fighter who lost you finds you again (and turns back). Lost to a move's lose_lock
+            // (罗汉拳's side attack, a 瞬身术 perfect dodge; Chan 2026-12-17), being hit doesn't: it stays lost for the whole time.
             foreach (var e in landed)
-                if (e.Landed || e.Grab == GrabPhase.Caught || e.KnockedDown) this[e.Defender].Relock();
+                if (e.Grab == GrabPhase.Caught || e.KnockedDown || e.Landed && !this[e.Defender].LostThroughHits) this[e.Defender].Relock();
 
+            MarkStun(landed);
             _hits.AddRange(landed);
             Tick++;
             return landed;
+        }
+
+        /// <summary>
+        /// Chan's stun gauge: a fighter whose gauge broke this tick marks the event that did it: the first one it was hit in, or
+        /// else the first of its own (its strike perfectly parried, a clash it lost).
+        /// </summary>
+        private void MarkStun(List<HitEvent> events)
+        {
+            foreach (var side in new[] { Side.One, Side.Two })
+            {
+                if (!this[side].StunBrokeThisTick) continue;
+                HitEvent? by = null;
+                foreach (var e in events)
+                    if (e.Defender == side) { by = e; break; }
+                if (by == null)
+                    foreach (var e in events)
+                        if (e.Attacker == side) { by = e; break; }
+                if (by != null) by.StunBroke = true;
+            }
         }
 
         /// <summary>
@@ -933,6 +987,7 @@ namespace Shaolin36.Core.Combat
                 else if (move.HitstunFrames > 0) defender.Stun(FighterState.Hitstun, hitstun = move.HitstunFrames);
                 else defender.Release();
             }
+            defender.TakeStunDamage(Rules.StunOf(move));
             int qi = grabber.GainQi(HitQi(move));
             // 龙爪手 Lv2 B: a grab that held to the last strike costs nothing.
             if (last && move.Level.GrabRefund) grabber.GainStamina(move.StaminaCost);
@@ -962,11 +1017,12 @@ namespace Shaolin36.Core.Combat
             bool down = move.Knockdown && dealt < defender.Hp;
             int hitstun = down ? 0 : move.HitstunFrames;
             defender.MarkHitHeight(move.Height);
-            defender.MarkHitLook(move.Weight, move.Side, Rules.PushbackMin > 0 && move.KnockbackCm >= Rules.PushbackMin);
+            defender.MarkHitLook(move.Weight, SideOf(attacker, move), Rules.PushbackMin > 0 && move.KnockbackCm >= Rules.PushbackMin);
             defender.TakeComboHit();
             defender.TakeHit(dealt, hitstun);
             BreakQi(grabber, dealt, defender);
             if (down) defender.KnockDown();
+            defender.TakeStunDamage(Rules.StunOf(move));
             int qi = grabber.GainQi(HitQi(move));
             if (move.Level.GrabRefund) grabber.GainStamina(move.StaminaCost);
             StartPush(OtherSide(attacker), move.KnockbackCm, down ? Rules.DownFallFrames : 0, move);
@@ -1045,7 +1101,7 @@ namespace Shaolin36.Core.Combat
             {
                 var e = Combat.Parry.Effect(ParryOutcome.PerfectParry, defenderMove, Rules);
                 striker.Stun(FighterState.Stagger, e.AttackerStaggerFrames);
-                striker.LoseStamina(e.AttackerStaminaLoss);
+                Wear(striker, e.AttackerStaminaLoss, Rules.StunPerfectParry);
                 int guardQi = defender.GainQi(e.DefenderQiGain);
                 BlockEffects(striker, defender, defenderMove);
                 return new HitEvent(Tick, attacker, move, 0, 0, defender.Hp, defenderMove, defenderFrame, ParryOutcome.PerfectParry, e,
@@ -1078,7 +1134,7 @@ namespace Shaolin36.Core.Combat
                     defender.MarkParry(parry, defenderMove, parry == ParryOutcome.PerfectParry ? stagger : Rules.ParryGuardHold);
                     if (stagger > 0) striker.Stun(FighterState.Stagger, stagger);
                     defender.GainStamina(e.DefenderStaminaRefund);
-                    striker.LoseStamina(e.AttackerStaminaLoss);
+                    Wear(striker, e.AttackerStaminaLoss, parry == ParryOutcome.PerfectParry ? Rules.StunPerfectParry : 0);
                     int parryQi = defender.GainQi(e.DefenderQiGain);
                     // Every block works the same (Chan): a plain 少林柔掌 block, like 硬气功, still lets block_heavy_damage_pct of a
                     // heavy or energy strike through. A perfect parry deflects it all.
@@ -1095,7 +1151,7 @@ namespace Shaolin36.Core.Combat
                 if (clash != ClashOutcome.NoClash)
                 {
                     var e = Combat.Clash.Effect(clash, Rules);
-                    striker.LoseStamina(e.Striker.StaminaLoss);
+                    Wear(striker, e.Striker.StaminaLoss, e.Striker.StunLoss);
                     if (e.StrikerHitLands)
                     {
                         // The heavier move breaks through: full damage, and the defender stays
@@ -1107,9 +1163,11 @@ namespace Shaolin36.Core.Combat
                         bool firm = defender.Poise > 0;
                         defender.TakePoiseDamage(Rules.PoiseDamage(move.Weight));
                         int clashPush = firm ? 0 : move.KnockbackCm;
-                        defender.LoseStamina(e.Target.StaminaLoss);
                         int frames = Math.Max(move.HitstunFrames, e.Target.StunFrames);
                         if (frames > 0 && !defender.IsDown) defender.Stun(FighterState.Stagger, frames);
+                        // Chan's stun gauge: the clash it lost and the hit that broke through both wear an enemy's down.
+                        Wear(defender, e.Target.StaminaLoss, e.Target.StunLoss);
+                        defender.TakeStunDamage(Rules.StunOf(move));
                         int breakQi = striker.GainQi(HitQi(move));
                         Drain(move, defender);
                         BreakStamina(striker, move, defender);
@@ -1123,9 +1181,9 @@ namespace Shaolin36.Core.Combat
                             clash: clash, clashEffect: e, defenderExhausted: tired, attackerQiGained: breakQi, empowered: empowered,
                             knockbackCm: clashPush, sealFrames: sealedFor, crippleFrames: locked, afflictions: broke);
                     }
-                    defender.LoseStamina(e.Target.StaminaLoss);
                     ApplyClashSide(striker, e.Striker, clash == ClashOutcome.TargetWins ? FighterState.Stagger : FighterState.Recoil);
                     ApplyClashSide(defender, e.Target, clash == ClashOutcome.PerfectClash ? FighterState.Stagger : FighterState.Recoil);
+                    Wear(defender, e.Target.StaminaLoss, e.Target.StunLoss);
                     int strikerQi = striker.GainQi(e.Striker.QiGain);
                     int targetQi = defender.GainQi(e.Target.QiGain);
                     int recoilPush = clash == ClashOutcome.BothRecoil || clash == ClashOutcome.EnergyCancel ? Rules.ClashRecoilPush : 0;
@@ -1148,7 +1206,8 @@ namespace Shaolin36.Core.Combat
             // Chan's poise (架势): standing with poise left, a hit wears it down (not on hyper armor: that's lost; pure energy
             // takes none). The hit that takes the last of it is a stumble: its own hitstun, no push or knockdown. Until then
             // a hit deals its damage only. Only once it's gone do hits push and knock down.
-            bool steady = !wasDown && defender.Poise > 0;
+            // Chan (罗汉拳's 5th hit A): a knockdown hit knocks a staggered fighter down too, whatever poise it has left.
+            bool steady = !wasDown && defender.Poise > 0 && !(move.Knockdown && defender.State == FighterState.Stagger);
             bool stumbles = steady && !defenderArmored && defender.TakePoiseDamage(Rules.PoiseDamage(move.Weight));
             // Chan's sweep (扫堂腿's charged kick): it takes their legs whatever their poise (the hit still wears the poise down),
             // and they fall face up. Not through hyper armor, and not on the KO hit.
@@ -1164,7 +1223,7 @@ namespace Shaolin36.Core.Combat
             {
                 defender.MarkHitHeight(move.Height, stumbled);
                 // Its reaction (look only): the weight, the hand or foot it came from, and a push of pushback_min or more.
-                defender.MarkHitLook(move.Weight, move.Side,
+                defender.MarkHitLook(move.Weight, SideOf(attacker, move),
                     !stumbled && Rules.PushbackMin > 0 && move.KnockbackCm >= Rules.PushbackMin);
             }
             // Knockdown: on the floor instead of hitstun (not through hyper armor or poise, and not on the KO hit). A sweep goes
@@ -1174,7 +1233,7 @@ namespace Shaolin36.Core.Combat
             // not on the KO hit; a stagger or a knockdown comes first). The first hit on a dizzy fighter ends it into that
             // hit's own reaction, so a second dizzy hit on them is plain hitstun.
             bool dizzy = !wasDown && !steady && move.Dizzy && !defenderArmored && !staggers && !down && dealt < defender.Hp
-                && defender.State != FighterState.Dizzy;
+                && defender.State != FighterState.Dizzy && !defender.HasStunGauge;
             // Hyper armor (and poise left): the damage goes through, but the defender's move isn't interrupted.
             int hitstun = defenderArmored || wasDown || down || holds ? 0 : move.HitstunFrames;
             if (staggers) hitstun = Math.Max(hitstun, move.Level.StaggerFrames);
@@ -1185,6 +1244,9 @@ namespace Shaolin36.Core.Combat
             if (staggers && !defender.IsDown) defender.Stun(FighterState.Stagger, hitstun);
             if (dizzy && !defender.IsDown) defender.Stun(FighterState.Dizzy, hitstun);
             if (down) defender.KnockDown(sweeps);
+            // Chan's stun gauge: every landed hit wears an enemy's down (poise, hyper armor and the floor don't stop it); a block
+            // or a parry takes none. Its reaction comes first: emptied, the enemy is dizzy once it's over.
+            defender.TakeStunDamage(Rules.StunOf(move));
             int hitQi = striker.GainQi(HitQi(move));
             Drain(move, defender);
             BreakStamina(striker, move, defender);
@@ -1237,8 +1299,11 @@ namespace Shaolin36.Core.Combat
         private static void BreakStamina(Fighter striker, Technique move, Fighter defender)
         {
             var knack = striker.Loadout.KnackOf(KnackIds.PogongLiquan);
-            if (knack == null || move.Category != Category.Waigong || defender.MaxStamina <= 0) return;
-            defender.LoseStamina(Math.Max(1, (defender.MaxStamina * knack.Value("drain_stamina_pct") + 50) / 100));
+            if (knack == null || move.Category != Category.Waigong) return;
+            int pct = knack.Value("drain_stamina_pct");
+            // An enemy (Chan's stun gauge): that share of its stun gauge instead.
+            if (defender.HasStunGauge) defender.TakeStunDamage(Math.Max(1, (defender.MaxStunGauge * pct + 50) / 100));
+            else if (defender.MaxStamina > 0) defender.LoseStamina(Math.Max(1, (defender.MaxStamina * pct + 50) / 100));
         }
 
         /// <summary>
@@ -1255,8 +1320,18 @@ namespace Shaolin36.Core.Combat
         /// <summary>A skill level's drain: a landed hit (a grab: its catch) of <paramref name="move"/> takes stamina and Qi from <paramref name="defender"/>.</summary>
         private static void Drain(Technique move, Fighter defender)
         {
-            if (move.Level.DrainStamina > 0) defender.LoseStamina(move.Level.DrainStamina);
+            if (move.Level.DrainStamina > 0) Wear(defender, move.Level.DrainStamina, move.Level.DrainStamina);
             if (move.Level.DrainQi > 0) defender.LoseQi(move.Level.DrainQi);
+        }
+
+        /// <summary>
+        /// Chan's stun gauge (Dec 2026): a drain on <paramref name="f"/>: <paramref name="stamina"/> from a fighter who uses stamina
+        /// (you), or <paramref name="stun"/> from an enemy's stun gauge.
+        /// </summary>
+        private static void Wear(Fighter f, int stamina, int stun)
+        {
+            if (f.HasStunGauge) f.TakeStunDamage(stun);
+            else f.LoseStamina(stamina);
         }
 
         /// <summary>
@@ -1266,7 +1341,7 @@ namespace Shaolin36.Core.Combat
         private static void BlockEffects(Fighter striker, Fighter defender, Technique block)
         {
             var level = block.Level;
-            if (level.BlockDrainStamina > 0) striker.LoseStamina(level.BlockDrainStamina);
+            if (level.BlockDrainStamina > 0) Wear(striker, level.BlockDrainStamina, level.BlockDrainStamina);
             if (level.BlockHeal > 0) defender.RestoreHp(level.BlockHeal);
             if (level.BlockQi > 0) defender.GainQi(level.BlockQi);
             if (level.BlockDamage > 0) striker.TakeHit(level.BlockDamage, 0);
@@ -1370,11 +1445,30 @@ namespace Shaolin36.Core.Combat
             var striker = this[attacker];
             if (level.JustDodgeStagger > 0 && !striker.IsDown && !striker.IsHolding) striker.Stun(FighterState.Stagger, level.JustDodgeStagger);
             if (level.JustDodgeHeal > 0) dodger.RestoreHp(level.JustDodgeHeal);
+            // Chan (2026-12-17): a perfect dodge loses them for a moment (the dash's lose_lock), like 纵云梯 over their head: they
+            // don't turn round on you as you land. Counted from the touchdown (the dash's leap is still under way), in ticks, so the
+            // just dodge's slowdown stretches it on screen too.
+            if (dodge.LoseLockFrames > 0 && striker.CanLoseLock && !striker.IsDown)
+            {
+                int inAir = Math.Max(0, dodge.StartupFrames + dodge.ActiveFrames - dodger.MoveFrame);
+                striker.LoseLockFor(inAir + dodge.LoseLockFrames, throughHits: true);
+            }
             into.Add(new HitEvent(Tick, attacker, move, 0, 0, dodger.Hp, dodger.Technique, dodger.MoveFrame,
                 defenderQiGained: qi, empowered: empowered, justDodged: true, earlyDodge: early));
         }
 
         private static Side OtherSide(Side side) => side == Side.One ? Side.Two : Side.One;
+
+        /// <summary>
+        /// Which of the attacker's hands or feet <paramref name="move"/> lands with (its reaction, look only): the sheet's side,
+        /// swapped while the attacker plays its keys mirrored (罗汉拳's side attack circling right, <see cref="Fighter.PosesMirrored"/>).
+        /// </summary>
+        private HitSide SideOf(Side attacker, Technique move)
+        {
+            var side = move.Side;
+            if (!(attacker == Side.One ? One : Two).PosesMirrored) return side;
+            return side == HitSide.Right ? HitSide.Left : side == HitSide.Left ? HitSide.Right : side;
+        }
 
         /// <summary>Centimetres of knockback <paramref name="side"/> still has to slide.</summary>
         public int PushLeftCm(Side side) => _pushLeft[(int)side];
@@ -1411,7 +1505,12 @@ namespace Shaolin36.Core.Combat
             f.TakeHit(Rules.WallDamage, 0);
             f.MarkWall();
             int stamina = 0, kneel = 0;
-            if (!f.IsDown)
+            if (f.HasStunGauge)
+            {
+                // An enemy (Chan's stun gauge): wall_stamina_pct of its stun gauge instead, and no kneel: emptied, it's dizzy.
+                f.TakeStunDamage((f.MaxStunGauge * Rules.WallStaminaPct + 50) / 100);
+            }
+            else if (!f.IsDown)
             {
                 bool wasExhausted = f.IsExhausted;
                 stamina = f.UsesStamina ? Math.Min(f.Stamina, (f.MaxStamina * Rules.WallStaminaPct + 50) / 100) : 0;
@@ -1813,7 +1912,9 @@ namespace Shaolin36.Core.Combat
             // A dash keeps the lock-on: it has no strike to aim; so does a held guard that can walk (硬气功 Lv2 B), to keep you in its arc.
             // Once a hit of the string connected (FacesOnConnect: the player), the next hits keep turning to face you through their wind-up.
             bool tracking = me.FacesOnConnect && me.StringConnected && me.StringHit > 1 && me.State == FighterState.Startup;
-            if (me.State.IsInMove() && !me.IsDashing && !me.CanGuardWalk && (me.MoveFrame > 0 || me.StringHit > 1) && !tracking) return;
+            // Circling round them (罗汉拳's side attack) keeps facing them too, and so does a held ready stance (鹤形拳 1).
+            if (me.State.IsInMove() && !me.IsDashing && !me.IsCircling && !me.CanGuardWalk && !me.IsHoldingReady
+                && (me.MoveFrame > 0 || me.StringHit > 1) && !tracking) return;
             var target = other.Position - me.Position;
             if (me.IsTurning && !target.IsZero)
             {
@@ -1941,8 +2042,63 @@ namespace Shaolin36.Core.Combat
         }
 
         /// <summary>
+        /// On the first frame of <paramref name="f"/>'s move with lose_lock (罗汉拳's side attack), <paramref name="other"/> (if it can
+        /// lose the lock-on and has it) loses them for that many frames, hits included, then turns back round.
+        /// </summary>
+        private void MoveLoseLock(Fighter f, Fighter other)
+        {
+            // An attack only: a 瞬身术 dash's lose_lock waits for a just dodge (JustDodge).
+            if (!f.State.IsInMove() || f.MoveFrame != 0 || f.Technique!.LoseLockFrames == 0 || f.Technique.ReachCm == 0) return;
+            if (!other.CanLoseLock || other.IsDown) return;
+            other.LoseLockFor(f.Technique.LoseLockFrames, throughHits: true);
+        }
+
+        /// <summary>
+        /// This tick's share of <paramref name="side"/>'s circle (<see cref="Technique.CircleCm"/>, Chan's side attack): slid over the
+        /// wind-up frames from the first (whole centimetres, larger steps first) round the other fighter, the way it started
+        /// (<see cref="Fighter.CircleWay"/>), closing in <see cref="Technique.CircleInCm"/> the same way down to min_distance (or keeping
+        /// the distance between them). Knocked out of the move, it stops where it is.
+        /// </summary>
+        private FloorPoint CircleStep(Side side)
+        {
+            int i = (int)side;
+            var f = this[side];
+            if (!f.IsCircling)
+            {
+                _circleLeft[i] = 0;
+                return FloorPoint.Zero;
+            }
+            var rel = f.Position - this[OtherSide(side)].Position; // from them to this fighter
+            double r = rel.Length;
+            if (f.MoveFrame == 0)
+            {
+                _circleLeft[i] = f.Sized(f.Technique!.CircleCm);
+                _circleTicks[i] = f.Technique.StartupFrames;
+                _circleFrom[i] = r;
+                _circleInLeft[i] = f.Sized(f.Technique.CircleInCm);
+            }
+            if (_circleTicks[i] <= 0 || r == 0) return FloorPoint.Zero;
+            int ticks = _circleTicks[i];
+            int step = (_circleLeft[i] + ticks - 1) / ticks;
+            _circleLeft[i] -= step;
+            int closer = (_circleInLeft[i] + ticks - 1) / ticks;
+            _circleInLeft[i] -= closer;
+            _circleTicks[i]--;
+            // Facing them, this fighter's right is the right turn of (them - it): (rel.Z, -rel.X) over r. Each tick turns as far round
+            // them as its share of the circle would at the distance it started from (so closing in doesn't turn it further) ...
+            double s = (double)step * FloorPoint.UnitsPerCm * f.CircleWay / Math.Max(1, _circleFrom[i] > 0 ? _circleFrom[i] : r);
+            double nx = rel.X + rel.Z * s, nz = rel.Z - rel.X * s;
+            // ... and closes in this tick's share of circle_in (Chan 2026-12-17: the hit comes from close at their side), stopping at
+            // min_distance (never out). Without it, it keeps the distance.
+            double to = r - (double)closer * FloorPoint.UnitsPerCm;
+            to = Math.Max(to, Math.Min(r, MinApartCm * (double)FloorPoint.UnitsPerCm));
+            double k = to / Math.Sqrt(nx * nx + nz * nz);
+            return new FloorPoint(FloorPoint.Round(nx * k - rel.X), FloorPoint.Round(nz * k - rel.Z));
+        }
+
+        /// <summary>
         /// On the tick <paramref name="stepper"/> starts a left or right quick step, <paramref name="other"/> (if it can lose the lock-on
-        /// and has it) loses them for side_step_lose_frames, then turns back round. Forward and back steps don't.
+        /// and has it) loses them for side_step_lose_frames, then turns back round. Forward and back steps don't. Hitting it finds you.
         /// </summary>
         private void SideStepLoseLock(Fighter stepper, Fighter other)
         {

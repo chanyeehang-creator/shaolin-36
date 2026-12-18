@@ -152,7 +152,13 @@ public partial class Arena
             _pushDir = (at - _cameraBase).Normalized();
         }
 
-        if (row.Sound != FeelSound.None)
+        if (row.Sound == FeelSound.Hits)
+        {
+            // Chan's clashes (Dec 2026): no sound of their own, just both moves' hit sounds, each by its own weight.
+            PlayRecordedOr(SoundSheet.HitFor(cue.Hit.Technique.Weight), FeelSound.Smack);
+            if (cue.Hit.DefenderTechnique != null) PlayRecordedOr(SoundSheet.HitFor(cue.Hit.DefenderTechnique.Weight), FeelSound.Smack);
+        }
+        else if (row.Sound != FeelSound.None)
         {
             // Chan's recording for it (a hit by the strike's weight); the made-in-game one if there's no file.
             string? id = row.Sound switch
@@ -162,12 +168,21 @@ public partial class Arena
                 FeelSound.Block => SoundSheet.Block,
                 FeelSound.Parry => SoundSheet.Parry,
                 FeelSound.Finisher => SoundSheet.Finisher,
+                FeelSound.PerfectClash => SoundSheet.PerfectClash,
+                FeelSound.StunBreak => SoundSheet.StunBreak,
                 _ => null,
             };
-            var (file, recording) = id == null ? ((SoundFile?)null, (AudioStream?)null) : PickRecorded(id);
-            if (file == null || recording == null) PlaySynth(Fallback(row.Sound));
-            else Play(file, recording, file.StartMs);
+            if (id == null) PlaySynth(row.Sound);
+            else PlayRecordedOr(id, Fallback(row.Sound));
         }
+    }
+
+    /// <summary>Chan's recording <paramref name="id"/> (one of its alternatives), or the made-in-game <paramref name="fallback"/> if there's no file.</summary>
+    private void PlayRecordedOr(string id, FeelSound fallback)
+    {
+        var (file, recording) = PickRecorded(id);
+        if (file == null || recording == null) PlaySynth(fallback);
+        else Play(file, recording, file.StartMs);
     }
 
     // The knockdown (by its count) and the knockout each fighter last thudded onto the floor for, so each lands once.
@@ -218,6 +233,9 @@ public partial class Arena
         FeelSound.Heavy => FeelSound.Thud,
         FeelSound.Parry => FeelSound.Ring,
         FeelSound.Finisher => FeelSound.Gong,
+        FeelSound.Hits => FeelSound.Smack,
+        FeelSound.PerfectClash => FeelSound.Clang,
+        FeelSound.StunBreak => FeelSound.Gong,
         _ => s,
     };
 

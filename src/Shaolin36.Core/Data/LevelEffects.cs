@@ -32,6 +32,9 @@ namespace Shaolin36.Core.Data
         /// <summary>Qi the striker gains when it lands: this % of rules qi_per_hit (罗汉拳 Lv2 B).</summary>
         public int QiGainPct { get; internal set; } = 100;
 
+        /// <summary>Stun a landed hit takes from an enemy's gauge: this % of its own (罗汉拳 Lv2 B: 2nd and 3rd hits double).</summary>
+        public int StunPct { get; internal set; } = 100;
+
         /// <summary>Qi the striker gains when it lands, on top (小擒拿手 Lv3 B).</summary>
         public int HitQi { get; internal set; }
 

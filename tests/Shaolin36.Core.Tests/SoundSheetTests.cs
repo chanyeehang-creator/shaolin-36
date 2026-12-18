@@ -45,7 +45,8 @@ public class SoundSheetTests
         // Chan: semitones, not percent; 5 changed the speed too much, so 2. The finisher, the 炼气 sounds and the qi attack
         // play as recorded (Chan, 2026-12-14).
         var sheet = RealSheet();
-        var asRecorded = new[] { "finisher", "lianqi", "lianqi_buff", "lianqi_heal", "shihou_gong", "jog_steps", "run_steps" };
+        var asRecorded = new[] { "finisher", "lianqi", "lianqi_buff", "lianqi_heal", "shihou_gong", "jog_steps", "run_steps",
+            "perfect_clash", "stun_break" }; // and (Chan, Dec 2026) the perfect clash and the stun break
         Assert.All(sheet.All.Where(f => !f.Id.StartsWith("music_") && !asRecorded.Contains(f.Id)), f => Assert.Equal(2, f.PitchSemitones));
         Assert.All(asRecorded, id => Assert.Equal(0, sheet.Of(id).Single().PitchSemitones));
         Assert.Equal(0, sheet.Of(SoundSheet.MusicFight).Single().PitchSemitones);
@@ -71,6 +72,18 @@ public class SoundSheetTests
         // Chan's finisher (2026-12-14): the finishing hit, whatever it was.
         Assert.Equal(FeelSound.Finisher, feel[FeelEvent.Ko].Sound);
         Assert.Equal(new[] { SoundSheet.Finisher }, SoundSheet.Needs(FeelSound.Finisher));
+        // Chan (Dec 2026): a clash has no sound of its own, just both moves' hits; the perfect clash and a stun gauge broken
+        // have their recordings (the stun break's instead of the hit's own sound).
+        Assert.Equal(FeelSound.Hits, feel[FeelEvent.ClashRecoil].Sound);
+        Assert.Equal(FeelSound.Hits, feel[FeelEvent.ClashBreak].Sound);
+        Assert.Equal(FeelSound.Hits, feel[FeelEvent.ClashLost].Sound);
+        Assert.Equal(FeelSound.PerfectClash, feel[FeelEvent.PerfectClash].Sound);
+        Assert.Equal(FeelSound.StunBreak, feel[FeelEvent.StunBreak].Sound);
+        var sheet = RealSheet();
+        Assert.Equal("sfx/perfect_clash.mp3", sheet.Of(SoundSheet.PerfectClash).Single().File);
+        Assert.Equal("sfx/stun_break.mp3", sheet.Of(SoundSheet.StunBreak).Single().File);
+        // The stun break's quick slowdown: 12 ticks at a third of the speed (0.6 s), after its freeze.
+        Assert.Equal((12, 33), (feel[FeelEvent.StunBreak].SlowFrames, feel[FeelEvent.StunBreak].SlowPct));
     }
 
     [Fact]

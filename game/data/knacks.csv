@@ -12,7 +12,7 @@ id,name,values,favours,text
 wuzhao_ruyi,无招如意,qi_cost=10,waigong neigong dianxue qinna,"In a chain window, an attack the chain numbers don't allow chains anyway, from its first hit, for 10 Qi: after a finisher (5), or to start a new chain. Not after a grab."
 shanqiong_xianjing,山穷仙境,min_qi=30 stamina_pct=50,,"When you become exhausted with 30 Qi or more, all your Qi is instantly converted into half as much stamina."
 shenqing_ruyan,身轻如燕,stamina_pct=50,,"The quick step and 轻功 cost half the stamina."
-pogong_liquan,破功厉拳,drain_stamina_pct=2,waigong,"Every 外功 hit, landed or blocked, drains 2% of your opponent's max stamina."
+pogong_liquan,破功厉拳,drain_stamina_pct=2,waigong,"Every 外功 hit, landed or blocked, drains 2% of your opponent's max stun gauge."
 qinwang_qibeng,擒王气崩,drain_qi_pct=30,qinna,"Every damaging 擒拿 hit drains 30% of your opponent's Qi."
 yangqi_shengong,阳气神功,heal_pct=10,,"Winning a fight heals 10% of your max HP."
 binsi_fengsheng,濒死逢生,heal_pct=50,,"Once a chamber, at 0 HP: all your Qi drains and heals you half of it (you need at least 2 Qi)."

@@ -224,7 +224,7 @@ public partial class Arena
     private Duel RoamDuel()
     {
         var dummy = new Loadout(_book);
-        return Duel.Start(_rules, _run.Player, dummy, _run.PlayerStats, new FighterStats(DummyHp, DummyHp, _run.Sheet.EnemyStamina, 0, 0));
+        return Duel.Start(_rules, _run.Player, dummy, _run.PlayerStats, FighterStats.Enemy(DummyHp, DummyHp, _run.Sheet.EnemyStun, 0, 0));
     }
 
     private void GoThrough(int door)
@@ -531,7 +531,7 @@ public partial class Arena
                 var tag = e.IsBoss ? " · [color=#ff6666]BOSS[/color]" : e.IsMiniboss ? " · [color=#7dffb0]MINI BOSS[/color]"
                     : e.Tier == EnemyTier.Rare ? " · [color=#5aa6ff]a stronger opponent[/color]" : "";
                 sb.Append($"[b]Chamber {e.Number}{tag}[/b] ({DoorName(_run.Door!)}) against {RunBrainStyle.Name}\n");
-                sb.Append($"   HP {e.Stats.MaxHp}   ·   stamina {e.Stats.MaxStamina}   ·   Qi {e.Stats.Qi}/{e.Stats.MaxQi}\n");
+                sb.Append($"   HP {e.Stats.MaxHp}   ·   stun {e.Stats.MaxStun}   ·   Qi {e.Stats.Qi}/{e.Stats.MaxQi}\n");
                 sb.Append("   Its moves: ").Append(string.Join(", ", Slots.All.Where(s => e.Loadout[s] != null).Select(s => e.Loadout[s]!.Name)))
                   .Append(" (and walking and quick step)\n   ").Append(DoorWhat(_run.Door!)).Append("\n\n");
                 AppendPlayer(sb);

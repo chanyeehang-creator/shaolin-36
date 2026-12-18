@@ -7,16 +7,21 @@ namespace Shaolin36.Core.Data
 {
     /// <summary>
     /// One change a skill option makes to a move: <see cref="Key"/> (one of <see cref="TechniqueUpgrades.Keys"/>) with
-    /// <see cref="Value"/>, on every hit of the move's string or only on <see cref="Hit"/>.
+    /// <see cref="Value"/>, on every hit of the move's string or only on <see cref="Hit"/>. A link key
+    /// (<see cref="TechniqueUpgrades.Links"/>: next, charge, forward, sideways) names a hit instead (<see cref="Link"/>).
     /// </summary>
     public sealed class UpgradeEffect
     {
-        public UpgradeEffect(string key, int value, string? hit = null)
+        public UpgradeEffect(string key, int value, string? hit = null, string? link = null)
         {
             Key = key ?? throw new ArgumentNullException(nameof(key));
             Value = value;
             Hit = string.IsNullOrEmpty(hit) ? null : hit;
+            Link = link ?? "";
         }
+
+        /// <summary>A link effect: <paramref name="key"/> (next, charge, forward or sideways) set to the hit <paramref name="link"/>.</summary>
+        public static UpgradeEffect Linking(string key, string link, string? hit = null) => new UpgradeEffect(key, 0, hit, link);
 
         public string Key { get; }
         public int Value { get; }
@@ -24,7 +29,16 @@ namespace Shaolin36.Core.Data
         /// <summary>The id of the one hit it changes, or null for every hit of the string.</summary>
         public string? Hit { get; }
 
-        public override string ToString() => Hit == null ? $"{Key}={Value}" : $"{Key}@{Hit}={Value}";
+        /// <summary>For a link key, the id of the hit it links in; "" otherwise.</summary>
+        public string Link { get; }
+
+        public bool IsLink => Link.Length > 0;
+
+        public override string ToString()
+        {
+            string value = IsLink ? Link : Value.ToString(CultureInfo.InvariantCulture);
+            return Hit == null ? $"{Key}={value}" : $"{Key}@{Hit}={value}";
+        }
     }
 
     /// <summary>
@@ -110,6 +124,7 @@ namespace Shaolin36.Core.Data
                     continue;
                 }
                 if (laterHits.Contains(move)) errors.Add($"{move}: a later hit of a string; levels go on the move on the button (its first hit)");
+                if (t.IsUpgradeHit) errors.Add($"{move}: a hit {t.UpgradeOf}'s levels add; its levels are {t.UpgradeOf}'s");
                 if (t.Air) errors.Add($"{move}: a jump's air move; its levels are the jump's (纵云梯)");
                 var hits = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var hit in book.HitsOf(t)) hits.Add(hit.Id);
@@ -128,9 +143,54 @@ namespace Shaolin36.Core.Data
                             errors.Add($"{move} {o.Label}: {e} names '{e.Hit}', which isn't a hit of {move}'s string");
                             hitsOk = false;
                         }
+                if (hitsOk) hitsOk = CheckLinks(book, t, errors);
                 if (hitsOk) CheckPaths(book, t, max, errors);
             }
             return errors;
+        }
+
+        /// <summary>
+        /// Chan's 罗汉拳 rework: each link (next, charge, forward, sideways) names one of the move's own hits that fits there, and
+        /// every hit a level of the move adds (techniques.csv upgrade_of) is linked in by some option.
+        /// </summary>
+        private bool CheckLinks(TechniqueBook book, Technique move, List<string> errors)
+        {
+            int before = errors.Count;
+            var linked = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var o in _options.Where(o => o.MoveId == move.Id))
+                foreach (var e in o.Effects.Where(e => e.IsLink))
+                {
+                    void Bad(string why) => errors.Add($"{move.Id} {o.Label}: {e}: {why}");
+                    linked.Add(e.Link);
+                    var from = book.Find(e.Hit!);
+                    var to = book.Find(e.Link);
+                    if (to == null) { Bad($"no technique '{e.Link}' in techniques.csv"); continue; }
+                    if (to.UpgradeOf != move.Id) { Bad($"'{e.Link}' needs upgrade_of {move.Id} in techniques.csv (a hit only {move.Id}'s levels add)"); continue; }
+                    if (from == null) continue;
+                    if (to.Category != from.Category) Bad("the hit linked in must be the same category");
+                    switch (e.Key)
+                    {
+                        case "charge":
+                            if (to.ChargeFrames == 0) Bad($"'{e.Link}' needs charge_frames (how long its charge lasts)");
+                            if (from.ChargeFrames > 0) Bad("a charged hit can't be charged again");
+                            if (from.Chains && to.ChainNumber != from.ChainNumber) Bad("a charged hit keeps the hit's chain number");
+                            break;
+                        case "next":
+                            if (to.ChargeFrames > 0) Bad($"'{e.Link}' is a charged hit: link it with charge=");
+                            if (from.Chains != to.Chains || from.Chains && to.ChainNumber <= from.ChainNumber)
+                                Bad($"the next hit's chain number ({to.ChainNumber}) must be higher than {from.Id}'s ({from.ChainNumber})");
+                            break;
+                        default: // forward, sideways: the hit the press starts instead (a fresh press, or a later hit as it is
+                                 // chained into: 虎形拳 Lv3's 2nd hits, Chan 2026-12-17)
+                            if (to.ChargeFrames > 0) Bad($"'{e.Link}' is a charged hit: link it with charge=");
+                            if (from.Chains && to.ChainNumber != from.ChainNumber) Bad($"it starts instead of {from.Id}, so it needs its chain number ({from.ChainNumber})");
+                            break;
+                    }
+                }
+            foreach (var hit in book.All.Where(h => h.UpgradeOf == move.Id))
+                if (!linked.Contains(hit.Id) && !book.All.Any(h => h.UpgradeOf == move.Id && h.FollowUps.Contains(hit.Id)))
+                    errors.Add($"{move.Id}: {hit.Id} has upgrade_of {move.Id}, but no level links it in (next=, charge=, forward= or sideways=)");
+            return errors.Count == before;
         }
 
         /// <summary>Every way through the move's levels (A or B at each) must make hits the game accepts.</summary>
@@ -256,6 +316,20 @@ namespace Shaolin36.Core.Data
             {
                 problem = $"'{key}' is not an effect ({string.Join(" ", TechniqueUpgrades.Keys)})";
                 return null;
+            }
+            if (TechniqueUpgrades.Links.Contains(key))
+            {
+                if (hit == null)
+                {
+                    problem = $"'{token}': a link names the hit it goes on ({key}@<hit id>=<hit id>)";
+                    return null;
+                }
+                if (raw.Length == 0 || int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
+                {
+                    problem = $"'{token}': '{key}' links a hit: its value is a technique id";
+                    return null;
+                }
+                return UpgradeEffect.Linking(key, raw, hit);
             }
             if (!int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) || value < 0)
             {

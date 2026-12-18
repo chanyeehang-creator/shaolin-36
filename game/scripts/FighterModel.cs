@@ -510,9 +510,10 @@ public partial class FighterModel : Node3D
     /// the stick figure's), the whole body's skin is kept out of the floor too, so the head, back and hands roll on it.
     /// Turned over and resting on the floor (<paramref name="restOnFloor"/>: a roll, lying, a fall; not 瞬身术's flight), its
     /// lowest skin goes onto the floor, down as well as up (Chan, 2026-12-14: the tucked roll floated, the model's ball sitting
-    /// higher than the stick figure's).
+    /// higher than the stick figure's). <paramref name="floor"/>: where planted feet stand, metres above the floor (a jumping
+    /// strike's hop, 鹤形拳's kick: Chan 2026-12-17, the model stayed on the floor through it, its lowest sole pulled back down).
     /// </summary>
-    private void FeetOnFloor(Pose pose, bool planted, bool restOnFloor = false)
+    private void FeetOnFloor(Pose pose, bool planted, bool restOnFloor = false, float floor = 0)
     {
         Position = Vector3.Zero;
         SankBy = 0;
@@ -543,7 +544,7 @@ public partial class FighterModel : Node3D
         }
         float low = SoleLowest();
         SankBy = Mathf.Max(0, -low);
-        float lift = planted ? -low : Mathf.Max(0, -low);
+        float lift = planted ? floor - low : Mathf.Max(0, -low);
         float bodyLow = BodyLowest();
         if (KeepBodyOutOfFloor && (pose.IsTurnedOver || !planted))
         {
@@ -1054,6 +1055,16 @@ public partial class FighterModel : Node3D
         return (wrist + knuckle) / 2;
     }
 
+    /// <summary>The middle of a foot (0 right, 1 left) in the world, as posed now: halfway from the ankle to the toes' root.</summary>
+    public Vector3 FootCentre(int side)
+    {
+        if (_foot[side] < 0) return GlobalPosition + Vector3.Up * 0.1f;
+        var ankle = Skeleton.GlobalTransform * Skeleton.GetBoneGlobalPose(_foot[side]).Origin;
+        int toe = Bone(side == 0 ? "RightToeBase" : "LeftToeBase");
+        if (toe < 0) return ankle;
+        return (ankle + Skeleton.GlobalTransform * Skeleton.GetBoneGlobalPose(toe).Origin) / 2;
+    }
+
     /// <summary>A hand's finger turns for a mix of forms: each form's turn weighted by its share (null: no hand forms loaded).</summary>
     private Quaternion[]? Shaped(int side, HandMix mix)
     {
@@ -1143,7 +1154,7 @@ public partial class FighterModel : Node3D
             Skeleton.SetBonePoseRotation(b, local.GetRotationQuaternion());
         }
         Skeleton.SetBonePosePosition(_hips, _hipsRest + _toSkeleton * (m.HipsOffset * _legScale));
-        FeetOnFloor(pose, planted, restOnFloor);
+        FeetOnFloor(pose, planted, restOnFloor, planted ? m.HopUp : 0);
         HangRobe(down);
     }
 

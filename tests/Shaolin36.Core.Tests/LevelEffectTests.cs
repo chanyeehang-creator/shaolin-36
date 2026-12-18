@@ -69,7 +69,8 @@ public class LevelEffectTests
         var plain = Fight(Jab(), out _);
         Assert.Equal(FighterState.Hitstun, plain.One.State);
 
-        var armored = Fight(Sheeted(Slot.Square, "luohan_quan_1", 1, 'A'), out var hits);
+        // (罗汉拳's old Lv1 A; since Chan's rework hyper armor is on other moves' levels, so the jab gets it here.)
+        var armored = Fight(With(Slot.Square, "luohan_quan_1", "armor@luohan_quan_1=1"), out var hits);
         var hit = Assert.Single(hits);
         Assert.True(hit.DefenderArmored);
         Assert.Equal(T("luohan_quan_1").Damage, hit.Damage);
@@ -82,7 +83,8 @@ public class LevelEffectTests
     [Fact]
     public void An_unblockable_hit_goes_through_a_guard_and_a_plain_block_but_not_a_perfect_parry()
     {
-        var unblockable = Sheeted(Slot.Square, "luohan_quan_1", 1, 'B');
+        // (罗汉拳's old Lv1 B; since Chan's rework 点穴 and 狮吼功 levels have it, so the jab gets it here.)
+        var unblockable = With(Slot.Square, "luohan_quan_1", "unblockable@luohan_quan_1=1");
 
         var guard = new Duel(Rules, unblockable, With(Slot.L1, "yingqi_gong"), 0, 100);
         var g = Assert.Single(RunTo(guard, 14, one: At(0, Slot.Square), two: Holding(Slot.L1)));
@@ -91,7 +93,7 @@ public class LevelEffectTests
         Assert.Equal(FighterState.Hitstun, guard.Two.State);
 
         // 少林柔掌 pressed on tick 2 is on parry frame 11 when the jab lands (a plain block); on tick 6, frame 7 (perfect).
-        var block = new Duel(Rules, Sheeted(Slot.Square, "luohan_quan_1", 1, 'B'), With(Slot.L1, "timed_parry"), 0, 100);
+        var block = new Duel(Rules, With(Slot.Square, "luohan_quan_1", "unblockable@luohan_quan_1=1"), With(Slot.L1, "timed_parry"), 0, 100);
         var b = Assert.Single(RunTo(block, 13, one: At(0, Slot.Square), two: At(2, Slot.L1)));
         Assert.Equal(ParryOutcome.NotParried, b.Parry);
         Assert.True(b.Landed);
@@ -99,7 +101,7 @@ public class LevelEffectTests
         var plainBlock = new Duel(Rules, Jab(), With(Slot.L1, "timed_parry"), 0, 100);
         Assert.Equal(ParryOutcome.Parried, Assert.Single(RunTo(plainBlock, 13, one: At(0, Slot.Square), two: At(2, Slot.L1))).Parry);
 
-        var perfect = new Duel(Rules, Sheeted(Slot.Square, "luohan_quan_1", 1, 'B'), With(Slot.L1, "timed_parry"), 0, 100);
+        var perfect = new Duel(Rules, With(Slot.Square, "luohan_quan_1", "unblockable@luohan_quan_1=1"), With(Slot.L1, "timed_parry"), 0, 100);
         var p = Assert.Single(RunTo(perfect, 13, one: At(0, Slot.Square), two: At(6, Slot.L1)));
         Assert.Equal(ParryOutcome.PerfectParry, p.Parry);
         Assert.Equal(Rules.HpMax, perfect.Two.Hp);
@@ -189,12 +191,13 @@ public class LevelEffectTests
     }
 
     [Fact]
-    public void Tiger_fist_lv2_drains_on_its_second_hit_only()
+    public void Saotang_lv3_drains_on_its_charged_sweep_only()
     {
-        var l = Sheeted(Slot.Square, "huxing_quan_1", 2, 'A');
-        Assert.Equal(0, l.Effective(T("huxing_quan_1")).Level.DrainStamina);
-        Assert.Equal(15, l.Effective(T("huxing_quan_2")).Level.DrainStamina);
-        Assert.Equal(0, l.Effective(T("huxing_quan_3")).Level.DrainStamina);
+        // (虎形拳's old Lv2 A drained on its 2nd hit; Chan's 2026-12-17 levels replaced it, so 扫堂腿's charged sweep pins this.)
+        var l = Sheeted(Slot.Square, "saotang_tui_1", 3, 'B');
+        Assert.Equal(0, l.Effective(T("saotang_tui_1")).Level.DrainStamina);
+        Assert.Equal(0, l.Effective(T("saotang_tui_2")).Level.DrainStamina);
+        Assert.Equal(50, l.Effective(T("saotang_tui_c")).Level.DrainStamina);
     }
 
     // ---------------------------------------------------------------- blocking and parrying
@@ -307,7 +310,7 @@ public class LevelEffectTests
             Assert.Contains(hits, h => h.Grab == GrabPhase.Caught);
             return d.Two.Stamina;
         }
-        Assert.Equal(Caught(With(Slot.R2, "qinna_shou")) - 20, Caught(Sheeted(Slot.R2, "qinna_shou", 2, 'A')));
+        Assert.Equal(Caught(With(Slot.R2, "qinna_shou")) - 25, Caught(Sheeted(Slot.R2, "qinna_shou", 2, 'A'))); // Chan: 20 -> 25 (Dec 2026)
     }
 
     [Fact]

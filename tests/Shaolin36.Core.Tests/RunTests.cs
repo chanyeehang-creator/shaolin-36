@@ -125,7 +125,13 @@ public class RunTests
         Assert.Equal(new[] { "novice", "novice", "monk", "master", "master" },
             new[] { EnemyTier.Common, EnemyTier.Uncommon, EnemyTier.Rare, EnemyTier.Miniboss, EnemyTier.Boss }.Select(Sheet.BrainOf));
         Assert.Equal((80, 6, 40, 300), (Sheet.EnemyHp, Sheet.EnemyHpStep, Sheet.MinibossHpBonus, Sheet.BossHp));
-        Assert.Equal((100, 100, 0), (Sheet.EnemyStamina, Sheet.EnemyQi, Sheet.EnemyQiStart));
+        Assert.Equal((100, 0), (Sheet.EnemyQi, Sheet.EnemyQiStart));
+        // Chan's stun gauge (Dec 2026): enemies have no stamina. The base is the lowest difficulty's: three whole 罗汉拳 strings
+        // (20 + 10 + 10 + 40 = 80 each) empty it on the 12th hit. Medium difficulty (a rare door) takes 1.5 times as long, a mini
+        // boss 2 times, the boss 3 times.
+        Assert.Equal((240, 360, 480, 720), (Sheet.EnemyStun, Sheet.RareStun, Sheet.MinibossStun, Sheet.BossStun));
+        Assert.Equal(new[] { 240, 240, 360, 480, 720 },
+            new[] { EnemyTier.Common, EnemyTier.Uncommon, EnemyTier.Rare, EnemyTier.Miniboss, EnemyTier.Boss }.Select(Sheet.StunOf));
     }
 
     // ---------------------------------------------------------------- poise (Chan's 架势)
@@ -173,6 +179,38 @@ public class RunTests
         Assert.Equal(new[] { Sheet.MinibossRoom, Sheet.Fights }, heavyAt);
         Assert.True(trialElsewhere, "no Trial mini boss came up outside chamber 10");
         Assert.True(rare, "no rare enemy came up");
+    }
+
+    [Fact]
+    public void Every_enemy_has_a_stun_gauge_by_its_tier_and_no_stamina()
+    {
+        // Chan's stun gauge (Dec 2026): 100 for an enemy, 150 for a mini boss, 200 for the boss; you keep your stamina.
+        bool miniboss = false, boss = false;
+        for (int seed = 1; seed <= 6; seed++)
+        {
+            var run = Started(seed);
+            while (run.Phase == RunPhase.Roam)
+            {
+                int pick = run.Doors.ToList().FindIndex(d => d.Tier == EnemyTier.Miniboss);
+                run.EnterDoor(Math.Max(pick, 0));
+                var duel = run.StartFight();
+                var e = run.Enemy!;
+                int want = Sheet.StunOf(e.Tier);
+                Assert.Equal(want, e.Stats.MaxStun);
+                Assert.Equal(want, duel.Two.MaxStunGauge);
+                Assert.Equal(want, duel.Two.StunGauge);
+                Assert.False(duel.Two.UsesStamina);
+                Assert.True(duel.One.UsesStamina);
+                Assert.False(duel.One.HasStunGauge);
+                miniboss |= e.IsMiniboss;
+                boss |= e.IsBoss;
+                duel.Two.TakeHit(duel.Two.Hp, 0);
+                run.EndFight(duel);
+                if (run.Phase == RunPhase.Victory) break;
+                TakeRewards(run);
+            }
+        }
+        Assert.True(miniboss && boss, "met a mini boss and the boss");
     }
 
     [Fact]
@@ -791,7 +829,7 @@ public class RunTests
             while (run.CanUpgrade(t)) run.Player.AddPick(t, Upgrades.At(t.Id, run.Player.LevelOf(t) + 1)[0]);
             Assert.False(run.CanUpgrade(t));
         }
-        Assert.Equal(3, run.Player.LevelOf(T("luohan_quan_1")));
+        Assert.Equal(4, run.Player.LevelOf(T("luohan_quan_1"))); // Chan's 罗汉拳 rework: four levels
         Win(run);
         Assert.Equal(RunPhase.Roam, run.Phase);
         PlayThrough(run, r =>

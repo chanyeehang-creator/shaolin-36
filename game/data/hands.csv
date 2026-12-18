@@ -76,6 +76,15 @@ tiger,pinky,20,-5,80,70,,,
 tiger,thumb1,,,,,0.70,0.20,-0.68
 tiger,thumb2,,,,,0.65,0.55,-0.52
 tiger,thumb3,,,,,0.35,0.90,-0.25
+# beak 勾手 / 鹤嘴 (鹤形拳, 2026-12-17, a first guess for Chan to shape in the hand studio): the five fingertips pinched
+# together into a point, the fingers gently curved toward it; the wrist bends it down into a hook (hand pitch, toward the palm).
+beak,index,12,40,30,12,,,
+beak,middle,3,42,32,12,,,
+beak,ring,-6,44,32,12,,,
+beak,pinky,-15,46,32,12,,,
+beak,thumb1,,,,,0.80,0.45,-0.40
+beak,thumb2,,,,,0.75,0.62,-0.12
+beak,thumb3,,,,,0.55,0.80,0.20
 # hand studio: free
 stance_r,index,-1,-10,0,0,,,
 stance_r,middle,0,0,30,0,,,
@@ -1204,3 +1213,211 @@ qinggong_recovery_68_r,pinky,18,0,0,0,,,
 qinggong_recovery_68_r,thumb1,,,,,0.877,0.112,-0.467
 qinggong_recovery_68_r,thumb2,,,,,0.973,0.209,-0.096
 qinggong_recovery_68_r,thumb3,,,,,0.941,0.332,0.068
+# hand studio: free
+luohan_quan_1c_strike_l,index,-6,-16,-30,0,,,
+luohan_quan_1c_strike_l,middle,-6,-15,-30,0,,,
+luohan_quan_1c_strike_l,ring,-14,-21,-30,0,,,
+luohan_quan_1c_strike_l,pinky,-15,-14,-30,0,,,
+luohan_quan_1c_strike_l,thumb1,,,,,0.944,0.122,-0.307
+luohan_quan_1c_strike_l,thumb2,,,,,0.978,0.208,0
+luohan_quan_1c_strike_l,thumb3,,,,,0.35,0.35,0.87
+# hand studio: free
+luohan_quan_1c_strike_100_l,index,-6,-16,-30,0,,,
+luohan_quan_1c_strike_100_l,middle,-6,-15,-30,0,,,
+luohan_quan_1c_strike_100_l,ring,-14,-21,-30,0,,,
+luohan_quan_1c_strike_100_l,pinky,-15,-14,-30,0,,,
+luohan_quan_1c_strike_100_l,thumb1,,,,,0.944,0.122,-0.307
+luohan_quan_1c_strike_100_l,thumb2,,,,,0.978,0.208,0
+luohan_quan_1c_strike_100_l,thumb3,,,,,0.35,0.35,0.87
+# hand studio: free
+luohan_quan_1c_strike_100_r,index,2,-15,0,0,,,
+luohan_quan_1c_strike_100_r,middle,0,-15,0,0,,,
+luohan_quan_1c_strike_100_r,ring,-2,-15,0,0,,,
+luohan_quan_1c_strike_100_r,pinky,-4,-15,0,0,,,
+luohan_quan_1c_strike_100_r,thumb1,,,,,0.905,0.094,-0.415
+luohan_quan_1c_strike_100_r,thumb2,,,,,0.964,0.22,0.151
+luohan_quan_1c_strike_100_r,thumb3,,,,,0.827,0.386,0.409
+# hand studio: palm spread=0 bend=72 thumb=0
+luohan_quan_f1_windup_100_l,index,2,25,32,18,,,
+luohan_quan_f1_windup_100_l,middle,0,25,32,18,,,
+luohan_quan_f1_windup_100_l,ring,-2,25,32,18,,,
+luohan_quan_f1_windup_100_l,pinky,-4,25,32,18,,,
+luohan_quan_f1_windup_100_l,thumb1,,,,,0.96,0.05,-0.28
+luohan_quan_f1_windup_100_l,thumb2,,,,,0.75,0.2,0.63
+luohan_quan_f1_windup_100_l,thumb3,,,,,0.35,0.35,0.87
+# hand studio: free
+luohan_quan_5a_windup_45_l,index,2,-14,0,0,,,
+luohan_quan_5a_windup_45_l,middle,0,-14,0,0,,,
+luohan_quan_5a_windup_45_l,ring,-2,-14,0,0,,,
+luohan_quan_5a_windup_45_l,pinky,-4,-14,0,0,,,
+luohan_quan_5a_windup_45_l,thumb1,,,,,0.919,0.342,-0.195
+luohan_quan_5a_windup_45_l,thumb2,,,,,0.762,0.202,0.615
+luohan_quan_5a_windup_45_l,thumb3,,,,,0.368,0.353,0.86
+# hand studio: free
+luohan_quan_5a_windup_55_l,index,2,-14,1,0,,,
+luohan_quan_5a_windup_55_l,middle,0,-14,0,0,,,
+luohan_quan_5a_windup_55_l,ring,-2,-14,0,0,,,
+luohan_quan_5a_windup_55_l,pinky,-4,-14,0,0,,,
+luohan_quan_5a_windup_55_l,thumb1,,,,,0.919,0.342,-0.195
+luohan_quan_5a_windup_55_l,thumb2,,,,,0.762,0.202,0.615
+luohan_quan_5a_windup_55_l,thumb3,,,,,0.368,0.353,0.86
+# hand studio: palm spread=0 bend=-30 thumb=0
+luohan_quan_5b3_recovery_40_r,index,2,-15,0,0,,,
+luohan_quan_5b3_recovery_40_r,middle,0,-15,0,0,,,
+luohan_quan_5b3_recovery_40_r,ring,-2,-15,0,0,,,
+luohan_quan_5b3_recovery_40_r,pinky,-4,-15,0,0,,,
+luohan_quan_5b3_recovery_40_r,thumb1,,,,,0.96,0.05,-0.28
+luohan_quan_5b3_recovery_40_r,thumb2,,,,,0.75,0.2,0.63
+luohan_quan_5b3_recovery_40_r,thumb3,,,,,0.35,0.35,0.87
+# hand studio: free
+hexing_quan_1_strike_r,index,9,78,-30,0,,,
+hexing_quan_1_strike_r,middle,3,84,-30,6,,,
+hexing_quan_1_strike_r,ring,-6,80,-30,12,,,
+hexing_quan_1_strike_r,pinky,-15,74,-27,12,,,
+hexing_quan_1_strike_r,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_1_strike_r,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_1_strike_r,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_1_strike_l,index,9,78,-30,0,,,
+hexing_quan_1_strike_l,middle,3,84,-30,6,,,
+hexing_quan_1_strike_l,ring,-6,80,-30,12,,,
+hexing_quan_1_strike_l,pinky,-15,74,-27,12,,,
+hexing_quan_1_strike_l,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_1_strike_l,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_1_strike_l,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_1_recovery_5_r,index,9,78,-30,0,,,
+hexing_quan_1_recovery_5_r,middle,3,84,-30,6,,,
+hexing_quan_1_recovery_5_r,ring,-6,80,-30,12,,,
+hexing_quan_1_recovery_5_r,pinky,-15,74,-27,12,,,
+hexing_quan_1_recovery_5_r,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_1_recovery_5_r,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_1_recovery_5_r,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_1_recovery_5_l,index,9,78,-30,0,,,
+hexing_quan_1_recovery_5_l,middle,3,84,-30,6,,,
+hexing_quan_1_recovery_5_l,ring,-6,80,-30,12,,,
+hexing_quan_1_recovery_5_l,pinky,-15,74,-27,12,,,
+hexing_quan_1_recovery_5_l,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_1_recovery_5_l,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_1_recovery_5_l,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_4_strike_l,index,9,78,-30,-1,,,
+hexing_quan_4_strike_l,middle,3,84,-30,6,,,
+hexing_quan_4_strike_l,ring,-6,80,-30,12,,,
+hexing_quan_4_strike_l,pinky,-15,74,-27,12,,,
+hexing_quan_4_strike_l,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_4_strike_l,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_4_strike_l,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_4_strike_r,index,9,79,-29,0,,,
+hexing_quan_4_strike_r,middle,3,84,-30,6,,,
+hexing_quan_4_strike_r,ring,-6,80,-30,12,,,
+hexing_quan_4_strike_r,pinky,-15,74,-27,12,,,
+hexing_quan_4_strike_r,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_4_strike_r,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_4_strike_r,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_4_strike_100_r,index,9,79,-29,0,,,
+hexing_quan_4_strike_100_r,middle,3,84,-30,6,,,
+hexing_quan_4_strike_100_r,ring,-6,80,-30,12,,,
+hexing_quan_4_strike_100_r,pinky,-15,74,-27,12,,,
+hexing_quan_4_strike_100_r,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_4_strike_100_r,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_4_strike_100_r,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_4_strike_100_l,index,9,78,-30,-1,,,
+hexing_quan_4_strike_100_l,middle,3,84,-30,6,,,
+hexing_quan_4_strike_100_l,ring,-6,80,-30,12,,,
+hexing_quan_4_strike_100_l,pinky,-15,74,-27,12,,,
+hexing_quan_4_strike_100_l,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_4_strike_100_l,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_4_strike_100_l,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_3_strike_r,index,9,78,-30,0,,,
+hexing_quan_3_strike_r,middle,3,84,-30,6,,,
+hexing_quan_3_strike_r,ring,-6,80,-30,12,,,
+hexing_quan_3_strike_r,pinky,-15,74,-27,12,,,
+hexing_quan_3_strike_r,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_3_strike_r,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_3_strike_r,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_3_windup_100_r,index,9,78,-30,0,,,
+hexing_quan_3_windup_100_r,middle,3,84,-30,6,,,
+hexing_quan_3_windup_100_r,ring,-6,80,-30,12,,,
+hexing_quan_3_windup_100_r,pinky,-15,74,-27,12,,,
+hexing_quan_3_windup_100_r,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_3_windup_100_r,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_3_windup_100_r,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_3_windup_100_l,index,9,78,-30,0,,,
+hexing_quan_3_windup_100_l,middle,3,84,-30,6,,,
+hexing_quan_3_windup_100_l,ring,-6,80,-30,12,,,
+hexing_quan_3_windup_100_l,pinky,-15,74,-27,12,,,
+hexing_quan_3_windup_100_l,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_3_windup_100_l,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_3_windup_100_l,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_3_windup_50_l,index,9,78,-30,0,,,
+hexing_quan_3_windup_50_l,middle,3,84,-30,6,,,
+hexing_quan_3_windup_50_l,ring,-6,80,-30,12,,,
+hexing_quan_3_windup_50_l,pinky,-15,74,-27,12,,,
+hexing_quan_3_windup_50_l,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_3_windup_50_l,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_3_windup_50_l,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_3_windup_50_r,index,9,78,-30,0,,,
+hexing_quan_3_windup_50_r,middle,3,84,-30,6,,,
+hexing_quan_3_windup_50_r,ring,-6,80,-30,12,,,
+hexing_quan_3_windup_50_r,pinky,-15,74,-27,12,,,
+hexing_quan_3_windup_50_r,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_3_windup_50_r,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_3_windup_50_r,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_3_strike_100_l,index,9,78,-30,0,,,
+hexing_quan_3_strike_100_l,middle,3,84,-30,6,,,
+hexing_quan_3_strike_100_l,ring,-6,80,-30,12,,,
+hexing_quan_3_strike_100_l,pinky,-15,74,-27,12,,,
+hexing_quan_3_strike_100_l,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_3_strike_100_l,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_3_strike_100_l,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_4_recovery_40_r,index,9,79,-29,0,,,
+hexing_quan_4_recovery_40_r,middle,3,84,-30,6,,,
+hexing_quan_4_recovery_40_r,ring,-6,80,-30,12,,,
+hexing_quan_4_recovery_40_r,pinky,-15,74,-27,12,,,
+hexing_quan_4_recovery_40_r,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_4_recovery_40_r,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_4_recovery_40_r,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_4_recovery_40_l,index,9,78,-30,-1,,,
+hexing_quan_4_recovery_40_l,middle,3,84,-30,6,,,
+hexing_quan_4_recovery_40_l,ring,-6,80,-30,12,,,
+hexing_quan_4_recovery_40_l,pinky,-15,74,-27,12,,,
+hexing_quan_4_recovery_40_l,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_4_recovery_40_l,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_4_recovery_40_l,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_3_strike_100_r,index,9,78,-30,0,,,
+hexing_quan_3_strike_100_r,middle,3,84,-30,6,,,
+hexing_quan_3_strike_100_r,ring,-6,80,-30,12,,,
+hexing_quan_3_strike_100_r,pinky,-15,74,-27,12,,,
+hexing_quan_3_strike_100_r,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_3_strike_100_r,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_3_strike_100_r,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_2_strike_100_l,index,9,78,-30,0,,,
+hexing_quan_2_strike_100_l,middle,3,84,-30,6,,,
+hexing_quan_2_strike_100_l,ring,-6,80,-30,12,,,
+hexing_quan_2_strike_100_l,pinky,-15,74,-27,12,,,
+hexing_quan_2_strike_100_l,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_2_strike_100_l,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_2_strike_100_l,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_3_strike_l,index,9,78,-30,0,,,
+hexing_quan_3_strike_l,middle,3,84,-30,6,,,
+hexing_quan_3_strike_l,ring,-6,80,-30,12,,,
+hexing_quan_3_strike_l,pinky,-15,74,-27,12,,,
+hexing_quan_3_strike_l,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_3_strike_l,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_3_strike_l,thumb3,,,,,0.55,0.8,0.2
