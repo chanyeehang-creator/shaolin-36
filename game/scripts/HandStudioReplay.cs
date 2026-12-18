@@ -184,9 +184,9 @@ public partial class HandStudio
         int at = _replayMoves.IndexOf(move);
         if (at >= 0 && _replayList.Selected != at) _replayList.Select(at);
         Engine.TimeScale = ReplaySpeeds[_speed];
-        int edited = _edits.Values.Count(e => e.Edited);
+        int edited = Unsaved;
         Status($"Replay: {move.Name}, {frames.Count} frames ({frames.Count / 60f:0.0} s at full speed)"
-            + (edited > 0 ? $", with your {edited} unsaved hand edit(s)." : "."));
+            + (edited > 0 ? $", with your {edited} unsaved hand or body edit(s)." : "."));
         SyncReplayBar();
         ShowReplayFrame();
     }
@@ -294,7 +294,8 @@ public partial class HandStudio
         if (!_airOf.TryGetValue(pose, out var air))
         {
             air = (true, true, 0, "");
-            foreach (var t in _techniques.Where(t => t.IsDash || t.Air))
+            // (a jumping strike, 鹤形拳's kick: its keys at the hop's height, the feet planted on it)
+            foreach (var t in _techniques.Where(t => t.IsDash || t.Air || t.HopCm > 0))
             {
                 int frame = _poses.FrameOfKey(t, pose);
                 if (frame < 0) continue;
@@ -314,7 +315,7 @@ public partial class HandStudio
                     break;
                 }
                 // a 瞬身术 straight back: its keys as posed (the way doesn't change its height)
-                var stick = t.IsJump ? default : new MoveInput(-MoveInput.Full, 0);
+                var stick = t.IsJump || !t.IsDash ? default : new MoveInput(-MoveInput.Full, 0);
                 var frames = MoveReplay.Record(_rules, _techniques, t, _poses, 0, stick);
                 if (frame >= frames.Count) break;
                 var at = frames[frame];
@@ -412,9 +413,10 @@ public partial class HandStudio
         // The opponent is always placed (hidden unless shown): the hero's head lock looks at its head.
         _foeBody.Visible = _showFoe;
         _foeBody.Transform = Place(a.FoeForwardCm, a.FoeSideCm, a.FoeUpCm, a.FoeFacingForward, a.FoeFacingSide, b.FoeForwardCm, b.FoeSideCm, b.FoeUpCm, t);
-        _foeBody.Apply(Pose.Blend(a.FoePose, b.FoePose, (int)(t * 1000)), a.FoePlantFeet, a.FoeRestOnFloor);
+        _foeBody.Apply(Pose.Blend(a.FoePose, b.FoePose, (int)(t * 1000)), a.FoePlantFeet, a.FoeRestOnFloor, hopUp: Mathf.Lerp(a.FoeHopCm, b.FoeHopCm, t) / 100f);
         _body.Transform = Place(a.ForwardCm, a.SideCm, a.UpCm, a.FacingForward, a.FacingSide, b.ForwardCm, b.SideCm, b.UpCm, t);
-        _body.Apply(pose, a.PlantFeet, a.RestOnFloor, _foeBody.HeadCentre, _noHeadLock ? 0 : (int)Mathf.Lerp(a.HeadLock, b.HeadLock, t));
+        _body.Apply(pose, a.PlantFeet, a.RestOnFloor, _foeBody.HeadCentre, _noHeadLock ? 0 : (int)Mathf.Lerp(a.HeadLock, b.HeadLock, t),
+            Mathf.Lerp(a.HopCm, b.HopCm, t) / 100f);
         // Held by the forearm (小擒拿手's grip): now the hero's hand is in place, the opponent's arm reaches into it.
         float grip = Mathf.Lerp(a.FoeGrip, b.FoeGrip, t) / 1000f;
         float to = Mathf.Lerp(a.FoeGripTo, b.FoeGripTo, t) / 1000f;
@@ -422,7 +424,7 @@ public partial class HandStudio
         if (_foeBody.Grip != null)
         {
             _foeBody.Transform = Place(a.FoeForwardCm, a.FoeSideCm, a.FoeUpCm, a.FoeFacingForward, a.FoeFacingSide, b.FoeForwardCm, b.FoeSideCm, b.FoeUpCm, t);
-            _foeBody.Apply(Pose.Blend(a.FoePose, b.FoePose, (int)(t * 1000)), a.FoePlantFeet, a.FoeRestOnFloor);
+            _foeBody.Apply(Pose.Blend(a.FoePose, b.FoePose, (int)(t * 1000)), a.FoePlantFeet, a.FoeRestOnFloor, hopUp: Mathf.Lerp(a.FoeHopCm, b.FoeHopCm, t) / 100f);
         }
         // A jump (the start, a loop back, the slider, a step back): the cloth starts afresh instead of whipping across it.
         if (System.Math.Abs(_replayAt - _replayShownAt) > 1.5f) _model?.ResetSprings();
@@ -520,7 +522,7 @@ public partial class HandStudio
                 void Show()
                 {
                     _body.Transform = Place(f.ForwardCm, f.SideCm, f.UpCm, f.FacingForward, f.FacingSide, f.ForwardCm, f.SideCm, f.UpCm, 0);
-                    _body.Apply(f.Pose, f.PlantFeet, f.RestOnFloor);
+                    _body.Apply(f.Pose, f.PlantFeet, f.RestOnFloor, hopUp: f.HopCm / 100f);
                 }
                 float before = Measure(Show, false);
                 FighterModel.KeepBodyOutOfFloor = false;
@@ -592,7 +594,7 @@ public partial class HandStudio
 
     // ---------------------------------------------------------------- the sheet with the studio's edits
 
-    /// <summary>The pose sheet with every unsaved hand, wrist, arm and elbow edit of the studio put in (the sheet itself if none).</summary>
+    /// <summary>The pose sheet with every unsaved hand, wrist, arm, elbow, leg and body edit of the studio put in (the sheet itself if none).</summary>
     private PoseSheet EditedSheet()
     {
         var edited = new Dictionary<string, Pose>();
@@ -600,6 +602,11 @@ public partial class HandStudio
         {
             var pose = edited.TryGetValue(e.Pose, out var p) ? p : _poses.Find(e.Pose);
             if (pose != null) edited[e.Pose] = WithEdit(pose, e);
+        }
+        foreach (var name in _torsos.Where(x => x.Value.Edited).Select(x => x.Key))
+        {
+            var pose = edited.TryGetValue(name, out var p) ? p : _poses.Find(name);
+            if (pose != null) edited[name] = WithTorso(pose, name);
         }
         return edited.Count == 0 ? _poses : new PoseSheet(_poses.Names.Select(n => edited.TryGetValue(n, out var p) ? p : _poses.Find(n)!));
     }

@@ -288,7 +288,7 @@ public partial class PoseShots : Node3D
         me.ShowsChargeEarly = charge == Charge.Tell;
         bool withFoe = grab || charge != Charge.None;
 
-        var frames = new List<(Pose pose, string label, bool active, (bool plant, bool rest) footing, float up, Foe? foe)>();
+        var frames = new List<(Pose pose, string label, bool active, (bool plant, bool rest) footing, float up, float hop, Foe? foe)>();
         var shown = new Mannequin();
         var foeShown = new Mannequin();
         AddChild(shown);
@@ -311,8 +311,8 @@ public partial class PoseShots : Node3D
             shown.Show(me, _sheet);
             foeShown.Show(foe, _sheet);
             string label = Label(me, duel);
-            int up = duel.HeightCm(me) + duel.DashLiftCm(me);
-            frames.Add((shown.LastPose!, label, me.State == FighterState.Active && !me.IsHolding, shown.LastFooting, up / 100f,
+            int up = duel.HeightCm(me) + duel.DashLiftCm(me) + duel.HopLiftCm(me);
+            frames.Add((shown.LastPose!, label, me.State == FighterState.Active && !me.IsHolding, shown.LastFooting, up / 100f, shown.HopUp,
                 withFoe ? Placed(me, foe, foeShown, duel) : null));
         }
         shown.QueueFree();
@@ -324,8 +324,8 @@ public partial class PoseShots : Node3D
         _label.Visible = true;
         for (int i = 0; i < frames.Count; i++)
         {
-            var (pose, label, active, footing, up, them) = frames[i];
-            _body.Apply(pose, footing.plant, footing.rest);
+            var (pose, label, active, footing, up, hop, them) = frames[i];
+            _body.Apply(pose, footing.plant, footing.rest, hopUp: hop);
             // In the air the fighter rises, and the camera and the label with it (not in a grab strip: both are in shot).
             _body.Position = new Vector3(0, up, 0);
             _foe.Visible = them != null;
@@ -571,7 +571,7 @@ public partial class PoseShots : Node3D
     }
 
     /// <summary>The opponent in a grab strip, placed where it stands relative to the fighter (who stays at the middle, facing -Z).</summary>
-    private sealed record Foe(Pose Pose, (bool plant, bool rest) Footing, Vector3 At, float Yaw, GripNow Grip);
+    private sealed record Foe(Pose Pose, (bool plant, bool rest) Footing, Vector3 At, float Yaw, GripNow Grip, float Hop = 0);
 
     /// <summary>The opponent in a grab strip, placed, with its forearm in the fighter's hand if a grip holds it (小擒拿手, look only).</summary>
     private void ShowFoe(Foe them)
@@ -579,7 +579,7 @@ public partial class PoseShots : Node3D
         _foe.Transform = new Transform3D(new Basis(Vector3.Up, them.Yaw), them.At);
         var g = them.Grip;
         _foe.Grip = g.Permille > 0 ? (_body.GripPoint(g.Hand, g.ToHand, g.ToPermille / 1000f), g.Arm, g.Permille / 1000f) : null;
-        _foe.Apply(them.Pose, them.Footing.plant, them.Footing.rest);
+        _foe.Apply(them.Pose, them.Footing.plant, them.Footing.rest, hopUp: them.Hop);
     }
 
     private static Foe Placed(Fighter me, Fighter foe, Mannequin shown, Duel duel)
@@ -588,8 +588,8 @@ public partial class PoseShots : Node3D
         static float Yaw(FloorPoint facing) => Mathf.Atan2(-facing.X, -facing.Z);
         float mine = Yaw(me.Facing);
         var at = new Basis(Vector3.Up, -mine) * (Floor(foe.Position) - Floor(me.Position));
-        at.Y = (duel.HeightCm(foe) + duel.DashLiftCm(foe) + duel.FallLiftCm(foe)) / 100f;
-        return new Foe(shown.LastPose!, shown.LastFooting, at, Yaw(foe.Facing) - mine, GripHold.Of(foe, me));
+        at.Y = (duel.HeightCm(foe) + duel.DashLiftCm(foe) + duel.HopLiftCm(foe) + duel.FallLiftCm(foe)) / 100f;
+        return new Foe(shown.LastPose!, shown.LastFooting, at, Yaw(foe.Facing) - mine, GripHold.Of(foe, me), shown.HopUp);
     }
 
     /// <summary>What a strip frame's label says: the hit, the part of the move, how far through it, and how far it has moved.</summary>

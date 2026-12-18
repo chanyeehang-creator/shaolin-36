@@ -86,8 +86,11 @@ public static class ArmReach
         return (Nearest(side, basis, nowArm), Mathf.RoundToInt(Mathf.RadToDeg(bend)));
     }
 
-    /// <summary>The arm angles for <paramref name="basis"/> nearest <paramref name="nowArm"/> (each turn has two ways to write it, give or take full turns).</summary>
-    private static int[] Nearest(int side, Basis basis, int[] nowArm)
+    /// <summary>
+    /// The arm angles for <paramref name="basis"/> nearest <paramref name="nowArm"/> (each turn has two ways to write it, give or
+    /// take full turns). A leg's angles turn the same way (LegReach).
+    /// </summary>
+    public static int[] Nearest(int side, Basis basis, int[] nowArm)
     {
         var e = basis.GetEuler(EulerOrder.Yxz);
         var candidates = new[]
