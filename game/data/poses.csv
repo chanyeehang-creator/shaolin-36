@@ -918,7 +918,7 @@ luohan_quan_s1.strike,arm_l,-57,64,48
 luohan_quan_s1.strike,elbow_l,104,0,0
 luohan_quan_s1.strike,leg_r,73,-123,34
 luohan_quan_s1.strike,knee_r,8,0,0
-luohan_quan_s1.strike,leg_l,81,17,11
+luohan_quan_s1.strike,leg_l,75,17,11
 luohan_quan_s1.strike,knee_l,134,0,0
 luohan_quan_s1.strike,hand_r,-29,-97,0,palm
 luohan_quan_s1.strike,hand_l,0,0,0,fist
@@ -931,7 +931,7 @@ luohan_quan_s1.strike@100,arm_l,-57,64,49
 luohan_quan_s1.strike@100,elbow_l,104,0,0
 luohan_quan_s1.strike@100,leg_r,73,-123,34
 luohan_quan_s1.strike@100,knee_r,8,0,0
-luohan_quan_s1.strike@100,leg_l,82,17,11
+luohan_quan_s1.strike@100,leg_l,75,17,11
 luohan_quan_s1.strike@100,knee_l,134,0,0
 luohan_quan_s1.strike@100,hand_r,-29,-97,0,palm
 luohan_quan_s1.strike@100,hand_l,0,0,0,fist
