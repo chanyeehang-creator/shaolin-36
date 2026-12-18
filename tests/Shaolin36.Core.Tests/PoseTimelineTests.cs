@@ -1016,10 +1016,13 @@ public class PoseTimelineTests
         var tu3 = sheet.Find("yijinjing.strike@70")!;
         var tu1 = sheet.Find("yijinjing.recovery@5")!;
 
-        // 图2 (arms out to the sides) on the last wind-up frame, flowing on into 图3 (the ring overhead) without stopping.
+        // 图2 (arms out to the sides) on the last wind-up frame and held one frame more: the strike key is the wind-up's last key
+        // (Chan's studio save), so the arms pause one frame before they rise. Chan tested it and allowed it (2026-12-19): an
+        // exception to "no frozen frames", one frame only. Then it flows on into 图3 (the ring overhead) without stopping.
         Assert.True(sheet.MovePose(buff, s - 1).SameAngles(tu2));
+        Assert.True(sheet.MovePose(buff, s).SameAngles(tu2), "图2 is held exactly one frame into the channel");
         int reached = Enumerable.Range(s, a).First(f => sheet.MovePose(buff, f).SameAngles(tu3));
-        for (int f = s; f <= reached; f++)
+        for (int f = s + 1; f <= reached; f++)
             Assert.False(sheet.MovePose(buff, f).SameAngles(sheet.MovePose(buff, f - 1)), $"stopped on frame {f}");
 
         // 图3 held a moment, to the end of the channel.
