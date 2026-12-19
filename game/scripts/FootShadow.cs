@@ -22,7 +22,7 @@ public partial class FootShadow : MeshInstance3D
     {
         Name = "FootShadow";
         _shader ??= GD.Load<Shader>("res://art/shaders/ink_shadow.gdshader");
-        var ink = new ShaderMaterial { Shader = _shader };
+        var ink = new ShaderMaterial { Shader = _shader, RenderPriority = InkPage.ShadowOrder };
         ink.SetShaderParameter("ink", Brand.Ink.Paper);
         Mesh = new PlaneMesh { Size = new Vector2(2, 2) };   // the oval's half sizes are the node's scale
         MaterialOverride = ink;

@@ -253,7 +253,24 @@ public static class Brand
     /// <see cref="ShadowSmallest"/> of its size for a fighter <see cref="ShadowRiseM"/> metres up (the top of a full 纵云梯).</summary>
     public const float ShadowPastFeetM = 0.2f, ShadowSmallest = 0.35f, ShadowRiseM = 2.4f;
 
-    /// <summary>The flat light on the stick figures (F5), which keep their state colours until the wind-up rings (phase 3).</summary>
+    /// <summary>
+    /// The wind-up rings' weights (03-combat-ink.md; Chan, Q9): each one step up from the guide's stroke-hair, stroke-line and
+    /// stroke-brush, so a light ring still reads over the floor's hair lines. Pure energy's two rings take the medium weight and
+    /// a grab's the heavy one.
+    /// </summary>
+    public static readonly Size RingLight = StrokeLine, RingMedium = StrokeContour, RingHeavy = StrokeBrush;
+
+    /// <summary>The ring's radius round a fighter's feet (metres, at 100% size), clear of the foot shadow.</summary>
+    public const float RingRadiusM = 0.85f;
+
+    /// <summary>Inside the ring, as shares of its radius, from the WindUpCue specimen: energy's second ring, the gamboge ring of
+    /// a strike hits can't stop, and a grab's flashing centre.</summary>
+    public const float RingEnergyInner = 0.85f, RingArmourInner = 0.76f, RingGrabCentre = 0.79f;
+
+    /// <summary>An interrupted ring breaks up over this many frames (03-combat-ink.md). A grab's centre is on, then off, this many ticks each.</summary>
+    public const int RingBreakFrames = 6, GrabFlashTicks = 4;
+
+    /// <summary>The flat light on the stick figures when their state colours are on (F10), and on the chamber's grey blocks (F7).</summary>
     public const float StickFigureAmbient = 0.8f;
 
     /// <summary>The playtest HUD until phase 6: a paper edge round its ink text, so it reads over the black racks too (pixels).</summary>
