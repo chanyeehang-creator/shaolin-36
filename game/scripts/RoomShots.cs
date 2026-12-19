@@ -25,6 +25,7 @@ public partial class RoomShots : Node3D
     private readonly Camera3D _camera = new() { Fov = 55 };
     private ChamberRoom _room = null!;
     private readonly FootShadow _myShadow = new(), _theirShadow = new();
+    private readonly FigureLines _myLines = new(FighterModel.HeroFigure);
 
     private readonly List<double> _frames = new();
     private bool _timing;
@@ -46,6 +47,7 @@ public partial class RoomShots : Node3D
         AddChild(InkPage.Sun());
         AddChild(_myShadow);
         AddChild(_theirShadow);
+        AddChild(_myLines);
         AddChild(_camera);
         AddChild(_me);
         AddChild(_them);
@@ -242,6 +244,12 @@ public partial class RoomShots : Node3D
 
     public override void _Process(double delta)
     {
+        if (_me.Model != null && _camera.IsInsideTree())
+        {
+            System.Span<Vector3> points = stackalloc Vector3[Mannequin.BodyPointCount];
+            _me.BodyPoints(points);
+            _myLines.Frame(_camera, points, 1, true);
+        }
         if (_timing) _frames.Add(delta * 1000);
     }
 }
