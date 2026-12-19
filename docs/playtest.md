@@ -1,5 +1,12 @@
 # First playable test: how to play it
 
+**Visual update, phase 2: line (rules, timing and data unchanged).** What to look at:
+
+- **The fighters' outline** is heavier and keeps the same thickness on screen at any distance: walk to the back of the room and back. It swells slightly underneath and to the right, like a brush.
+- **Inside the outline** the lines are a third as thick: an arm across the chest, a fold in the cloth. Watch hands, kicks and punches thrown straight at the camera, and judge whether the poses read.
+- **When you overlap your opponent,** your outline keeps you apart from them.
+- **The room's lines** are thinner, so the fighters stand out from it.
+
 **Visual update, phase 1: the base look (rules, timing and data unchanged).** The game is now drawn as ink on warm paper (`docs/visual-update-plan.md`). What to look at:
 
 - **The fighters:** you and your opponent start as the 3D models (F5 goes back to the stick figures). Each is flat paper and solid ink, with no shading; your robe is one flat grey, the only grey on any fighter. The novice is mostly black, the monk mostly white, the master half and half.
