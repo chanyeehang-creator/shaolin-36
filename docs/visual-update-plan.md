@@ -53,6 +53,9 @@ Where these differ from the sections below, these win.
   wanted.
 - Q24: I draft them for approval. Q25, Q26: as suggested.
 
+**Models (2026-12-20)**
+- Q31: yes. The 3D models are the default from phase 1; F5 brings back the stick figures.
+
 **Process.** Q28: yes. Q29: yes to both. Section 5: item 1 as Q9; items 2 to 4 accepted as proposed.
 
 ## Phase notes
@@ -65,7 +68,29 @@ Where these differ from the sections below, these win.
 - Two runs give identical pictures, except a few hundred pixels of billboard text and sparks in `fight_hit` and `run_roam`.
 - Found while building the shots: **the game opens with the stick figures; the 3D models only show on F5.** The shots film
   the 3D models. **Q31 (for phase 1): should the 3D models become the default, with F5 bringing back the stick figures?**
-  Suggested: yes, since the brand look is drawn on the models.
+  Suggested: yes, since the brand look is drawn on the models. (Answered: yes.)
+
+**Phase 1 (2026-12-20).**
+- **The racks are no longer solid black.** The plan left them black until phase 5 and expected the black share to fail. With
+  the room's one threshold at 0.15 instead of 0.5 (`Brand.RoomInkBelow`), only the racks' insides, the doorways and the iron
+  are ink: a fight frame is about 15% black instead of 23%, so it passes, and the mostly black novice stands out from the
+  racks. `docs/visual-update/phase-1/compare_racks_black.png` shows 0.5. **Q32: keep the light racks, or go back to black?**
+- The enemies' thresholds follow the Q3 trial: easy 0.7 (mostly black), medium 0.5 (mostly white, a black sash), boss 0.6
+  (half and half). Phase 4 judges them side by side.
+- The hero's robe grey covers his skirt, sash tails and trousers; the painting's darkest patches stay ink
+  (`Brand.HeroInk`, `robeInkBelow`: lower it for fewer black patches, 0 for none).
+- The fighter shader makes four spots in each pixel flat before it averages them, so thin painted lines (the trigrams on his
+  back) survive at the fight camera's distance.
+- The hit flash stays (Q10), so the room keeps a light branch for it alone; it tints the paper as softly as before.
+- Found and fixed: the room's line pass misread about a quarter of the part numbers, so some pillars and books never had
+  lines. The old grey shading hid it.
+- With the models on, the colour legend is hidden (it describes the stick figures). **Until phase 3's rings, a model's wind-up
+  shows only in its pose**; F5 still gives the coloured stick figures.
+- The hand and face studios and pose-shots keep their old shaded look (Q25; `FighterModel.StudioLook`).
+- Doors already use the rarity pigments, flat and inside an ink line (Q20: the boss is gamboge, "New move" has none), since the
+  glow had to go. Their strokes and layout come in phase 8.
+- The shot tool films five more scenes: the easy and boss models, the top of a full jump, a knockdown, and the plain floor.
+- Frame time in the chamber on this laptop at 1280 x 720: about 8 ms, from about 14 ms (no shadow maps).
 
 **Brand folder:** `D:\Shaolin 36 pose reference\shaolin-36-brand\brand` (the folder that holds `NOTES.md`). It is read-only.
 Everything in it was read: `NOTES.md`, `README.md`, `guides/01-world.md` to `05-forms.md`, `tokens.json`, the 11 renders in
