@@ -1,0 +1,251 @@
+"""Frame check (docs/visual-update-plan.md): checks the pictures scripts\\fight-shots.bat takes against the brand.
+
+  python scripts/frame_check.py docs/visual-update/phase-0
+
+For every <scene>.png in the folder (with its _check/<scene>.nohud.png, .world.png, .mask.png, .nosignal.png,
+.noplaceholder.png and .json from the shot tool) it checks:
+  1. No grey on the fighters or the floor, and none in the interface. A pixel counts as grey when it is none of the theme's
+     token colours (or is ink-pale, ink-faded or paper-shade, which never belong on a fighter or the floor) over a patch at
+     least 3 x 3 pixels, so the one-pixel anti-aliased blend along a line doesn't count. Exception (Chan, Q1): the hero's robe
+     grey, Brand.cs HeroRobeGrey, on the hero only. The fighters and floor are read on the world alone (no HUD, no
+     placeholders); the interface is where the HUD changes the frame.
+  2. Solid black under about a fifth of a gameplay frame (README.md rule 3): the share of ink pixels in the whole frame.
+  3. Colour only from tokens.json, and only on signals: colour that is no token at all; token pigment left once the signals
+     (Brand.SignalGroup) and placeholders (Brand.PlaceholderGroup: today's sparks and hit flashes, Chan's Q10) are hidden; the
+     placeholders' colour, reported apart as a known placeholder, not a failure; and the pigment share against the 5% budget.
+Writes <folder>/frame-check.md and, for each scene, _check/<scene>.check.png marking what failed (grey in red, stray colour
+in magenta, the robe grey off the hero in orange) over a faded copy of the frame.
+"""
+import json
+import os
+import re
+import sys
+
+from PIL import Image, ImageChops, ImageFilter
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BRAND_CS = os.path.join(ROOT, "game", "scripts", "Brand.cs")
+
+TOL = 20                 # how far (largest channel difference, 0-255) a pixel may be from a token and still be that token
+SATURATED = 50           # HSV saturation (0-255) above which a pixel that is no token counts as a colour, not a grey
+GREY_ALLOWED = 0.001     # a region passes "no grey" with at most this share of grey pixels (stray specks)
+STRAY_ALLOWED = 50       # pixels of stray colour forgiven (a few anti-aliased specks)
+BLACK_MAX = 0.20         # README.md rule 3: solid black under about a fifth of a gameplay frame
+PIGMENT_MAX = 0.05       # README.md rule 4: pigment under about 5% of a gameplay frame (12% while a form is active)
+
+PIGMENTS = ["cinnabar", "azurite", "malachite", "gamboge", "malachite-pale", "ochre"]
+NEVER_ON_FIGHTERS_OR_FLOOR = ["ink-pale", "ink-faded", "paper-shade"]
+
+
+def brand_colours():
+    """The theme colours and the hero's robe grey, from the project's own copy (game/scripts/Brand.cs)."""
+    text = open(BRAND_CS, encoding="utf-8").read()
+    tokens = {}
+    for name, paper, ink in re.findall(r'new\("([a-z-]+)",\s*"(#[0-9a-fA-F]{6})",\s*"(#[0-9a-fA-F]{6})"\)', text):
+        tokens[name] = {"paper": rgb(paper), "ink": rgb(ink)}
+    robe = re.search(r'HeroRobeGrey\s*=\s*Color\.FromHtml\("(#[0-9a-fA-F]{6})"\)', text)
+    return tokens, rgb(robe.group(1)) if robe else None
+
+
+def rgb(hexstr):
+    h = hexstr.lstrip("#")
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def max_channel(img):
+    r, g, b = img.split()
+    return ImageChops.lighter(ImageChops.lighter(r, g), b)
+
+
+def threshold(img_l, above):
+    return img_l.point(lambda v: 255 if v > above else 0)
+
+
+def count(mask_l):
+    return mask_l.histogram()[255]
+
+
+def both(a, b):
+    return ImageChops.multiply(a, b)
+
+
+def either(a, b):
+    return ImageChops.lighter(a, b)
+
+
+def without(a, b):
+    return ImageChops.subtract(a, b)
+
+
+def erode(mask_l):
+    """Keeps only patches at least 3 x 3 (a one- or two-pixel anti-aliased edge goes)."""
+    return mask_l.filter(ImageFilter.MinFilter(3))
+
+
+class Classified:
+    """A frame's pixels sorted by the nearest palette colour, and how far from it they are."""
+
+    def __init__(self, img, palette):
+        self.img = img
+        names = list(palette)
+        flat = []
+        for n in names:
+            flat += list(palette[n])
+        flat += list(palette[names[0]]) * (256 - len(names))
+        pal = Image.new("P", (1, 1))
+        pal.putpalette(flat)
+        near = img.quantize(palette=pal, dither=Image.Dither.NONE).convert("RGB")
+        self.close = threshold(max_channel(ImageChops.difference(img, near)), TOL).point(lambda v: 255 - v)
+        self.masks = {}
+        for n in names:
+            solid = Image.new("RGB", img.size, palette[n])
+            exact = threshold(max_channel(ImageChops.difference(near, solid)), 0).point(lambda v: 255 - v)
+            self.masks[n] = both(exact, self.close)
+        self.off = self.close.point(lambda v: 255 - v)
+        sat = img.convert("HSV").split()[1]
+        self.off_colour = both(self.off, threshold(sat, SATURATED))
+        self.off_grey = without(self.off, self.off_colour)
+
+    def token(self, *names):
+        out = Image.new("L", self.img.size, 0)
+        for n in names:
+            if n in self.masks:
+                out = either(out, self.masks[n])
+        return out
+
+
+def regions(mask_img):
+    r, g, b = [threshold(c, 128) for c in mask_img.convert("RGB").split()]
+    not_g = g.point(lambda v: 255 - v)
+    not_r = r.point(lambda v: 255 - v)
+    not_b = b.point(lambda v: 255 - v)
+    player = both(both(r, not_g), not_b)
+    opponent = both(both(r, g), not_b)
+    floor = both(both(g, not_r), not_b)
+    world = either(either(either(player, opponent), floor), both(both(b, not_r), not_g))
+    return player, opponent, floor, world
+
+
+def pct(n, total):
+    return f"{100.0 * n / total:.2f}%" if total else "n/a"
+
+
+def check_scene(folder, scene, tokens, robe):
+    check = os.path.join(folder, "_check", scene)
+    note = json.load(open(check + ".json", encoding="utf-8"))
+    theme = note.get("theme", "paper")
+    palette = {n: v[theme] for n, v in tokens.items() if n not in ("on-pigment", "on-pale")}
+    if robe:
+        palette["hero-robe"] = robe
+    frame = Image.open(os.path.join(folder, scene + ".png")).convert("RGB")
+    total = frame.size[0] * frame.size[1]
+    a = Classified(frame, palette)
+    nohud = Image.open(check + ".nohud.png").convert("RGB")
+    w = Classified(Image.open(check + ".world.png").convert("RGB"), palette)
+    c1 = Classified(Image.open(check + ".nosignal.png").convert("RGB"), palette)
+    c2 = Classified(Image.open(check + ".noplaceholder.png").convert("RGB"), palette)
+    player, opponent, floor, world = regions(Image.open(check + ".mask.png"))
+    rows = []
+
+    # 1. No grey on the fighters or the floor (the world alone: no HUD, and no placeholders, since a hit flash tints the floor).
+    grey = erode(either(w.off_grey, w.token(*NEVER_ON_FIGHTERS_OR_FLOOR)))
+    robe_world = erode(w.token("hero-robe"))
+    grey = either(grey, without(robe_world, player))      # the robe grey is allowed on the hero alone
+    # The interface: wherever the HUD changes the frame (and a couple of pixels round it).
+    hud = threshold(max_channel(ImageChops.difference(frame, nohud)), 8).filter(ImageFilter.MaxFilter(5))
+    robe_off_hero = either(both(robe_world, without(world, player)), both(erode(a.token("hero-robe")), hud))
+    grey_problems = Image.new("L", frame.size, 0)
+    for label, region in (("the hero", player), ("the opponent", opponent), ("the floor", floor)):
+        size = count(region)
+        if size == 0:
+            rows.append(("No grey on " + label, "couldn't check", f"{label} isn't in this frame"))
+            continue
+        found = both(grey, region)
+        n = count(found)
+        grey_problems = either(grey_problems, found)
+        ok = n <= GREY_ALLOWED * size
+        rows.append(("No grey on " + label, "passed" if ok else "failed", f"{n} grey pixels, {pct(n, size)} of {label}"))
+    hud_size = count(hud)
+    if hud_size:
+        hud_grey = both(erode(a.off_grey), hud)
+        n = count(hud_grey)
+        grey_problems = either(grey_problems, hud_grey)
+        rows.append(("No grey in the interface", "passed" if n <= GREY_ALLOWED * hud_size else "failed",
+                     f"{n} grey pixels, {pct(n, hud_size)} of the interface"))
+    else:
+        rows.append(("No grey in the interface", "couldn't check", "no interface in this frame"))
+    n_robe = count(robe_off_hero)
+    if robe:
+        rows.append(("The robe grey only on the hero", "passed" if n_robe == 0 else "failed", f"{n_robe} pixels elsewhere"))
+
+    # 2. Solid black under about a fifth.
+    ink = count(a.token("ink"))
+    if note.get("gameplay", True):
+        rows.append(("Solid black under a fifth", "passed" if ink <= BLACK_MAX * total else "failed", f"{pct(ink, total)} ink"))
+    else:
+        rows.append(("Solid black under a fifth", "doesn't apply", f"a menu screen ({pct(ink, total)} ink)"))
+
+    # 3. Colour only from tokens, and only on signals.
+    stray_off = erode(c2.off_colour)
+    n_off = count(stray_off)
+    rows.append(("Colour only from tokens.json", "passed" if n_off <= STRAY_ALLOWED else "failed",
+                 f"{n_off} pixels of colour that is no token (placeholders hidden)"))
+    stray_pig = c2.token(*PIGMENTS)
+    n_stray = count(stray_pig)
+    rows.append(("Pigment only on signals", "passed" if n_stray <= STRAY_ALLOWED else "failed",
+                 f"{n_stray} pixels of token pigment with the signals and placeholders hidden"))
+    colour_a = either(a.token(*PIGMENTS), a.off_colour)
+    colour_c1 = either(c1.token(*PIGMENTS), c1.off_colour)
+    colour_c2 = either(c2.token(*PIGMENTS), c2.off_colour)
+    n_placeholder = count(erode(without(colour_c1, colour_c2)))
+    rows.append(("Placeholders (sparks, hit flashes)", "known placeholder" if n_placeholder else "none in frame",
+                 f"{n_placeholder} pixels of colour (Chan's Q10: kept until the ink marks)"))
+    n_signal = count(without(colour_a, colour_c1))
+    pig_total = count(a.token(*PIGMENTS))
+    if note.get("gameplay", True):
+        rows.append(("Pigment under 5% of the frame", "passed" if pig_total <= PIGMENT_MAX * total else "failed",
+                     f"{pct(pig_total, total)} token pigment, {n_signal} pixels of it on signals"))
+
+    # The picture: what failed, over a faded copy of the frame.
+    faded = Image.blend(frame.convert("L").convert("RGB"), Image.new("RGB", frame.size, (255, 255, 255)), 0.6)
+    faded.paste((230, 0, 0), mask=grey_problems)
+    faded.paste((230, 0, 230), mask=either(stray_off, stray_pig))
+    faded.paste((255, 140, 0), mask=robe_off_hero)
+    faded.save(check + ".check.png")
+    return note, rows
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    folder = sys.argv[1] if len(sys.argv) > 1 else "."
+    tokens, robe = brand_colours()
+    scenes = sorted(f[:-4] for f in os.listdir(folder)
+                    if f.endswith(".png") and os.path.exists(os.path.join(folder, "_check", f[:-4] + ".json")))
+    if not scenes:
+        print(f"frame_check: no filmed scenes in {folder}")
+        sys.exit(1)
+    lines = ["# Frame check", "",
+             f"`scripts/frame_check.py` on the pictures in this folder (taken by `scripts\\fight-shots.bat`), against the brand's "
+             f"tokens as copied into `game/scripts/Brand.cs`. Tolerance: a pixel within {TOL} (of 255) of a token is that token; "
+             "grey and stray colour count only in patches of 3 x 3 pixels or more, so anti-aliased edges don't. "
+             "Running `scripts\\fight-shots.bat` on this folder also makes `_check/<scene>.check.png` (kept out of git), marking "
+             "what failed: grey in red, stray colour in magenta, the robe grey off the hero in orange.", ""]
+    failed = 0
+    for scene in scenes:
+        note, rows = check_scene(folder, scene, tokens, robe)
+        failed += sum(1 for r in rows if r[1] == "failed")
+        lines += [f"## {scene}", "", note.get("note", ""), "", "| Check | Result | Measured |", "| --- | --- | --- |"]
+        lines += [f"| {c} | {r} | {m} |" for c, r, m in rows]
+        lines += ["", f"![{scene}]({scene}.png)", ""]
+        print(f"{scene}: " + ", ".join(f"{c}: {r}" for c, r, _ in rows))
+    lines += ["## Not checked by this script", "",
+              "- Whether every pigment shape has an ink line beside it (README.md colour rules).",
+              "- Line weights in pixels, the brush feel, and whether a frame reads like a plate from a paperback.",
+              "- Motion: stamps in 5 to 7 frames, strokes in 12 to 18, nothing fading (README.md, Motion).",
+              "- Whether `ink-pale` is used only for far scenery: the check allows it anywhere off the fighters and the floor.", ""]
+    open(os.path.join(folder, "frame-check.md"), "w", encoding="utf-8", newline="\n").write("\n".join(lines))
+    print(f"frame_check: {len(scenes)} scene(s), {failed} failed check(s). Report: {os.path.join(folder, 'frame-check.md')}")
+
+
+if __name__ == "__main__":
+    main()

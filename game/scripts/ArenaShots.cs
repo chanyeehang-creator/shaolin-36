@@ -1,0 +1,79 @@
+using System;
+using Godot;
+using Shaolin36.Core.Combat;
+using Shaolin36.Core.Feel;
+using Shaolin36.Core.Fighters;
+
+namespace Shaolin36.Game;
+
+/// <summary>Both fighters' buttons and sticks for one tick, from a <see cref="FightShots"/> script.</summary>
+internal readonly struct ShotInput
+{
+    public readonly SlotInput One, Two;
+    public readonly MoveInput OneWalk, TwoWalk;
+
+    public ShotInput(SlotInput one, MoveInput oneWalk, SlotInput two, MoveInput twoWalk)
+    {
+        One = one;
+        OneWalk = oneWalk;
+        Two = two;
+        TwoWalk = twoWalk;
+    }
+
+    public static readonly ShotInput None = new(SlotInput.None, MoveInput.None, SlotInput.None, MoveInput.None);
+}
+
+/// <summary>
+/// The arena's hooks for <see cref="FightShots"/> (scripts\fight-shots.bat, the visual update's pictures): a script plays both
+/// fighters instead of the pad, keyboard and brain, and the fight can be held still while a frame is filmed. Look only: the
+/// fight itself runs exactly as in play.
+/// </summary>
+public partial class Arena
+{
+    /// <summary>Both fighters' input each tick, instead of the pad, keyboard and brain (null: play as usual). Real input is ignored.</summary>
+    internal Func<Duel, ShotInput>? Script { get; set; }
+
+    /// <summary>No ticks while true (the frame being filmed); the screen still draws.</summary>
+    internal bool HoldStill { get; set; }
+
+    /// <summary>Called after every physics frame, ticked or not.</summary>
+    internal Action? Ticked { get; set; }
+
+    internal Duel ShotDuel => _duel;
+    internal FeelClock ShotClock => _clock;
+    internal Node3D ShotPlayer => _player;
+    internal Node3D ShotOpponent => _opponent;
+    internal CanvasLayer ShotHud => _hudLayer;
+    internal Godot.Environment ShotEnvironment => _world;
+
+    /// <summary>The practice arena against <paramref name="brainId"/> (brains.csv), the 3D models on.</summary>
+    internal void ShotPractice(string brainId)
+    {
+        if (_runMode) ToggleRunMode();
+        int at = -1;
+        for (int i = 0; i < _brains.Styles.Count; i++)
+            if (_brains.Styles[i].Id == brainId) at = i;
+        if (at < 0) throw new ArgumentException($"brains.csv has no '{brainId}'");
+        _opponentMode = at;
+        NewDuel();
+        ShowModel(true);
+    }
+
+    /// <summary>The demo run's first screen (choosing a scroll), the 3D models on.</summary>
+    internal void ShotRun() => ShowModel(true);
+
+    /// <summary>A button (or null: Enter) on the run's current screen, as a press would.</summary>
+    internal void ShotRunPress(Slot? slot)
+    {
+        Confirm(slot);
+        RefreshMenu();
+    }
+
+    /// <summary>Opens or closes the pause menu.</summary>
+    internal void ShotPause(bool open)
+    {
+        _menuOpen = open;
+        _pending = 0;
+        RefreshMenu();
+    }
+}

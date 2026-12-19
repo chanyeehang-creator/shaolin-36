@@ -1,0 +1,13 @@
+{
+ "game/art/shaders/ink.gdshaderinc": 1,
+ "game/art/shaders/ink_lines.gdshader": 1,
+ "game/art/shaders/ink_outline.gdshader": 2,
+ "game/art/shaders/ink_room.gdshader": 1,
+ "game/scripts/Arena.cs": 221,
+ "game/scripts/ArenaFeel.cs": 13,
+ "game/scripts/ArenaRun.cs": 26,
+ "game/scripts/ChamberRoom.cs": 1,
+ "game/scripts/FighterModel.cs": 1,
+ "game/scripts/Mannequin.cs": 1,
+ "game/scripts/RoomShots.cs": 6
+}

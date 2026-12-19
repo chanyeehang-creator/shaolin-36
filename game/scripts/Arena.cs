@@ -370,7 +370,7 @@ public partial class Arena : Node3D
         _playerReach = ReachBar();
         _opponentReach = ReachBar();
 
-        var layer = new CanvasLayer();
+        var layer = _hudLayer = new CanvasLayer();
         AddChild(layer);
         // A font with Chinese and the □△○✕ symbols: Windows' Microsoft YaHei, with fallbacks for other systems.
         var font = _font = new SystemFont
@@ -447,6 +447,8 @@ public partial class Arena : Node3D
     private bool _inkOn = true;
     private Godot.Environment _world = null!;
     private DirectionalLight3D _sun = null!;
+    /// <summary>The HUD's layer (FightShots hides it for its check renders).</summary>
+    private CanvasLayer _hudLayer = null!;
 
     /// <summary>Shows the chamber or the plain floor, with the light and background each was made for.</summary>
     private void ShowRoom(bool on)
@@ -648,6 +650,8 @@ public partial class Arena : Node3D
 
     public override void _Input(InputEvent e)
     {
+        // Played by a FightShots script: the pad, keyboard and mouse do nothing.
+        if (Script != null) return;
         var described = Controls.Describe(e);
         if (described != null) _lastPadInput = described;
 
@@ -965,7 +969,7 @@ public partial class Arena : Node3D
         bool slowNow = _feelSlowTicks > 0 && !(_clock.IsFrozen && !_duel.IsOver);
         int every = slowNow ? _feelSlowEvery : _slowMotion ? 2 : 1;
         if (_duel.IsOver) _overFrames++;
-        if (!_menuOpen && !RunScreenUp && _framesSinceStep + 1 >= every)
+        if (!_menuOpen && !RunScreenUp && !HoldStill && _framesSinceStep + 1 >= every)
         {
             if (slowNow) _feelSlowTicks--;
             Step();
@@ -984,6 +988,7 @@ public partial class Arena : Node3D
             body.Tween = tween;
         }
         Draw();
+        Ticked?.Invoke();
     }
 
     private void Step()
@@ -1004,17 +1009,19 @@ public partial class Arena : Node3D
         var oneMoveBefore = _duel.One.Technique;
         var twoMoveBefore = _duel.Two.Technique;
         int oneChainBefore = _duel.One.ChainVersion;
-        // Presses since the last tick, and what's held down now (for the 硬气功 guard).
-        var input = new SlotInput(_pending, Controls.SlotsHeld());
+        // Presses since the last tick, and what's held down now (for the 硬气功 guard); or a FightShots script's.
+        var scripted = Script?.Invoke(_duel);
+        var input = scripted?.One ?? new SlotInput(_pending, Controls.SlotsHeld());
         _pending = 0;
         if (_floatingText && _duel.One.IsExhausted && PressedUnaffordable(input))
             Float(Side.One, "No stamina!", ExhaustedColor);
         if (_floatingText && _duel.One.CanAct) PressedBlocked(input);
 
         // The opponent doesn't think during hit-stop, so its own timers stay in step with the fight.
-        var opponent = _clock.IsFrozen ? BrainInput.None : OpponentInput();
+        var opponent = _clock.IsFrozen ? BrainInput.None
+            : scripted != null ? new BrainInput(scripted.Value.Two, scripted.Value.TwoWalk) : OpponentInput();
         // Double-tapping one of the four directions asks for a quick step that way.
-        var walk = Controls.WalkInput();
+        var walk = scripted?.OneWalk ?? Controls.WalkInput();
         var quickStep = _doubleTap.Update(DoubleTap.Cardinal(walk));
         // Roaming: the stick is relative to the free camera; you turn to face the way you go and walk (or step) forward.
         if (RunRoaming) RoamWalk(ref walk, ref quickStep);

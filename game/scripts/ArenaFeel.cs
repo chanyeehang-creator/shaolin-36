@@ -712,6 +712,9 @@ public partial class Arena
         float energy = 1.5f + sizeM * 4f;
         var light = new OmniLight3D { Position = at, LightColor = color, LightEnergy = energy, OmniRange = 1.5f + sizeM * 2f };
         AddChild(light);
+        // Placeholders (Chan, Q10) until the ink marks are built: the frame check reports their colour apart, not as a failure.
+        particles.AddToGroup(Brand.PlaceholderGroup);
+        light.AddToGroup(Brand.PlaceholderGroup);
         _sparks.Add(new Spark { Node = particles, Light = light, Energy = energy });
     }
 

@@ -1,3 +1,4 @@
+using System.Linq;
 using Godot;
 using Shaolin36.Core;
 using Shaolin36.Core.Brains;
@@ -144,6 +145,25 @@ public partial class Main : Node3D
         {
             var folder = roomAt + 1 < userArgs.Length ? userArgs[roomAt + 1] : "pose-shots/room";
             AddChild(new RoomShots(poses.Sheet!, hands.Sheet!, face.Sheet, rules.Rules!.ArenaWidth, rules.Rules!.BossArenaWidth, folder));
+            return;
+        }
+        // "-- --fight-shots <folder> [scenes...] [--res WxH]": the visual update's pictures, the real arena played by a script and
+        // filmed at set moments, with the check renders scripts/frame_check.py reads (scripts\fight-shots.bat).
+        int fightAt = System.Array.IndexOf(userArgs, "--fight-shots");
+        if (fightAt >= 0)
+        {
+            var rest = userArgs[(fightAt + 1)..].ToList();
+            var res = new Vector2I(Brand.DesignWidth, Brand.DesignHeight);
+            int resAt = rest.IndexOf("--res");
+            if (resAt >= 0 && resAt + 1 < rest.Count)
+            {
+                var wh = rest[resAt + 1].Split('x');
+                if (wh.Length == 2 && int.TryParse(wh[0], out int w) && int.TryParse(wh[1], out int h)) res = new Vector2I(w, h);
+                rest.RemoveRange(resAt, 2);
+            }
+            var folder = rest.Count > 0 ? rest[0] : "pose-shots/fight";
+            AddChild(new FightShots(() => new Arena(rules.Rules!, result.Techniques, feel.Sheet!, brains.Sheet!, run.Sheet!, poses.Sheet!,
+                upgrades.Sheet!, knacks.Sheet!, 1, hands.Sheet, face.Sheet, sounds.Sheet), folder, rest.Skip(1), res));
             return;
         }
         int shotsAt = System.Array.IndexOf(userArgs, "--pose-shots");

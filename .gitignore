@@ -34,3 +34,6 @@ __pycache__/
 
 # Raw 3D downloads, concept images and renders (see .claude/skills/shaolin-3d-pipeline)
 art-source/
+
+# The visual update's check renders (scripts/fight-shots.bat): made again on every run, only the pictures and reports are kept
+docs/visual-update/*/_check/
