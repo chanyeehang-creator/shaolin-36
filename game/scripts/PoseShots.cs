@@ -137,6 +137,7 @@ public partial class PoseShots : Node3D
         _body.Paint(new Color(0.30f, 0.62f, 0.50f), Colors.Black, 0);
         if (_hands != null)
         {
+            FighterModel.StudioLook = true;
             var model = FighterModel.Load(FighterModel.HeroPath, _hands, _face, out var problem);
             if (model == null)
             {

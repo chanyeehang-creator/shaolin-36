@@ -102,6 +102,7 @@ public partial class FaceStudio : Node3D
         });
         AddChild(_body);
         _body.Paint(new Color(0.30f, 0.62f, 0.50f), Colors.Black, 0);
+        FighterModel.StudioLook = true;
         _model = FighterModel.Load(FighterModel.HeroPath, _hands, out var problem);
         AddChild(_camera);
         BuildPanel();

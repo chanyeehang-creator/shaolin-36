@@ -44,11 +44,17 @@ public partial class Arena
     internal Node3D ShotPlayer => _player;
     internal Node3D ShotOpponent => _opponent;
     internal CanvasLayer ShotHud => _hudLayer;
+    /// <summary>The pigment of the opponent's emblem (Brand.cs, one allowed per model), or "" for none.</summary>
+    internal string ShotEmblem => _opponentModel is { Visible: true } m ? m.Look.Emblem?.Name ?? "" : "";
     internal Godot.Environment ShotEnvironment => _world;
 
-    /// <summary>The practice arena against <paramref name="brainId"/> (brains.csv), the 3D models on.</summary>
-    internal void ShotPractice(string brainId)
+    /// <summary>
+    /// The practice arena against <paramref name="brainId"/> (brains.csv), the 3D models on; <paramref name="put"/>: a move put
+    /// on one of your buttons first.
+    /// </summary>
+    internal void ShotPractice(string brainId, (Slot slot, string id)? put = null)
     {
+        if (put is { } p) _playerLoadout.Assign(p.slot, Find(p.id));
         if (_runMode) ToggleRunMode();
         int at = -1;
         for (int i = 0; i < _brains.Styles.Count; i++)
@@ -58,6 +64,9 @@ public partial class Arena
         NewDuel();
         ShowModel(true);
     }
+
+    /// <summary>The plain practice floor instead of the chamber (F6).</summary>
+    internal void ShotPlainFloor() => ShowRoom(false);
 
     /// <summary>The demo run's first screen (choosing a scroll), the 3D models on.</summary>
     internal void ShotRun() => ShowModel(true);

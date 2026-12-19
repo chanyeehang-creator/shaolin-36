@@ -189,6 +189,71 @@ public static class Brand
     public static readonly Color HeroRobeGrey = Color.FromHtml("#807a72");
 
     /// <summary>
+    /// How one model's painting becomes flat ink (Chan, 2026-12-19, plan questions Q2, Q3 and Q30). A tone painted darker than
+    /// <see cref="InkBelow"/> (as seen, 0 black to 1 white) is ink, anything lighter paper: the painting's own tones, never the
+    /// light. One number per model, to tune by eye.
+    /// </summary>
+    public readonly struct FigureInk
+    {
+        public readonly float InkBelow;
+        /// <summary>The robe's one grey (the hero's only; null: no robe grey on this model).</summary>
+        public readonly Color? Robe;
+        /// <summary>In the robe, ink is darker than this, and everything lighter the robe grey.</summary>
+        public readonly float RobeInkBelow;
+        /// <summary>On the trousers under the robe, paper from this tone up (the sash's white ties).</summary>
+        public readonly float RobePaperFrom;
+        /// <summary>One small flat emblem (allowed for an enemy later, Q2; none yet): its pigment, and its mask picture (white the
+        /// pigment, black the ink line round it, clear elsewhere).</summary>
+        public readonly Token? Emblem;
+        public readonly string? EmblemMask;
+
+        public FigureInk(float inkBelow, Color? robe = null, float robeInkBelow = 0, float robePaperFrom = 1, Token? emblem = null, string? emblemMask = null)
+        {
+            InkBelow = inkBelow;
+            Robe = robe;
+            RobeInkBelow = robeInkBelow;
+            RobePaperFrom = robePaperFrom;
+            Emblem = emblem;
+            EmblemMask = emblemMask;
+        }
+    }
+
+    /// <summary>智诛: paper skin, the grey robe, black accents.</summary>
+    public static readonly FigureInk HeroInk = new(0.45f, HeroRobeGrey, robeInkBelow: 0.12f, robePaperFrom: 0.72f);
+    /// <summary>The enemies (Chan's trial, Q3): easy mostly black, medium mostly white, the mini boss and boss a mix.</summary>
+    public static readonly FigureInk EasyInk = new(0.7f), MediumInk = new(0.5f), BossInk = new(0.6f);
+
+    /// <summary>The flat look of a model by its file's name (game/art/characters); any other file is one being tried for the hero.</summary>
+    public static FigureInk InkOf(string model) => model switch
+    {
+        "enemy_easy" => EasyInk,
+        "enemy_medium" => MediumInk,
+        "enemy_boss" => BossInk,
+        _ => HeroInk,
+    };
+
+    /// <summary>
+    /// The chamber: a surface laid out darker than this (ChamberRoom's tones, 0 black to 1 white) is ink, the rest paper. At
+    /// 0.15 the racks' insides, the doorways and the iron are black and every frame, railing and beam is paper with its lines:
+    /// about 15% of a fight frame is black, and a fighter in black stands out from the racks. At 0.5 the racks and railings are
+    /// solid black too, about 23% (the brand asks for under a fifth).
+    /// </summary>
+    public const float RoomInkBelow = 0.15f;
+
+    /// <summary>The foot shadow: how far the pool reaches past the feet (metres), and how it shrinks to
+    /// <see cref="ShadowSmallest"/> of its size for a fighter <see cref="ShadowRiseM"/> metres up (the top of a full 纵云梯).</summary>
+    public const float ShadowPastFeetM = 0.2f, ShadowSmallest = 0.35f, ShadowRiseM = 2.4f;
+
+    /// <summary>The flat light on the stick figures (F5), which keep their state colours until the wind-up rings (phase 3).</summary>
+    public const float StickFigureAmbient = 0.8f;
+
+    /// <summary>The playtest HUD until phase 6: a paper edge round its ink text, so it reads over the black racks too (pixels).</summary>
+    public const int PlaytestTextEdge = 6;
+
+    /// <summary>The pause and run screens' backing until phase 7 turns them into the Ink page: ink, a little see-through as before.</summary>
+    public static readonly Color MenuBack = new(Ink.Paper, 0.8f);
+
+    /// <summary>
     /// Node groups for the frame check (scripts/fight-shots.bat): a signal (a wind-up ring, a gauge, a seal) may carry a
     /// pigment; a placeholder (today's coloured sparks and hit flashes, Chan's Q10, until the ink marks are built) is
     /// reported apart, not as a failure.

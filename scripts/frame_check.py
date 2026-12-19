@@ -13,6 +13,7 @@ For every <scene>.png in the folder (with its _check/<scene>.nohud.png, .world.p
   3. Colour only from tokens.json, and only on signals: colour that is no token at all; token pigment left once the signals
      (Brand.SignalGroup) and placeholders (Brand.PlaceholderGroup: today's sparks and hit flashes, Chan's Q10) are hidden; the
      placeholders' colour, reported apart as a known placeholder, not a failure; and the pigment share against the 5% budget.
+     One small emblem in one pigment is allowed on the opponent, if its model has one (Brand.cs FigureInk; Chan, Q2).
 Writes <folder>/frame-check.md and, for each scene, _check/<scene>.check.png marking what failed (grey in red, stray colour
 in magenta, the robe grey off the hero in orange) over a faded copy of the frame.
 """
@@ -20,6 +21,7 @@ import json
 import os
 import re
 import sys
+from concurrent.futures import ProcessPoolExecutor
 
 from PIL import Image, ImageChops, ImageFilter
 
@@ -32,6 +34,8 @@ GREY_ALLOWED = 0.001     # a region passes "no grey" with at most this share of 
 STRAY_ALLOWED = 50       # pixels of stray colour forgiven (a few anti-aliased specks)
 BLACK_MAX = 0.20         # README.md rule 3: solid black under about a fifth of a gameplay frame
 PIGMENT_MAX = 0.05       # README.md rule 4: pigment under about 5% of a gameplay frame (12% while a form is active)
+
+EMBLEM_MAX = 0.02        # an enemy may carry one small flat emblem in one pigment (Chan, Q2): at most this share of the figure
 
 PIGMENTS = ["cinnabar", "azurite", "malachite", "gamboge", "malachite-pale", "ochre"]
 NEVER_ON_FIGHTERS_OR_FLOOR = ["ink-pale", "ink-faded", "paper-shade"]
@@ -153,7 +157,8 @@ def check_scene(folder, scene, tokens, robe):
     grey = either(grey, without(robe_world, player))      # the robe grey is allowed on the hero alone
     # The interface: wherever the HUD changes the frame (and a couple of pixels round it).
     hud = threshold(max_channel(ImageChops.difference(frame, nohud)), 8).filter(ImageFilter.MaxFilter(5))
-    robe_off_hero = either(both(robe_world, without(world, player)), both(erode(a.token("hero-robe")), hud))
+    # (His robe's tails can swing a hair between the two pictures, which would pass for interface: not on him.)
+    robe_off_hero = either(both(robe_world, without(world, player)), both(erode(a.token("hero-robe")), without(hud, player)))
     grey_problems = Image.new("L", frame.size, 0)
     for label, region in (("the hero", player), ("the opponent", opponent), ("the floor", floor)):
         size = count(region)
@@ -191,6 +196,12 @@ def check_scene(folder, scene, tokens, robe):
     rows.append(("Colour only from tokens.json", "passed" if n_off <= STRAY_ALLOWED else "failed",
                  f"{n_off} pixels of colour that is no token (placeholders hidden)"))
     stray_pig = c2.token(*PIGMENTS)
+    if note.get("emblem"):
+        emblem = both(c2.token(note["emblem"]), opponent)
+        small = count(emblem) <= EMBLEM_MAX * count(opponent)
+        rows.append(("The opponent's one emblem is small", "passed" if small else "failed",
+                     f"{pct(count(emblem), count(opponent))} of the opponent in {note['emblem']}"))
+        stray_pig = without(stray_pig, emblem)
     n_stray = count(stray_pig)
     rows.append(("Pigment only on signals", "passed" if n_stray <= STRAY_ALLOWED else "failed",
                  f"{n_stray} pixels of token pigment with the signals and placeholders hidden"))
@@ -231,8 +242,10 @@ def main():
              "Running `scripts\\fight-shots.bat` on this folder also makes `_check/<scene>.check.png` (kept out of git), marking "
              "what failed: grey in red, stray colour in magenta, the robe grey off the hero in orange.", ""]
     failed = 0
-    for scene in scenes:
-        note, rows = check_scene(folder, scene, tokens, robe)
+    # The scenes are checked side by side, on at most four cores.
+    with ProcessPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
+        results = list(pool.map(check_scene, [folder] * len(scenes), scenes, [tokens] * len(scenes), [robe] * len(scenes)))
+    for scene, (note, rows) in zip(scenes, results):
         failed += sum(1 for r in rows if r[1] == "failed")
         lines += [f"## {scene}", "", note.get("note", ""), "", "| Check | Result | Measured |", "| --- | --- | --- |"]
         lines += [f"| {c} | {r} | {m} |" for c, r, m in rows]

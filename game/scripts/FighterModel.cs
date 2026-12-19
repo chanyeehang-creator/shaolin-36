@@ -9,8 +9,8 @@ namespace Shaolin36.Game;
 /// <summary>
 /// A rigged 3D fighter in the ink look, standing where its <see cref="Mannequin"/> stands (add it as the mannequin's child:
 /// the origin is between the feet and it faces -Z, like the mannequin). It loads a Mixamo-rigged model made by the art
-/// pipeline (.claude/skills/shaolin-3d-pipeline), swaps its materials for the ink shader (the texture's three tones, one hard
-/// light step, a black outline whose width per vertex is in UV2.x).
+/// pipeline (.claude/skills/shaolin-3d-pipeline), swaps its materials for the ink shader (each painted tone flat paper or ink,
+/// and the hero's robe its one grey, by Brand.cs; an ink outline whose width per vertex is in UV2.x).
 /// Posing: the mannequin it stands on calls <see cref="Follow"/> after every pose, and each bone takes the turn of the
 /// mannequin's joint it matches (the arms and legs are first turned straight down, as the mannequin's hang at rest, so the
 /// same angles mean the same thing on both). The chest's turn is spread over the three spine bones and the head's over the
@@ -65,8 +65,19 @@ public partial class FighterModel : Node3D
 
     private readonly List<ShaderMaterial> _inks = new();
     private ShaderMaterial? _outline;
-    private Color _tellColor = Colors.White;
+    private Color _tellColor;
     private float _tellAmount;
+
+    /// <summary>
+    /// The developer tools' look (the hand and face studios, pose-shots; Chan, Q25: leave them as they are): the painting's own
+    /// greys with a hard light step, so a pose's shape can be judged. The game itself is always flat paper and ink. Set before
+    /// a model is loaded.
+    /// </summary>
+    public static bool StudioLook { get; set; }
+
+    // The hero's trousers on his body's mesh (its rest pose, metres up): from the knees to the sash. Painted grey there is robe;
+    // painted grey anywhere else on him (the leg wraps, a shaded arm) is paper or ink like the rest.
+    private const float TrousersFrom = 0.47f, TrousersTo = 1.12f;
 
     // Which mannequin joint each bone copies.
     private enum Source { Rest, Hips, Spine, Spine1, Spine2, Neck, Head, ArmR, ForeArmR, ArmL, ForeArmL, LegR, ShinR, LegL, ShinL, Count }
@@ -250,6 +261,9 @@ public partial class FighterModel : Node3D
     /// <summary>The model's skeleton (bones named as Mixamo names them, "mixamorig_Hips"...).</summary>
     public Skeleton3D Skeleton { get; private set; } = null!;
 
+    /// <summary>How its painting is made flat (Brand.cs).</summary>
+    public Brand.FigureInk Look { get; private set; }
+
     /// <summary>Its meshes (智诛: the body, and the sash strips that hang from their own bones).</summary>
     public List<MeshInstance3D> Meshes { get; } = new();
 
@@ -281,7 +295,8 @@ public partial class FighterModel : Node3D
             model.Free();
             return null;
         }
-        model.Ink();
+        model.Look = Brand.InkOf(System.IO.Path.GetFileNameWithoutExtension(path));
+        model.Ink(model.Look);
         if (!model.Rig(out problem))
         {
             problem = $"{path}: {problem}";
@@ -1279,32 +1294,52 @@ public partial class FighterModel : Node3D
     }
 
     /// <summary>
-    /// Gives every surface the ink shader (keeping its texture) with the outline as a second pass. A model with cloth hanging on
-    /// chains (a long robe, wide sleeves) gets the two-sided ink, so where its cloth lifts or folds the inside is drawn as cloth
-    /// rather than the outline's black shell.
+    /// Gives every surface the ink shader (keeping its painting) with the outline as a second pass, made flat as
+    /// <paramref name="look"/> says. A model with cloth hanging on chains (a long robe, wide sleeves) gets the two-sided ink, so
+    /// where its cloth lifts or folds the inside is drawn as cloth rather than the outline's black shell.
     /// </summary>
-    private void Ink()
+    private void Ink(Brand.FigureInk look)
     {
         bool cloth = Skeleton.FindBone("Robe0_1") >= 0 || Skeleton.FindBone("SleeveL0_1") >= 0 || Skeleton.FindBone("SleeveR0_1") >= 0;
         var ink = GD.Load<Shader>(cloth ? InkClothShaderPath : InkShaderPath);
         var outline = _outline = new ShaderMaterial { Shader = GD.Load<Shader>(OutlineShaderPath) };
+        outline.SetShaderParameter("ink", Brand.Ink.Paper);
         if (cloth) outline.SetShaderParameter("sink_m", ClothSink);
-        var byTexture = new Dictionary<Texture2D, ShaderMaterial>();
+        var made = new Dictionary<(Texture2D, RobePart), ShaderMaterial>();
         foreach (var m in Meshes)
         {
+            // The robe is the hero's torn skirt and sash tails (their own meshes), and the trousers on his body.
+            var part = look.Robe == null ? RobePart.None : IsMainMesh(m) ? RobePart.Trousers : RobePart.All;
+            if (part == RobePart.Trousers && !StudioLook && m.Mesh is ArrayMesh body) m.Mesh = MarkTrousers(body);
             for (int s = 0; s < m.Mesh.GetSurfaceCount(); s++)
             {
                 var painted = m.GetActiveMaterial(s) as BaseMaterial3D;
                 var texture = painted?.AlbedoTexture;
                 if (texture == null) continue;
-                if (!byTexture.TryGetValue(texture, out var mat))
+                if (!made.TryGetValue((texture, part), out var mat))
                 {
                     mat = new ShaderMaterial { Shader = ink, NextPass = outline };
                     mat.SetShaderParameter("tone", texture);
-                    // an emission texture marks what the light's step leaves alone (the eyes: ink.gdshader's unlit)
+                    mat.SetShaderParameter("paper", Brand.Paper.Paper);
+                    mat.SetShaderParameter("ink", Brand.Ink.Paper);
+                    mat.SetShaderParameter("ink_below", look.InkBelow);
+                    if (look.Robe is { } robe)
+                    {
+                        mat.SetShaderParameter("robe_part", (int)part);
+                        mat.SetShaderParameter("robe", robe);
+                        mat.SetShaderParameter("robe_ink_below", look.RobeInkBelow);
+                        mat.SetShaderParameter("robe_paper_from", look.RobePaperFrom);
+                    }
+                    if (look.Emblem is { } emblem && look.EmblemMask != null)
+                    {
+                        mat.SetShaderParameter("emblem", GD.Load<Texture2D>(look.EmblemMask));
+                        mat.SetShaderParameter("emblem_colour", emblem.Paper);
+                    }
+                    mat.SetShaderParameter("studio", StudioLook);
+                    // an emission texture marks what the studio look's light step leaves alone (the eyes)
                     if (painted!.EmissionEnabled && painted.EmissionTexture != null)
                         mat.SetShaderParameter("unlit", painted.EmissionTexture);
-                    byTexture[texture] = mat;
+                    made[(texture, part)] = mat;
                     _inks.Add(mat);
                 }
                 m.SetSurfaceOverrideMaterial(s, mat);
@@ -1312,9 +1347,31 @@ public partial class FighterModel : Node3D
         }
     }
 
+    /// <summary>What of a surface is the hero's robe (ink.gdshaderinc's robe_part).</summary>
+    private enum RobePart { None = 0, Trousers = 1, All = 2 }
+
+    /// <summary>A copy of the hero's body with its trousers marked in the vertex colour's red, for the ink shader's robe grey.</summary>
+    private static ArrayMesh MarkTrousers(ArrayMesh source)
+    {
+        if (source.GetBlendShapeCount() > 0) return source;
+        var mesh = new ArrayMesh { ResourceName = source.ResourceName };
+        for (int s = 0; s < source.GetSurfaceCount(); s++)
+        {
+            var arrays = source.SurfaceGetArrays(s);
+            var at = (Vector3[])arrays[(int)Mesh.ArrayType.Vertex];
+            var marks = new Color[at.Length];
+            for (int i = 0; i < at.Length; i++) marks[i].R = at[i].Y > TrousersFrom && at[i].Y < TrousersTo ? 1 : 0;
+            arrays[(int)Mesh.ArrayType.Color] = marks;
+            mesh.AddSurfaceFromArrays(source.SurfaceGetPrimitiveType(s), arrays, null, null, source.SurfaceGetFormat(s) & Mesh.ArrayFormat.FlagUse8BoneWeights);
+            mesh.SurfaceSetMaterial(s, source.SurfaceGetMaterial(s));
+        }
+        return mesh;
+    }
+
     /// <summary>
     /// Shows a wind-up tell (brief F; Arena.ModelTell picks it): <paramref name="amount"/> (0 to 1) of <paramref name="color"/>
-    /// as a glow in from the rim, a tint over the paper and grey tones and a coloured, thicker outline. 0 = the plain ink.
+    /// as a glow in from the rim, a tint over the paper and grey tones and a coloured, thicker outline. 0 = the plain ink. Only
+    /// pose-shots' "tells" films it: in the game no fighter's body is ever tinted (03-combat-ink.md).
     /// </summary>
     public void Tell(Color color, float amount)
     {
@@ -1333,7 +1390,8 @@ public partial class FighterModel : Node3D
 
     public override void _Ready()
     {
-        // The light step follows the scene's sun, if it has one.
+        // The studio look's light step follows the scene's sun, if it has one. The game's own look takes no light.
+        if (!StudioLook) return;
         foreach (var n in GetTree().Root.FindChildren("*", nameof(DirectionalLight3D), true, false))
         {
             if (n is not DirectionalLight3D sun) continue;

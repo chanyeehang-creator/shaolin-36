@@ -231,6 +231,24 @@ public partial class Mannequin : Node3D
         return Mathf.RadToDeg((GuardHand - shoulder).AngleTo(head - shoulder));
     }
 
+    /// <summary>How many points <see cref="BodyPoints"/> gives.</summary>
+    public const int BodyPointCount = 8;
+
+    /// <summary>Where the body is now, in the world (the soles, knees, hips, hands and head), for its shadow on the floor (<see cref="FootShadow"/>).</summary>
+    public void BodyPoints(System.Span<Vector3> at)
+    {
+        var sole = new Vector3(0, -ShinLength - FootDrop, -0.06f);
+        var hand = new Vector3(0, -ForearmLength, 0);
+        at[0] = _kneeR.GlobalTransform * sole;
+        at[1] = _kneeL.GlobalTransform * sole;
+        at[2] = _kneeR.GlobalPosition;
+        at[3] = _kneeL.GlobalPosition;
+        at[4] = _hips.GlobalPosition;
+        at[5] = _elbowR.GlobalTransform * hand;
+        at[6] = _elbowL.GlobalTransform * hand;
+        at[7] = HeadCentre;
+    }
+
     /// <summary>A new fight: the guard hand starts from the stance's own again.</summary>
     public void NewFight()
     {

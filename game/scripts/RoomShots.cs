@@ -24,7 +24,7 @@ public partial class RoomShots : Node3D
     private readonly Mannequin _me = new(), _them = new();
     private readonly Camera3D _camera = new() { Fov = 55 };
     private ChamberRoom _room = null!;
-    private DirectionalLight3D _sun = null!;
+    private readonly FootShadow _myShadow = new(), _theirShadow = new();
 
     private readonly List<double> _frames = new();
     private bool _timing;
@@ -42,23 +42,15 @@ public partial class RoomShots : Node3D
     public override async void _Ready()
     {
         DisplayServer.WindowSetSize(new Vector2I(1280, 720));
-        AddChild(new WorldEnvironment
-        {
-            Environment = new Godot.Environment
-            {
-                BackgroundMode = Godot.Environment.BGMode.Color,
-                BackgroundColor = new Color(0.95f, 0.95f, 0.95f),
-                AmbientLightSource = Godot.Environment.AmbientSource.Color,
-                AmbientLightColor = new Color(0.78f, 0.78f, 0.76f),
-            },
-        });
-        _sun = new DirectionalLight3D { RotationDegrees = ChamberRoom.SunDegrees, ShadowEnabled = true, ShadowOpacity = 1f };
-        AddChild(_sun);
+        AddChild(new WorldEnvironment { Environment = InkPage.World() });
+        AddChild(InkPage.Sun());
+        AddChild(_myShadow);
+        AddChild(_theirShadow);
         AddChild(_camera);
         AddChild(_me);
         AddChild(_them);
-        _me.Paint(new Color(0.30f, 0.62f, 0.50f), Colors.Black, 0);
-        _them.Paint(new Color(0.85f, 0.50f, 0.25f), Colors.Black, 0);
+        _me.Paint(Brand.Malachite.Paper, Brand.Ink.Paper, 0);
+        _them.Paint(Brand.Ochre.Paper, Brand.Ink.Paper, 0);
         var model = FighterModel.Load(FighterModel.HeroPath, _hands, _face, out var problem);
         if (model != null)
         {
@@ -109,10 +101,8 @@ public partial class RoomShots : Node3D
         Engine.MaxFps = 0;
         var inked = await Measure(true);
         _room.Inked = false;
-        _sun.ShadowOpacity = 0.45f;
         var blocks = await Measure(true);
         _room.Inked = true;
-        _sun.ShadowOpacity = 1f;
         var without = await Measure(false);
         GD.Print($"room shots: frame time with the inked chamber: average {inked.avg:0.0} ms, worst 5% {inked.worst:0.0} ms; grey blocks: average {blocks.avg:0.0} ms, worst 5% {blocks.worst:0.0} ms; plain floor: average {without.avg:0.0} ms, worst 5% {without.worst:0.0} ms");
         GD.Print($"room shots: pictures in {_folder}");
@@ -144,6 +134,16 @@ public partial class RoomShots : Node3D
             _them.Transform = new Transform3D(Basis.LookingAt(-face, Vector3.Up), b);
             _them.Apply(_poses.Stance);
         }
+        _theirShadow.Visible = !roam;
+        Cast(_myShadow, _me);
+        if (!roam) Cast(_theirShadow, _them);
+    }
+
+    private static void Cast(FootShadow shadow, Mannequin body)
+    {
+        System.Span<Vector3> points = stackalloc Vector3[Mannequin.BodyPointCount];
+        body.BodyPoints(points);
+        shadow.Under(points, 1);
     }
 
     /// <summary>Puts the camera where the fight (or roaming) camera would be, and hides what's in its way.</summary>

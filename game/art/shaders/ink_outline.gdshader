@@ -8,12 +8,12 @@
 shader_type spatial;
 render_mode unshaded, cull_front, specular_disabled, shadows_disabled;
 
-uniform vec3 ink : source_color = vec3(0.01);
+uniform vec3 ink : source_color;   // Brand.Ink, set by FighterModel
 uniform float outline_m = 0.006;
 uniform float outline_px = 1.6;
 uniform float sink_m = 0.01;
-// A wind-up tell (FighterModel.Tell): the line takes on tell_color and thickens, tell_amount of the way. 0 = black ink.
-uniform vec3 tell_color : source_color = vec3(1.0);
+// A wind-up tell (FighterModel.Tell, in the developer tools only): the line takes on tell_color and thickens, tell_amount of the way. 0 = black ink.
+uniform vec3 tell_color : source_color;
 uniform float tell_amount : hint_range(0.0, 1.0) = 0.0;
 
 void vertex() {
