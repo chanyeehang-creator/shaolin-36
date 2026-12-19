@@ -81,6 +81,44 @@ public partial class FightShots : Node
             Script = WalkInAndPress(Slot.Square),
             FilmWhen = (a, _) => a.ShotClock.IsFrozen && a.ShotDuel.Hits.Any(h => h.Attacker == Side.One && h.Landed),
         };
+        // The other two enemy models, as fight_stance.
+        yield return new Scene
+        {
+            Name = "fight_easy", Note = "practice arena against the novice (弟子, the easy enemy model), both in the stance",
+            Setup = a => a.ShotPractice("novice"),
+        };
+        yield return new Scene
+        {
+            Name = "fight_boss", Note = "practice arena against the master (方丈, the mini boss's and boss's model), both in the stance",
+            Setup = a => a.ShotPractice("master"),
+        };
+        // A full 纵云梯 (the button held), near its top: the shadow small under you.
+        yield return new Scene
+        {
+            Name = "fight_jump", Note = "you at the top of a full 纵云梯: the shadow shrinks as you rise",
+            Setup = a => a.ShotPractice("monk", (Slot.Cross, "zongyun_ti")),
+            Script = d => d.Tick < 30 ? ShotInput.None
+                : new ShotInput(new SlotInput(d.Tick == 30 ? Bit(Slot.Cross) : (byte)0, Bit(Slot.Cross)), MoveInput.None, SlotInput.None, MoveInput.None),
+            FilmWhen = Falling(),
+        };
+        // A charged 扫堂腿 (the button held) takes the monk's legs: the shadow stretches under the lying body.
+        yield return new Scene
+        {
+            Name = "fight_down", Note = "the monk lying knocked down by your charged 扫堂腿: the shadow lies under the whole body",
+            Setup = a => a.ShotPractice("monk", (Slot.Square, "saotang_tui_1")),
+            Script = WalkInAndPress(Slot.Square, hold: true),
+            FilmWhen = (a, _) => a.ShotDuel.Two.State == FighterState.KnockedDown && a.ShotDuel.Two.DownFrame >= 30,
+        };
+        // The plain floor (F6).
+        yield return new Scene
+        {
+            Name = "plain_floor", Note = "the plain practice floor (F6)",
+            Setup = a =>
+            {
+                a.ShotPractice("monk");
+                a.ShotPlainFloor();
+            },
+        };
         // The pause menu over the practice fight.
         yield return new Scene
         {
@@ -107,19 +145,34 @@ public partial class FightShots : Node
         };
     }
 
-    /// <summary>You walk toward the opponent until within the move's reach on <paramref name="slot"/>, then press it once.</summary>
-    private static Func<Duel, ShotInput> WalkInAndPress(Slot slot)
+    private static byte Bit(Slot slot) => (byte)(1 << (int)slot);
+
+    /// <summary>The first frame you are lower than the frame before, up in the air: the top of a jump.</summary>
+    private static Func<Arena, int, bool> Falling()
+    {
+        int last = 0;
+        return (a, _) =>
+        {
+            int now = a.ShotDuel.HeightCm(a.ShotDuel.One);
+            bool top = last > 100 && now < last;
+            last = now;
+            return top;
+        };
+    }
+
+    /// <summary>You walk toward the opponent until within the move's reach on <paramref name="slot"/>, then press it once (or press and <paramref name="hold"/> it).</summary>
+    private static Func<Duel, ShotInput> WalkInAndPress(Slot slot, bool hold = false)
     {
         bool pressed = false;
         return d =>
         {
-            if (pressed) return ShotInput.None;
+            if (pressed) return hold ? new ShotInput(new SlotInput(0, Bit(slot)), MoveInput.None, SlotInput.None, MoveInput.None) : ShotInput.None;
             var move = d.One.Loadout[slot];
             if (move != null && d.DistanceCm > move.ReachCm - 15)
                 return new ShotInput(SlotInput.None, MoveInput.WalkForward, SlotInput.None, MoveInput.None);
             if (!d.One.CanAct) return ShotInput.None;
             pressed = true;
-            return new ShotInput(SlotInput.Press(slot), MoveInput.None, SlotInput.None, MoveInput.None);
+            return new ShotInput(hold ? new SlotInput(Bit(slot), Bit(slot)) : SlotInput.Press(slot), MoveInput.None, SlotInput.None, MoveInput.None);
         };
     }
 
@@ -214,7 +267,7 @@ public partial class FightShots : Node
 
         var note = new Godot.Collections.Dictionary
         {
-            ["scene"] = scene.Name, ["note"] = scene.Note, ["gameplay"] = scene.Gameplay, ["theme"] = "paper",
+            ["scene"] = scene.Name, ["note"] = scene.Note, ["gameplay"] = scene.Gameplay, ["theme"] = "paper", ["emblem"] = arena.ShotEmblem,
             ["tick"] = arena.ShotDuel.Tick, ["width"] = _size.X, ["height"] = _size.Y,
         };
         System.IO.File.WriteAllText(check + ".json", Json.Stringify(note, "  "));
@@ -263,7 +316,7 @@ public partial class FightShots : Node
                 g.MaterialOverride = material;
                 g.Visible = shown;
             });
-            if (g is Label3D || g is CpuParticles3D || g is GpuParticles3D || g.Name == "InkLines")
+            if (g is Label3D || g is CpuParticles3D || g is GpuParticles3D || g is FootShadow || g.Name == "InkLines")
             {
                 g.Visible = false;
                 continue;
@@ -271,7 +324,11 @@ public partial class FightShots : Node
             var colour = Within(g, arena.ShotPlayer) ? PlayerMask : Within(g, arena.ShotOpponent) ? OpponentMask
                 : g.Name == "Floor" || g.GetParent()?.Name == "Floor" ? FloorMask : WorldMask;
             if (!flat.TryGetValue(colour, out var m))
-                flat[colour] = m = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = colour };
+                flat[colour] = m = new StandardMaterial3D
+                {
+                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = colour,
+                    CullMode = BaseMaterial3D.CullModeEnum.Disabled,   // a skirt seen from inside is the fighter's too
+                };
             g.MaterialOverride = m;
         }
         return () =>
