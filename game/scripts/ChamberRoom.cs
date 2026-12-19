@@ -496,7 +496,8 @@ public partial class ChamberRoom : Node3D
     private void DrawLines()
     {
         var pen = new ShaderMaterial { Shader = _lineShader, RenderPriority = -128 };
-        pen.SetShaderParameter("ink", Brand.Ink.Paper);
+        InkPage.Set(pen);
+        pen.SetShaderParameter("pale", Brand.InkPale.Paper);
         _lines = new MeshInstance3D
         {
             Name = "InkLines",

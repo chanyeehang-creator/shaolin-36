@@ -165,6 +165,8 @@ public partial class Arena : Node3D
     private RichTextLabel _menu = null!;
     // Each fighter's shadow: the ink pool under it (look only).
     private FootShadow _playerShadow = null!, _opponentShadow = null!;
+    // Each 3D model's contour and inner lines (look only).
+    private FigureLines _playerLines = null!, _opponentLines = null!;
     private Label _help = null!, _pad = null!;
     private ColorRect _menuBack = null!;
     private string _lastPadInput = "";
@@ -368,6 +370,8 @@ public partial class Arena : Node3D
         ShowModel(_modelOn);
         AddChild(_playerShadow = new FootShadow());
         AddChild(_opponentShadow = new FootShadow());
+        AddChild(_playerLines = new FigureLines(FighterModel.HeroFigure));
+        AddChild(_opponentLines = new FigureLines(FighterModel.OpponentFigure));
         _playerReach = ReachBar();
         _opponentReach = ReachBar();
 
@@ -545,6 +549,7 @@ public partial class Arena : Node3D
             else
             {
                 model.Visible = false;
+                model.Figure = FighterModel.OpponentFigure;
                 _opponent.AddChild(model);
             }
             _enemyModels[tier] = model;
@@ -1647,6 +1652,9 @@ public partial class Arena : Node3D
     {
         UpdateFeel((float)delta);
         RoomCutaway();
+        // The camera is placed for this frame: the models' lines follow.
+        DrawLines(_playerLines, _player, true);
+        DrawLines(_opponentLines, _opponent, _opponent.Visible);
         for (int i = _floats.Count - 1; i >= 0; i--)
         {
             var t = _floats[i];
@@ -1663,6 +1671,13 @@ public partial class Arena : Node3D
             t.Label.Modulate = new Color(c.R, c.G, c.B, k < 0.6f ? 1f : 1f - (k - 0.6f) / 0.4f);
             t.Label.OutlineModulate = new Color(0, 0, 0, t.Label.Modulate.A);
         }
+    }
+
+    private void DrawLines(FigureLines lines, Mannequin body, bool there)
+    {
+        System.Span<Vector3> points = stackalloc Vector3[Mannequin.BodyPointCount];
+        body.BodyPoints(points);
+        lines.Frame(_camera, points, body.Scale.Y, there && body.Model is { Visible: true });
     }
 
     private void ClearFloats()

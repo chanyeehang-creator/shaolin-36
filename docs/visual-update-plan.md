@@ -55,6 +55,8 @@ Where these differ from the sections below, these win.
 
 **Models (2026-12-20)**
 - Q31: yes. The 3D models are the default from phase 1; F5 brings back the stick figures.
+- Q32: keep the lighter racks (only their insides black).
+- Q4, Q5, judged in phase 2's pictures: the head's line stays as wide as the body's, and the fold lines stay.
 
 **Process.** Q28: yes. Q29: yes to both. Section 5: item 1 as Q9; items 2 to 4 accepted as proposed.
 
@@ -74,7 +76,7 @@ Where these differ from the sections below, these win.
 - **The racks are no longer solid black.** The plan left them black until phase 5 and expected the black share to fail. With
   the room's one threshold at 0.15 instead of 0.5 (`Brand.RoomInkBelow`), only the racks' insides, the doorways and the iron
   are ink: a fight frame is about 15% black instead of 23%, so it passes, and the mostly black novice stands out from the
-  racks. `docs/visual-update/phase-1/compare_racks_black.png` shows 0.5. **Q32: keep the light racks, or go back to black?**
+  racks. `docs/visual-update/phase-1/compare_racks_black.png` shows 0.5. **Q32: keep the light racks, or go back to black?** (Answered: keep them.)
 - The enemies' thresholds follow the Q3 trial: easy 0.7 (mostly black), medium 0.5 (mostly white, a black sash), boss 0.6
   (half and half). Phase 4 judges them side by side.
 - The hero's robe grey covers his skirt, sash tails and trousers; the painting's darkest patches stay ink
@@ -91,6 +93,21 @@ Where these differ from the sections below, these win.
   glow had to go. Their strokes and layout come in phase 8.
 - The shot tool films five more scenes: the easy and boss models, the top of a full jump, a knockdown, and the plain floor.
 - Frame time in the chamber on this laptop at 1280 x 720: about 8 ms, from about 14 ms (no shadow maps).
+
+**Phase 2 (2026-12-20).**
+- **The fighters' lines are a screen pass, not the outline shell the plan named.** At 6 px the shell drew every overlap at full
+  weight, so hands and faces clogged into black. `ink_figures.gdshader` with `FigureLines.cs` draws `stroke-figure` round the
+  silhouette only and `stroke-line` inside it (an arm across the chest, a sharp fold in cloth), over just the part of the
+  screen each fighter covers. The hand and face studios and pose-shots keep the shell.
+- The contour measures 5.4 to 5.7 px at 1920 x 1080 (for 6) and 3.7 to 4.0 px at 1280 x 720 (for 4), the same at 1.2, 3 and
+  6 m. `frame_check.py` measures it in the three `line_` scenes.
+- Found: the old outline was never held to a least width on screen (a sign error), which is why it thinned with distance.
+- The room's lines are now `stroke-hair` and `stroke-line` at 1080 lines (they were about 2 and 3 px).
+- Q4: the head's line is as wide as the body's (`Brand.HeadLine`; 0.84 restores the earlier pick). Q5: fold lines are on, on
+  cloth only, so the bagua stays clear (`Brand.FoldCreaseDegrees`). `docs/visual-update/phase-2/compare_lines.png` shows both
+  choices.
+- The line pass can already draw far scenery in `ink-pale` (`pale_beyond` in `ink_lines.gdshader`); nothing uses it until phase 5.
+- Frame time in the chamber: about 8.4 ms at 1280 x 720 (about 8 in phase 1).
 
 **Brand folder:** `D:\Shaolin 36 pose reference\shaolin-36-brand\brand` (the folder that holds `NOTES.md`). It is read-only.
 Everything in it was read: `NOTES.md`, `README.md`, `guides/01-world.md` to `05-forms.md`, `tokens.json`, the 11 renders in

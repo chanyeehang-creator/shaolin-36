@@ -68,6 +68,9 @@ public partial class Arena
     /// <summary>The plain practice floor instead of the chamber (F6).</summary>
     internal void ShotPlainFloor() => ShowRoom(false);
 
+    /// <summary>No foot shadows (to measure the fighters' contour down to the feet).</summary>
+    internal void ShotNoShadows() => _playerShadow.Mesh = _opponentShadow.Mesh = null;
+
     /// <summary>The demo run's first screen (choosing a scroll), the 3D models on.</summary>
     internal void ShotRun() => ShowModel(true);
 

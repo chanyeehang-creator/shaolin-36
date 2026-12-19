@@ -232,6 +232,15 @@ public static class Brand
         _ => HeroInk,
     };
 
+    /// <summary>The head's contour against the body's (Chan, Q4: the same). His earlier pick was 0.84: put it back here.</summary>
+    public const float HeadLine = 1f;
+
+    /// <summary>A contour's brush swell: this share wider underneath and to the right, and as much thinner on top (01-world.md: "a slight swell").</summary>
+    public const float ContourSwell = 0.25f;
+
+    /// <summary>A fighter's fold lines (Chan, Q5) are drawn where the surface turns this sharply, in degrees: more = fewer lines, 180 = none.</summary>
+    public const float FoldCreaseDegrees = 45f;
+
     /// <summary>
     /// The chamber: a surface laid out darker than this (ChamberRoom's tones, 0 black to 1 white) is ink, the rest paper. At
     /// 0.15 the racks' insides, the doorways and the iron are black and every frame, railing and beam is paper with its lines:

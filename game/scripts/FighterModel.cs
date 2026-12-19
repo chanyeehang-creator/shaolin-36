@@ -10,7 +10,7 @@ namespace Shaolin36.Game;
 /// A rigged 3D fighter in the ink look, standing where its <see cref="Mannequin"/> stands (add it as the mannequin's child:
 /// the origin is between the feet and it faces -Z, like the mannequin). It loads a Mixamo-rigged model made by the art
 /// pipeline (.claude/skills/shaolin-3d-pipeline), swaps its materials for the ink shader (each painted tone flat paper or ink,
-/// and the hero's robe its one grey, by Brand.cs; an ink outline whose width per vertex is in UV2.x).
+/// and the hero's robe its one grey, by Brand.cs; FigureLines draws its lines).
 /// Posing: the mannequin it stands on calls <see cref="Follow"/> after every pose, and each bone takes the turn of the
 /// mannequin's joint it matches (the arms and legs are first turned straight down, as the mannequin's hang at rest, so the
 /// same angles mean the same thing on both). The chest's turn is spread over the three spine bones and the head's over the
@@ -1294,8 +1294,7 @@ public partial class FighterModel : Node3D
     }
 
     /// <summary>
-    /// Gives every surface the ink shader (keeping its painting) with the outline as a second pass, made flat as
-    /// <paramref name="look"/> says. A model with cloth hanging on chains (a long robe, wide sleeves) gets the two-sided ink, so
+    /// Gives every surface the ink shader (keeping its painting), made flat as <paramref name="look"/> says. A model with cloth hanging on chains (a long robe, wide sleeves) gets the two-sided ink, so
     /// where its cloth lifts or folds the inside is drawn as cloth rather than the outline's black shell.
     /// </summary>
     private void Ink(Brand.FigureInk look)
@@ -1318,7 +1317,9 @@ public partial class FighterModel : Node3D
                 if (texture == null) continue;
                 if (!made.TryGetValue((texture, part), out var mat))
                 {
-                    mat = new ShaderMaterial { Shader = ink, NextPass = outline };
+                    // In the game FigureLines draws the lines; the developer tools keep the outline shell they had.
+                    mat = new ShaderMaterial { Shader = ink, NextPass = StudioLook ? outline : null };
+                    mat.SetShaderParameter("figure", _figure);
                     mat.SetShaderParameter("tone", texture);
                     mat.SetShaderParameter("paper", Brand.Paper.Paper);
                     mat.SetShaderParameter("ink", Brand.Ink.Paper);
@@ -1344,6 +1345,22 @@ public partial class FighterModel : Node3D
                 }
                 m.SetSurfaceOverrideMaterial(s, mat);
             }
+        }
+    }
+
+    /// <summary>The numbers the fighters' pixels carry for <see cref="FigureLines"/>, over the room's parts (1 to 100).</summary>
+    public const int HeroFigure = 110, OpponentFigure = 111;
+
+    private int _figure = HeroFigure;
+
+    /// <summary>Which fighter this model is on screen (<see cref="HeroFigure"/> or <see cref="OpponentFigure"/>).</summary>
+    public int Figure
+    {
+        get => _figure;
+        set
+        {
+            _figure = value;
+            foreach (var mat in _inks) mat.SetShaderParameter("figure", value);
         }
     }
 

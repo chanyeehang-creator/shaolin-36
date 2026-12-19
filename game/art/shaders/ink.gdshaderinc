@@ -17,6 +17,9 @@ uniform vec3 robe : source_color;
 uniform float robe_ink_below : hint_range(0.0, 1.0) = 0.5;
 uniform float robe_paper_from : hint_range(0.0, 1.0) = 1.0;
 
+// The fighter's number, over the room's parts (1..100): FighterModel.Figure. The hero's head carries HEAD more, his skin SKIN more.
+uniform int figure = 110;
+
 // One small flat emblem in a token's pigment, with an ink line round it (allowed for an enemy later: Chan, Q2; none yet). The
 // mask shares the painting's UVs: white = the pigment, black = its ink line, clear = no emblem.
 uniform sampler2D emblem : hint_default_transparent, filter_linear_mipmap;
@@ -33,8 +36,14 @@ uniform vec3 tell_color : source_color;
 uniform float tell_amount : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 world_normal;
+// The hero's head piece (its UV2.x, the old outline's width, is under 1), numbered HEAD above the rest of him.
+varying float head;
+const int HEAD = 10;
+// His bare skin (a model with a robe, outside it), numbered SKIN above: no fold lines there, so the bagua stays clear.
+const int SKIN = 4;
 
 void vertex() {
+	head = UV2.x > 0.0 && UV2.x < 0.99 ? 1.0 : 0.0;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
@@ -78,4 +87,7 @@ void fragment() {
 		flat_tone += flat_at(UV - dx * 0.375 + dy * 0.125, fine_x, fine_y, in_robe);
 		ALBEDO = flat_tone * 0.25;
 	}
+	// Which fighter this is, for the pass that draws their lines (ink_figures.gdshader).
+	bool skin = robe_part == 1 && COLOR.r <= 0.5;
+	ROUGHNESS = float(figure + (head > 0.5 ? HEAD : skin ? SKIN : 0)) / 127.0;
 }

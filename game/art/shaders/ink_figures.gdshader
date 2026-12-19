@@ -1,0 +1,116 @@
+// A fighter's lines (01-world.md; docs/visual-update-plan.md, phase 2), a pass after the solid scene over the part of the
+// screen the fighter covers (FigureLines.cs sets the rectangle):
+// - the outer contour, stroke-figure, drawn just outside the silhouette: the same width on screen at any distance, with a
+//   slight swell like a brush line (heavier below and to the right, lighter above);
+// - inside it, stroke-line, a third as wide: where one part of the body lies in front of another (an arm across the chest) and
+//   where cloth creases sharply (a sash's fold, a hem), so they stay sparse.
+// The fighter's pixels are known by their number in the roughness (ink.gdshaderinc writes figure of 127), so one fighter in
+// front of the other keeps its contour against them, and anything nearer the camera (a railing) is never drawn over.
+shader_type spatial;
+render_mode unshaded, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled, fog_disabled;
+
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
+uniform sampler2D normal_tex : hint_normal_roughness_texture, filter_nearest, repeat_disable;
+uniform vec3 ink : source_color;
+uniform int figure = 110;
+// The rectangle of the screen to work on: left, top, right, bottom, 0..1.
+uniform vec4 area = vec4(0.0, 0.0, 1.0, 1.0);
+// Line weights on a screen design_height pixels tall; they scale with it and are never under one pixel (Brand.cs).
+uniform float figure_px = 6.0;
+uniform float line_px = 2.0;
+uniform float design_height = 1080.0;
+uniform float swell : hint_range(0.0, 1.0) = 0.25;
+// The hero's head's contour against his body's (Brand.HeadLine).
+uniform float head_width = 1.0;
+// A crease: the surface turns by more than this (its cosine) across the line's own width, between two smooth sides (each
+// turning by less than SMOOTH over the same width again). Round little shapes like fingers turn all the way: no lines there.
+uniform float crease_cos = 0.5;
+const float SMOOTH = 0.9;
+// A part in front of another: it stands this far off the other's surface, metres. (More than a finger off the next one.)
+const float OVERLAP_M = 0.05;
+
+// ink.gdshaderinc numbers the hero's head and his bare skin this much higher.
+const int HEAD = 10, SKIN = 4;
+const int WAYS = 16;
+const vec2 HEAVY_SIDE = vec2(0.5, 0.866);   // on screen, y down
+// The room just in front of a fighter (the floor before a foot) still takes the contour if it is at most this much nearer.
+const float NEARER_M = 0.35;
+
+void vertex() {
+	// (clip space runs downward here, as the screen does)
+	POSITION = vec4(mix(area.xy, area.zw, UV) * 2.0 - 1.0, 1.0, 1.0);
+}
+
+int figure_at(vec2 uv) {
+	return int(round(texture(normal_tex, uv).a * 127.0));
+}
+
+bool mine(int is) {
+	return is == figure || is == figure + HEAD || is == figure + SKIN;
+}
+
+vec3 normal_at(vec2 uv) {
+	return normalize(texture(normal_tex, uv).xyz * 2.0 - 1.0);
+}
+
+vec3 view_at(vec2 uv, mat4 inv_projection) {
+	float depth = texture(depth_tex, uv).r;
+	if (depth <= 0.0) return vec3(0.0, 0.0, -1e6);
+	vec4 v = inv_projection * vec4(uv * 2.0 - 1.0, depth, 1.0);
+	return v.xyz / v.w;
+}
+
+void fragment() {
+	float scale = VIEWPORT_SIZE.y / design_height;
+	vec2 pixel = 1.0 / VIEWPORT_SIZE;
+	int here_is = figure_at(SCREEN_UV);
+	vec3 here = view_at(SCREEN_UV, INV_PROJECTION_MATRIX);
+	float line = 0.0;
+
+	if (mine(here_is)) {
+		float wide = max(round(line_px * scale), 1.0);
+		vec3 normal = normal_at(SCREEN_UV);
+		vec2 around[4] = { vec2(1.0, 0.0), vec2(0.0, 1.0), vec2(-1.0, 0.0), vec2(0.0, -1.0) };
+		for (int i = 0; i < 4 && line < 1.0; i++) {
+			vec2 step_uv = around[i] * pixel * wide;
+			vec2 uv = SCREEN_UV + step_uv;
+			if (!mine(figure_at(uv))) continue;
+			vec3 there = view_at(uv, INV_PROJECTION_MATRIX);
+			if (there.z > here.z && dot(there - here, normal) > OVERLAP_M) line = 1.0;
+			else if (i < 2 && here_is == figure) {   // (on cloth; a crease is inked on one side of it only)
+				vec3 over = normal_at(uv);
+				if (dot(normal, over) < crease_cos && dot(over, normal_at(uv + step_uv)) > SMOOTH
+					&& dot(normal, normal_at(SCREEN_UV - step_uv)) > SMOOTH) line = 1.0;
+			}
+		}
+	} else {
+		// Outside: is the fighter within the contour's width, some way round? At the far edge, half covered. (The figure's edge is
+		// half a pixel out from its last pixel's middle, so a contour 6 wide reaches 6 from it, and half of one more.)
+		float wide = max(figure_px * scale, 1.0);
+		vec2 nearest = vec2(0.0);
+		for (int ring = 0; ring < 4 && line < 1.0; ring++) {
+			for (int i = 0; i < WAYS && line < 1.0; i++) {
+				float turn = TAU * (float(i) + 0.5 * float(ring)) / float(WAYS);
+				vec2 way = vec2(cos(turn), sin(turn));
+				float reach = wide * (1.0 + swell * dot(-way, HEAVY_SIDE));
+				float out_by = ring == 0 ? reach * 0.33 : ring == 1 ? reach * 0.66 : ring == 2 ? reach : reach + 1.0;
+				vec2 uv = SCREEN_UV + way * pixel * max(out_by, 1.0);
+				int is = figure_at(uv);
+				if (!mine(is) || (is == figure + HEAD && out_by > reach * head_width)) continue;
+				line = ring < 3 ? 1.0 : 0.5;
+				nearest = uv;
+				if (ring == 3) break;
+			}
+		}
+		if (line > 0.0) {
+			float theirs = -view_at(nearest, INV_PROJECTION_MATRIX).z, ours = -here.z;
+			// The other fighter takes it only where they are behind; the room also a little in front.
+			bool other = here_is > 100;
+			if (ours < theirs - (other ? 0.0 : NEARER_M)) line = 0.0;
+		}
+	}
+
+	if (line <= 0.0) discard;
+	ALBEDO = ink;
+	ALPHA = line;
+}
