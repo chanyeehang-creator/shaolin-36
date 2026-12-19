@@ -109,6 +109,22 @@ Where these differ from the sections below, these win.
 - The line pass can already draw far scenery in `ink-pale` (`pale_beyond` in `ink_lines.gdshader`); nothing uses it until phase 5.
 - Frame time in the chamber: about 8.4 ms at 1280 x 720 (about 8 in phase 1).
 
+**Phase 3 (2026-12-20).**
+- `WindUpRing.cs` with `ink_ring.gdshader` draws every cue of `03-combat-ink.md`, its timing straight from the core's
+  `WindUpCues`. `docs/visual-update/phase-3/rings_overview.png` shows all six at the start, half way and closed. The heavy
+  ring's swelling brush is measured from the `WindUpCue` specimen (Q29).
+- **Q9, for Chan:** `compare_ring_weights_1080p.png` and `_720p.png` show both sets at real pixel size. The default is one step
+  up (`Brand.RingLight`, `RingMedium`, `RingHeavy`). The game's window opens at 1152 x 648, where a light ring is only 1.2 px.
+- The ring runs clockwise seen from above, for both fighters. The other way round, your own body hid the end of the
+  opponent's ring at fighting range, and it looked closed a third too early.
+- The guide is silent on three points, so these are the plainest readings. Say if you want another:
+  - **Q33.** When the strike comes out, the closed ring stays for that one frame (and the hit-stop, if it lands), then goes at once.
+  - **Q34.** The gold inner ring shows on any wind-up hits can't stop (a Qi strike, a skill level's armour, 佛心法's), not only
+    on Qi strikes, because it warns of the same thing.
+  - **Q35.** Energy's two rings take the medium weight; the guide gives no weight.
+- The stick figures are plain paper and ink, with the same contour as the models. Their state colours and the legend are
+  behind F10, off (Q11). The reach wedge (F8) is a one-pixel outline.
+
 **Brand folder:** `D:\Shaolin 36 pose reference\shaolin-36-brand\brand` (the folder that holds `NOTES.md`). It is read-only.
 Everything in it was read: `NOTES.md`, `README.md`, `guides/01-world.md` to `05-forms.md`, `tokens.json`, the 11 renders in
 `menus/`, the 3 pictures in `reference/`, and the notes and inline SVG in `specimens/`.
