@@ -47,6 +47,8 @@ public partial class FightShots : Node
         /// <summary>Done just before filming (opening the pause menu).</summary>
         public Action<Arena>? BeforeFilm;
         public int MaxFrames = 900;
+        /// <summary>The fighters' contour is measured in this one (frame_check.py).</summary>
+        public bool MeasureLines;
     }
 
     public FightShots(Func<Arena> makeArena, string folder, IEnumerable<string> only, Vector2I size)
@@ -119,6 +121,22 @@ public partial class FightShots : Node
                 a.ShotPlainFloor();
             },
         };
+        // The line at three distances, on the plain floor with no shadows, so frame_check.py can measure it: near, the fight's start, far.
+        foreach (var (name, cm, walk) in new[] { ("line_near", 120, MoveInput.WalkForward), ("line_middle", 300, MoveInput.None), ("line_far", 600, MoveInput.WalkBack) })
+            yield return new Scene
+            {
+                Name = name, Note = $"the fighters' contour with the monk {cm / 100.0:0.0} m from you, measured by frame_check.py", MeasureLines = true,
+                Setup = a =>
+                {
+                    a.ShotPractice("monk");
+                    a.ShotPlainFloor();
+                    a.ShotNoShadows();
+                },
+                Script = d => (walk.Forward > 0 ? d.DistanceCm > cm : walk.Forward < 0 && d.DistanceCm < cm)
+                    ? new ShotInput(SlotInput.None, walk, SlotInput.None, MoveInput.None) : ShotInput.None,
+                // (there, and stood still long enough for the camera to settle)
+                FilmWhen = StoodStill(90),
+            };
         // The pause menu over the practice fight.
         yield return new Scene
         {
@@ -146,6 +164,19 @@ public partial class FightShots : Node
     }
 
     private static byte Bit(Slot slot) => (byte)(1 << (int)slot);
+
+    /// <summary>The distance between the fighters hasn't changed for <paramref name="frames"/> frames.</summary>
+    private static Func<Arena, int, bool> StoodStill(int frames)
+    {
+        int last = -1, still = 0;
+        return (a, _) =>
+        {
+            int now = a.ShotDuel.DistanceCm;
+            still = now == last ? still + 1 : 0;
+            last = now;
+            return still >= frames;
+        };
+    }
 
     /// <summary>The first frame you are lower than the frame before, up in the air: the top of a jump.</summary>
     private static Func<Arena, int, bool> Falling()
@@ -267,7 +298,7 @@ public partial class FightShots : Node
 
         var note = new Godot.Collections.Dictionary
         {
-            ["scene"] = scene.Name, ["note"] = scene.Note, ["gameplay"] = scene.Gameplay, ["theme"] = "paper", ["emblem"] = arena.ShotEmblem,
+            ["scene"] = scene.Name, ["note"] = scene.Note, ["gameplay"] = scene.Gameplay, ["theme"] = "paper", ["emblem"] = arena.ShotEmblem, ["measure_lines"] = scene.MeasureLines,
             ["tick"] = arena.ShotDuel.Tick, ["width"] = _size.X, ["height"] = _size.Y,
         };
         System.IO.File.WriteAllText(check + ".json", Json.Stringify(note, "  "));
@@ -316,7 +347,7 @@ public partial class FightShots : Node
                 g.MaterialOverride = material;
                 g.Visible = shown;
             });
-            if (g is Label3D || g is CpuParticles3D || g is GpuParticles3D || g is FootShadow || g.Name == "InkLines")
+            if (g is Label3D || g is CpuParticles3D || g is GpuParticles3D || g is FootShadow || g is FigureLines || g.Name == "InkLines")
             {
                 g.Visible = false;
                 continue;

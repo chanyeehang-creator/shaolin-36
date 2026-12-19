@@ -14,6 +14,8 @@ For every <scene>.png in the folder (with its _check/<scene>.nohud.png, .world.p
      (Brand.SignalGroup) and placeholders (Brand.PlaceholderGroup: today's sparks and hit flashes, Chan's Q10) are hidden; the
      placeholders' colour, reported apart as a known placeholder, not a failure; and the pigment share against the 5% budget.
      One small emblem in one pigment is allowed on the opponent, if its model has one (Brand.cs FigureInk; Chan, Q2).
+  4. In the scenes filmed for it (line_near, line_middle, line_far), how wide the fighters' contour is: stroke-figure, the
+     same at any distance (01-world.md).
 Writes <folder>/frame-check.md and, for each scene, _check/<scene>.check.png marking what failed (grey in red, stray colour
 in magenta, the robe grey off the hero in orange) over a faded copy of the frame.
 """
@@ -23,7 +25,7 @@ import re
 import sys
 from concurrent.futures import ProcessPoolExecutor
 
-from PIL import Image, ImageChops, ImageFilter
+from PIL import Image, ImageChops, ImageFilter, ImageStat
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BRAND_CS = os.path.join(ROOT, "game", "scripts", "Brand.cs")
@@ -35,6 +37,7 @@ STRAY_ALLOWED = 50       # pixels of stray colour forgiven (a few anti-aliased s
 BLACK_MAX = 0.20         # README.md rule 3: solid black under about a fifth of a gameplay frame
 PIGMENT_MAX = 0.05       # README.md rule 4: pigment under about 5% of a gameplay frame (12% while a form is active)
 
+LINE_OFF = 0.15          # the contour passes within this share of its token's width (its brush swell averages out)
 EMBLEM_MAX = 0.02        # an enemy may carry one small flat emblem in one pigment (Chan, Q2): at most this share of the figure
 
 PIGMENTS = ["cinnabar", "azurite", "malachite", "gamboge", "malachite-pale", "ochre"]
@@ -49,6 +52,11 @@ def brand_colours():
         tokens[name] = {"paper": rgb(paper), "ink": rgb(ink)}
     robe = re.search(r'HeroRobeGrey\s*=\s*Color\.FromHtml\("(#[0-9a-fA-F]{6})"\)', text)
     return tokens, rgb(robe.group(1)) if robe else None
+
+
+def stroke(name):
+    """A stroke token's pixels at 1080 lines, from Brand.cs."""
+    return float(re.search(r'new\("' + name + r'",\s*([0-9.]+)f?\)', open(BRAND_CS, encoding="utf-8").read()).group(1))
 
 
 def rgb(hexstr):
@@ -128,6 +136,36 @@ def regions(mask_img):
     floor = both(both(g, not_r), not_b)
     world = either(either(either(player, opponent), floor), both(both(b, not_r), not_g))
     return player, opponent, floor, world
+
+
+def contour_width(img, ink, paper, figure, others, want):
+    """The contour's average width in pixels all round a figure: how inked each one-pixel ring outside it is, added up."""
+    box = figure.getbbox()
+    if not box:
+        return None
+    reach = int(want * 2) + 3
+    box = (max(box[0] - reach, 0), max(box[1] - reach, 0), min(box[2] + reach, figure.size[0]), min(box[3] + reach, figure.size[1]))
+    dark, light = sum(ink) / 3, sum(paper) / 3
+    inked = img.convert("L").crop(box).point(lambda v: max(0, min(255, round(255 * (light - v) / (light - dark)))))
+    inside, others = figure.crop(box), others.crop(box)
+    width = 0.0
+    for step in range(reach):
+        # (square and diamond steps by turns: close to a true distance)
+        if step % 2:
+            grown = inside.filter(ImageFilter.MaxFilter(3))
+        else:
+            grown = inside
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                grown = either(grown, ImageChops.offset(inside, dx, dy))
+        ring = without(without(grown, inside), others)
+        if count(ring) == 0:
+            break
+        share = ImageStat.Stat(inked, ring).mean[0] / 255
+        if share < 0.15:      # past the line: only the floor's hair lines are left
+            break
+        width += share
+        inside = grown
+    return width
 
 
 def pct(n, total):
@@ -217,6 +255,15 @@ def check_scene(folder, scene, tokens, robe):
         rows.append(("Pigment under 5% of the frame", "passed" if pig_total <= PIGMENT_MAX * total else "failed",
                      f"{pct(pig_total, total)} token pigment, {n_signal} pixels of it on signals"))
 
+    # 4. The contour's width, where the scene was filmed for it.
+    if note.get("measure_lines"):
+        want = stroke("stroke-figure") * frame.size[1] / 1080
+        for label, region, others in (("your", player, opponent), ("the monk's", opponent, player)):
+            got = contour_width(w.img, palette["ink"], palette["paper"], region, others, want)
+            ok = got is not None and abs(got - want) <= LINE_OFF * want
+            rows.append((f"The contour is stroke-figure, {label}", "couldn't check" if got is None else "passed" if ok else "failed",
+                         f"{got:.1f} px, for {want:.1f} px" if got is not None else "not in frame"))
+
     # The picture: what failed, over a faded copy of the frame.
     faded = Image.blend(frame.convert("L").convert("RGB"), Image.new("RGB", frame.size, (255, 255, 255)), 0.6)
     faded.paste((230, 0, 0), mask=grey_problems)
@@ -253,7 +300,7 @@ def main():
         print(f"{scene}: " + ", ".join(f"{c}: {r}" for c, r, _ in rows))
     lines += ["## Not checked by this script", "",
               "- Whether every pigment shape has an ink line beside it (README.md colour rules).",
-              "- Line weights in pixels, the brush feel, and whether a frame reads like a plate from a paperback.",
+              "- The thin lines' weights (the contour's is measured in the line_ scenes), the brush feel, and whether a frame reads like a plate from a paperback.",
               "- Motion: stamps in 5 to 7 frames, strokes in 12 to 18, nothing fading (README.md, Motion).",
               "- Whether `ink-pale` is used only for far scenery: the check allows it anywhere off the fighters and the floor.", ""]
     open(os.path.join(folder, "frame-check.md"), "w", encoding="utf-8", newline="\n").write("\n".join(lines))
