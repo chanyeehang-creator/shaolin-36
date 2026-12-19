@@ -20,11 +20,12 @@ namespace Shaolin36.Game;
 ///   with an aisle behind (standing lamps, the incense table) and book racks along the wall, clerestory windows above.
 /// - Beams, bracket sets and lanterns overhead (all above the camera).
 ///
-/// The ink paint (Chan, 2026-12-10: "follow closely to reference image"): ink_room.gdshader paints flat tones read off the
-/// sketches (paper-white plaster and floor, pale timber pillars, beams and door bars with grain, near-black racks, railings
-/// and brackets, white books and scrolls), a soft grey shadow side, carved cloud boards and panels, lantern frames, and the
-/// window light with its lattice on the floor; ink_lines.gdshader draws the black line on every edge. F7 (Inked) shows the
-/// grey blocks it was laid out with, to compare.
+/// The ink paint (the brand, 2026-12-19, phase 1 of docs/visual-update-plan.md; it replaced the grey washes of 12-10): the
+/// tones below were read off the sketches, and ink_room.gdshader turns each into paper or ink by one threshold
+/// (Brand.RoomInkBelow): ink inside the racks, beyond the doors and on the iron, paper everywhere else. No shade side, no
+/// shadows and no window light. It also draws the slabs' hair-line joints, the carved boards and panels and the lantern
+/// frames; ink_lines.gdshader draws the black line on every edge. F7 (Inked) shows the grey blocks it was laid out with, to
+/// compare.
 ///
 /// The prison doors (Chan): wooden bars, locked during a fight, unlocked when the opponent is beaten; going through one, its
 /// right leaf is pushed open outward. Pieces between the camera and the fighters (a wall, a rack, a pillar) are hidden, so
@@ -35,7 +36,7 @@ public partial class ChamberRoom : Node3D
     /// <summary>Space between the doors' middles along the far wall, metres.</summary>
     public const float DoorGap = 2.6f;
 
-    /// <summary>The sun's turn, degrees (the arena's DirectionalLight3D): the window light on the floor is cast along it.</summary>
+    /// <summary>The sun's turn, degrees (InkPage.Sun): it lights only the stick figures and the grey blocks (F7).</summary>
     public static readonly Vector3 SunDegrees = new(-50, -30, 0);
 
     private const float DoorWidth = 1.8f, DoorHeight = 2.7f;
@@ -49,7 +50,8 @@ public partial class ChamberRoom : Node3D
     // The clerestory windows over the side racks: bottom, top, the inset in their bay, the lattice's cell.
     private const float WindowBottom = 4.5f, WindowTop = 6.3f, WindowInset = 0.35f, LatticeCell = 0.3f;
 
-    // Ink tones as seen (0 ink black .. 1 paper white), read off the sketches.
+    // Tones read off the sketches (0 ink black .. 1 paper white): the ink paint makes each paper or ink (Brand.RoomInkBelow),
+    // and the grey blocks (F7) show them as they are.
     private const float Paper = 0.96f, Plaster = 0.95f, Stone = 0.93f, StoneBase = 0.94f, Pale = 0.85f, Boards = 0.92f,
         PanelGrey = 0.62f, Dark = 0.2f, Darker = 0.1f, Iron = 0.14f, Black = 0.02f;
     private static readonly float[] BookTones = { 0.96f, 0.94f, 0.92f, 0.9f, 0.88f, 0.84f, 0.8f, 0.74f, 0.66f, 0.45f, 0.3f };
@@ -134,6 +136,8 @@ public partial class ChamberRoom : Node3D
         _ink = new ShaderMaterial { Shader = _roomShader };
         _ink.SetShaderParameter("board_carving", GD.Load<Texture2D>("res://art/room/carving_board.png"));
         _ink.SetShaderParameter("panel_carving", GD.Load<Texture2D>("res://art/room/carving_panel.png"));
+        _ink.SetShaderParameter("ink_below", Brand.RoomInkBelow);
+        InkPage.Set(_ink);
         _inked = inked;
         Build();
         Inked = inked;
@@ -484,26 +488,20 @@ public partial class ChamberRoom : Node3D
 
         Ceiling(roomX, roomZ);
         Aisles();
-        Paint(roomX);
+        DrawLines();
         LockAll();
     }
 
-    /// <summary>The paint's room-wide settings, and the line pass (a screen-wide quad, drawn first among the see-through).</summary>
-    private void Paint(float roomX)
+    /// <summary>The line pass (a screen-wide quad, drawn first among the see-through).</summary>
+    private void DrawLines()
     {
-        _ink.SetShaderParameter("walls", new Vector2(_doorWallX, _sideRailZ + AisleWidth + 0.3f));
-        var sun = Basis.FromEuler(SunDegrees * (Mathf.Pi / 180f)) * Vector3.Forward;
-        _ink.SetShaderParameter("sun_dir", sun);
-        // The light comes in through the windows of the side it shines from.
-        _ink.SetShaderParameter("window_z", (sun.Z < 0 ? 1 : -1) * _sideWallZ);
-        _ink.SetShaderParameter("windows", new Vector4(-roomX, _windowBay, WindowInset, LatticeCell));
-        _ink.SetShaderParameter("window_y", new Vector2(WindowBottom, WindowTop));
-
+        var pen = new ShaderMaterial { Shader = _lineShader, RenderPriority = -128 };
+        pen.SetShaderParameter("ink", Brand.Ink.Paper);
         _lines = new MeshInstance3D
         {
             Name = "InkLines",
             Mesh = new QuadMesh { Size = new Vector2(2, 2) },
-            MaterialOverride = new ShaderMaterial { Shader = _lineShader, RenderPriority = -128 },
+            MaterialOverride = pen,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             ExtraCullMargin = 16384,
         };

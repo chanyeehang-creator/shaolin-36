@@ -151,14 +151,20 @@ public partial class Arena : Node3D
     private FighterModel? _opponentModel;
     private readonly HandSheet? _hands;
     private readonly FaceSheet? _face;
-    private bool _modelOn;
+    // On from the start since the brand update (Chan, Q31): the look is drawn on the models. F5 brings back the stick figures.
+    private bool _modelOn = true;
     private MeshInstance3D _playerReach = null!, _opponentReach = null!;
     /// <summary>
     /// Whether a strike's hit area shows on the floor (the coloured wedge of its reach through the wind-up and the hit). Off:
     /// Chan (2026-12-14) wants to feel the fight without them. F8 brings them back.
     /// </summary>
     private bool _showHitboxes;
-    private RichTextLabel _status = null!, _event = null!, _menu = null!, _chainLabel = null!;
+    private InkLabel _status = null!, _event = null!, _chainLabel = null!;
+    /// <summary>The colour legend for the stick figures' states, shown only while one is on screen.</summary>
+    private RichTextLabel _legend = null!;
+    private RichTextLabel _menu = null!;
+    // Each fighter's shadow: the ink pool under it (look only).
+    private FootShadow _playerShadow = null!, _opponentShadow = null!;
     private Label _help = null!, _pad = null!;
     private ColorRect _menuBack = null!;
     private string _lastPadInput = "";
@@ -339,16 +345,9 @@ public partial class Arena : Node3D
 
     public override void _Ready()
     {
-        _world = new Godot.Environment
-        {
-            BackgroundMode = Godot.Environment.BGMode.Color,
-            BackgroundColor = new Color(0.16f, 0.17f, 0.20f),
-            AmbientLightSource = Godot.Environment.AmbientSource.Color,
-            AmbientLightColor = new Color(0.6f, 0.6f, 0.65f),
-        };
+        _world = InkPage.World();
         AddChild(new WorldEnvironment { Environment = _world });
-        _sun = new DirectionalLight3D { RotationDegrees = ChamberRoom.SunDegrees, ShadowEnabled = true };
-        AddChild(_sun);
+        AddChild(InkPage.Sun());
         _camera = new Camera3D { Fov = 55 };
         AddChild(_camera);
         BuildSounds();
@@ -367,6 +366,8 @@ public partial class Arena : Node3D
         else GD.PushWarning($"Hero model: {modelProblem}");
         PickOpponentModel();
         ShowModel(_modelOn);
+        AddChild(_playerShadow = new FootShadow());
+        AddChild(_opponentShadow = new FootShadow());
         _playerReach = ReachBar();
         _opponentReach = ReachBar();
 
@@ -378,20 +379,19 @@ public partial class Arena : Node3D
             FontNames = new[] { "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI Symbol", "sans-serif" },
             AllowSystemFallback = true,
         };
-        var hud = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Theme = new Theme { DefaultFont = font, DefaultFontSize = 18 } };
+        var hud = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Theme = PlaytestTheme(font) };
         hud.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         layer.AddChild(hud);
         _status = Rich(new Vector2(16, 12), new Vector2(1100, 90));
         _event = Rich(new Vector2(16, 100), new Vector2(1100, 70));
-        _pad = new Label { Position = new Vector2(16, 170), Modulate = new Color(1, 1, 1, 0.7f) };
+        _pad = new Label { Position = new Vector2(16, 170) };
         _help = new Label
         {
             AnchorTop = 1, AnchorBottom = 1, AnchorRight = 1,
             OffsetLeft = 16, OffsetRight = -16, OffsetTop = -64, OffsetBottom = -8,
-            Modulate = new Color(1, 1, 1, 0.8f),
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
-        var legend = new RichTextLabel
+        _legend = new RichTextLabel
         {
             AnchorTop = 1, AnchorBottom = 1, AnchorRight = 1,
             OffsetLeft = 16, OffsetRight = -16, OffsetTop = -150, OffsetBottom = -66,
@@ -402,7 +402,7 @@ public partial class Arena : Node3D
             Text = Legend,
         };
         // Chan's combo chains: your chain's numbers and the hits in a row, at the right like a fighting game's counter.
-        _chainLabel = new RichTextLabel
+        _chainLabel = new InkLabel
         {
             AnchorLeft = 1, AnchorRight = 1,
             OffsetLeft = -420, OffsetRight = -24, OffsetTop = 230, OffsetBottom = 380,
@@ -415,7 +415,7 @@ public partial class Arena : Node3D
         // couldn't be seen): it follows the highlighted row, and the mouse wheel scrolls it too.
         _menuBack = new ColorRect
         {
-            Color = new Color(0, 0, 0, 0.8f), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore,
+            Color = Brand.MenuBack, Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore,
             AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 60, OffsetTop = 40, OffsetRight = -60, OffsetBottom = -40,
         };
         _menu = new RichTextLabel
@@ -427,7 +427,10 @@ public partial class Arena : Node3D
             MouseFilter = Control.MouseFilterEnum.Pass,
             Visible = false,
         };
-        foreach (var c in new Control[] { _status, _event, _pad, _help, legend, _chainLabel, _menuBack, _menu }) hud.AddChild(c);
+        // The menus are light text on a dark panel (the Ink page comes in phase 7).
+        _menu.AddThemeColorOverride("default_color", Brand.Ink.Ink);
+        _menu.AddThemeConstantOverride("outline_size", 0);
+        foreach (var c in new Control[] { _status, _event, _pad, _help, _legend, _chainLabel, _menuBack, _menu }) hud.AddChild(c);
 
         _event.Text = _runMode ? "Demo run: choose your first move. (F4 switches to the practice arena.)" : "Walk any way with W/A/S/D or the left stick: the camera stays behind you, locked on to your opponent. Fight with your slot buttons. Tab / Start pauses: switch each category between its two moves (your opponent copies you), or pick the opponent. T / Select makes it stand still.";
         RefreshMenu();
@@ -446,21 +449,15 @@ public partial class Arena : Node3D
     /// <summary>The chamber's ink paint (Chan's sketches); F7 shows the grey blocks it was laid out with.</summary>
     private bool _inkOn = true;
     private Godot.Environment _world = null!;
-    private DirectionalLight3D _sun = null!;
     /// <summary>The HUD's layer (FightShots hides it for its check renders).</summary>
     private CanvasLayer _hudLayer = null!;
 
-    /// <summary>Shows the chamber or the plain floor, with the light and background each was made for.</summary>
+    /// <summary>Shows the chamber or the plain floor, on the same page.</summary>
     private void ShowRoom(bool on)
     {
         _roomOn = on;
         if (_room != null) _room.Visible = on;
         if (_floor != null) _floor.Visible = !on;
-        // The hall: white paper beyond it (Chan's ink look), brighter light inside.
-        _world.BackgroundColor = on ? new Color(0.95f, 0.95f, 0.95f) : new Color(0.16f, 0.17f, 0.20f);
-        _world.AmbientLightColor = on ? new Color(0.78f, 0.78f, 0.76f) : new Color(0.6f, 0.6f, 0.65f);
-        // In the hall the ink paint sets the shadow's tone itself (a full shadow = its grey wash); the blocks had soft ones.
-        if (_sun != null) _sun.ShadowOpacity = on && !_inkOn ? 0.45f : 1f;
     }
 
     /// <summary>Each frame: whatever of the chamber stands between the camera and the fighters is hidden.</summary>
@@ -473,8 +470,9 @@ public partial class Arena : Node3D
     }
 
     /// <summary>
-    /// The square floor (<paramref name="widthCm"/> each way: arena_width, or boss_arena_width for a mini boss or the boss), with a
-    /// grid line every metre out from the middle and a darker rim so movement reads at a glance. Rebuilt only when the width changes.
+    /// The square floor (<paramref name="widthCm"/> each way: arena_width, or boss_arena_width for a mini boss or the boss): paper
+    /// with a hair line every metre out from the middle and a heavier one round its edge (ink_floor.gdshader), so movement reads
+    /// at a glance. Rebuilt only when the width changes.
     /// </summary>
     private void BuildFloor(int widthCm)
     {
@@ -484,33 +482,10 @@ public partial class Arena : Node3D
         AddChild(_floor);
         _floorWidthCm = widthCm;
         float size = widthCm / 100f;
-        _floor.AddChild(new MeshInstance3D
-        {
-            Mesh = new PlaneMesh { Size = new Vector2(size + 2, size + 2) },
-            Position = new Vector3(0, -0.01f, 0),
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.22f, 0.19f, 0.16f) },
-        });
-        _floor.AddChild(new MeshInstance3D
-        {
-            Mesh = new PlaneMesh { Size = new Vector2(size, size) },
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.45f, 0.38f, 0.30f) },
-        });
-        var lineMaterial = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.36f, 0.30f, 0.24f),
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-        };
-        // A line every whole metre out from the middle (the middle ones thicker), and one along each edge.
-        var spots = new List<float>();
-        for (int m = -(int)(size / 2); m <= (int)(size / 2); m++) spots.Add(m);
-        if (size / 2 - (int)(size / 2) > 0.05f) { spots.Add(-size / 2); spots.Add(size / 2); }
-        foreach (float at in spots)
-        {
-            bool centre = System.Math.Abs(at) < 0.01f;
-            var w = centre ? 0.05f : 0.02f;
-            _floor.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(size, 0.004f, w) }, Position = new Vector3(0, 0.002f, at), MaterialOverride = lineMaterial });
-            _floor.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(w, 0.004f, size) }, Position = new Vector3(at, 0.002f, 0), MaterialOverride = lineMaterial });
-        }
+        var page = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/ink_floor.gdshader") };
+        InkPage.Set(page);
+        page.SetShaderParameter("half_width", size / 2);
+        _floor.AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(size + 2, size + 2) }, MaterialOverride = page });
         // The chamber round it, sized to this floor (a mini boss's and the boss's are bigger).
         BuildRoom(widthCm, RoomExits);
     }
@@ -636,7 +611,20 @@ public partial class Arena : Node3D
         return mesh;
     }
 
-    private static RichTextLabel Rich(Vector2 position, Vector2 size) => new()
+    /// <summary>The playtest text in ink on paper, with a paper edge so it reads over the black racks too. A stopgap until phase 6's HUD.</summary>
+    private static Theme PlaytestTheme(Font font)
+    {
+        var theme = new Theme { DefaultFont = font, DefaultFontSize = 18 };
+        foreach (var (type, colour) in new[] { ("Label", "font_color"), ("RichTextLabel", "default_color") })
+        {
+            theme.SetColor(colour, type, Brand.Ink.Paper);
+            theme.SetColor("font_outline_color", type, Brand.Paper.Paper);
+            theme.SetConstant("outline_size", type, Brand.PlaytestTextEdge);
+        }
+        return theme;
+    }
+
+    private static InkLabel Rich(Vector2 position, Vector2 size) => new()
     {
         Position = position,
         Size = size,
@@ -722,9 +710,8 @@ public partial class Arena : Node3D
         {
             _inkOn = !_inkOn;
             if (_room != null) _room.Inked = _inkOn;
-            ShowRoom(_roomOn);
             _event.Text = _inkOn
-                ? "The chamber's ink paint [b]on[/b]: flat ink tones, grey shadows and black lines, after Chan's sketches. F7 shows the grey blocks."
+                ? "The chamber's ink paint [b]on[/b]: paper, ink and black lines. F7 shows the grey blocks."
                 : "The chamber's grey blocks (the layout version). F7 brings back the ink paint.";
             return;
         }
@@ -1694,6 +1681,9 @@ public partial class Arena : Node3D
         FootstepsThisFrame(Side.Two, _opponent);
         // Roaming a chamber there is nobody else: the hidden fighter Two isn't shown.
         _opponent.Visible = !RunRoaming;
+        _opponentShadow.Visible = !RunRoaming;
+        // The colour legend is the stick figures': with both fighters as models there is nothing to read it by.
+        _legend.Visible = _player.FigureVisible || (!RunRoaming && _opponent.FigureVisible);
         if (RunRoaming) _opponentReach.Visible = false;
 
         _status.Text =
@@ -1754,13 +1744,10 @@ public partial class Arena : Node3D
         // The wind-up glows brighter as the strike nears, so you can read when it lands as well as what it is.
         float glow = cue == WindUpCue.None ? 0f : 0.15f + 0.65f * WindUpCues.Progress(f) / 1000f;
         body.Paint(color, color, glow);
-        // The hero's 3D model (F5) can show the wind-up colour too: a glowing rim and a coloured outline (brief F). Off
-        // since 2026-12-08: Chan found it unnecessary and not good-looking on the ink model, so the model stays plain ink.
-        if (body.Model != null)
-        {
-            var (tell, amount) = ShowModelTells ? ModelTell(f, _duel.Tick) : (Colors.White, 0f);
-            body.Model.Tell(tell, amount);
-        }
+        // (The 3D models are never tinted: Chan, 2026-12-08, and the brand's 03-combat-ink.md. Their wind-ups get rings in phase 3.)
+        System.Span<Vector3> points = stackalloc Vector3[Mannequin.BodyPointCount];
+        body.BodyPoints(points);
+        (side == Side.One ? _playerShadow : _opponentShadow).Under(points, size);
 
         var t = f.Technique;
         bool show = _showHitboxes && t != null && t.ReachCm > 0 && !f.IsHolding && (f.State == FighterState.Startup || f.State == FighterState.Active);
@@ -1777,16 +1764,10 @@ public partial class Arena : Node3D
     }
 
     /// <summary>
-    /// Whether the hero's 3D model shows the wind-up colours (brief F). Off: Chan's ruling of 2026-12-08 ("kinda unnecessary
-    /// and not good looking after some test ... remove it for now"). The stick figures keep theirs. `pose-shots.bat tells
-    /// --model` still films the look.
-    /// </summary>
-    private static readonly bool ShowModelTells = false;
-
-    /// <summary>
-    /// The wind-up tell the 3D model can show (brief F): the stick figure's wind-up colour (the cue's, or the armour's) and how
-    /// strongly, building to the strike as the stick figure's glow does. Only the wind-up: the stick figure's other state
-    /// colours (recovery, hitstun and so on) stay off the model, so the ink stays ink. Amount 0 when it isn't winding up.
+    /// The wind-up tell `pose-shots.bat tells --model` films on the 3D model (brief F): the stick figure's wind-up colour (the
+    /// cue's, or the armour's) and how strongly, building to the strike as the stick figure's glow does. Never in the game:
+    /// Chan's ruling of 2026-12-08 ("kinda unnecessary and not good looking after some test ... remove it for now"), and the
+    /// brand never tints a body. Amount 0 when it isn't winding up.
     /// </summary>
     internal static (Color color, float amount) ModelTell(Fighter f, long tick)
     {

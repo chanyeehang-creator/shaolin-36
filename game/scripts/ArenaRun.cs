@@ -262,7 +262,8 @@ public partial class Arena
             var at = DoorPoint(i);
             var color = DoorColor(d);
             var door = new Node3D { Position = new Vector3(at.X / (100f * FloorPoint.UnitsPerCm), 0, at.Z / (100f * FloorPoint.UnitsPerCm)) };
-            var mat = new StandardMaterial3D { AlbedoColor = color, EmissionEnabled = true, Emission = color * 0.35f };
+            // Flat pigment, no glow: rarity is a signal (the brand's doors), so it may carry one.
+            var mat = InkPage.Flat(color);
             // Two posts and a lintel, facing back toward the middle of the floor (the plain floor; the chamber has its prison doors).
             if (!room)
             {
@@ -270,33 +271,30 @@ public partial class Arena
                 door.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.25f, 2.6f, 0.25f) }, Position = new Vector3(0, 1.3f, 0.8f), MaterialOverride = mat });
                 door.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.25f, 0.3f, 1.85f) }, Position = new Vector3(0, 2.6f, 0), MaterialOverride = mat });
             }
-            // The way in: a glowing pad on the floor.
-            door.AddChild(new MeshInstance3D
-            {
-                Mesh = new BoxMesh { Size = new Vector3(1.6f, 0.02f, 1.6f) },
-                Position = new Vector3(-0.6f, 0.01f, 0),
-                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(color, 0.45f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded },
-            });
-            door.AddChild(new Label3D
+            // The way in: a pad on the floor, in the door's pigment (paper for a door with none) inside an ink line.
+            door.AddChild(Pad(DoorPigment(d)?.Paper ?? Brand.Paper.Paper));
+            var label = new Label3D
             {
                 Text = $"{DoorRarityName(d)}\n{DoorName(d)}",
                 Position = new Vector3(0, 3.1f, 0),
                 Modulate = color,
-                OutlineModulate = new Color(0, 0, 0),
+                OutlineModulate = Brand.Paper.Paper,
                 OutlineSize = 10,
                 FontSize = 56,
                 Font = _font,
                 PixelSize = 0.006f,
                 Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
                 NoDepthTest = true,
-            });
+            };
+            label.AddToGroup(Brand.SignalGroup);
+            door.AddChild(label);
             // The □ button: shows over the door while you stand at it.
             var prompt = new Label3D
             {
                 Text = "□  enter",
                 Position = new Vector3(-0.6f, 1.6f, 0),
-                Modulate = new Color(1, 1, 1),
-                OutlineModulate = new Color(0, 0, 0),
+                Modulate = Brand.Ink.Paper,
+                OutlineModulate = Brand.Paper.Paper,
                 OutlineSize = 14,
                 FontSize = 96,
                 Font = _font,
@@ -310,6 +308,19 @@ public partial class Arena
             AddChild(door);
             _doorNodes.Add(door);
         }
+    }
+
+    // A door's pad on the floor: how wide each way, and just above the floor (under a fighter's shadow), metres.
+    private const float DoorPadSize = 1.6f, DoorPadUp = 0.006f;
+
+    private static MeshInstance3D Pad(Color fill)
+    {
+        var plate = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/ink_pad.gdshader") };
+        InkPage.Set(plate);
+        plate.SetShaderParameter("fill", fill);
+        var pad = new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(DoorPadSize, DoorPadSize) }, Position = new Vector3(-0.6f, DoorPadUp, 0), MaterialOverride = plate };
+        pad.AddToGroup(Brand.SignalGroup);
+        return pad;
     }
 
     /// <summary>Where door <paramref name="i"/> stands: along the far wall, spread out and centred (in front of its prison door in the chamber).</summary>
@@ -385,14 +396,20 @@ public partial class Arena
         _cameraPlaced = true;
     }
 
-    /// <summary>A door's colour: by rarity, and gold for chamber 1's doors that name their move.</summary>
-    private static Color DoorColor(Door d) => d.Kind == DoorKind.LearnMove ? new Color(1.00f, 0.80f, 0.20f) : d.Rarity switch
+    /// <summary>
+    /// A door's pigment by rarity (the brand's tokens: uncommon malachite, rare azurite, super rare gamboge, which is the boss:
+    /// Chan, Q20). None for a common door, or for chamber 1's doors that name their move.
+    /// </summary>
+    private static Brand.Token? DoorPigment(Door d) => d.Kind == DoorKind.LearnMove ? null : d.Rarity switch
     {
-        Rarity.Common => new Color(0.85f, 0.85f, 0.85f),
-        Rarity.Uncommon => new Color(0.35f, 0.95f, 0.45f),
-        Rarity.Rare => new Color(0.35f, 0.65f, 1.00f),
-        _ => new Color(1.00f, 0.30f, 0.25f),
+        Rarity.Common => null,
+        Rarity.Uncommon => Brand.Malachite,
+        Rarity.Rare => Brand.Azurite,
+        _ => Brand.Gamboge,
     };
+
+    /// <summary>A door's colour for its name and posts: its pigment, or ink.</summary>
+    private static Color DoorColor(Door d) => (DoorPigment(d) ?? Brand.Ink).Paper;
 
     private static string DoorRarityName(Door d) => d.Kind == DoorKind.LearnMove ? "New move" : d.Rarity switch
     {

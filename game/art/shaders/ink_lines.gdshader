@@ -11,7 +11,7 @@ render_mode unshaded, depth_draw_never, depth_test_disabled, cull_disabled, shad
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D normal_tex : hint_normal_roughness_texture, filter_nearest, repeat_disable;
-uniform vec3 ink : source_color = vec3(0.05);
+uniform vec3 ink : source_color;   // Brand.Ink, set by ChamberRoom
 // The fine line's width and the contour's, in pixels at 720 lines.
 uniform float detail_px = 1.0;
 uniform float contour_px = 2.0;
@@ -23,11 +23,10 @@ void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
 }
 
-// The part's number at uv (1..100 = a room part; 0 or 101..127 = something else or nothing).
+// The part's number at uv (1..100 = a room part; 0 or 101..127 = something else or nothing). Godot gives the roughness here
+// already decoded (0..1), so a part's number is its 127ths.
 int part_at(vec2 uv) {
-	float w = texture(normal_tex, uv).a;
-	if (w > 0.5) w = 1.0 - w;
-	return int(round(w * 255.0));
+	return int(round(texture(normal_tex, uv).a * 127.0));
 }
 
 vec3 normal_at(vec2 uv) {
