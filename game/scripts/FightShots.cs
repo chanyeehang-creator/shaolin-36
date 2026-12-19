@@ -47,6 +47,10 @@ public partial class FightShots : Node
         /// <summary>Done just before filming (opening the pause menu).</summary>
         public Action<Arena>? BeforeFilm;
         public int MaxFrames = 900;
+        /// <summary>Filmed only when asked for by name.</summary>
+        public bool Extra;
+        /// <summary>The wind-up rings in the guide's own weights (<see cref="WindUpRing.AsWritten"/>).</summary>
+        public bool RingsAsWritten;
         /// <summary>The fighters' contour is measured in this one (frame_check.py).</summary>
         public bool MeasureLines;
     }
@@ -75,6 +79,46 @@ public partial class FightShots : Node
             Script = d => d.Tick == 30 ? new ShotInput(SlotInput.None, MoveInput.None, SlotInput.Press(Slot.Triangle), MoveInput.None) : ShotInput.None,
             FilmWhen = (a, _) => a.ShotDuel.Two.State == FighterState.Startup && WindUpCues.Progress(a.ShotDuel.Two) >= 500,
         };
+        // Every wind-up ring, on the monk half way through: light, medium, heavy, energy, a grab (its centre lit) and a Qi strike.
+        // By name only: the same on the first frame (_start), closed (_closed), and half way in the guide's weights (_written).
+        foreach (var (cue, slot, put, qi, what) in new (string, Slot, string?, int?, string)[]
+        {
+            ("light", Slot.Square, null, null, "罗汉拳 1"), ("medium", Slot.Circle, null, null, "打穴冲指"), ("heavy", Slot.Triangle, null, null, "铁砂掌"),
+            ("energy", Slot.Triangle, "shihou_gong", 100, "狮吼功"), ("grab", Slot.R2, null, null, "小擒拿手"), ("empowered", Slot.Triangle, null, 100, "铁砂掌 with Qi"),
+        })
+            foreach (var (when, from, to, written) in new[] { ("", 500, 1000, false), ("_start", 1, 1000, false), ("_closed", 1000, 1000, false), ("_written", 500, 1000, true) })
+                yield return new Scene
+                {
+                    Name = $"ring_{cue}{when}", Extra = when != "", RingsAsWritten = written,
+                    Note = $"the monk winding up {what}: the {cue} ring" + (written ? ", in the guide's weights (1, 2, 12 px)" : ""),
+                    Setup = a =>
+                    {
+                        a.ShotFoeQi = qi;
+                        a.ShotPractice("monk", null, put == null ? null : (slot, put));
+                    },
+                    Script = d => d.Tick == 30 ? new ShotInput(SlotInput.None, MoveInput.None, SlotInput.Press(slot), MoveInput.None) : ShotInput.None,
+                    FilmWhen = (a, _) =>
+                    {
+                        int by = WindUpCues.Progress(a.ShotDuel.Two);
+                        return by >= from && by <= to && (cue != "grab" || a.ShotDuel.Tick / Brand.GrabFlashTicks % 2 == 0 || when != "");
+                    },
+                };
+        // The novice's 铁砂掌 wind-up stopped by your 罗汉拳 1: the ring breaking up.
+        {
+            var walkIn = WalkInAndPress(Slot.Square, after: 12);
+            yield return new Scene
+            {
+                Name = "ring_broken", Note = "the novice's 铁砂掌 wind-up stopped by your 罗汉拳 1: the ring half broken up",
+                Setup = a => a.ShotPractice("novice"),
+                Script = d =>
+                {
+                    var one = walkIn(d);
+                    bool near = d.One.CanAct && d.DistanceCm <= d.One.Loadout[Slot.Square]!.ReachCm - 15 && d.Two.CanAct;
+                    return new ShotInput(one.One, one.OneWalk, near ? SlotInput.Press(Slot.Triangle) : SlotInput.None, MoveInput.None);
+                },
+                FilmWhen = (a, _) => a.ShotFoeRing.Broken >= 0.5f,
+            };
+        }
         // You walk in and land 罗汉拳 1: the first frame of its hit-stop freeze.
         yield return new Scene
         {
@@ -191,8 +235,8 @@ public partial class FightShots : Node
         };
     }
 
-    /// <summary>You walk toward the opponent until within the move's reach on <paramref name="slot"/>, then press it once (or press and <paramref name="hold"/> it).</summary>
-    private static Func<Duel, ShotInput> WalkInAndPress(Slot slot, bool hold = false)
+    /// <summary>You walk toward the opponent until within the move's reach on <paramref name="slot"/>, then press it once (or press and <paramref name="hold"/> it), <paramref name="after"/> ticks later.</summary>
+    private static Func<Duel, ShotInput> WalkInAndPress(Slot slot, bool hold = false, int after = 0)
     {
         bool pressed = false;
         return d =>
@@ -201,7 +245,7 @@ public partial class FightShots : Node
             var move = d.One.Loadout[slot];
             if (move != null && d.DistanceCm > move.ReachCm - 15)
                 return new ShotInput(SlotInput.None, MoveInput.WalkForward, SlotInput.None, MoveInput.None);
-            if (!d.One.CanAct) return ShotInput.None;
+            if (!d.One.CanAct || after-- > 0) return ShotInput.None;
             pressed = true;
             return new ShotInput(hold ? new SlotInput(Bit(slot), Bit(slot)) : SlotInput.Press(slot), MoveInput.None, SlotInput.None, MoveInput.None);
         };
@@ -225,7 +269,7 @@ public partial class FightShots : Node
         show.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(show);
 
-        var scenes = Scenes().Where(s => _only.Count == 0 || _only.Contains(s.Name)).ToList();
+        var scenes = Scenes().Where(s => _only.Count == 0 ? !s.Extra : _only.Contains(s.Name)).ToList();
         foreach (var name in _only.Where(n => scenes.All(s => s.Name != n))) GD.PushWarning($"fight-shots: no scene '{name}'");
         int filmed = 0;
         foreach (var scene in scenes)
@@ -240,6 +284,7 @@ public partial class FightShots : Node
     private async Task<bool> Play(Scene scene)
     {
         Engine.TimeScale = 1;
+        WindUpRing.AsWritten = scene.RingsAsWritten;
         var arena = _makeArena();
         var script = scene.Script;
         arena.Script = script ?? (_ => ShotInput.None);
@@ -347,7 +392,7 @@ public partial class FightShots : Node
                 g.MaterialOverride = material;
                 g.Visible = shown;
             });
-            if (g is Label3D || g is CpuParticles3D || g is GpuParticles3D || g is FootShadow || g is FigureLines || g.Name == "InkLines")
+            if (g is Label3D || g is CpuParticles3D || g is GpuParticles3D || g is FootShadow || g is WindUpRing || g is FigureLines || g.Name == "InkLines")
             {
                 g.Visible = false;
                 continue;
