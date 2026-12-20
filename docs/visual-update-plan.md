@@ -78,9 +78,10 @@ detail that was lost." The target is the two figures in `reference/world-look-fr
   Flat means no gradient, no brush wash and no texture inside the shape. `frame_check.py` allows exactly those values on fighters.
 - On the hero, grey is for the robe pieces, the shaved-head shape and a few small shade shapes on cloth. Skin stays paper, with
   its detail carried by line.
-- The torn robe is separate pieces again, each one flat tone, the pieces differing across black, white and grey.
+- The torn robe is separate pieces again, in its old painted strokes brought down to four flat tones: **Chan picked variant C**
+  (2026-12-21) over one flat tone for each piece (A, B).
 - Kept from phase 4: the paper background, the brush-edged shadow pool, no light-driven shading, the overall cleanness.
-- Hero only. The enemies stay as they are until Chan approves the hero. Three variants to pick from: phase notes, below.
+- Hero first: the enemies stayed as they were until Chan approved the hero. How it is drawn: phase notes, below.
 
 **Models (2026-12-20)**
 - Q31: yes. The 3D models are the default from phase 1; F5 brings back the stick figures.
@@ -109,7 +110,7 @@ detail that was lost." The target is the two figures in `reference/world-look-fr
 - The enemies' thresholds follow the Q3 trial: easy 0.7 (mostly black), medium 0.5 (mostly white, a black sash), boss 0.6
   (half and half). Phase 4 judges them side by side.
 - The hero's robe grey covers his skirt, sash tails and trousers; the painting's darkest patches stay ink
-  (`Brand.HeroInk`, `robeInkBelow`: lower it for fewer black patches, 0 for none).
+  (gone since 2026-12-21: he is drawn from his ink sheets).
 - The fighter shader makes four spots in each pixel flat before it averages them, so thin painted lines (the trigrams on his
   back) survive at the fight camera's distance.
 - The hit flash stays (Q10), so the room keeps a light branch for it alone; it tints the paper as softly as before.
@@ -144,7 +145,7 @@ detail that was lost." The target is the two figures in `reference/world-look-fr
 - Kept from that work, in phase 4's branch: the stick figures (F5) are plain paper and ink with the models' contour; their state
   colours and the legend are a debug aid behind F10, off (Q11); the reach wedge (F8, off) is a one-pixel outline (G26).
 
-**Phase 4, the hero reworked (2026-12-21): waiting for Chan's pick.** Pictures in `docs/visual-update/hero-rework/`.
+**Phase 4, the hero reworked (2026-12-21): Chan picked C.** The three variants side by side are in `docs/visual-update/hero-rework/`.
 - **Why the detail went.** Chan's guess holds, with two additions. The one cut-off dropped every line lighter than it: the face's
   were all still in the painting, one or two dots wide. The specks were never drawn: the body's painting is cut into thousands of
   small patches, and the cut-off turned their dirty edges black. And the back, arms, legs and feet have almost no lines in the
@@ -156,23 +157,24 @@ detail that was lost." The target is the two figures in `reference/world-look-fr
 - **Where the lines come from.** Nothing was invented: the face, ears, sash and robe from the model's own paintings; the muscles,
   scars, trouser folds and leg wraps from Chan's own concept sheets (`20261207_concept_zhizhu_base_front.png` and `_base_back.png`),
   bent onto the model by matching points; the bagua from the back concept; the shaved head from the hairline he set on 2026-12-08;
-  the toes from the foot's own shape. His left ear is painted fainter, so it takes the right one's lines, turned over. Lines between fingers and between robe pieces are drawn on screen (`ink_figures.gdshader`,
-  for the hero alone).
+  the toes from the foot's own shape. His left ear is painted fainter, so it takes the right one's lines, turned over.
+  Lines between fingers and between robe pieces are drawn on screen (`ink_figures.gdshader`, for the hero alone).
 - **The robe has nine panels, not eight** (and three sash tails). It always had: the previous design's setting is
-  `skirt.panels: 9`. They never stopped swinging apart; one grey with no line between them made them look like one skirt. Their
-  tones are `Brand.HeroRobePanels`.
-- **The variants** (`--hero-look a|b|c`, or the hand studio's A, B and C buttons): **A** lines only, each robe piece one flat tone.
-  **B** is A with a few small flat shade shapes on the cloth. **C** is B with the robe's old painted strokes brought down to four
-  flat tones. The game keeps phase 4's look until Chan picks; then the other looks go.
-- **Checked:** the enemies and the current look are unchanged (compared with phase 4's pictures), the robe swings as before
-  (`robe_moving.png`), and `frame_check.py` finds only the allowed tones on him. What still fails fails in every look: the HUD's
+  `skirt.panels: 9`. They never stopped swinging apart; one grey with no line between them made them look like one skirt. A
+  line parts them now.
+- **The variants:** A was lines only, each robe piece one flat tone; B was A with a few small flat shade shapes on the cloth; C, the
+  pick, is B with the robe's old painted strokes brought down to four flat tones. C is the game's look and the hand studio's
+  Game look. The trial switches, the other two looks and the code for the hero's earlier look are gone.
+- **Frame time** in the chamber at 1280 x 720: about the same as before (10 ms a frame, measured back to back).
+- **Checked:** the enemies are unchanged (the same pixels as in phase 4's first pictures), the robe swings as before
+  (`robe_moving.png`), and `frame_check.py` finds only the allowed tones on him. What still fails failed before it too: the HUD's
   colours (phase 6) and the bookshelves' black gaps (phase 5).
 - **Thinnest source:** his outer arms, where the concepts have few lines, and the inside of the ear, painted soft. They look a
   little sparse close up; only a new drawing of them would add more.
 - The second grey is `Brand.HeroPaleGrey`. `hero_front` is a new fight shot: you from the front at the fight's size.
 
 **Phase 4 (2026-12-20).**
-- **The hero** has one large black shape now: his sash, with its knot and tails. His robe is flat grey with no dark patches (the
+- **The hero** (replaced on 2026-12-21, above) had one large black shape: his sash, with its knot and tails. His robe is flat grey with no dark patches (the
   painting's blotches went). Settings: `Brand.HeroInk` (`inkSash`, `robeInkBelow`).
   `docs/visual-update/phase-4/compare_hero.png` shows before and after.
 - **The enemies** keep phase 1's thresholds. Tried and rejected: the novice at 0.8 (one black blob, his belt and folds gone), the

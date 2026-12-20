@@ -114,13 +114,6 @@ public partial class Main : Node3D
             FighterModel.HeroPath = userArgs[heroAt + 1];
             userArgs = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(userArgs[..heroAt], userArgs[(heroAt + 2)..]));
         }
-        // "--hero-look a|b|c" (with any of the below, or the game): one of the hero's trial looks (FighterModelHero.cs).
-        int lookAt = System.Array.IndexOf(userArgs, "--hero-look");
-        if (lookAt >= 0 && lookAt + 1 < userArgs.Length)
-        {
-            FighterModel.HeroDrawn = FighterModel.DrawnOf(userArgs[lookAt + 1]);
-            userArgs = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(userArgs[..lookAt], userArgs[(lookAt + 2)..]));
-        }
         // "--size <pct>" (with --pose-shots): film the fighter that much bigger, as brains.csv size makes an opponent (115: the monk).
         int sizeAt = System.Array.IndexOf(userArgs, "--size");
         if (sizeAt >= 0 && sizeAt + 1 < userArgs.Length && int.TryParse(userArgs[sizeAt + 1], out int sizePct))

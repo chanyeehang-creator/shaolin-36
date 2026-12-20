@@ -183,30 +183,17 @@ public static class Brand
 
     /// <summary>
     /// The hero's robe (Chan, 2026-12-19, plan question Q1): one flat mid grey, with no wash, gradient or shading; with
-    /// <see cref="HeroPaleGrey"/> the only greys on any fighter. It lives here so it can move toward black or white as the story goes. No other fighter and nothing
-    /// in the scene uses it; scripts/frame_check.py allows exactly this value, on the hero only. A starting value, Chan's to tune.
+    /// <see cref="HeroPaleGrey"/> the only greys on any fighter. It lives here so it can move toward black or white as the story
+    /// goes. No other fighter and nothing in the scene uses it; scripts/frame_check.py allows exactly this value, on the hero only. A starting value, Chan's to tune.
     /// </summary>
     public static readonly Color HeroRobeGrey = Color.FromHtml("#807a72");
 
     /// <summary>
     /// The hero's second flat grey (Chan, 2026-12-21: at most two greys on a fighter, each one value): his shaved head, the
-    /// paler pieces of his torn robe, and the few small shade shapes on his cloth. On the hero only, never on skin;
+    /// paler patches of his torn robe, and the few small shade shapes on his cloth. On the hero only, never on skin;
     /// scripts/frame_check.py allows exactly this value there. A starting value, Chan's to tune.
     /// </summary>
     public static readonly Color HeroPaleGrey = Color.FromHtml("#c9c3b8");
-
-    /// <summary>One of a fighter's four flat tones.</summary>
-    public enum FlatTone { Ink, RobeGrey, PaleGrey, Paper }
-
-    /// <summary>
-    /// The torn robe's nine panels, round him from his right side behind him to his left, each one flat tone (Chan,
-    /// 2026-12-21: "the pieces differ from each other across black, white and grey as before"). Each takes the tone that covers
-    /// most of it in the old painting, changed only where two neighbours would be alike.
-    /// </summary>
-    public static readonly FlatTone[] HeroRobePanels =
-    {
-        FlatTone.PaleGrey, FlatTone.RobeGrey, FlatTone.Paper, FlatTone.Ink, FlatTone.PaleGrey, FlatTone.Ink, FlatTone.RobeGrey, FlatTone.Paper, FlatTone.RobeGrey,
-    };
 
     /// <summary>On the hero a part in front of another gets its line from this far off it (metres), and his fingers get lines
     /// between them while a screen pixel covers less than <see cref="FingerLinesM"/> of him (further off they would close up).</summary>
@@ -220,33 +207,24 @@ public static class Brand
     public readonly struct FigureInk
     {
         public readonly float InkBelow;
-        /// <summary>The robe's one grey (the hero's only; null: no robe grey on this model).</summary>
-        public readonly Color? Robe;
-        /// <summary>In the robe, ink is darker than this, and everything lighter the robe grey.</summary>
-        public readonly float RobeInkBelow;
-        /// <summary>On the trousers under the robe, paper from this tone up (the sash's white ties).</summary>
-        public readonly float RobePaperFrom;
-        /// <summary>The sash round his waist, its knot and its tails are solid ink: one large black shape (01-world.md).</summary>
-        public readonly bool InkSash;
+        /// <summary>Drawn from his ink sheets instead of his painting (the hero: FighterModelHero.cs), so no threshold.</summary>
+        public readonly bool FromSheets;
         /// <summary>One small flat emblem (allowed for an enemy later, Q2; none yet): its pigment, and its mask picture (white the
         /// pigment, black the ink line round it, clear elsewhere).</summary>
         public readonly Token? Emblem;
         public readonly string? EmblemMask;
 
-        public FigureInk(float inkBelow, Color? robe = null, float robeInkBelow = 0, float robePaperFrom = 1, bool inkSash = false, Token? emblem = null, string? emblemMask = null)
+        public FigureInk(float inkBelow, bool fromSheets = false, Token? emblem = null, string? emblemMask = null)
         {
             InkBelow = inkBelow;
-            Robe = robe;
-            RobeInkBelow = robeInkBelow;
-            RobePaperFrom = robePaperFrom;
-            InkSash = inkSash;
+            FromSheets = fromSheets;
             Emblem = emblem;
             EmblemMask = emblemMask;
         }
     }
 
-    /// <summary>智诛: paper skin, the grey robe, black accents.</summary>
-    public static readonly FigureInk HeroInk = new(0.45f, HeroRobeGrey, robeInkBelow: 0f, robePaperFrom: 0.72f, inkSash: true);
+    /// <summary>智诛: paper skin with its detail in line, the torn robe in four flat tones (scripts/hero_sheets.py).</summary>
+    public static readonly FigureInk HeroInk = new(0f, fromSheets: true);
     /// <summary>The enemies (Chan's trial, Q3): easy mostly black, medium mostly white, the mini boss and boss a mix.</summary>
     public static readonly FigureInk EasyInk = new(0.7f), MediumInk = new(0.5f), BossInk = new(0.6f);
 

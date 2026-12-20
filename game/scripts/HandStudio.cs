@@ -2287,11 +2287,7 @@ public partial class HandStudio : Node3D
                     Screenshot(Arg(1));
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                     break;
-                // look game|old|a|b|c (a, b and c: the hero's looks on trial, FighterModelHero.cs)
-                case "look":
-                    if (Arg(1) != "old") FighterModel.HeroDrawn = FighterModel.DrawnOf(Arg(1));
-                    ShowLook(Arg(1) != "old");
-                    break;
+                case "look": ShowLook(Arg(1) != "old"); break;   // look game|old
                 case "numbers": _numbersBox.Visible = Arg(1) != "off"; break;
                 // panels off|on: the side panel and the replay bar (pictures of the model alone)
                 case "panels": _sidePanel.Visible = _replayBox.Visible = Arg(1) != "off"; break;

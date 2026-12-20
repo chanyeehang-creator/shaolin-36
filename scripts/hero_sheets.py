@@ -15,11 +15,13 @@ Where the drawing comes from (nothing is invented):
   fainter, takes the right one's lines);
 - the toes: the foot's own shape;
 - the shaved head: the hairline in the marks file, as one flat shape;
-- the robe: the back concept's cloth, wrapped as body_build.py wrapped it.
+- the robe: the back concept's cloth, wrapped as body_build.py wrapped it, its strokes brought down to four flat tones (Chan's
+  pick of three trials).
 
 Every channel of a sheet is a distance to the edge of a shape (0.5 on the edge, more inside; RANGE metres either way), so an
 edge is clean from any distance and a thin line can be kept from vanishing far away:
   R ink · G the trousers' cloth (the robe grey) · B shade shapes · A fine ink, never thickened (the bagua, small marks)
+The robe's sheet instead holds its four tones' shares at each spot (ink, robe grey, pale grey, paper); the largest is drawn.
 Writes game/art/characters/zhizhu/ink/*.png (the sizes below are repeated at the top of ink_hero.gdshader: change both).
 """
 import json
@@ -600,19 +602,6 @@ def robe_picture(concept, cfg, res):
     return out[::-1, :, 0]
 
 
-def robe_flat(p, mm):
-    """Lines for panels of one flat tone: the painting's long folds and tears, and its darker patches as shade."""
-    soft = blur(p, 0.6 * mm)
-    round_it = blur(p, 9 * mm)
-    ink = thin((soft < 0.30) & (soft < round_it - 0.16), 2.2 * mm)
-    ink = without_bits(ink, 34 * mm)
-    wide = blur(p, 2.5 * mm)
-    shade = smooth((wide < 0.34) & (wide < blur(p, 22 * mm) - 0.08), 3 * mm)
-    shade = grow(distance(shade, 10 * mm) > 7.5 * mm, 7.5 * mm)       # only its solid shapes, not the bands round a tear
-    shade = without_bits(smooth(shade, 2.5 * mm), 45 * mm, 900 * mm * mm)
-    return ink, np.zeros_like(ink), shade, np.zeros_like(ink)
-
-
 def robe_tones(p, mm):
     """The old painted strokes brought down to the four flat tones: 0 ink, 1 the robe grey, 2 the pale grey, 3 paper. Each
     tone's share of the brush's width round a point; the largest wins (so no thin grey rim lies between black and white)."""
@@ -637,13 +626,11 @@ def main():
     R = RES * FINE
     only = argv[argv.index("--only") + 1].split(",") if "--only" in argv else ["front", "back", "sides", "head", "robe"]
 
-    def show(name, ink, cloth, shade, fine, under=None):
+    def show(name, ink, cloth, shade, fine):
         if preview:
             pic = np.where(shade, 0.78, 0.96)
             pic = np.where(cloth, np.where(shade, 0.3, 0.5), pic)
             pic = np.where(ink | fine, 0.06, pic)
-            if under is not None:
-                pic = np.hstack([pic, under])
             save_png(os.path.join(preview, name + ".png"), pic[::FINE, ::FINE])
 
     def sheet(masks, res, rng):
@@ -702,22 +689,11 @@ def main():
         save_png(os.path.join(OUT, "head.png"), sheet(masks, HEAD_RES, HEAD_RANGE))
     if "robe" in only:
         p = robe_picture(load_grey(os.path.join(CONCEPT, cfg["back_concept"])), cfg, R)
-        flat = robe_flat(p, R / 1000)
-        show("robe_flat", *flat, under=p)
-        save_png(os.path.join(OUT, "robe.png"), sheet(flat, RES, RANGE))
         tones = robe_tones(p, R / 1000)
         if preview:
             save_png(os.path.join(preview, "robe_tones.png"), np.array([0.06, 0.5, 0.78, 0.96])[tones.argmax(-1)][::FINE, ::FINE])
         h, w = p.shape
-        save_png(os.path.join(OUT, "robe_painted.png"), tones[:h - h % FINE, :w - w % FINE].reshape(h // FINE, FINE, w // FINE, FINE, 4).mean((1, 3)))
-        # how the old painting falls on each panel, to pick its one tone by: shares of ink, robe grey, pale, paper
-        panels = hero.part(1, 0)
-        for n in range(3, 12):
-            u = panels["uv"][[b.startswith(f"Strip{n}_") for b in panels["bone"]]]
-            a, b = (np.array([u[:, 0].min(), u[:, 0].max()]) - ROBE_U0) / ROBE_U * w
-            bottom = min(1.0, (u[:, 1].max() - ROBE_V0) / ROBE_V) * h * 0.9
-            t = tones[:int(bottom), max(int(a), 0):int(b)].argmax(-1)
-            print(f"robe panel {n}: " + ", ".join(f"{100 * (t == k).mean():.0f}%" for k in range(4)))
+        save_png(os.path.join(OUT, "robe.png"), tones[:h - h % FINE, :w - w % FINE].reshape(h // FINE, FINE, w // FINE, FINE, 4).mean((1, 3)))
 
 
 if __name__ == "__main__":

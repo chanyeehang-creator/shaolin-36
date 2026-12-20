@@ -14,18 +14,13 @@ uniform int figure = 110;
 
 // What this surface is: 0 his body and head, 1 the torn robe's panels, 2 the sash's tails.
 uniform int part = 0;
-// Draw the small flat shade shapes on cloth.
-uniform bool shades = true;
-// The panels as the old painted strokes in four flat tones, instead of one tone each.
-uniform bool painted = false;
-uniform vec3 panel_tones[9] : source_color;
 
 uniform sampler2D front_sheet : filter_linear, repeat_disable;
 uniform sampler2D back_sheet : filter_linear, repeat_disable;
 uniform sampler2D side_sheet : filter_linear, repeat_disable;
 uniform sampler2D head_sheet : filter_linear, repeat_disable;
+// (this one's channels are the shares of its four flat tones: ink, the robe grey, the pale grey, paper)
 uniform sampler2D robe_sheet : filter_linear, repeat_disable;
-uniform sampler2D robe_painted : filter_linear, repeat_disable;
 
 // The sheets' layout, in metres: as scripts/hero_sheets.py lays them out.
 const vec2 BODY_SIZE = vec2(1.90, 1.80), SIDE_SIZE = vec2(1.90, 1.80), HEAD_SIZE = vec2(0.60, 0.56);
@@ -105,9 +100,9 @@ vec4 head_at(vec3 n) {
 	return texture(head_sheet, (tile * HEAD_TILE + vec2(across + 0.5 * HEAD_TILE.x, HEAD_TOP - rest.y)) / HEAD_SIZE);
 }
 
-// The strongest of the four painted tones at a spot.
+// The torn robe's old painted strokes: the strongest of the four tones at a spot.
 vec3 strongest(vec2 uv) {
-	vec4 t = texture(robe_painted, uv);
+	vec4 t = texture(robe_sheet, uv);
 	if (t.x >= max(t.y, max(t.z, t.w))) return ink;
 	if (t.y >= max(t.z, t.w)) return robe;
 	return t.z >= t.w ? pale : paper;
@@ -123,15 +118,10 @@ void fragment() {
 	px = min(px, (head > 0.5 ? HEAD_RANGE : RANGE) / (0.55 + KEEP));
 	if (part == 1) {
 		vec2 uv = (UV - ROBE_UV.xy) / ROBE_UV.zw;
-		if (painted) {
-			vec2 dx = dFdx(uv), dy = dFdy(uv);
-			tone = 0.25 * (strongest(uv + dx * 0.125 + dy * 0.375) + strongest(uv - dx * 0.125 - dy * 0.375)
-				+ strongest(uv + dx * 0.375 - dy * 0.125) + strongest(uv - dx * 0.375 + dy * 0.125));
-			d = vec4(-1.0);
-		} else {
-			tone = panel_tones[clamp(piece - 1, 0, 8)];
-			d = metres(texture(robe_sheet, uv), RANGE);
-		}
+		vec2 dx = dFdx(uv), dy = dFdy(uv);
+		tone = 0.25 * (strongest(uv + dx * 0.125 + dy * 0.375) + strongest(uv - dx * 0.125 - dy * 0.375)
+			+ strongest(uv + dx * 0.375 - dy * 0.125) + strongest(uv - dx * 0.375 + dy * 0.125));
+		d = vec4(-1.0);
 	} else if (part == 2) {
 		d = metres(texture(side_sheet, vec2(TAILS_AT + rest.x - TAILS_LEFT, TAILS_TOP - rest.y) / SIDE_SIZE), RANGE);
 	} else if (head > 0.5) {
@@ -145,12 +135,8 @@ void fragment() {
 		if (!cloth) d.r -= 0.0014 * (1.0 / max(seen, 0.2) - 1.0);
 		tone = mix(tone, robe, covers(d.g, px));
 	}
-	if (shades) {
-		// On paper a shade shape is the pale grey, on the pale grey the robe's, and on that ink.
-		vec3 under = part == 1 ? tone : d.g > 0.0 ? robe : paper;
-		vec3 shade = under.r > 0.5 * (pale.r + paper.r) ? pale : under.r > 0.5 * (pale.r + robe.r) ? robe : ink;
-		tone = mix(tone, shade, covers(d.b, px));
-	}
+	// A small shade shape on cloth: ink on the robe grey, the pale grey on paper.
+	tone = mix(tone, d.g > 0.0 ? ink : pale, covers(d.b, px));
 	tone = mix(tone, ink, lines(d.r + KEEP * px, px));
 	tone = mix(tone, ink, lines(d.a, px));
 	ALBEDO = tone;

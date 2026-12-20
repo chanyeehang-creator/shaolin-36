@@ -1653,6 +1653,7 @@ public partial class Arena : Node3D
         UpdateFeel((float)delta);
         RoomCutaway();
         // The camera is placed for this frame: the fighters' lines follow.
+        _playerLines.Pieces = _modelOn;
         DrawLines(_playerLines, _player, true);
         DrawLines(_opponentLines, _opponent, _opponent.Visible);
         for (int i = _floats.Count - 1; i >= 0; i--)

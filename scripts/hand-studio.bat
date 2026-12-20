@@ -6,7 +6,6 @@ rem Replay (the bar top left, or Space): the whole move on the model as the game
 rem 1x, 1/2, 1/4 or 0.1x speed, paused and stepped frame by frame (, and .), with the opponent as a stick figure (O).
 rem Look (the two buttons beside the title, or G): 新 Game, the model as the game draws him now, or 旧 Old, the shaded look
 rem from before the visual update. It only changes what you see, never what is saved.
-rem A, B and C beside them are the hero's three trial looks (docs\visual-update\hero-rework).
 rem   scripts\hand-studio.bat                          starts at the stance
 rem   scripts\hand-studio.bat luohan_quan_1.strike     starts at that key
 setlocal

@@ -22,14 +22,12 @@ public partial class FigureLines : MeshInstance3D
 
     private static Shader? _shader;
     private readonly ShaderMaterial _pen;
-    private readonly bool _hero;
-    private FighterModel.HeroLook? _drawn;
+    private bool _pieces;
 
     /// <param name="figure">The number the model's pixels carry (<see cref="FighterModel.Figure"/>).</param>
     public FigureLines(int figure)
     {
         Name = "FigureLines";
-        _hero = figure == FighterModel.HeroFigure;
         _shader ??= GD.Load<Shader>("res://art/shaders/ink_figures.gdshader");
         _pen = new ShaderMaterial { Shader = _shader, RenderPriority = InkPage.FigureLinesOrder };
         _pen.SetShaderParameter("ink", Brand.Ink.Paper);
@@ -40,6 +38,9 @@ public partial class FigureLines : MeshInstance3D
         _pen.SetShaderParameter("swell", Brand.ContourSwell);
         _pen.SetShaderParameter("head_width", Brand.HeadLine);
         _pen.SetShaderParameter("crease_cos", Mathf.Cos(Mathf.DegToRad(Brand.FoldCreaseDegrees)));
+        _pen.SetShaderParameter("finger_lines_m", Brand.FingerLinesM);
+        _pen.SetShaderParameter("overlap_m", OverlapM);
+        Pieces = figure == FighterModel.HeroFigure;
         Mesh = new QuadMesh { Size = new Vector2(2, 2) };
         MaterialOverride = _pen;
         CastShadow = ShadowCastingSetting.Off;
@@ -47,6 +48,20 @@ public partial class FigureLines : MeshInstance3D
     }
 
     public FigureLines() : this(FighterModel.HeroFigure) { }
+
+    /// <summary>The hero's model (FighterModelHero.cs): his robe's pieces and his fingers get lines of their own, and so do closer
+    /// overlaps. On from the start for the hero's number; off while his stick figure is shown.</summary>
+    public bool Pieces
+    {
+        get => _pieces;
+        set
+        {
+            if (_pieces == value) return;
+            _pieces = value;
+            _pen.SetShaderParameter("pieces", value);
+            _pen.SetShaderParameter("overlap_m", value ? Brand.HeroOverlapM : OverlapM);
+        }
+    }
 
     /// <summary>
     /// Works on the part of <paramref name="camera"/>'s picture round <paramref name="body"/>'s points (in the world), for a
@@ -56,15 +71,6 @@ public partial class FigureLines : MeshInstance3D
     {
         Visible = shown;
         if (!shown) return;
-        if (_hero && _drawn != FighterModel.HeroDrawn)
-        {
-            // Drawn from his ink sheets, the hero's pieces and fingers get lines of their own, and so do closer overlaps.
-            _drawn = FighterModel.HeroDrawn;
-            bool sheets = _drawn != FighterModel.HeroLook.Phase4;
-            _pen.SetShaderParameter("pieces", sheets);
-            _pen.SetShaderParameter("overlap_m", sheets ? Brand.HeroOverlapM : OverlapM);
-            _pen.SetShaderParameter("finger_lines_m", Brand.FingerLinesM);
-        }
         var screen = camera.GetViewport().GetVisibleRect().Size;
         // Pixels for a metre held one metre from the camera.
         float perMetre = screen.Y / (2 * Mathf.Tan(Mathf.DegToRad(camera.Fov) / 2));
