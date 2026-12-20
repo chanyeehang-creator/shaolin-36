@@ -1,6 +1,7 @@
-// The ink look (docs/visual-update-plan.md, phase 1; 01-world.md): flat, no light on the body at all. Each tone of the model's
-// painting becomes paper or ink by one threshold (Brand.cs, one per model; Chan, Q2 and Q30: the painting's own tones, never
-// the light). The hero alone is drawn another way in the game (ink_hero.gdshader); his painting shows in the studio's old look.
+// The ink look from a model's painting (docs/visual-update-plan.md, phase 1; 01-world.md): flat, no light on the body at all, each
+// tone paper or ink by one threshold (Chan, Q2 and Q30: the painting's own tones, never the light). In the game every fighter is
+// now drawn from ink sheets instead (ink_hero.gdshader, ink_foe.gdshaderinc): this shows only a model that has none yet, and
+// the studios' old look.
 // Shared by ink.gdshader (the outside only) and
 // ink_cloth.gdshader (both sides). The colours come from Brand.cs, set by FighterModel.
 

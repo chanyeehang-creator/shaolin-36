@@ -200,33 +200,35 @@ public static class Brand
     public const float HeroOverlapM = 0.022f, FingerLinesM = 0.0065f;
 
     /// <summary>
-    /// How one model's painting becomes flat ink (Chan, 2026-12-19, plan questions Q2, Q3 and Q30). A tone painted darker than
-    /// <see cref="InkBelow"/> (as seen, 0 black to 1 white) is ink, anything lighter paper: the painting's own tones, never the
-    /// light. One number per model, to tune by eye.
+    /// How one model is drawn flat (Chan, 2026-12-19, plan questions Q2 and Q3; 2026-12-21: every fighter from ink sheets, so
+    /// every mark is a deliberate line or flat shape). What is paper and what is ink is settled in the sheets
+    /// (scripts/hero_sheets.py, scripts/enemy_sheets.py), never by the light.
     /// </summary>
     public readonly struct FigureInk
     {
-        public readonly float InkBelow;
-        /// <summary>Drawn from his ink sheets instead of his painting (the hero: FighterModelHero.cs), so no threshold.</summary>
-        public readonly bool FromSheets;
+        /// <summary>The folder of the model's ink sheets (FighterModelHero.cs).</summary>
+        public readonly string Sheets;
+        /// <summary>An enemy's hem: above this height at rest (metres) what faces sideways is drawn from the side.</summary>
+        public readonly float SideFromM;
         /// <summary>One small flat emblem (allowed for an enemy later, Q2; none yet): its pigment, and its mask picture (white the
         /// pigment, black the ink line round it, clear elsewhere).</summary>
         public readonly Token? Emblem;
         public readonly string? EmblemMask;
 
-        public FigureInk(float inkBelow, bool fromSheets = false, Token? emblem = null, string? emblemMask = null)
+        public FigureInk(string model, float sideFromM = 0f, Token? emblem = null, string? emblemMask = null)
         {
-            InkBelow = inkBelow;
-            FromSheets = fromSheets;
+            Sheets = $"res://art/characters/{model}/ink/";
+            SideFromM = sideFromM;
             Emblem = emblem;
             EmblemMask = emblemMask;
         }
     }
 
     /// <summary>智诛: paper skin with its detail in line, the torn robe in four flat tones (scripts/hero_sheets.py).</summary>
-    public static readonly FigureInk HeroInk = new(0f, fromSheets: true);
-    /// <summary>The enemies (Chan's trial, Q3): easy mostly black, medium mostly white, the mini boss and boss a mix.</summary>
-    public static readonly FigureInk EasyInk = new(0.7f), MediumInk = new(0.5f), BossInk = new(0.6f);
+    public static readonly FigureInk HeroInk = new("zhizhu");
+    /// <summary>The enemies, paper and ink only (Chan's trial, Q3; scripts/enemy_sheets.py): easy mostly black, medium mostly
+    /// white, the mini boss and boss a mix.</summary>
+    public static readonly FigureInk EasyInk = new("enemy_easy", 0.36f), MediumInk = new("enemy_medium", 0.36f), BossInk = new("enemy_boss", 0.24f);
 
     /// <summary>The flat look of a model by its file's name (game/art/characters); any other file is one being tried for the hero.</summary>
     public static FigureInk InkOf(string model) => model switch

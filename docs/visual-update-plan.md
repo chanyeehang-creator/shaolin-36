@@ -145,6 +145,34 @@ detail that was lost." The target is the two figures in `reference/world-look-fr
 - Kept from that work, in phase 4's branch: the stick figures (F5) are plain paper and ink with the models' contour; their state
   colours and the legend are a debug aid behind F10, off (Q11); the reach wedge (F8, off) is a one-pixel outline (G26).
 
+**Phase 4, the enemies reworked (2026-12-21): the same way as the hero, waiting for Chan's word.** Concept, before and after are in
+`docs/visual-update/enemy-rework/`.
+- **How.** `scripts/enemy_sheets.py` draws each enemy flat, straight on from each side (`game/art/characters/enemy_<which>/ink/`),
+  and `ink_foe.gdshaderinc` looks every spot up there, as `ink_hero.gdshader` does for the hero. This replaces the one threshold
+  per painting (Q2, phase 1's 0.7 / 0.5 / 0.6); the balance asked for in Q3 stays. The hero is unchanged, to the pixel.
+- **Paper and ink only.** The two greys stay the hero's alone (`frame_check.py` checks it). Inside black cloth the lines are paper,
+  so folds, edges and an arm in front of black cloth still read.
+- **Where the lines come from.** Front and back: Chan's own drawings of the three enemies
+  (`20261211_concept_enemy_<which>_noline_front.png`, `_back.png`), bent onto the models by matching points. The sides, of which
+  there is no drawing: the folds, hems, belts and ears carved in the original sculpts (`scripts/enemy_relief.py`). Eyes and brows:
+  traced from the drawings.
+- **What is black.** The novice: tunic, trousers, shoes. The monk: sash, armour plates, shoes, tattoos. The master: the kasaya and
+  the beads, over a paper robe.
+- **One change from the drawings:** the novice's sash, collar and patch are paper. In the drawing the sash is darker than the
+  tunic, and black on black his belt would vanish.
+- **Near and far.** Up close every line is there. Once a screen pixel covers more than 3 mm of them (the fight camera), the short
+  folds in black cloth, the crowded lines of the novice's sash, the small face and neck lines and the master's script drop out
+  together, so the black holds as one shape. `MAIN_FOLD`, `MAIN_LINE` and `FACE_LINE` in `enemy_sheets.py` set what counts as short.
+- New fight shots, by name only: `close_<easy|medium|boss>_<front|quarter|left|right|back|face>`.
+- **Thinnest source:** the sides, taken from the sculpts and not from a drawing, and the master's cheek seen from the side, where
+  his front wrinkles wrap round. Only a side drawing would add more.
+- **Checked:** the hero is the same to the pixel; no grey on any enemy; the novice mostly black (61-63% ink), the monk mostly
+  white (25-36%), the master a mix (49-55%). Frame time about the same as the old look (12.0 against 11.9 ms in `line_far`,
+  measured back to back). `frame_check.py` fails the same number of checks as phase 4's first report (44), with one swap: the
+  novice no longer has the largest black shape at the fight's start (`fight_easy`: 720 pixels against the racks' 1,248; his white
+  sash parts his black in two), and the master now does in `lineup_boss_play`. Both wait on phase 5's racks.
+- `docs/visual-update/phase-4/` is refilmed with the new enemies (`lineup.png`, `windups.png`, `frame-check.md`).
+
 **Phase 4, the hero reworked (2026-12-21): Chan picked C.** The three variants side by side are in `docs/visual-update/hero-rework/`.
 - **Why the detail went.** Chan's guess holds, with two additions. The one cut-off dropped every line lighter than it: the face's
   were all still in the painting, one or two dots wide. The specks were never drawn: the body's painting is cut into thousands of
@@ -158,8 +186,8 @@ detail that was lost." The target is the two figures in `reference/world-look-fr
   scars, trouser folds and leg wraps from Chan's own concept sheets (`20261207_concept_zhizhu_base_front.png` and `_base_back.png`),
   bent onto the model by matching points; the bagua from the back concept; the shaved head from the hairline he set on 2026-12-08;
   the toes from the foot's own shape. His left ear is painted fainter, so it takes the right one's lines, turned over.
-  Lines between fingers and between robe pieces are drawn on screen (`ink_figures.gdshader`, for the hero alone).
-- **The eyes and brows (2026-12-21), waiting for Chan's word.** Redrawn after `插画reference/front.jpg`: one eye and brow traced as
+  Lines between fingers and between robe pieces are drawn on screen (`ink_figures.gdshader`, for the enemies too, since their own rework).
+- **The eyes and brows (2026-12-21), approved by Chan the same day.** Redrawn after `插画reference/front.jpg`: one eye and brow traced as
   clean shapes (`EYE` in `scripts/hero_sheets.py`), placed at the model's own eyes at the scale of its head, the other eye the same
   turned over, and put on the sheet after the line clean-up, which had thinned the lids and made the iris a ring. The iris is
   `Brand.HeroRobeGrey`. Left out: the drawing's lashes, catchlights and soft shading. Pictures, and the proof that nothing else
@@ -180,16 +208,16 @@ detail that was lost." The target is the two figures in `reference/world-look-fr
 
 **Phase 4 (2026-12-20).**
 - **The hero** (replaced on 2026-12-21, above) had one large black shape: his sash, with its knot and tails. His robe is flat grey with no dark patches (the
-  painting's blotches went). Settings: `Brand.HeroInk` (`inkSash`, `robeInkBelow`).
+  painting's blotches went). Settings then: `Brand.HeroInk` (`inkSash`, `robeInkBelow`), both gone since.
   `docs/visual-update/phase-4/compare_hero.png` shows before and after.
-- **The enemies** keep phase 1's thresholds. Tried and rejected: the novice at 0.8 (one black blob, his belt and folds gone), the
+- **The enemies** (replaced on 2026-12-21, above) kept phase 1's thresholds. Tried and rejected: the novice at 0.8 (one black blob, his belt and folds gone), the
   master at 0.5 (nearly all white, so no longer a mix). `lineup.png` shows the hero beside each type at 1.5 m, side on and from the
   fight's camera.
 - **The foot shadow** is one brush load: its ends break into bristles, its long sides stay nearly clean. The edge is made in the
   shader (`Brand.ShadowRagged`, `ShadowWobble`, `ShadowBristles`) and keeps its shape as the feet move, instead of crawling.
 - `frame_check.py` now weighs ink against paper on each fighter in the line-up, and checks that a fighter has the largest black
-  shape on screen (`README.md:9`). The novice does. Beside the monk and the master the black gaps in the bookshelves are bigger,
-  so that check fails until phase 5 clears them.
+  shape on screen (`README.md:9`). The novice did (since the enemy rework, only in the line-up). Beside the monk and the master
+  the black gaps in the bookshelves are bigger, so that check fails until phase 5 clears them.
 - **The wind-ups** (`windups.png`) read by outline on all three enemy types. Two findings for
   Chan's pose and timing work, not changed here:
   - 打穴冲指 and the grab 小擒拿手 look alike for the first half: one hand drawn up by the shoulder, the other arm across the chest.
@@ -200,7 +228,7 @@ detail that was lost." The target is the two figures in `reference/world-look-fr
   tool): 新 Game, the model as a fight draws him (flat ink, the lines, the plain floor, the brush shadow), which it opens with,
   and 旧 Old, the shaded look from before. Two buttons beside the title, or G (`HandStudioLook.cs`, `FighterModel.Shaded`).
   The face studio and pose-shots still have only the old look.
-- Masks (Q2's option b) aren't needed yet. If any model wants one later, it is the master: his robe's pattern breaks into specks.
+- Masks (Q2's option b) were never needed: the ink sheets do their work.
 
 **Brand folder:** `D:\Shaolin 36 pose reference\shaolin-36-brand\brand` (the folder that holds `NOTES.md`). It is read-only.
 Everything in it was read: `NOTES.md`, `README.md`, `guides/01-world.md` to `05-forms.md`, `tokens.json`, the 11 renders in

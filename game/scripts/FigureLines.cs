@@ -22,6 +22,7 @@ public partial class FigureLines : MeshInstance3D
 
     private static Shader? _shader;
     private readonly ShaderMaterial _pen;
+    private readonly bool _hero;
     private bool _pieces;
 
     /// <param name="figure">The number the model's pixels carry (<see cref="FighterModel.Figure"/>).</param>
@@ -31,6 +32,7 @@ public partial class FigureLines : MeshInstance3D
         _shader ??= GD.Load<Shader>("res://art/shaders/ink_figures.gdshader");
         _pen = new ShaderMaterial { Shader = _shader, RenderPriority = InkPage.FigureLinesOrder };
         _pen.SetShaderParameter("ink", Brand.Ink.Paper);
+        _pen.SetShaderParameter("paper", Brand.Paper.Paper);
         _pen.SetShaderParameter("figure", figure);
         _pen.SetShaderParameter("figure_px", Brand.StrokeFigure.Px);
         _pen.SetShaderParameter("line_px", Brand.StrokeLine.Px);
@@ -40,7 +42,15 @@ public partial class FigureLines : MeshInstance3D
         _pen.SetShaderParameter("crease_cos", Mathf.Cos(Mathf.DegToRad(Brand.FoldCreaseDegrees)));
         _pen.SetShaderParameter("finger_lines_m", Brand.FingerLinesM);
         _pen.SetShaderParameter("overlap_m", OverlapM);
-        Pieces = figure == FighterModel.HeroFigure;
+        _hero = figure == FighterModel.HeroFigure;
+        if (!_hero)
+        {
+            // (the opponent's pieces, as ink_foe.gdshaderinc numbers them: fingers, black cloth)
+            _pen.SetShaderParameter("pieces_from", figure + 11);
+            _pen.SetShaderParameter("pieces_to", figure + 14);
+            _pen.SetShaderParameter("fingers", figure + 11);
+        }
+        Pieces = _hero;
         Mesh = new QuadMesh { Size = new Vector2(2, 2) };
         MaterialOverride = _pen;
         CastShadow = ShadowCastingSetting.Off;
@@ -49,8 +59,9 @@ public partial class FigureLines : MeshInstance3D
 
     public FigureLines() : this(FighterModel.HeroFigure) { }
 
-    /// <summary>The hero's model (FighterModelHero.cs): his robe's pieces and his fingers get lines of their own, and so do closer
-    /// overlaps. On from the start for the hero's number; off while his stick figure is shown.</summary>
+    /// <summary>A model drawn from ink sheets (FighterModelHero.cs): his fingers and loose pieces get lines of their own, and so
+    /// do closer overlaps; an enemy's creases don't (their folds are in the sheets). On from the start for the hero's number; off
+    /// while a stick figure is shown.</summary>
     public bool Pieces
     {
         get => _pieces;
@@ -60,6 +71,7 @@ public partial class FigureLines : MeshInstance3D
             _pieces = value;
             _pen.SetShaderParameter("pieces", value);
             _pen.SetShaderParameter("overlap_m", value ? Brand.HeroOverlapM : OverlapM);
+            _pen.SetShaderParameter("creases", _hero || !value);
         }
     }
 

@@ -5,14 +5,17 @@ using Godot;
 namespace Shaolin36.Game;
 
 /// <summary>
-/// The hero drawn from his ink sheets (Chan, 2026-12-21: bring back the face, muscles, scars, bagua, wraps and the torn robe's
+/// The fighters drawn from ink sheets. The hero first (Chan, 2026-12-21: bring back the face, muscles, scars, bagua, wraps and the torn robe's
 /// separate pieces, every mark a deliberate line or flat shape; of three trials Chan picked the robe in its old painted strokes,
 /// brought down to four flat tones). scripts/hero_sheets.py draws the sheets; ink_hero.gdshader looks each spot of him up in
-/// them by where it sits in his rest pose, which is marked on his meshes here. The enemies never use any of this.
+/// them by where it sits in his rest pose, which is marked on his meshes here. Then the enemies the same way
+/// (scripts/enemy_sheets.py, ink_foe.gdshaderinc), in paper and ink only: the two greys are the hero's alone.
 /// </summary>
 public partial class FighterModel
 {
-    private const string HeroShaderPath = "res://art/shaders/ink_hero.gdshader", SheetFolder = "res://art/characters/zhizhu/ink/";
+    private const string HeroShaderPath = "res://art/shaders/ink_hero.gdshader", FoeShaderPath = "res://art/shaders/ink_foe.gdshader",
+        FoeClothShaderPath = "res://art/shaders/ink_foe_cloth.gdshader";
+    private static readonly string[] Sheets = { "front", "back", "side", "head" };
 
     // The rest pose rides on the meshes in two custom channels of four floats: the spot and its piece, the way it faces.
     private const Mesh.ArrayFormat RestFormat =
@@ -22,10 +25,10 @@ public partial class FighterModel
         (Mesh.ArrayFormat)(((long)Mesh.ArrayFormat.FormatCustomMask << (int)Mesh.ArrayFormat.FormatCustom0Shift)
         | ((long)Mesh.ArrayFormat.FormatCustomMask << (int)Mesh.ArrayFormat.FormatCustom1Shift));
 
-    // Every surface, with its two materials: the painting's ink, and the hero's from his sheets (the game's look for him).
+    // Every surface, with its two materials: the painting's ink, and the one from the sheets (the game's look).
     private readonly List<(MeshInstance3D mesh, int surface, ShaderMaterial ink, ShaderMaterial? drawn)> _dress = new();
 
-    /// <summary>Puts every surface in the look it has now: the hero's from his sheets, but the shaded look from the painting.</summary>
+    /// <summary>Puts every surface in the look it has now: drawn from the sheets, but the shaded look from the painting.</summary>
     private void PutOnLook()
     {
         foreach (var (mesh, surface, ink, drawn) in _dress)
@@ -114,10 +117,12 @@ public partial class FighterModel
         return first;
     }
 
-    /// <summary>Makes the materials that draw him from his ink sheets, beside the painting's.</summary>
-    private void DrawFromSheets()
+    /// <summary>Makes the materials that draw him from his ink sheets, beside the painting's. (<paramref name="cloth"/>: an enemy
+    /// whose cloth hangs on chains, drawn on both sides.)</summary>
+    private void DrawFromSheets(Brand.FigureInk look, bool cloth)
     {
-        var shader = GD.Load<Shader>(HeroShaderPath);
+        bool hero = look.Sheets == Brand.HeroInk.Sheets;
+        var shader = GD.Load<Shader>(hero ? HeroShaderPath : cloth ? FoeClothShaderPath : FoeShaderPath);
         var made = new Dictionary<int, ShaderMaterial>();
         for (int i = 0; i < _dress.Count; i++)
         {
@@ -130,11 +135,23 @@ public partial class FighterModel
                 mat.SetShaderParameter("figure", _figure);
                 mat.SetShaderParameter("paper", Brand.Paper.Paper);
                 mat.SetShaderParameter("ink", Brand.Ink.Paper);
-                mat.SetShaderParameter("robe", Brand.HeroRobeGrey);
-                mat.SetShaderParameter("pale", Brand.HeroPaleGrey);
-                mat.SetShaderParameter("part", part);
-                foreach (var sheet in new[] { "front", "back", "side", "head", "robe" })
-                    mat.SetShaderParameter(sheet + "_sheet", GD.Load<Texture2D>(SheetFolder + sheet + ".png"));
+                foreach (var sheet in Sheets) mat.SetShaderParameter(sheet + "_sheet", GD.Load<Texture2D>(look.Sheets + sheet + ".png"));
+                if (hero)
+                {
+                    mat.SetShaderParameter("robe", Brand.HeroRobeGrey);
+                    mat.SetShaderParameter("pale", Brand.HeroPaleGrey);
+                    mat.SetShaderParameter("part", part);
+                    mat.SetShaderParameter("robe_sheet", GD.Load<Texture2D>(look.Sheets + "robe.png"));
+                }
+                else
+                {
+                    mat.SetShaderParameter("side_from", look.SideFromM);
+                    if (look.Emblem is { } emblem && look.EmblemMask != null)
+                    {
+                        mat.SetShaderParameter("emblem", GD.Load<Texture2D>(look.EmblemMask));
+                        mat.SetShaderParameter("emblem_colour", emblem.Paper);
+                    }
+                }
             }
             _dress[i] = (mesh, surface, ink, mat);
         }

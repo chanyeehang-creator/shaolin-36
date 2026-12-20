@@ -9,12 +9,12 @@ practice arena against the master (方丈, the mini boss's and boss's model), bo
 | Check | Result | Measured |
 | --- | --- | --- |
 | No grey on the hero | passed | 1 grey pixels, 0.00% of the hero |
-| No grey on the opponent | passed | 7 grey pixels, 0.05% of the opponent |
+| No grey on the opponent | passed | 0 grey pixels, 0.00% of the opponent |
 | No grey on the floor | passed | 0 grey pixels, 0.00% of the floor |
 | No grey in the interface | passed | 0 grey pixels, 0.00% of the interface |
 | The two greys only on the hero | passed | 0 pixels elsewhere |
-| Solid black under a fifth | passed | 11.37% ink |
-| A fighter has the largest black shape | failed | the opponent's 512 pixels, the hero's 128, the room's 1248 |
+| Solid black under a fifth | passed | 11.39% ink |
+| A fighter has the largest black shape | failed | the opponent's 1200 pixels, the hero's 128, the room's 1248 |
 | Colour only from tokens.json | failed | 18230 pixels of colour that is no token (placeholders hidden) |
 | Pigment only on signals | passed | 0 pixels of token pigment with the signals and placeholders hidden |
 | Placeholders (sparks, hit flashes) | none in frame | 0 pixels of colour (Chan's Q10: kept until the ink marks) |
@@ -29,12 +29,12 @@ the monk lying knocked down by your charged 扫堂腿: the shadow lies under the
 | Check | Result | Measured |
 | --- | --- | --- |
 | No grey on the hero | passed | 0 grey pixels, 0.00% of the hero |
-| No grey on the opponent | passed | 2 grey pixels, 0.02% of the opponent |
+| No grey on the opponent | passed | 0 grey pixels, 0.00% of the opponent |
 | No grey on the floor | passed | 0 grey pixels, 0.00% of the floor |
 | No grey in the interface | passed | 0 grey pixels, 0.00% of the interface |
 | The two greys only on the hero | failed | 1598 pixels elsewhere |
-| Solid black under a fifth | passed | 11.50% ink |
-| A fighter has the largest black shape | passed | the opponent's 2048 pixels, the hero's 0, the room's 1600 |
+| Solid black under a fifth | passed | 11.46% ink |
+| A fighter has the largest black shape | passed | the opponent's 2416 pixels, the hero's 0, the room's 1600 |
 | Colour only from tokens.json | failed | 18798 pixels of colour that is no token (placeholders hidden) |
 | Pigment only on signals | passed | 2 pixels of token pigment with the signals and placeholders hidden |
 | Placeholders (sparks, hit flashes) | none in frame | 0 pixels of colour (Chan's Q10: kept until the ink marks) |
@@ -53,8 +53,8 @@ practice arena against the novice (弟子, the easy enemy model), both in the st
 | No grey on the floor | passed | 0 grey pixels, 0.00% of the floor |
 | No grey in the interface | passed | 0 grey pixels, 0.00% of the interface |
 | The two greys only on the hero | passed | 0 pixels elsewhere |
-| Solid black under a fifth | passed | 11.43% ink |
-| A fighter has the largest black shape | passed | the opponent's 2272 pixels, the hero's 128, the room's 1248 |
+| Solid black under a fifth | passed | 11.40% ink |
+| A fighter has the largest black shape | failed | the opponent's 720 pixels, the hero's 128, the room's 1248 |
 | Colour only from tokens.json | failed | 18230 pixels of colour that is no token (placeholders hidden) |
 | Pigment only on signals | passed | 0 pixels of token pigment with the signals and placeholders hidden |
 | Placeholders (sparks, hit flashes) | none in frame | 0 pixels of colour (Chan's Q10: kept until the ink marks) |
@@ -69,15 +69,15 @@ you walk in and land 罗汉拳 1 on the monk: the first frozen frame of the hit-
 | Check | Result | Measured |
 | --- | --- | --- |
 | No grey on the hero | passed | 0 grey pixels, 0.00% of the hero |
-| No grey on the opponent | passed | 1 grey pixels, 0.00% of the opponent |
+| No grey on the opponent | passed | 0 grey pixels, 0.00% of the opponent |
 | No grey on the floor | passed | 0 grey pixels, 0.00% of the floor |
 | No grey in the interface | passed | 0 grey pixels, 0.00% of the interface |
 | The two greys only on the hero | failed | 2269 pixels elsewhere |
-| Solid black under a fifth | passed | 11.50% ink |
-| A fighter has the largest black shape | failed | the opponent's 720 pixels, the hero's 0, the room's 2608 |
+| Solid black under a fifth | passed | 11.53% ink |
+| A fighter has the largest black shape | failed | the opponent's 320 pixels, the hero's 0, the room's 2608 |
 | Colour only from tokens.json | failed | 21119 pixels of colour that is no token (placeholders hidden) |
 | Pigment only on signals | failed | 300 pixels of token pigment with the signals and placeholders hidden |
-| Placeholders (sparks, hit flashes) | known placeholder | 7045 pixels of colour (Chan's Q10: kept until the ink marks) |
+| Placeholders (sparks, hit flashes) | known placeholder | 7048 pixels of colour (Chan's Q10: kept until the ink marks) |
 | Pigment under 5% of the frame | passed | 0.01% token pigment, 1 pixels of it on signals |
 
 ![fight_hit](fight_hit.png)
@@ -89,12 +89,12 @@ you at the top of a full 纵云梯: the shadow shrinks as you rise
 | Check | Result | Measured |
 | --- | --- | --- |
 | No grey on the hero | passed | 0 grey pixels, 0.00% of the hero |
-| No grey on the opponent | passed | 6 grey pixels, 0.04% of the opponent |
+| No grey on the opponent | passed | 0 grey pixels, 0.00% of the opponent |
 | No grey on the floor | passed | 0 grey pixels, 0.00% of the floor |
 | No grey in the interface | passed | 0 grey pixels, 0.00% of the interface |
 | The two greys only on the hero | passed | 0 pixels elsewhere |
 | Solid black under a fifth | passed | 11.02% ink |
-| A fighter has the largest black shape | failed | the opponent's 448 pixels, the hero's 80, the room's 1248 |
+| A fighter has the largest black shape | failed | the opponent's 256 pixels, the hero's 80, the room's 1248 |
 | Colour only from tokens.json | failed | 17780 pixels of colour that is no token (placeholders hidden) |
 | Pigment only on signals | passed | 0 pixels of token pigment with the signals and placeholders hidden |
 | Placeholders (sparks, hit flashes) | none in frame | 0 pixels of colour (Chan's Q10: kept until the ink marks) |
@@ -109,12 +109,12 @@ practice arena against the monk, both in the stance, the camera settled
 | Check | Result | Measured |
 | --- | --- | --- |
 | No grey on the hero | passed | 1 grey pixels, 0.00% of the hero |
-| No grey on the opponent | passed | 6 grey pixels, 0.04% of the opponent |
+| No grey on the opponent | passed | 0 grey pixels, 0.00% of the opponent |
 | No grey on the floor | passed | 0 grey pixels, 0.00% of the floor |
 | No grey in the interface | passed | 0 grey pixels, 0.00% of the interface |
 | The two greys only on the hero | passed | 0 pixels elsewhere |
 | Solid black under a fifth | passed | 11.37% ink |
-| A fighter has the largest black shape | failed | the opponent's 448 pixels, the hero's 128, the room's 1248 |
+| A fighter has the largest black shape | failed | the opponent's 256 pixels, the hero's 128, the room's 1248 |
 | Colour only from tokens.json | failed | 18230 pixels of colour that is no token (placeholders hidden) |
 | Pigment only on signals | passed | 0 pixels of token pigment with the signals and placeholders hidden |
 | Placeholders (sparks, hit flashes) | none in frame | 0 pixels of colour (Chan's Q10: kept until the ink marks) |
@@ -152,14 +152,14 @@ the fighters' contour with the monk 6.0 m from you, measured by frame_check.py
 | No grey on the floor | passed | 0 grey pixels, 0.00% of the floor |
 | No grey in the interface | passed | 0 grey pixels, 0.00% of the interface |
 | The two greys only on the hero | passed | 0 pixels elsewhere |
-| Solid black under a fifth | passed | 1.66% ink |
-| A fighter has the largest black shape | passed | the opponent's 352 pixels, the hero's 32, the room's 0 |
+| Solid black under a fifth | passed | 1.65% ink |
+| A fighter has the largest black shape | passed | the opponent's 0 pixels, the hero's 32, the room's 0 |
 | Colour only from tokens.json | failed | 18230 pixels of colour that is no token (placeholders hidden) |
 | Pigment only on signals | passed | 0 pixels of token pigment with the signals and placeholders hidden |
 | Placeholders (sparks, hit flashes) | none in frame | 0 pixels of colour (Chan's Q10: kept until the ink marks) |
 | Pigment under 5% of the frame | passed | 0.00% token pigment, 0 pixels of it on signals |
 | The contour is stroke-figure, your | passed | 5.7 px, for 6.0 px |
-| The contour is stroke-figure, the monk's | passed | 5.4 px, for 6.0 px |
+| The contour is stroke-figure, the monk's | passed | 5.3 px, for 6.0 px |
 
 ![line_far](line_far.png)
 
@@ -170,12 +170,12 @@ the fighters' contour with the monk 3.0 m from you, measured by frame_check.py
 | Check | Result | Measured |
 | --- | --- | --- |
 | No grey on the hero | passed | 1 grey pixels, 0.00% of the hero |
-| No grey on the opponent | passed | 6 grey pixels, 0.04% of the opponent |
+| No grey on the opponent | passed | 0 grey pixels, 0.00% of the opponent |
 | No grey on the floor | passed | 0 grey pixels, 0.00% of the floor |
 | No grey in the interface | passed | 0 grey pixels, 0.00% of the interface |
 | The two greys only on the hero | passed | 0 pixels elsewhere |
 | Solid black under a fifth | passed | 1.74% ink |
-| A fighter has the largest black shape | passed | the opponent's 448 pixels, the hero's 16, the room's 0 |
+| A fighter has the largest black shape | passed | the opponent's 64 pixels, the hero's 16, the room's 0 |
 | Colour only from tokens.json | failed | 18230 pixels of colour that is no token (placeholders hidden) |
 | Pigment only on signals | passed | 0 pixels of token pigment with the signals and placeholders hidden |
 | Placeholders (sparks, hit flashes) | none in frame | 0 pixels of colour (Chan's Q10: kept until the ink marks) |
@@ -192,12 +192,12 @@ the fighters' contour with the monk 1.2 m from you, measured by frame_check.py
 | Check | Result | Measured |
 | --- | --- | --- |
 | No grey on the hero | passed | 0 grey pixels, 0.00% of the hero |
-| No grey on the opponent | passed | 7 grey pixels, 0.03% of the opponent |
+| No grey on the opponent | passed | 0 grey pixels, 0.00% of the opponent |
 | No grey on the floor | passed | 0 grey pixels, 0.00% of the floor |
 | No grey in the interface | passed | 0 grey pixels, 0.00% of the interface |
 | The two greys only on the hero | passed | 0 pixels elsewhere |
-| Solid black under a fifth | passed | 1.82% ink |
-| A fighter has the largest black shape | passed | the opponent's 1328 pixels, the hero's 32, the room's 0 |
+| Solid black under a fifth | passed | 1.85% ink |
+| A fighter has the largest black shape | passed | the opponent's 272 pixels, the hero's 32, the room's 0 |
 | Colour only from tokens.json | failed | 18230 pixels of colour that is no token (placeholders hidden) |
 | Pigment only on signals | passed | 0 pixels of token pigment with the signals and placeholders hidden |
 | Placeholders (sparks, hit flashes) | none in frame | 0 pixels of colour (Chan's Q10: kept until the ink marks) |
@@ -218,9 +218,9 @@ you beside the master (方丈) at striking distance, side on
 | No grey on the floor | passed | 6 grey pixels, 0.00% of the floor |
 | No grey in the interface | passed | 0 grey pixels, 0.00% of the interface |
 | The two greys only on the hero | passed | 0 pixels elsewhere |
-| Solid black under a fifth | passed | 5.19% ink |
-| A fighter has the largest black shape | passed | the opponent's 17424 pixels, the hero's 2160, the room's 0 |
-| The boss enemy is a mix | passed | 49% of it is ink |
+| Solid black under a fifth | passed | 5.53% ink |
+| A fighter has the largest black shape | passed | the opponent's 30592 pixels, the hero's 2160, the room's 0 |
+| The boss enemy is a mix | passed | 57% of it is ink |
 | The hero: paper skin, black accents, two greys | measured | 55% paper, 16% robe grey, 11% pale grey, 14% ink |
 | Colour only from tokens.json | failed | 18230 pixels of colour that is no token (placeholders hidden) |
 | Pigment only on signals | passed | 0 pixels of token pigment with the signals and placeholders hidden |
@@ -236,13 +236,13 @@ you beside the master (方丈) at striking distance, from the fight's camera
 | Check | Result | Measured |
 | --- | --- | --- |
 | No grey on the hero | passed | 0 grey pixels, 0.00% of the hero |
-| No grey on the opponent | passed | 5 grey pixels, 0.03% of the opponent |
+| No grey on the opponent | passed | 0 grey pixels, 0.00% of the opponent |
 | No grey on the floor | passed | 0 grey pixels, 0.00% of the floor |
 | No grey in the interface | passed | 0 grey pixels, 0.00% of the interface |
 | The two greys only on the hero | passed | 0 pixels elsewhere |
-| Solid black under a fifth | passed | 11.45% ink |
-| A fighter has the largest black shape | failed | the opponent's 544 pixels, the hero's 32, the room's 1616 |
-| The boss enemy is a mix | passed | 45% of it is ink |
+| Solid black under a fifth | passed | 11.49% ink |
+| A fighter has the largest black shape | passed | the opponent's 2144 pixels, the hero's 32, the room's 1616 |
+| The boss enemy is a mix | passed | 49% of it is ink |
 | The hero: paper skin, black accents, two greys | measured | 44% paper, 9% robe grey, 16% pale grey, 22% ink |
 | Colour only from tokens.json | failed | 18230 pixels of colour that is no token (placeholders hidden) |
 | Pigment only on signals | passed | 0 pixels of token pigment with the signals and placeholders hidden |
@@ -262,9 +262,9 @@ you beside the novice (弟子) at striking distance, side on
 | No grey on the floor | passed | 6 grey pixels, 0.00% of the floor |
 | No grey in the interface | passed | 0 grey pixels, 0.00% of the interface |
 | The two greys only on the hero | passed | 0 pixels elsewhere |
-| Solid black under a fifth | passed | 5.20% ink |
-| A fighter has the largest black shape | passed | the opponent's 12704 pixels, the hero's 2160, the room's 0 |
-| The easy enemy is mostly black | passed | 70% of it is ink |
+| Solid black under a fifth | passed | 5.00% ink |
+| A fighter has the largest black shape | passed | the opponent's 9856 pixels, the hero's 2160, the room's 0 |
+| The easy enemy is mostly black | passed | 63% of it is ink |
 | The hero: paper skin, black accents, two greys | measured | 55% paper, 16% robe grey, 11% pale grey, 14% ink |
 | Colour only from tokens.json | failed | 18230 pixels of colour that is no token (placeholders hidden) |
 | Pigment only on signals | passed | 0 pixels of token pigment with the signals and placeholders hidden |
@@ -284,9 +284,9 @@ you beside the novice (弟子) at striking distance, from the fight's camera
 | No grey on the floor | passed | 0 grey pixels, 0.00% of the floor |
 | No grey in the interface | passed | 0 grey pixels, 0.00% of the interface |
 | The two greys only on the hero | passed | 0 pixels elsewhere |
-| Solid black under a fifth | passed | 11.53% ink |
-| A fighter has the largest black shape | passed | the opponent's 2224 pixels, the hero's 32, the room's 1616 |
-| The easy enemy is mostly black | passed | 64% of it is ink |
+| Solid black under a fifth | passed | 11.51% ink |
+| A fighter has the largest black shape | passed | the opponent's 1792 pixels, the hero's 32, the room's 1616 |
+| The easy enemy is mostly black | passed | 61% of it is ink |
 | The hero: paper skin, black accents, two greys | measured | 44% paper, 9% robe grey, 16% pale grey, 22% ink |
 | Colour only from tokens.json | failed | 18230 pixels of colour that is no token (placeholders hidden) |
 | Pigment only on signals | passed | 0 pixels of token pigment with the signals and placeholders hidden |
@@ -306,9 +306,9 @@ you beside the monk (武僧) at striking distance, side on
 | No grey on the floor | passed | 6 grey pixels, 0.00% of the floor |
 | No grey in the interface | passed | 0 grey pixels, 0.00% of the interface |
 | The two greys only on the hero | passed | 0 pixels elsewhere |
-| Solid black under a fifth | passed | 4.56% ink |
-| A fighter has the largest black shape | passed | the opponent's 4928 pixels, the hero's 2160, the room's 0 |
-| The medium enemy is mostly white | passed | 29% of it is ink |
+| Solid black under a fifth | passed | 4.34% ink |
+| A fighter has the largest black shape | passed | the opponent's 3760 pixels, the hero's 2160, the room's 0 |
+| The medium enemy is mostly white | passed | 25% of it is ink |
 | The hero: paper skin, black accents, two greys | measured | 55% paper, 16% robe grey, 11% pale grey, 14% ink |
 | Colour only from tokens.json | failed | 18230 pixels of colour that is no token (placeholders hidden) |
 | Pigment only on signals | passed | 0 pixels of token pigment with the signals and placeholders hidden |
@@ -324,13 +324,13 @@ you beside the monk (武僧) at striking distance, from the fight's camera
 | Check | Result | Measured |
 | --- | --- | --- |
 | No grey on the hero | passed | 0 grey pixels, 0.00% of the hero |
-| No grey on the opponent | passed | 1 grey pixels, 0.00% of the opponent |
+| No grey on the opponent | passed | 0 grey pixels, 0.00% of the opponent |
 | No grey on the floor | passed | 0 grey pixels, 0.00% of the floor |
 | No grey in the interface | passed | 0 grey pixels, 0.00% of the interface |
 | The two greys only on the hero | passed | 0 pixels elsewhere |
-| Solid black under a fifth | passed | 11.45% ink |
-| A fighter has the largest black shape | failed | the opponent's 960 pixels, the hero's 32, the room's 1616 |
-| The medium enemy is mostly white | passed | 34% of it is ink |
+| Solid black under a fifth | passed | 11.47% ink |
+| A fighter has the largest black shape | failed | the opponent's 480 pixels, the hero's 32, the room's 1616 |
+| The medium enemy is mostly white | passed | 36% of it is ink |
 | The hero: paper skin, black accents, two greys | measured | 44% paper, 9% robe grey, 16% pale grey, 22% ink |
 | Colour only from tokens.json | failed | 18230 pixels of colour that is no token (placeholders hidden) |
 | Pigment only on signals | passed | 0 pixels of token pigment with the signals and placeholders hidden |
@@ -346,11 +346,11 @@ the pause menu over the practice fight
 | Check | Result | Measured |
 | --- | --- | --- |
 | No grey on the hero | passed | 1 grey pixels, 0.00% of the hero |
-| No grey on the opponent | passed | 6 grey pixels, 0.04% of the opponent |
+| No grey on the opponent | passed | 0 grey pixels, 0.00% of the opponent |
 | No grey on the floor | passed | 0 grey pixels, 0.00% of the floor |
-| No grey in the interface | failed | 1171956 grey pixels, 64.55% of the interface |
+| No grey in the interface | failed | 1170105 grey pixels, 64.43% of the interface |
 | The two greys only on the hero | failed | 5047 pixels elsewhere |
-| Solid black under a fifth | doesn't apply | a menu screen (11.45% ink) |
+| Solid black under a fifth | doesn't apply | a menu screen (11.47% ink) |
 | Colour only from tokens.json | failed | 15894 pixels of colour that is no token (placeholders hidden) |
 | Pigment only on signals | failed | 106 pixels of token pigment with the signals and placeholders hidden |
 | Placeholders (sparks, hit flashes) | none in frame | 0 pixels of colour (Chan's Q10: kept until the ink marks) |
@@ -364,12 +364,12 @@ the plain practice floor (F6)
 | Check | Result | Measured |
 | --- | --- | --- |
 | No grey on the hero | passed | 1 grey pixels, 0.00% of the hero |
-| No grey on the opponent | passed | 6 grey pixels, 0.04% of the opponent |
+| No grey on the opponent | passed | 0 grey pixels, 0.00% of the opponent |
 | No grey on the floor | passed | 0 grey pixels, 0.00% of the floor |
 | No grey in the interface | passed | 0 grey pixels, 0.00% of the interface |
 | The two greys only on the hero | passed | 0 pixels elsewhere |
 | Solid black under a fifth | passed | 1.82% ink |
-| A fighter has the largest black shape | passed | the opponent's 448 pixels, the hero's 128, the room's 0 |
+| A fighter has the largest black shape | passed | the opponent's 112 pixels, the hero's 128, the room's 0 |
 | Colour only from tokens.json | failed | 18230 pixels of colour that is no token (placeholders hidden) |
 | Pigment only on signals | passed | 0 pixels of token pigment with the signals and placeholders hidden |
 | Placeholders (sparks, hit flashes) | none in frame | 0 pixels of colour (Chan's Q10: kept until the ink marks) |
@@ -384,11 +384,11 @@ the demo run's first screen: choose a scroll
 | Check | Result | Measured |
 | --- | --- | --- |
 | No grey on the hero | passed | 0 grey pixels, 0.00% of the hero |
-| No grey on the opponent | passed | 6 grey pixels, 0.04% of the opponent |
+| No grey on the opponent | passed | 0 grey pixels, 0.00% of the opponent |
 | No grey on the floor | passed | 0 grey pixels, 0.00% of the floor |
-| No grey in the interface | failed | 1327293 grey pixels, 74.37% of the interface |
+| No grey in the interface | failed | 1325442 grey pixels, 74.25% of the interface |
 | The two greys only on the hero | passed | 0 pixels elsewhere |
-| Solid black under a fifth | doesn't apply | a menu screen (11.99% ink) |
+| Solid black under a fifth | doesn't apply | a menu screen (12.01% ink) |
 | Colour only from tokens.json | failed | 138 pixels of colour that is no token (placeholders hidden) |
 | Pigment only on signals | passed | 3 pixels of token pigment with the signals and placeholders hidden |
 | Placeholders (sparks, hit flashes) | none in frame | 0 pixels of colour (Chan's Q10: kept until the ink marks) |
@@ -421,12 +421,12 @@ the monk winding up 狮吼功, read from the body alone
 | Check | Result | Measured |
 | --- | --- | --- |
 | No grey on the hero | passed | 0 grey pixels, 0.00% of the hero |
-| No grey on the opponent | passed | 2 grey pixels, 0.01% of the opponent |
+| No grey on the opponent | passed | 0 grey pixels, 0.00% of the opponent |
 | No grey on the floor | passed | 0 grey pixels, 0.00% of the floor |
 | No grey in the interface | passed | 0 grey pixels, 0.00% of the interface |
 | The two greys only on the hero | passed | 0 pixels elsewhere |
-| Solid black under a fifth | passed | 11.59% ink |
-| A fighter has the largest black shape | failed | the opponent's 1504 pixels, the hero's 0, the room's 2128 |
+| Solid black under a fifth | passed | 11.62% ink |
+| A fighter has the largest black shape | failed | the opponent's 384 pixels, the hero's 0, the room's 2128 |
 | Colour only from tokens.json | failed | 20030 pixels of colour that is no token (placeholders hidden) |
 | Pigment only on signals | passed | 0 pixels of token pigment with the signals and placeholders hidden |
 | Placeholders (sparks, hit flashes) | none in frame | 0 pixels of colour (Chan's Q10: kept until the ink marks) |
@@ -445,8 +445,8 @@ the monk winding up 小擒拿手, read from the body alone
 | No grey on the floor | passed | 0 grey pixels, 0.00% of the floor |
 | No grey in the interface | passed | 0 grey pixels, 0.00% of the interface |
 | The two greys only on the hero | failed | 92 pixels elsewhere |
-| Solid black under a fifth | passed | 11.31% ink |
-| A fighter has the largest black shape | failed | the opponent's 512 pixels, the hero's 0, the room's 1568 |
+| Solid black under a fifth | passed | 11.32% ink |
+| A fighter has the largest black shape | failed | the opponent's 288 pixels, the hero's 0, the room's 1568 |
 | Colour only from tokens.json | failed | 18230 pixels of colour that is no token (placeholders hidden) |
 | Pigment only on signals | passed | 0 pixels of token pigment with the signals and placeholders hidden |
 | Placeholders (sparks, hit flashes) | none in frame | 0 pixels of colour (Chan's Q10: kept until the ink marks) |
@@ -465,8 +465,8 @@ the monk winding up 铁砂掌, read from the body alone
 | No grey on the floor | passed | 0 grey pixels, 0.00% of the floor |
 | No grey in the interface | passed | 0 grey pixels, 0.00% of the interface |
 | The two greys only on the hero | passed | 0 pixels elsewhere |
-| Solid black under a fifth | passed | 11.63% ink |
-| A fighter has the largest black shape | failed | the opponent's 1056 pixels, the hero's 64, the room's 1744 |
+| Solid black under a fifth | passed | 11.65% ink |
+| A fighter has the largest black shape | failed | the opponent's 256 pixels, the hero's 64, the room's 1744 |
 | Colour only from tokens.json | failed | 18230 pixels of colour that is no token (placeholders hidden) |
 | Pigment only on signals | passed | 0 pixels of token pigment with the signals and placeholders hidden |
 | Placeholders (sparks, hit flashes) | none in frame | 0 pixels of colour (Chan's Q10: kept until the ink marks) |
@@ -485,8 +485,8 @@ the monk winding up 罗汉拳 1, read from the body alone
 | No grey on the floor | passed | 0 grey pixels, 0.00% of the floor |
 | No grey in the interface | passed | 0 grey pixels, 0.00% of the interface |
 | The two greys only on the hero | passed | 0 pixels elsewhere |
-| Solid black under a fifth | passed | 11.32% ink |
-| A fighter has the largest black shape | failed | the opponent's 320 pixels, the hero's 0, the room's 1792 |
+| Solid black under a fifth | passed | 11.27% ink |
+| A fighter has the largest black shape | failed | the opponent's 368 pixels, the hero's 0, the room's 1792 |
 | Colour only from tokens.json | failed | 18230 pixels of colour that is no token (placeholders hidden) |
 | Pigment only on signals | passed | 0 pixels of token pigment with the signals and placeholders hidden |
 | Placeholders (sparks, hit flashes) | none in frame | 0 pixels of colour (Chan's Q10: kept until the ink marks) |
@@ -501,12 +501,12 @@ the monk winding up 打穴冲指, read from the body alone
 | Check | Result | Measured |
 | --- | --- | --- |
 | No grey on the hero | passed | 1 grey pixels, 0.00% of the hero |
-| No grey on the opponent | passed | 1 grey pixels, 0.01% of the opponent |
+| No grey on the opponent | passed | 0 grey pixels, 0.00% of the opponent |
 | No grey on the floor | passed | 1 grey pixels, 0.00% of the floor |
 | No grey in the interface | passed | 0 grey pixels, 0.00% of the interface |
 | The two greys only on the hero | passed | 0 pixels elsewhere |
-| Solid black under a fifth | passed | 11.60% ink |
-| A fighter has the largest black shape | failed | the opponent's 1024 pixels, the hero's 32, the room's 1776 |
+| Solid black under a fifth | passed | 11.63% ink |
+| A fighter has the largest black shape | failed | the opponent's 416 pixels, the hero's 32, the room's 1776 |
 | Colour only from tokens.json | failed | 18230 pixels of colour that is no token (placeholders hidden) |
 | Pigment only on signals | passed | 0 pixels of token pigment with the signals and placeholders hidden |
 | Placeholders (sparks, hit flashes) | none in frame | 0 pixels of colour (Chan's Q10: kept until the ink marks) |

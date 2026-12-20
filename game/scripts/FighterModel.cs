@@ -1324,7 +1324,8 @@ public partial class FighterModel : Node3D
         outline.SetShaderParameter("ink", Brand.Ink.Paper);
         if (cloth) outline.SetShaderParameter("sink_m", ClothSink);
         var made = new Dictionary<Texture2D, ShaderMaterial>();
-        bool sheets = look.FromSheets && !StudioLook;
+        // (a model with no ink sheets yet keeps its painting, made flat)
+        bool sheets = !StudioLook && ResourceLoader.Exists(look.Sheets + "front.png");
         foreach (var m in Meshes)
         {
             if (sheets) MarkRest(m);
@@ -1340,7 +1341,6 @@ public partial class FighterModel : Node3D
                     mat.SetShaderParameter("tone", texture);
                     mat.SetShaderParameter("paper", Brand.Paper.Paper);
                     mat.SetShaderParameter("ink", Brand.Ink.Paper);
-                    mat.SetShaderParameter("ink_below", look.InkBelow);
                     if (look.Emblem is { } emblem && look.EmblemMask != null)
                     {
                         mat.SetShaderParameter("emblem", GD.Load<Texture2D>(look.EmblemMask));
@@ -1356,7 +1356,7 @@ public partial class FighterModel : Node3D
                 _dress.Add((m, s, mat, null));
             }
         }
-        if (sheets) DrawFromSheets();
+        if (sheets) DrawFromSheets(look, cloth);
         Shaded = _shaded;
     }
 

@@ -50,6 +50,19 @@ public partial class Arena
         look = new Vector3(2 * me.X - look.X, look.Y, 2 * me.Z - look.Z);
     }
 
+    /// <summary>The camera round the opponent alone: the degrees round from their front (to their left), how far off and how high
+    /// the spot it looks at is (metres).</summary>
+    internal (float Degrees, float Off, float High)? ShotRoundFoe { get; set; }
+
+    private void RoundFoe((float Degrees, float Off, float High) round, Vector3 me, Vector3 them, out Vector3 spot, out Vector3 look)
+    {
+        _player.Visible = _playerLines.Visible = _playerShadow.Visible = false;
+        float size = _opponent.Scale.Y;
+        var front = (me - them) with { Y = 0 };
+        look = them with { Y = round.High * size };
+        spot = look + front.Normalized().Rotated(Vector3.Up, Mathf.DegToRad(round.Degrees)) * round.Off * size;
+    }
+
     private static void SideOn(Vector3 me, Vector3 them, Vector3 right, out Vector3 spot, out Vector3 look)
     {
         look = (me + them) / 2 + Vector3.Up * 0.95f;

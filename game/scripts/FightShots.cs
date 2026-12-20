@@ -170,6 +170,24 @@ public partial class FightShots : Node
                     Script = d => d.DistanceCm > StrikingDistanceCm ? new ShotInput(SlotInput.None, MoveInput.WalkForward, SlotInput.None, MoveInput.None) : ShotInput.None,
                     FilmWhen = StoodStill(90),
                 };
+        // Each enemy type alone, near, from each side and the face, to check their drawing. By name only.
+        foreach (var (type, brain) in new[] { ("easy", "novice"), ("medium", "monk"), ("boss", "master") })
+            foreach (var (view, degrees, off, high) in new[]
+            {
+                ("front", 0f, 2.2f, 0.95f), ("quarter", 40f, 2.2f, 0.95f), ("left", 90f, 2.2f, 0.95f), ("right", -90f, 2.2f, 0.95f), ("back", 180f, 2.2f, 0.95f),
+                ("face", 20f, 0.8f, 1.5f),
+            })
+                yield return new Scene
+                {
+                    Name = $"close_{type}_{view}", Extra = true, Note = $"the {brain} alone, near: {view}",
+                    Setup = a =>
+                    {
+                        a.ShotRoundFoe = (degrees, off, high);
+                        a.ShotPractice(brain);
+                        a.ShotPlainFloor();
+                    },
+                    FilmWhen = (_, frames) => frames >= 25,
+                };
         // The plain floor (F6).
         yield return new Scene
         {

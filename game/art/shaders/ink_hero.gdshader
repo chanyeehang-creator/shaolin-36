@@ -6,6 +6,8 @@
 shader_type spatial;
 render_mode unshaded, specular_disabled;
 
+#include "res://art/shaders/ink_sheets.gdshaderinc"
+
 uniform vec3 paper : source_color;
 uniform vec3 ink : source_color;
 uniform vec3 robe : source_color;
@@ -23,16 +25,12 @@ uniform sampler2D head_sheet : filter_linear, repeat_disable;
 uniform sampler2D robe_sheet : filter_linear, repeat_disable;
 
 // The sheets' layout, in metres: as scripts/hero_sheets.py lays them out.
-const vec2 BODY_SIZE = vec2(1.90, 1.80), SIDE_SIZE = vec2(1.90, 1.80), HEAD_SIZE = vec2(0.60, 0.56);
+const vec2 SIDE_SIZE = vec2(1.90, 1.80), HEAD_SIZE = vec2(0.60, 0.56);
 const vec2 HEAD_TILE = vec2(0.30, 0.28);
 const float HEAD_TOP = 1.80, SIDE_HALF = 0.30, TAILS_AT = 1.20, TAILS_LEFT = -0.16, TAILS_TOP = 0.92;
 const float FOOT_LEFT[2] = { -0.37, 0.15 };
 const float FOOT_FRONT = 0.22, FOOT_AT = 0.40;
 const vec4 ROBE_UV = vec4(0.42, 0.806, 0.574, 0.188);       // where the panels' UVs lie in the body's painting
-const float RANGE = 0.008, HEAD_RANGE = 0.004;              // metres from an edge a sheet can tell
-
-// Ink is drawn this much of a pixel wider each way, so a thin line stays a line from the fight camera.
-const float KEEP = 0.35;
 
 // ink_figures.gdshader tells the parts by number: the head, his skin, and the pieces from 101 (the robe's, fingers, tails).
 const int HEAD = 10, SKIN = 4;
@@ -47,23 +45,6 @@ void vertex() {
 	rest_normal = CUSTOM1.xyz;
 	piece = int(round(CUSTOM0.w));
 	head = UV2.x > 0.0 && UV2.x < 0.99 ? 1.0 : 0.0;
-}
-
-// How much of the pixel lies inside a shape whose edge is d metres away (more inside), for a pixel px metres wide. (Where the
-// drawing is stretched the distance grows more slowly across the pixel, so the edge is as sharp there.)
-float covers(float d, float px) {
-	float grows = length(vec2(dFdx(d), dFdy(d)));
-	return clamp(0.5 + d / clamp(grows, 0.1 * px, px), 0.0, 1.0);
-}
-
-// The same for a line: its middle, where the distance stops growing, must not count as stretched.
-float lines(float d, float px) {
-	float grows = length(vec2(dFdx(d), dFdy(d)));
-	return clamp(0.5 + d / clamp(grows, 0.4 * px, px), 0.0, 1.0);
-}
-
-vec4 metres(vec4 sheet, float range) {
-	return (sheet - 0.5) * 2.0 * range;
 }
 
 // (seen: how squarely the sheet's eye looked at this spot, 1 straight on)
