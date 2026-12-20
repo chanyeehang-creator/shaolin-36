@@ -74,6 +74,16 @@ public partial class FightShots : Node
             Name = "fight_stance", Note = "practice arena against the monk, both in the stance, the camera settled",
             Setup = a => a.ShotPractice("monk"),
         };
+        // You from the front, at the fight's own size (Chan, 2026-12-21: the eyes, brows and mouth must still read there).
+        yield return new Scene
+        {
+            Name = "hero_front", Note = "you from the front, as far from the camera as in a fight",
+            Setup = a =>
+            {
+                a.ShotPractice("monk");
+                a.ShotFromAhead = true;
+            },
+        };
         // The wind-ups half way through, at striking distance, by the monk. The body is the only warning there is (Chan, 2026-12-20: no
         // rings, colours or signs), so each must read by its own shape. By name only: the same on the first frame (_start) and
         // the last before the hit (_end), and by the other two enemy types (_novice, _master).

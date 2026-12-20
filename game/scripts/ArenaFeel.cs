@@ -669,6 +669,7 @@ public partial class Arena
 
         float k = _cameraPlaced ? 1 - Mathf.Exp(-CameraFollowPerSecond * delta) : 1;
         if (ShotSideOn) SideOn(me, them, right, out spot, out look);
+        if (ShotFromAhead) FromAhead(me, ref spot, ref look);
         _cameraBase = _cameraBase.Lerp(spot, k);
         _cameraLook = _cameraLook.Lerp(look, k);
         _cameraPlaced = true;

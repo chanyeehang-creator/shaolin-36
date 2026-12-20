@@ -39,6 +39,17 @@ public partial class Arena
     /// <summary>The camera beside the two fighters, both whole in the picture, instead of behind you (the line-up shots).</summary>
     internal bool ShotSideOn { get; set; }
 
+    /// <summary>The fight's camera turned round to face you, as far from you as ever, with the opponent out of the picture: how
+    /// your front reads at the size a fight shows you.</summary>
+    internal bool ShotFromAhead { get; set; }
+
+    private void FromAhead(Vector3 me, ref Vector3 spot, ref Vector3 look)
+    {
+        _opponent.Visible = false;
+        spot = new Vector3(2 * me.X - spot.X, spot.Y, 2 * me.Z - spot.Z);
+        look = new Vector3(2 * me.X - look.X, look.Y, 2 * me.Z - look.Z);
+    }
+
     private static void SideOn(Vector3 me, Vector3 them, Vector3 right, out Vector3 spot, out Vector3 look)
     {
         look = (me + them) / 2 + Vector3.Up * 0.95f;

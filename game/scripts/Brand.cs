@@ -182,11 +182,35 @@ public static class Brand
     // ================================================================ Look settings (not from tokens.json)
 
     /// <summary>
-    /// The hero's robe (Chan, 2026-12-19, plan question Q1): one flat mid grey, with no wash, gradient or shading, the only
-    /// grey on any fighter. It lives here so it can move toward black or white as the story goes. No other fighter and nothing
+    /// The hero's robe (Chan, 2026-12-19, plan question Q1): one flat mid grey, with no wash, gradient or shading; with
+    /// <see cref="HeroPaleGrey"/> the only greys on any fighter. It lives here so it can move toward black or white as the story goes. No other fighter and nothing
     /// in the scene uses it; scripts/frame_check.py allows exactly this value, on the hero only. A starting value, Chan's to tune.
     /// </summary>
     public static readonly Color HeroRobeGrey = Color.FromHtml("#807a72");
+
+    /// <summary>
+    /// The hero's second flat grey (Chan, 2026-12-21: at most two greys on a fighter, each one value): his shaved head, the
+    /// paler pieces of his torn robe, and the few small shade shapes on his cloth. On the hero only, never on skin;
+    /// scripts/frame_check.py allows exactly this value there. A starting value, Chan's to tune.
+    /// </summary>
+    public static readonly Color HeroPaleGrey = Color.FromHtml("#c9c3b8");
+
+    /// <summary>One of a fighter's four flat tones.</summary>
+    public enum FlatTone { Ink, RobeGrey, PaleGrey, Paper }
+
+    /// <summary>
+    /// The torn robe's nine panels, round him from his right side behind him to his left, each one flat tone (Chan,
+    /// 2026-12-21: "the pieces differ from each other across black, white and grey as before"). Each takes the tone that covers
+    /// most of it in the old painting, changed only where two neighbours would be alike.
+    /// </summary>
+    public static readonly FlatTone[] HeroRobePanels =
+    {
+        FlatTone.PaleGrey, FlatTone.RobeGrey, FlatTone.Paper, FlatTone.Ink, FlatTone.PaleGrey, FlatTone.Ink, FlatTone.RobeGrey, FlatTone.Paper, FlatTone.RobeGrey,
+    };
+
+    /// <summary>On the hero a part in front of another gets its line from this far off it (metres), and his fingers get lines
+    /// between them while a screen pixel covers less than <see cref="FingerLinesM"/> of him (further off they would close up).</summary>
+    public const float HeroOverlapM = 0.022f, FingerLinesM = 0.0065f;
 
     /// <summary>
     /// How one model's painting becomes flat ink (Chan, 2026-12-19, plan questions Q2, Q3 and Q30). A tone painted darker than

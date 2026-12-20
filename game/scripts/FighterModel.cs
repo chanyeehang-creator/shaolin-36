@@ -93,6 +93,7 @@ public partial class FighterModel : Node3D
                 // In the game FigureLines draws the lines; the shaded look keeps the outline shell it had.
                 mat.NextPass = value ? _outline : null;
             }
+            PutOnLook();
             if (value && IsInsideTree()) FollowSun();
         }
     }
@@ -1265,7 +1266,7 @@ public partial class FighterModel : Node3D
                     _faceArrays[k] = copy.SurfaceGetArrays(k);
                     _faceMaterials[k] = copy.SurfaceGetMaterial(k);
                     _facePrimitives[k] = copy.SurfaceGetPrimitiveType(k);
-                    _faceFlags[k] = copy.SurfaceGetFormat(k) & Mesh.ArrayFormat.FlagUse8BoneWeights;
+                    _faceFlags[k] = copy.SurfaceGetFormat(k) & (Mesh.ArrayFormat.FlagUse8BoneWeights | CustomFormats);
                 }
                 var vertices = (Vector3[])arrays[(int)Mesh.ArrayType.Vertex];
                 _facePositions = FromGodot(vertices);
@@ -1335,6 +1336,7 @@ public partial class FighterModel : Node3D
             var part = look.Robe == null ? RobePart.None : IsMainMesh(m) ? RobePart.Trousers
                 : look.InkSash && m.Name.ToString().Contains("strips") ? RobePart.SashTails : RobePart.All;
             if (part == RobePart.Trousers && !StudioLook && m.Mesh is ArrayMesh body) m.Mesh = MarkTrousers(body);
+            if (part != RobePart.None && !StudioLook) MarkRest(m);
             for (int s = 0; s < m.Mesh.GetSurfaceCount(); s++)
             {
                 var painted = m.GetActiveMaterial(s) as BaseMaterial3D;
@@ -1368,8 +1370,10 @@ public partial class FighterModel : Node3D
                     _inks.Add(mat);
                 }
                 m.SetSurfaceOverrideMaterial(s, mat);
+                _dress.Add((m, s, mat, null));
             }
         }
+        if (look.Robe != null && !StudioLook) DrawFromSheets(look);
         Shaded = _shaded;
     }
 
@@ -1386,6 +1390,7 @@ public partial class FighterModel : Node3D
         {
             _figure = value;
             foreach (var mat in _inks) mat.SetShaderParameter("figure", value);
+            foreach (var (_, _, _, drawn) in _dress) drawn?.SetShaderParameter("figure", value);
         }
     }
 

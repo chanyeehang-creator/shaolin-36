@@ -14,16 +14,22 @@ public partial class FigureLines : MeshInstance3D
     // How far the body, its robe and its sleeves reach past the joints Mannequin.BodyPoints gives (metres, at 100% size).
     private const float Reach = 0.6f;
 
+    // A part in front of another gets its line from this far off it (metres).
+    private const float OverlapM = 0.05f;
+
     /// <summary>A pixel's number rides in its roughness, out of this many (the shaders' 127).</summary>
     public const float Numbers = 127f;
 
     private static Shader? _shader;
     private readonly ShaderMaterial _pen;
+    private readonly bool _hero;
+    private FighterModel.HeroLook? _drawn;
 
     /// <param name="figure">The number the model's pixels carry (<see cref="FighterModel.Figure"/>).</param>
     public FigureLines(int figure)
     {
         Name = "FigureLines";
+        _hero = figure == FighterModel.HeroFigure;
         _shader ??= GD.Load<Shader>("res://art/shaders/ink_figures.gdshader");
         _pen = new ShaderMaterial { Shader = _shader, RenderPriority = InkPage.FigureLinesOrder };
         _pen.SetShaderParameter("ink", Brand.Ink.Paper);
@@ -50,6 +56,15 @@ public partial class FigureLines : MeshInstance3D
     {
         Visible = shown;
         if (!shown) return;
+        if (_hero && _drawn != FighterModel.HeroDrawn)
+        {
+            // Drawn from his ink sheets, the hero's pieces and fingers get lines of their own, and so do closer overlaps.
+            _drawn = FighterModel.HeroDrawn;
+            bool sheets = _drawn != FighterModel.HeroLook.Phase4;
+            _pen.SetShaderParameter("pieces", sheets);
+            _pen.SetShaderParameter("overlap_m", sheets ? Brand.HeroOverlapM : OverlapM);
+            _pen.SetShaderParameter("finger_lines_m", Brand.FingerLinesM);
+        }
         var screen = camera.GetViewport().GetVisibleRect().Size;
         // Pixels for a metre held one metre from the camera.
         float perMetre = screen.Y / (2 * Mathf.Tan(Mathf.DegToRad(camera.Fov) / 2));

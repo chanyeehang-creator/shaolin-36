@@ -6,9 +6,10 @@ For every <scene>.png in the folder (with its _check/<scene>.nohud.png, .world.p
 .noplaceholder.png and .json from the shot tool) it checks:
   1. No grey on the fighters or the floor, and none in the interface. A pixel counts as grey when it is none of the theme's
      token colours (or is ink-pale, ink-faded or paper-shade, which never belong on a fighter or the floor) over a patch at
-     least 3 x 3 pixels, so the one-pixel anti-aliased blend along a line doesn't count. Exception (Chan, Q1): the hero's robe
-     grey, Brand.cs HeroRobeGrey, on the hero only. The fighters and floor are read on the world alone (no HUD, no
-     placeholders); the interface is where the HUD changes the frame.
+     least 3 x 3 pixels, so the one-pixel anti-aliased blend along a line doesn't count. Exception (Chan, Q1 and 2026-12-21):
+     a fighter may carry at most two flat greys, each exactly one value in Brand.cs: HeroRobeGrey and HeroPaleGrey, on the hero
+     only. The fighters and floor are read on the world alone (no HUD, no placeholders); the interface is where the HUD changes
+     the frame.
   2. Solid black under about a fifth of a gameplay frame (README.md rule 3): the share of ink pixels in the whole frame.
   3. Colour only from tokens.json, and only on signals: colour that is no token at all; token pigment left once the signals
      (Brand.SignalGroup) and placeholders (Brand.PlaceholderGroup: today's sparks and hit flashes, Chan's Q10) are hidden; the
@@ -21,7 +22,7 @@ For every <scene>.png in the folder (with its _check/<scene>.nohud.png, .world.p
   6. In the line-up scenes, the black and white on each fighter (Chan, Q3): the easy enemy mostly black, the medium mostly
      white, the boss a mix.
 Writes <folder>/frame-check.md and, for each scene, _check/<scene>.check.png marking what failed (grey in red, stray colour
-in magenta, the robe grey off the hero in orange) over a faded copy of the frame.
+in magenta, a hero's grey off the hero in orange) over a faded copy of the frame.
 """
 import json
 import os
@@ -47,18 +48,20 @@ SHAPE_PX = 3 * SHAPE_CELL  # ...so anything thinner than this (every line) is le
 LINE_UP = {"easy": (0.5, 1.0, "mostly black"), "medium": (0.0, 0.5, "mostly white"), "boss": (0.3, 0.7, "a mix")}   # ink's share of the figure
 EMBLEM_MAX = 0.02        # an enemy may carry one small flat emblem in one pigment (Chan, Q2): at most this share of the figure
 
+HERO_GREYS = {"HeroRobeGrey": "hero-robe", "HeroPaleGrey": "hero-pale"}   # Brand.cs: the only greys a fighter may carry
+
 PIGMENTS = ["cinnabar", "azurite", "malachite", "gamboge", "malachite-pale", "ochre"]
 NEVER_ON_FIGHTERS_OR_FLOOR = ["ink-pale", "ink-faded", "paper-shade"]
 
 
 def brand_colours():
-    """The theme colours and the hero's robe grey, from the project's own copy (game/scripts/Brand.cs)."""
+    """The theme colours and the hero's two greys, from the project's own copy (game/scripts/Brand.cs)."""
     text = open(BRAND_CS, encoding="utf-8").read()
     tokens = {}
     for name, paper, ink in re.findall(r'new\("([a-z-]+)",\s*"(#[0-9a-fA-F]{6})",\s*"(#[0-9a-fA-F]{6})"\)', text):
         tokens[name] = {"paper": rgb(paper), "ink": rgb(ink)}
-    robe = re.search(r'HeroRobeGrey\s*=\s*Color\.FromHtml\("(#[0-9a-fA-F]{6})"\)', text)
-    return tokens, rgb(robe.group(1)) if robe else None
+    greys = {name: re.search(r'%s\s*=\s*Color\.FromHtml\("(#[0-9a-fA-F]{6})"\)' % name, text) for name in HERO_GREYS}
+    return tokens, {HERO_GREYS[name]: rgb(found.group(1)) for name, found in greys.items() if found}
 
 
 def stroke(name):
@@ -212,13 +215,12 @@ def pct(n, total):
     return f"{100.0 * n / total:.2f}%" if total else "n/a"
 
 
-def check_scene(folder, scene, tokens, robe):
+def check_scene(folder, scene, tokens, greys):
     check = os.path.join(folder, "_check", scene)
     note = json.load(open(check + ".json", encoding="utf-8"))
     theme = note.get("theme", "paper")
     palette = {n: v[theme] for n, v in tokens.items() if n not in ("on-pigment", "on-pale")}
-    if robe:
-        palette["hero-robe"] = robe
+    palette.update(greys)
     frame = Image.open(os.path.join(folder, scene + ".png")).convert("RGB")
     total = frame.size[0] * frame.size[1]
     a = Classified(frame, palette)
@@ -231,12 +233,12 @@ def check_scene(folder, scene, tokens, robe):
 
     # 1. No grey on the fighters or the floor (the world alone: no HUD, and no placeholders, since a hit flash tints the floor).
     grey = erode(either(w.off_grey, w.token(*NEVER_ON_FIGHTERS_OR_FLOOR)))
-    robe_world = erode(w.token("hero-robe"))
-    grey = either(grey, without(robe_world, player))      # the robe grey is allowed on the hero alone
+    robe_world = erode(w.token(*greys))
+    grey = either(grey, without(robe_world, player))      # his greys are allowed on the hero alone
     # The interface: wherever the HUD changes the frame (and a couple of pixels round it).
     hud = threshold(max_channel(ImageChops.difference(frame, nohud)), 8).filter(ImageFilter.MaxFilter(5))
     # (His robe's tails can swing a hair between the two pictures, which would pass for interface: not on him.)
-    robe_off_hero = either(both(robe_world, without(world, player)), both(erode(a.token("hero-robe")), without(hud, player)))
+    robe_off_hero = either(both(robe_world, without(world, player)), both(erode(a.token(*greys)), without(hud, player)))
     grey_problems = Image.new("L", frame.size, 0)
     for label, region in (("the hero", player), ("the opponent", opponent), ("the floor", floor)):
         size = count(region)
@@ -258,8 +260,8 @@ def check_scene(folder, scene, tokens, robe):
     else:
         rows.append(("No grey in the interface", "couldn't check", "no interface in this frame"))
     n_robe = count(robe_off_hero)
-    if robe:
-        rows.append(("The robe grey only on the hero", "passed" if n_robe == 0 else "failed", f"{n_robe} pixels elsewhere"))
+    if greys:
+        rows.append(("The two greys only on the hero", "passed" if n_robe == 0 else "failed", f"{n_robe} pixels elsewhere"))
 
     # 2. Solid black under about a fifth.
     ink = count(a.token("ink"))
@@ -280,8 +282,9 @@ def check_scene(folder, scene, tokens, robe):
         share = count(both(w.token("ink"), opponent)) / max(count(opponent), 1)
         rows.append((f"The {note['lineup']} enemy is {want}", "passed" if low <= share <= high else "failed", f"{100 * share:.0f}% of it is ink"))
         n = max(count(player), 1)
-        rows.append(("The hero: paper skin, grey robe, black accents", "measured", ", ".join(
-            f"{100 * count(both(w.token(t), player)) / n:.0f}% {name}" for t, name in (("paper", "paper"), ("hero-robe", "grey"), ("ink", "ink")))))
+        rows.append(("The hero: paper skin, black accents, two greys", "measured", ", ".join(
+            f"{100 * count(both(w.token(t), player)) / n:.0f}% {name}"
+            for t, name in (("paper", "paper"), ("hero-robe", "robe grey"), ("hero-pale", "pale grey"), ("ink", "ink")))))
 
     # 3. Colour only from tokens, and only on signals.
     stray_off = erode(c2.off_colour)
@@ -331,7 +334,7 @@ def check_scene(folder, scene, tokens, robe):
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     folder = sys.argv[1] if len(sys.argv) > 1 else "."
-    tokens, robe = brand_colours()
+    tokens, greys = brand_colours()
     scenes = sorted(f[:-4] for f in os.listdir(folder)
                     if f.endswith(".png") and os.path.exists(os.path.join(folder, "_check", f[:-4] + ".json")))
     if not scenes:
@@ -342,11 +345,11 @@ def main():
              f"tokens as copied into `game/scripts/Brand.cs`. Tolerance: a pixel within {TOL} (of 255) of a token is that token; "
              "grey and stray colour count only in patches of 3 x 3 pixels or more, so anti-aliased edges don't. "
              "Running `scripts\\fight-shots.bat` on this folder also makes `_check/<scene>.check.png` (kept out of git), marking "
-             "what failed: grey in red, stray colour in magenta, the robe grey off the hero in orange.", ""]
+             "what failed: grey in red, stray colour in magenta, the hero's greys off the hero in orange.", ""]
     failed = 0
     # The scenes are checked side by side, on at most four cores.
     with ProcessPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
-        results = list(pool.map(check_scene, [folder] * len(scenes), scenes, [tokens] * len(scenes), [robe] * len(scenes)))
+        results = list(pool.map(check_scene, [folder] * len(scenes), scenes, [tokens] * len(scenes), [greys] * len(scenes)))
     for scene, (note, rows) in zip(scenes, results):
         failed += sum(1 for r in rows if r[1] == "failed")
         lines += [f"## {scene}", "", note.get("note", ""), "", "| Check | Result | Measured |", "| --- | --- | --- |"]

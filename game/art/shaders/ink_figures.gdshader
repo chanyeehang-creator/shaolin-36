@@ -27,7 +27,14 @@ uniform float head_width = 1.0;
 uniform float crease_cos = 0.5;
 const float SMOOTH = 0.9;
 // A part in front of another: it stands this far off the other's surface, metres. (More than a finger off the next one.)
-const float OVERLAP_M = 0.05;
+uniform float overlap_m = 0.05;
+// The hero drawn from his ink sheets (ink_hero.gdshader) also numbers his pieces, from 101: the robe's panels (101 to 103),
+// his fingers (104 to 106) and the sash's tails (107 to 109). One piece gets a line against the next, whatever their depth;
+// fingers only while a pixel covers less than finger_lines_m of him, and against his palm only standing FINGER_M off it.
+uniform bool pieces = false;
+uniform float finger_lines_m = 0.002;
+const float FINGER_M = 0.006;
+const int PIECES = 101, FINGERS = 104, TAILS = 107, PIECES_END = 109;
 
 // ink.gdshaderinc numbers the hero's head and his bare skin this much higher.
 const int HEAD = 10, SKIN = 4;
@@ -46,7 +53,24 @@ int figure_at(vec2 uv) {
 }
 
 bool mine(int is) {
-	return is == figure || is == figure + HEAD || is == figure + SKIN;
+	return is == figure || is == figure + HEAD || is == figure + SKIN || (pieces && is >= PIECES && is <= PIECES_END);
+}
+
+bool finger(int is) {
+	return is >= FINGERS && is < TAILS;
+}
+
+// Whether the line between two of the hero's pieces falls on this side of their edge (once only: on the one behind, or, side
+// by side, on the lower number).
+bool parted(int here_is, int there_is, float in_front, float metres_a_pixel) {
+	if (here_is == there_is || (here_is > PIECES_END && there_is > PIECES_END)) return false;
+	bool by_finger = finger(here_is) || finger(there_is);
+	if (by_finger && metres_a_pixel > finger_lines_m) return false;
+	if (finger(here_is) != finger(there_is) && by_finger) return in_front > FINGER_M;
+	// (where cloth and body pass through each other there is no edge to draw)
+	bool cloth_by_body = (here_is > PIECES_END) != (there_is > PIECES_END);
+	if (cloth_by_body && abs(in_front) < FINGER_M) return false;
+	return abs(in_front) > FINGER_M ? in_front > 0.0 : here_is < there_is;
 }
 
 vec3 normal_at(vec2 uv) {
@@ -70,13 +94,18 @@ void fragment() {
 	if (mine(here_is)) {
 		float wide = max(round(line_px * scale), 1.0);
 		vec3 normal = normal_at(SCREEN_UV);
+		float metres_a_pixel = 2.0 * abs(here.z * INV_PROJECTION_MATRIX[1][1]) / VIEWPORT_SIZE.y;
 		vec2 around[4] = { vec2(1.0, 0.0), vec2(0.0, 1.0), vec2(-1.0, 0.0), vec2(0.0, -1.0) };
 		for (int i = 0; i < 4 && line < 1.0; i++) {
 			vec2 step_uv = around[i] * pixel * wide;
 			vec2 uv = SCREEN_UV + step_uv;
-			if (!mine(figure_at(uv))) continue;
+			int there_is = figure_at(uv);
+			if (!mine(there_is)) continue;
 			vec3 there = view_at(uv, INV_PROJECTION_MATRIX);
-			if (there.z > here.z && dot(there - here, normal) > OVERLAP_M) line = 1.0;
+			// (small on screen, one step along his skin already dips this far: ask for more)
+			float overlap = pieces ? max(overlap_m, 4.0 * wide * metres_a_pixel) : overlap_m;
+			if (there.z > here.z && dot(there - here, normal) > overlap) line = 1.0;
+			else if (pieces && parted(here_is, there_is, there.z - here.z, metres_a_pixel)) line = 1.0;
 			else if (i < 2 && here_is == figure) {   // (on cloth; a crease is inked on one side of it only)
 				vec3 over = normal_at(uv);
 				if (dot(normal, over) < crease_cos && dot(over, normal_at(uv + step_uv)) > SMOOTH
