@@ -11,7 +11,8 @@ Where the drawing comes from (nothing is invented):
 - skin, leg wraps and feet, front and back: the lines of Chan's own concept sheets (art-source/concept/..._base_front.png and
   _base_back.png), bent onto the model by matching points (FRONT, BACK), their outline left out (the game draws it);
 - the bagua: the back concept, where body_build.py put it (20261208_zhizhu_body_marks.json);
-- the face, ears, sash, sash tails and ribs: the model's own paintings, seen straight on and smoothed (the left ear, painted
+- the eyes and brows: traced from Chan's front drawing of the face (EYE, below), one side mirrored to the other;
+- the rest of the face, ears, sash, sash tails and ribs: the model's own paintings, seen straight on and smoothed (the left ear, painted
   fainter, takes the right one's lines);
 - the toes: the foot's own shape;
 - the shaved head: the hairline in the marks file, as one flat shape;
@@ -21,7 +22,7 @@ Where the drawing comes from (nothing is invented):
 Every channel of a sheet is a distance to the edge of a shape (0.5 on the edge, more inside; RANGE metres either way), so an
 edge is clean from any distance and a thin line can be kept from vanishing far away:
   R ink · G the trousers' cloth (the robe grey) · B shade shapes · A fine ink, never thickened (the bagua, small marks)
-The robe's sheet instead holds its four tones' shares at each spot (ink, robe grey, pale grey, paper); the largest is drawn.
+On the head's sheet G is the iris (the robe grey) and B the shaved hair. The robe's sheet instead holds its four tones' shares at each spot (ink, robe grey, pale grey, paper); the largest is drawn.
 Writes game/art/characters/zhizhu/ink/*.png (the sizes below are repeated at the top of ink_hero.gdshader: change both).
 """
 import json
@@ -542,8 +543,76 @@ def toe_lines(body, res, x0):
     return grow(without_bits(smooth(joined(gap & core, 1.2 * mm), 0.5 * mm), 15 * mm), 0.5 * mm)
 
 
+# His eye and brow, traced from Chan's drawing of the face (D:\\Shaolin 36 pose reference\\插画reference\\front.jpg, 1440 square;
+# asked for 2026-12-21): points on that picture made EYE_ZOOM times larger, its corner at EYE_CORNER. Each shape is its outline in
+# smooth runs, with a corner where one run meets the next. The eye on the picture's left; the other is the same, turned over.
+EYE_ZOOM, EYE_CORNER = 6, (425, 390)
+EYE = {
+    "brow": [[(56, 292), (140, 243), (250, 192), (370, 136), (466, 101)],
+             [(466, 101), (620, 130), (800, 168), (1000, 207), (1200, 244), (1392, 284)],
+             [(1392, 284), (1438, 350), (1472, 414), (1494, 470)],
+             [(1494, 470), (1400, 456), (1250, 431), (1100, 403), (950, 373), (800, 337), (650, 297), (530, 262), (430, 240), (330, 238),
+              (230, 245), (140, 264), (56, 292)]],
+    "upper lid": [[(170, 644), (215, 660), (275, 668), (345, 665), (405, 654), (470, 637), (560, 630), (700, 626), (850, 629), (1000, 644),
+                   (1100, 662), (1190, 697), (1262, 750), (1318, 822), (1368, 908)],
+                  [(1368, 908), (1315, 878), (1258, 838), (1205, 795), (1145, 765), (1070, 741), (980, 728), (860, 719), (740, 713), (610, 720),
+                   (500, 731), (430, 742), (375, 738), (325, 720), (268, 700), (215, 674), (170, 644)]],
+    "crease": [[(384, 629), (470, 591), (570, 567), (700, 553), (850, 542), (1000, 532), (1100, 532), (1165, 541), (1210, 562), (1248, 596)],
+               [(1248, 596), (1203, 570), (1160, 553), (1100, 545), (1000, 545), (850, 555), (700, 566), (570, 581), (472, 602), (384, 629)]],
+    "lower lid": [[(424, 735), (462, 796), (515, 852), (585, 902), (665, 934), (755, 951), (880, 958)],
+                  [(880, 958), (755, 964), (650, 952), (565, 918), (493, 868), (438, 808), (398, 737)]],
+}
+IRIS, IRIS_RIM, PUPIL = (909, 769, 169), 33, (909, 762, 74)     # middle and radius; the rim's width
+# On him: the concept's middle column at his face's middle, the iris's middle at his own eye's height, and a millimetre for every
+# so many of its pixels (by the width of the head; the eyes' distance and the brows' length then agree with the model's too).
+EYE_MIDDLE, EYE_AT, EYE_MM = 722.75, (-1.1, 1660.5), 0.232
+EYE_AREA = (4.0, 74.0, 1650.0, 1692.0)                         # all of it that is redrawn: out from the middle, and up (mm)
+
+
+def outline(runs, n=12):
+    """A traced shape's outline: a smooth curve through each run's points (Catmull-Rom)."""
+    out = []
+    for run in runs:
+        q = np.array([run[0]] + run + [run[-1]], float)
+        for a, b, c, d in zip(q, q[1:], q[2:], q[3:]):
+            t = (np.arange(n) / n)[:, None]
+            out.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    return np.concatenate(out)
+
+
+def within(poly, x, y):
+    """Which points lie inside an outline."""
+    inside = np.zeros(x.shape, bool)
+    for (x0, y0), (x1, y1) in zip(poly, np.roll(poly, -1, 0)):
+        if y0 != y1:
+            inside ^= ((y0 > y) != (y1 > y)) & (x < x0 + (y - y0) * (x1 - x0) / (y1 - y0))
+    return inside
+
+
+def eyes(at, on):
+    """His eyes and brows on one of the head's tiles, by where each of its points sits on him: the area they fill, their ink, the
+    iris's grey. The same drawing from the front and from the side, so it runs on round his face."""
+    out, up = np.abs(at[..., 0] * 1000 - EYE_AT[0]), at[..., 1] * 1000
+    area = on & (at[..., 2] > 0.015) & (out > EYE_AREA[0]) & (out < EYE_AREA[1]) & (up > EYE_AREA[2]) & (up < EYE_AREA[3])
+    x = (EYE_MIDDLE - out[area] / EYE_MM - EYE_CORNER[0]) * EYE_ZOOM
+    y = IRIS[1] - (up[area] - EYE_AT[1]) / EYE_MM * EYE_ZOOM
+    shapes = {name: outline(runs) for name, runs in EYE.items()}
+    line = np.logical_or.reduce([within(p, x, y) for p in shapes.values()])
+    # the iris shows under the lid's lower edge only
+    lid = shapes["upper lid"]
+    under = lid[lid[:, 0].argmax():]
+    below_lid = y > np.interp(x, under[::-1, 0], under[::-1, 1])
+    r = np.hypot(x - IRIS[0], y - IRIS[1])
+    black = (r > IRIS[2] - IRIS_RIM) | (np.hypot(x - PUPIL[0], y - PUPIL[1]) < PUPIL[2])
+    iris = (r < IRIS[2]) & below_lid
+    ink, grey = np.zeros_like(on), np.zeros_like(on)
+    ink[area] = line | (iris & black)
+    grey[area] = iris
+    return area, ink, grey
+
+
 def head_sheet(head, tone, view, hairline, centre, res):
-    """The head from one side: every painted line as ink, the iris as a ring, the shaved hair as one flat shape."""
+    """The head from one side: every painted line as ink, the eyes and brows as traced, the shaved hair as one flat shape."""
     mm = res / 1000
     paint, at = seen(head, tone, view, (HX0, HX1, HY0, HY1), res)
     on = ~np.isnan(paint)
@@ -562,18 +631,14 @@ def head_sheet(head, tone, view, hairline, centre, res):
     scalp = smooth(scalp | (~on & (high | grow(scalp, 5 * mm))), 1.0 * mm)
     # the painting's lines: anything clearly darker than the skin or the shaved hair round it
     p = blur(paint, 0.10 * mm)
-    iris = without_bits(np.abs(blur(paint, 0.12 * mm) - 0.51) < 0.07, 0, 14 * mm * mm) & (y > 1.64) & (y < 1.69) & (z > 0.04)
-    iris = blur(without_holes(grow(iris, 0.35 * mm), 40 * mm * mm).astype(np.float32), 0.3 * mm) > 0.5
-    ring = iris & ~(distance(iris, 2 * mm) > 0.65 * mm)
-    ink = (p < 0.70) & (z > 0.035) & ~ear & ~(iris & (p > 0.33))
-    ink |= joined(ink & (y > 1.682) & (y < 1.71), 2.2 * mm)        # the brows' loose hairs join them
+    area, eye_ink, iris = eyes(at, on)
+    ink = (p < 0.70) & (z > 0.035) & ~ear & ~area
     chin = y < 1.588
     ink = without_bits(joined(ink & ~chin, 0.6 * mm), 3.0 * mm, 1.0 * mm * mm)
-    ink = without_holes(ink, 5 * mm * mm) | ring
-    # drawn a little bolder than painted (a hair's width was lost in the game), but for the brows
+    ink = without_holes(ink, 5 * mm * mm)
+    # drawn a little bolder than painted (a hair's width was lost in the game)
     wide = grow(distance(ink, 2 * mm) > 1.0 * mm, 2.0 * mm)
     ink |= grow(ink & ~wide, 0.22 * mm)
-    ink &= ~(iris & ~ring & (p > 0.45))
     # the ears were painted soft: a wider brush, and only its longer strokes
     soft = blur(paint, 0.4 * mm)
     curl = ((blur(paint, 2.4 * mm) - soft > 0.045) | (soft < 0.6)) & ear & on
@@ -584,7 +649,9 @@ def head_sheet(head, tone, view, hairline, centre, res):
     up = round(1.3 * mm)
     edge = jaw & ~np.roll(jaw, up, 0)
     ink |= without_bits(smooth(edge, 0.4 * mm), 24 * mm)
-    return ink, np.zeros_like(ink), scalp, np.zeros_like(ink), paint
+    # the eyes and brows last, exactly as traced: none of the cleaning above touches them
+    ink = (ink & ~area) | eye_ink
+    return ink, iris, scalp, np.zeros_like(ink), paint
 
 
 def robe_picture(concept, cfg, res):

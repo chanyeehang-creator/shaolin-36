@@ -125,8 +125,10 @@ void fragment() {
 	} else if (part == 2) {
 		d = metres(texture(side_sheet, vec2(TAILS_AT + rest.x - TAILS_LEFT, TAILS_TOP - rest.y) / SIDE_SIZE), RANGE);
 	} else if (head > 0.5) {
+		// (the shaved hair, and the iris)
 		d = metres(head_at(n), HEAD_RANGE);
 		tone = mix(tone, pale, covers(d.b, px));
+		tone = mix(tone, robe, covers(d.g, px));
 		d.b = -1.0;
 	} else {
 		float seen;

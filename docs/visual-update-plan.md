@@ -159,6 +159,11 @@ detail that was lost." The target is the two figures in `reference/world-look-fr
   bent onto the model by matching points; the bagua from the back concept; the shaved head from the hairline he set on 2026-12-08;
   the toes from the foot's own shape. His left ear is painted fainter, so it takes the right one's lines, turned over.
   Lines between fingers and between robe pieces are drawn on screen (`ink_figures.gdshader`, for the hero alone).
+- **The eyes and brows (2026-12-21), waiting for Chan's word.** Redrawn after `插画reference/front.jpg`: one eye and brow traced as
+  clean shapes (`EYE` in `scripts/hero_sheets.py`), placed at the model's own eyes at the scale of its head, the other eye the same
+  turned over, and put on the sheet after the line clean-up, which had thinned the lids and made the iris a ring. The iris is
+  `Brand.HeroRobeGrey`. Left out: the drawing's lashes, catchlights and soft shading. Pictures, and the proof that nothing else
+  moved: `docs/visual-update/hero-eyes/`.
 - **The robe has nine panels, not eight** (and three sash tails). It always had: the previous design's setting is
   `skirt.panels: 9`. They never stopped swinging apart; one grey with no line between them made them look like one skirt. A
   line parts them now.
