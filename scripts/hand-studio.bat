@@ -4,6 +4,8 @@ rem or every finger joint) and turn the wrist with the mouse, keys or a gamepad.
 rem them into game\data\poses.csv (and hands.csv for a new shape). Controls are listed at the bottom of the panel.
 rem Replay (the bar top left, or Space): the whole move on the model as the game plays it, with your unsaved edits, at
 rem 1x, 1/2, 1/4 or 0.1x speed, paused and stepped frame by frame (, and .), with the opponent as a stick figure (O).
+rem Look (the two buttons beside the title, or G): 新 Game, the model as the game draws him now, or 旧 Old, the shaded look
+rem from before the visual update. It only changes what you see, never what is saved.
 rem   scripts\hand-studio.bat                          starts at the stance
 rem   scripts\hand-studio.bat luohan_quan_1.strike     starts at that key
 setlocal

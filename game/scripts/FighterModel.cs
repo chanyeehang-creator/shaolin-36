@@ -71,9 +71,31 @@ public partial class FighterModel : Node3D
     /// <summary>
     /// The developer tools' look (the hand and face studios, pose-shots; Chan, Q25: leave them as they are): the painting's own
     /// greys with a hard light step, so a pose's shape can be judged. The game itself is always flat paper and ink. Set before
-    /// a model is loaded.
+    /// a model is loaded; the hand studio loads the game's and switches between the two (<see cref="Shaded"/>).
     /// </summary>
     public static bool StudioLook { get; set; }
+
+    private bool _shaded = StudioLook;
+
+    /// <summary>
+    /// This model in the developer tools' shaded look (true) or the game's flat paper and ink (false). Switching back and forth
+    /// needs a model loaded without <see cref="StudioLook"/>: only that one has the robe and sash marked for the ink.
+    /// </summary>
+    public bool Shaded
+    {
+        get => _shaded;
+        set
+        {
+            _shaded = value;
+            foreach (var mat in _inks)
+            {
+                mat.SetShaderParameter("studio", value);
+                // In the game FigureLines draws the lines; the shaded look keeps the outline shell it had.
+                mat.NextPass = value ? _outline : null;
+            }
+            if (value && IsInsideTree()) FollowSun();
+        }
+    }
 
     // The hero's trousers on his body's mesh (its rest pose, metres up): from the knees to the sash. Painted grey there is robe;
     // painted grey anywhere else on him (the leg wraps, a shaded arm) is paper or ink like the rest.
@@ -1320,8 +1342,7 @@ public partial class FighterModel : Node3D
                 if (texture == null) continue;
                 if (!made.TryGetValue((texture, part), out var mat))
                 {
-                    // In the game FigureLines draws the lines; the developer tools keep the outline shell they had.
-                    mat = new ShaderMaterial { Shader = ink, NextPass = StudioLook ? outline : null };
+                    mat = new ShaderMaterial { Shader = ink };
                     mat.SetShaderParameter("figure", _figure);
                     mat.SetShaderParameter("tone", texture);
                     mat.SetShaderParameter("paper", Brand.Paper.Paper);
@@ -1340,7 +1361,6 @@ public partial class FighterModel : Node3D
                         mat.SetShaderParameter("emblem", GD.Load<Texture2D>(look.EmblemMask));
                         mat.SetShaderParameter("emblem_colour", emblem.Paper);
                     }
-                    mat.SetShaderParameter("studio", StudioLook);
                     // an emission texture marks what the studio look's light step leaves alone (the eyes)
                     if (painted!.EmissionEnabled && painted.EmissionTexture != null)
                         mat.SetShaderParameter("unlit", painted.EmissionTexture);
@@ -1350,6 +1370,7 @@ public partial class FighterModel : Node3D
                 m.SetSurfaceOverrideMaterial(s, mat);
             }
         }
+        Shaded = _shaded;
     }
 
     /// <summary>The numbers the fighters' pixels carry for <see cref="FigureLines"/>, over the room's parts (1 to 100).</summary>
@@ -1419,11 +1440,15 @@ public partial class FighterModel : Node3D
 
     public override void _Ready()
     {
-        // The studio look's light step follows the scene's sun, if it has one. The game's own look takes no light.
-        if (!StudioLook) return;
+        if (_shaded) FollowSun();
+    }
+
+    /// <summary>The shaded look's light step follows the scene's sun, if it has one on. The game's own look takes no light.</summary>
+    private void FollowSun()
+    {
         foreach (var n in GetTree().Root.FindChildren("*", nameof(DirectionalLight3D), true, false))
         {
-            if (n is not DirectionalLight3D sun) continue;
+            if (n is not DirectionalLight3D sun || !sun.IsVisibleInTree()) continue;
             var direction = -sun.GlobalBasis.Z;
             foreach (var mat in _inks) mat.SetShaderParameter("light_direction", direction);
             break;

@@ -151,6 +151,10 @@ Where these differ from the sections below, these win.
     One can be parried, the other can't. The grab's wind-up is also only 10 frames (0.17 s), short for reading by eye; 打穴冲指
     has 30.
   - 铁砂掌 with Qi (hits can't stop it) has exactly the same wind-up as plain 铁砂掌.
+- **The hand studio shows both looks** (Chan, 2026-12-20, to compare them and give notes; it changes Q25 for this one
+  tool): 新 Game, the model as a fight draws him (flat ink, the lines, the plain floor, the brush shadow), which it opens with,
+  and 旧 Old, the shaded look from before. Two buttons beside the title, or G (`HandStudioLook.cs`, `FighterModel.Shaded`).
+  The face studio and pose-shots still have only the old look.
 - Masks (Q2's option b) aren't needed yet. If any model wants one later, it is the master: his robe's pattern breaks into specks.
 
 **Brand folder:** `D:\Shaolin 36 pose reference\shaolin-36-brand\brand` (the folder that holds `NOTES.md`). It is read-only.

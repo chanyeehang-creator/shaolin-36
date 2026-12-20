@@ -55,7 +55,6 @@ public partial class HandStudio
     private void BuildReplayBar()
     {
         AddChild(_foeBody);
-        _foeBody.Paint(new Color(0.85f, 0.50f, 0.25f), Colors.Black, 0);
         if (_rules != null)
         {
             _body.HeadLockTurn = _rules.HeadLockTurn;
@@ -129,6 +128,9 @@ public partial class HandStudio
         box.AddChild(Row(_replayBar, _replayFrameLabel));
         SyncReplayBar();
     }
+
+    /// <summary>The opponent's stick figure in the old look.</summary>
+    private void PaintFoeOld() => _foeBody.Paint(new Color(0.85f, 0.50f, 0.25f), Colors.Black, 0);
 
     // ---------------------------------------------------------------- playing
 
