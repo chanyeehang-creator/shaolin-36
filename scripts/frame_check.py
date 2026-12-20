@@ -16,6 +16,10 @@ For every <scene>.png in the folder (with its _check/<scene>.nohud.png, .world.p
      One small emblem in one pigment is allowed on the opponent, if its model has one (Brand.cs FigureInk; Chan, Q2).
   4. In the scenes filmed for it (line_near, line_middle, line_far), how wide the fighters' contour is: stroke-figure, the
      same at any distance (01-world.md).
+  5. In a fight, that the largest black shape on screen is a fighter's, his foot shadow with it (README.md rule 3). Lines don't
+     count: a shape is ink at least SHAPE_PX wide each way.
+  6. In the line-up scenes, the black and white on each fighter (Chan, Q3): the easy enemy mostly black, the medium mostly
+     white, the boss a mix.
 Writes <folder>/frame-check.md and, for each scene, _check/<scene>.check.png marking what failed (grey in red, stray colour
 in magenta, the robe grey off the hero in orange) over a faded copy of the frame.
 """
@@ -38,6 +42,9 @@ BLACK_MAX = 0.20         # README.md rule 3: solid black under about a fifth of 
 PIGMENT_MAX = 0.05       # README.md rule 4: pigment under about 5% of a gameplay frame (12% while a form is active)
 
 LINE_OFF = 0.15          # the contour passes within this share of its token's width (its brush swell averages out)
+SHAPE_CELL = 4           # black shapes are traced on cells this many pixels wide, wholly ink, less one cell all round...
+SHAPE_PX = 3 * SHAPE_CELL  # ...so anything thinner than this (every line) is left out
+LINE_UP = {"easy": (0.5, 1.0, "mostly black"), "medium": (0.0, 0.5, "mostly white"), "boss": (0.3, 0.7, "a mix")}   # ink's share of the figure
 EMBLEM_MAX = 0.02        # an enemy may carry one small flat emblem in one pigment (Chan, Q2): at most this share of the figure
 
 PIGMENTS = ["cinnabar", "azurite", "malachite", "gamboge", "malachite-pale", "ochre"]
@@ -168,6 +175,39 @@ def contour_width(img, ink, paper, figure, others, want):
     return width
 
 
+def black_shapes(ink, player, opponent, floor):
+    """The largest joined black shape that is (or touches) the hero, the opponent and the room, in pixels, less a cell
+    all round. Black lying on the floor is a fighter's shadow, not the room's."""
+    w, h = ink.size[0] // SHAPE_CELL, ink.size[1] // SHAPE_CELL
+    box = (0, 0, w * SHAPE_CELL, h * SHAPE_CELL)
+    small = lambda m: m.resize((w, h), Image.Resampling.BOX, box)
+    cells = erode(threshold(small(ink), 250)).tobytes()
+    hero, foe, ground = (threshold(small(m), 100).tobytes() for m in (player, opponent, floor))
+    seen = bytearray(len(cells))
+    largest = {"hero": 0, "opponent": 0, "elsewhere": 0}
+    for start in range(len(cells)):
+        if not cells[start] or seen[start]:
+            continue
+        seen[start] = 1
+        stack, size, on_hero, on_foe, on_floor = [start], 0, 0, 0, 0
+        while stack:
+            i = stack.pop()
+            size += 1
+            on_hero += hero[i] > 0
+            on_foe += foe[i] > 0
+            on_floor += ground[i] > 0
+            x = i % w
+            for j in (i - 1 if x else -1, i + 1 if x < w - 1 else -1, i - w, i + w):
+                if 0 <= j < len(cells) and cells[j] and not seen[j]:
+                    seen[j] = 1
+                    stack.append(j)
+        if on_hero + on_foe == 0 and on_floor * 2 > size:
+            continue
+        whose = "elsewhere" if on_hero + on_foe == 0 else "hero" if on_hero >= on_foe else "opponent"
+        largest[whose] = max(largest[whose], size * SHAPE_CELL * SHAPE_CELL)
+    return largest
+
+
 def pct(n, total):
     return f"{100.0 * n / total:.2f}%" if total else "n/a"
 
@@ -227,6 +267,21 @@ def check_scene(folder, scene, tokens, robe):
         rows.append(("Solid black under a fifth", "passed" if ink <= BLACK_MAX * total else "failed", f"{pct(ink, total)} ink"))
     else:
         rows.append(("Solid black under a fifth", "doesn't apply", f"a menu screen ({pct(ink, total)} ink)"))
+
+    # 5. The largest black shape is a fighter's (the world alone: no HUD).
+    if note.get("gameplay", True) and count(player) and count(opponent):
+        big = black_shapes(w.token("ink"), player, opponent, floor)
+        rows.append(("A fighter has the largest black shape", "passed" if max(big["hero"], big["opponent"]) > big["elsewhere"] else "failed",
+                     f"the opponent's {big['opponent']} pixels, the hero's {big['hero']}, the room's {big['elsewhere']}"))
+
+    # 6. Black against white in a line-up.
+    if note.get("lineup"):
+        low, high, want = LINE_UP[note["lineup"]]
+        share = count(both(w.token("ink"), opponent)) / max(count(opponent), 1)
+        rows.append((f"The {note['lineup']} enemy is {want}", "passed" if low <= share <= high else "failed", f"{100 * share:.0f}% of it is ink"))
+        n = max(count(player), 1)
+        rows.append(("The hero: paper skin, grey robe, black accents", "measured", ", ".join(
+            f"{100 * count(both(w.token(t), player)) / n:.0f}% {name}" for t, name in (("paper", "paper"), ("hero-robe", "grey"), ("ink", "ink")))))
 
     # 3. Colour only from tokens, and only on signals.
     stray_off = erode(c2.off_colour)

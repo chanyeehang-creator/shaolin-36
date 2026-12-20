@@ -10,12 +10,15 @@ uniform vec3 ink : source_color;
 uniform float ink_below : hint_range(0.0, 1.0) = 0.5;
 
 // The hero's robe (robe_part: 0 none of this surface; 1 the trousers, where the vertex colour's red marks them; 2 all of it,
-// the torn skirt and the sash tails). In it: ink below robe_ink_below, the one robe grey above that, and, on the trousers
+// the torn skirt; 3 the sash's tails, with ink_sash). In it: ink below robe_ink_below, the one robe grey above that, and, on the trousers
 // only, paper from robe_paper_from up (the sash's white ties).
 uniform int robe_part = 0;
 uniform vec3 robe : source_color;
 uniform float robe_ink_below : hint_range(0.0, 1.0) = 0.5;
 uniform float robe_paper_from : hint_range(0.0, 1.0) = 1.0;
+// The sash in solid ink, one large black shape: wound round his waist (the vertex colour's green), its knot (blue: the paper
+// tones there) and its tails.
+uniform bool ink_sash = false;
 
 // The fighter's number, over the room's parts (1..100): FighterModel.Figure. The hero's head carries HEAD more, his skin SKIN more.
 uniform int figure = 110;
@@ -53,10 +56,11 @@ float as_seen(float c) {
 }
 
 // The painting made flat at one spot: ink, paper or the robe's grey, nothing between.
-vec3 flat_at(vec2 uv, vec2 dx, vec2 dy, bool in_robe) {
+vec3 flat_at(vec2 uv, vec2 dx, vec2 dy, bool in_robe, vec2 in_sash) {
 	float seen = as_seen(textureGrad(tone, uv, dx, dy).r);
 	vec3 made = seen < ink_below ? ink : paper;
 	if (in_robe) made = seen < robe_ink_below ? ink : (robe_part == 1 && seen >= robe_paper_from ? paper : robe);
+	if (ink_sash && (robe_part == 3 || (robe_part == 1 && (in_sash.x > 0.5 || (in_sash.y > 0.5 && seen >= robe_paper_from))))) made = ink;
 	vec4 mark = textureGrad(emblem, uv, dx, dy);
 	if (mark.a > 0.5) made = mark.r > 0.5 ? emblem_colour : ink;
 	return made;
@@ -81,10 +85,10 @@ void fragment() {
 		bool in_robe = robe_part == 2 || (robe_part == 1 && COLOR.r > 0.5);
 		vec2 dx = dFdx(UV), dy = dFdy(UV);
 		vec2 fine_x = dx * 0.5, fine_y = dy * 0.5;
-		vec3 flat_tone = flat_at(UV + dx * 0.125 + dy * 0.375, fine_x, fine_y, in_robe);
-		flat_tone += flat_at(UV - dx * 0.125 - dy * 0.375, fine_x, fine_y, in_robe);
-		flat_tone += flat_at(UV + dx * 0.375 - dy * 0.125, fine_x, fine_y, in_robe);
-		flat_tone += flat_at(UV - dx * 0.375 + dy * 0.125, fine_x, fine_y, in_robe);
+		vec3 flat_tone = flat_at(UV + dx * 0.125 + dy * 0.375, fine_x, fine_y, in_robe, COLOR.gb);
+		flat_tone += flat_at(UV - dx * 0.125 - dy * 0.375, fine_x, fine_y, in_robe, COLOR.gb);
+		flat_tone += flat_at(UV + dx * 0.375 - dy * 0.125, fine_x, fine_y, in_robe, COLOR.gb);
+		flat_tone += flat_at(UV - dx * 0.375 + dy * 0.125, fine_x, fine_y, in_robe, COLOR.gb);
 		ALBEDO = flat_tone * 0.25;
 	}
 	// Which fighter this is, for the pass that draws their lines (ink_figures.gdshader).

@@ -88,9 +88,9 @@ public static class Brand
         public float At(float viewportHeight) => Mathf.Max(1f, Px * viewportHeight / DesignHeight);
     }
 
-    /// <summary>Background detail in the world; gauge tracks; a plate's inner rule; light wind-up rings.</summary>
+    /// <summary>Background detail in the world; gauge tracks; a plate's inner rule.</summary>
     public static readonly Size StrokeHair = new("stroke-hair", 1);
-    /// <summary>Interior lines on figures; seal frames; medium wind-up rings; glyph rings.</summary>
+    /// <summary>Interior lines on figures; seal frames; the rings round button glyphs.</summary>
     public static readonly Size StrokeLine = new("stroke-line", 2);
     /// <summary>A plate's outer rule; the stamina stroke; the frame of a held skill seal.</summary>
     public static readonly Size StrokeContour = new("stroke-contour", 4);
@@ -202,24 +202,27 @@ public static class Brand
         public readonly float RobeInkBelow;
         /// <summary>On the trousers under the robe, paper from this tone up (the sash's white ties).</summary>
         public readonly float RobePaperFrom;
+        /// <summary>The sash round his waist, its knot and its tails are solid ink: one large black shape (01-world.md).</summary>
+        public readonly bool InkSash;
         /// <summary>One small flat emblem (allowed for an enemy later, Q2; none yet): its pigment, and its mask picture (white the
         /// pigment, black the ink line round it, clear elsewhere).</summary>
         public readonly Token? Emblem;
         public readonly string? EmblemMask;
 
-        public FigureInk(float inkBelow, Color? robe = null, float robeInkBelow = 0, float robePaperFrom = 1, Token? emblem = null, string? emblemMask = null)
+        public FigureInk(float inkBelow, Color? robe = null, float robeInkBelow = 0, float robePaperFrom = 1, bool inkSash = false, Token? emblem = null, string? emblemMask = null)
         {
             InkBelow = inkBelow;
             Robe = robe;
             RobeInkBelow = robeInkBelow;
             RobePaperFrom = robePaperFrom;
+            InkSash = inkSash;
             Emblem = emblem;
             EmblemMask = emblemMask;
         }
     }
 
     /// <summary>智诛: paper skin, the grey robe, black accents.</summary>
-    public static readonly FigureInk HeroInk = new(0.45f, HeroRobeGrey, robeInkBelow: 0.12f, robePaperFrom: 0.72f);
+    public static readonly FigureInk HeroInk = new(0.45f, HeroRobeGrey, robeInkBelow: 0f, robePaperFrom: 0.72f, inkSash: true);
     /// <summary>The enemies (Chan's trial, Q3): easy mostly black, medium mostly white, the mini boss and boss a mix.</summary>
     public static readonly FigureInk EasyInk = new(0.7f), MediumInk = new(0.5f), BossInk = new(0.6f);
 
@@ -253,7 +256,14 @@ public static class Brand
     /// <see cref="ShadowSmallest"/> of its size for a fighter <see cref="ShadowRiseM"/> metres up (the top of a full 纵云梯).</summary>
     public const float ShadowPastFeetM = 0.2f, ShadowSmallest = 0.35f, ShadowRiseM = 2.4f;
 
-    /// <summary>The flat light on the stick figures (F5), which keep their state colours until the wind-up rings (phase 3).</summary>
+    /// <summary>The pool's ragged brush edge (01-world.md): how far the bristles at its two ends and the wobble all round eat into
+    /// it (shares of its half size; 0 = a plain oval), and how many bristles cross its half width.</summary>
+    public const float ShadowRagged = 0.34f, ShadowWobble = 0.06f, ShadowBristles = 12f;
+
+    /// <summary>The stick figures' debug colours (F10): a grab's wind-up flashes, on then off, this many ticks each.</summary>
+    public const int GrabFlashTicks = 4;
+
+    /// <summary>The flat light on the stick figures when their state colours are on (F10), and on the chamber's grey blocks (F7).</summary>
     public const float StickFigureAmbient = 0.8f;
 
     /// <summary>The playtest HUD until phase 6: a paper edge round its ink text, so it reads over the black racks too (pixels).</summary>
@@ -263,7 +273,7 @@ public static class Brand
     public static readonly Color MenuBack = new(Ink.Paper, 0.8f);
 
     /// <summary>
-    /// Node groups for the frame check (scripts/fight-shots.bat): a signal (a wind-up ring, a gauge, a seal) may carry a
+    /// Node groups for the frame check (scripts/fight-shots.bat): a signal (a gauge, a seal) may carry a
     /// pigment; a placeholder (today's coloured sparks and hit flashes, Chan's Q10, until the ink marks are built) is
     /// reported apart, not as a failure.
     /// </summary>

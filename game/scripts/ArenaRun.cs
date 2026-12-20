@@ -93,7 +93,7 @@ public partial class Arena
     {
         // The F-key toggles work everywhere.
         if (command == Command.SlowMotion || command == Command.FloatingText || command == Command.FeelKit || command == Command.ModelToggle
-            || command == Command.RoomToggle || command == Command.InkToggle || command == Command.HitboxToggle) return false;
+            || command == Command.RoomToggle || command == Command.InkToggle || command == Command.HitboxToggle || command == Command.StateColours) return false;
 
         if (_runFighting || RunRoaming)
         {

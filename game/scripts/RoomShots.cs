@@ -24,7 +24,7 @@ public partial class RoomShots : Node3D
     private readonly Mannequin _me = new(), _them = new();
     private readonly Camera3D _camera = new() { Fov = 55 };
     private ChamberRoom _room = null!;
-    private readonly FootShadow _myShadow = new(), _theirShadow = new();
+    private readonly FootShadow _myShadow = new(1), _theirShadow = new(2);
     private readonly FigureLines _myLines = new(FighterModel.HeroFigure);
 
     private readonly List<double> _frames = new();

@@ -106,10 +106,28 @@ public partial class Mannequin : Node3D
     /// <summary>The body's colour, and a glow on top of it (0 = none) for the wind-up cue.</summary>
     public void Paint(Color albedo, Color glow, float glowEnergy)
     {
+        _skin.ShadingMode = _dark.ShadingMode = BaseMaterial3D.ShadingModeEnum.PerPixel;
         _skin.AlbedoColor = albedo;
         _skin.EmissionEnabled = glowEnergy > 0;
         _skin.Emission = glow;
         _skin.EmissionEnergyMultiplier = glowEnergy;
+    }
+
+    /// <summary>
+    /// Plain paper with ink trim, flat and unlit: no body is ever tinted (03-combat-ink.md). The arena's figures, unless the
+    /// debug state colours are on (F10).
+    /// </summary>
+    public void PaintPlain()
+    {
+        Paint(Brand.Paper.Paper, Brand.Paper.Paper, 0);
+        _dark.AlbedoColor = Brand.Ink.Paper;
+        _skin.ShadingMode = _dark.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
+    }
+
+    /// <summary>The number the stick figure's pixels carry, so <see cref="FigureLines"/> draws its lines like a model's.</summary>
+    public int Figure
+    {
+        set => _skin.Roughness = _dark.Roughness = value / FigureLines.Numbers;
     }
 
     /// <summary>The mannequin's joints, for a <see cref="FighterModel"/> to copy.</summary>

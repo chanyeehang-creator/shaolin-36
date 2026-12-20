@@ -4,10 +4,10 @@ using Godot;
 namespace Shaolin36.Game;
 
 /// <summary>
-/// A fighter's shadow (docs/visual-update-plan.md, phase 1; 01-world.md: "a solid ink pool under the feet"): a hard-edged ink
-/// oval on the floor under whatever of the body is nearest it. Standing, that is the two feet; on one leg, the standing foot;
+/// A fighter's shadow (docs/visual-update-plan.md, phases 1 and 4; 01-world.md: "a solid ink pool under the feet with a ragged
+/// brush edge"): a hard-edged ink pool on the floor under whatever of the body is nearest it, its ends broken into bristles. Standing, that is the two feet; on one leg, the standing foot;
 /// knocked down, the whole body. It shrinks as the fighter rises, so a jump's height can be read. It takes no light and no
-/// shadow map. Phase 4 gives it a ragged brush edge. Look only.
+/// shadow map. Look only.
 /// </summary>
 public partial class FootShadow : MeshInstance3D
 {
@@ -18,12 +18,17 @@ public partial class FootShadow : MeshInstance3D
 
     private static Shader? _shader;
 
-    public FootShadow()
+    /// <param name="brushLoad">Which brush load: another number, another edge.</param>
+    public FootShadow(int brushLoad)
     {
         Name = "FootShadow";
         _shader ??= GD.Load<Shader>("res://art/shaders/ink_shadow.gdshader");
-        var ink = new ShaderMaterial { Shader = _shader };
+        var ink = new ShaderMaterial { Shader = _shader, RenderPriority = InkPage.ShadowOrder };
         ink.SetShaderParameter("ink", Brand.Ink.Paper);
+        ink.SetShaderParameter("ragged", Brand.ShadowRagged);
+        ink.SetShaderParameter("wobble", Brand.ShadowWobble);
+        ink.SetShaderParameter("bristles", Brand.ShadowBristles);
+        ink.SetShaderParameter("seed", (float)brushLoad);
         Mesh = new PlaneMesh { Size = new Vector2(2, 2) };   // the oval's half sizes are the node's scale
         MaterialOverride = ink;
         CastShadow = ShadowCastingSetting.Off;

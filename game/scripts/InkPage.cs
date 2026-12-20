@@ -34,6 +34,12 @@ public static class InkPage
         m.SetShaderParameter("design_height", (float)Brand.DesignHeight);
     }
 
+    /// <summary>
+    /// The order the see-through ink is laid on the page (render priorities, each over the last): the room's lines, the
+    /// foot shadows, the fighters' own lines.
+    /// </summary>
+    public const int RoomLinesOrder = -128, ShadowOrder = -127, FigureLinesOrder = -126;
+
     /// <summary>One flat colour, unlit.</summary>
     public static StandardMaterial3D Flat(Color colour) => new() { AlbedoColor = colour, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
 }

@@ -668,6 +668,7 @@ public partial class Arena
         var look = them + Vector3.Up * CameraLookHeight;
 
         float k = _cameraPlaced ? 1 - Mathf.Exp(-CameraFollowPerSecond * delta) : 1;
+        if (ShotSideOn) SideOn(me, them, right, out spot, out look);
         _cameraBase = _cameraBase.Lerp(spot, k);
         _cameraLook = _cameraLook.Lerp(look, k);
         _cameraPlaced = true;

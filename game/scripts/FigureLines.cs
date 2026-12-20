@@ -4,7 +4,7 @@ using Godot;
 namespace Shaolin36.Game;
 
 /// <summary>
-/// One fighter's lines (docs/visual-update-plan.md, phase 2): the brand's stroke-figure contour round the 3D model and the
+/// One fighter's lines (docs/visual-update-plan.md, phase 2): the brand's stroke-figure contour round the 3D model (or the stick figure) and the
 /// thinner lines inside it, drawn by ink_figures.gdshader over the part of the screen the fighter covers. Their widths are in
 /// screen pixels, so a fighter at the back of the room keeps the same line (01-world.md). Add one for each model, next to the
 /// camera, and call <see cref="Frame"/> every frame once the camera is placed.
@@ -14,6 +14,9 @@ public partial class FigureLines : MeshInstance3D
     // How far the body, its robe and its sleeves reach past the joints Mannequin.BodyPoints gives (metres, at 100% size).
     private const float Reach = 0.6f;
 
+    /// <summary>A pixel's number rides in its roughness, out of this many (the shaders' 127).</summary>
+    public const float Numbers = 127f;
+
     private static Shader? _shader;
     private readonly ShaderMaterial _pen;
 
@@ -22,7 +25,7 @@ public partial class FigureLines : MeshInstance3D
     {
         Name = "FigureLines";
         _shader ??= GD.Load<Shader>("res://art/shaders/ink_figures.gdshader");
-        _pen = new ShaderMaterial { Shader = _shader, RenderPriority = -127 };   // after the room's lines, before anything see-through
+        _pen = new ShaderMaterial { Shader = _shader, RenderPriority = InkPage.FigureLinesOrder };
         _pen.SetShaderParameter("ink", Brand.Ink.Paper);
         _pen.SetShaderParameter("figure", figure);
         _pen.SetShaderParameter("figure_px", Brand.StrokeFigure.Px);
@@ -41,7 +44,7 @@ public partial class FigureLines : MeshInstance3D
 
     /// <summary>
     /// Works on the part of <paramref name="camera"/>'s picture round <paramref name="body"/>'s points (in the world), for a
-    /// body <paramref name="size"/> times the usual; nothing while <paramref name="shown"/> is false (the stick figure).
+    /// body <paramref name="size"/> times the usual; nothing while <paramref name="shown"/> is false (nobody there).
     /// </summary>
     public void Frame(Camera3D camera, ReadOnlySpan<Vector3> body, float size, bool shown)
     {

@@ -495,7 +495,7 @@ public partial class ChamberRoom : Node3D
     /// <summary>The line pass (a screen-wide quad, drawn first among the see-through).</summary>
     private void DrawLines()
     {
-        var pen = new ShaderMaterial { Shader = _lineShader, RenderPriority = -128 };
+        var pen = new ShaderMaterial { Shader = _lineShader, RenderPriority = InkPage.RoomLinesOrder };
         InkPage.Set(pen);
         pen.SetShaderParameter("pale", Brand.InkPale.Paper);
         _lines = new MeshInstance3D

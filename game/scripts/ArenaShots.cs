@@ -33,6 +33,18 @@ public partial class Arena
     /// <summary>Both fighters' input each tick, instead of the pad, keyboard and brain (null: play as usual). Real input is ignored.</summary>
     internal Func<Duel, ShotInput>? Script { get; set; }
 
+    /// <summary>The practice opponent's Qi at the start (null: the rules' own), for a shot of a Qi strike.</summary>
+    internal int? ShotFoeQi { get; set; }
+
+    /// <summary>The camera beside the two fighters, both whole in the picture, instead of behind you (the line-up shots).</summary>
+    internal bool ShotSideOn { get; set; }
+
+    private static void SideOn(Vector3 me, Vector3 them, Vector3 right, out Vector3 spot, out Vector3 look)
+    {
+        look = (me + them) / 2 + Vector3.Up * 0.95f;
+        spot = look + right * 3.1f + Vector3.Up * 0.35f;
+    }
+
     /// <summary>No ticks while true (the frame being filmed); the screen still draws.</summary>
     internal bool HoldStill { get; set; }
 
@@ -50,11 +62,12 @@ public partial class Arena
 
     /// <summary>
     /// The practice arena against <paramref name="brainId"/> (brains.csv), the 3D models on; <paramref name="put"/>: a move put
-    /// on one of your buttons first.
+    /// on one of your buttons first; <paramref name="foePut"/>: one on the opponent's.
     /// </summary>
-    internal void ShotPractice(string brainId, (Slot slot, string id)? put = null)
+    internal void ShotPractice(string brainId, (Slot slot, string id)? put = null, (Slot slot, string id)? foePut = null)
     {
         if (put is { } p) _playerLoadout.Assign(p.slot, Find(p.id));
+        if (foePut is { } q) _dummyLoadout.Assign(q.slot, Find(q.id));
         if (_runMode) ToggleRunMode();
         int at = -1;
         for (int i = 0; i < _brains.Styles.Count; i++)

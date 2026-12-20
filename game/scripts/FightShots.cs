@@ -33,6 +33,9 @@ public partial class FightShots : Node
     private static readonly Color PlayerMask = new(1, 0, 0), OpponentMask = new(1, 1, 0), FloorMask = new(0, 1, 0),
         WorldMask = new(0, 0, 1), NothingMask = new(0, 0, 0);
 
+    /// <summary>How far apart the fighters stand in the wind-up and line-up scenes: about where a strike starts (centimetres).</summary>
+    private const int StrikingDistanceCm = 150;
+
     private sealed class Scene
     {
         public string Name = "";
@@ -47,6 +50,10 @@ public partial class FightShots : Node
         /// <summary>Done just before filming (opening the pause menu).</summary>
         public Action<Arena>? BeforeFilm;
         public int MaxFrames = 900;
+        /// <summary>Filmed only when asked for by name.</summary>
+        public bool Extra;
+        /// <summary>The enemy type in a line-up, whose black and white are weighed against yours (frame_check.py); "" otherwise.</summary>
+        public string LineUp = "";
         /// <summary>The fighters' contour is measured in this one (frame_check.py).</summary>
         public bool MeasureLines;
     }
@@ -67,14 +74,39 @@ public partial class FightShots : Node
             Name = "fight_stance", Note = "practice arena against the monk, both in the stance, the camera settled",
             Setup = a => a.ShotPractice("monk"),
         };
-        // The monk winding up 铁砂掌 (a heavy), halfway through its wind-up.
-        yield return new Scene
+        // The wind-ups half way through, at striking distance, by the monk. The body is the only warning there is (Chan, 2026-12-20: no
+        // rings, colours or signs), so each must read by its own shape. By name only: the same on the first frame (_start) and
+        // the last before the hit (_end), and by the other two enemy types (_novice, _master).
+        foreach (var (kind, slot, put, qi, what) in new (string, Slot, string?, int?, string)[]
         {
-            Name = "fight_windup", Note = "the monk halfway through 铁砂掌's wind-up (a heavy strike)",
-            Setup = a => a.ShotPractice("monk"),
-            Script = d => d.Tick == 30 ? new ShotInput(SlotInput.None, MoveInput.None, SlotInput.Press(Slot.Triangle), MoveInput.None) : ShotInput.None,
-            FilmWhen = (a, _) => a.ShotDuel.Two.State == FighterState.Startup && WindUpCues.Progress(a.ShotDuel.Two) >= 500,
-        };
+            ("light", Slot.Square, null, null, "罗汉拳 1"), ("medium", Slot.Circle, null, null, "打穴冲指"), ("heavy", Slot.Triangle, null, null, "铁砂掌"),
+            ("energy", Slot.Triangle, "shihou_gong", 100, "狮吼功"), ("grab", Slot.R2, null, null, "小擒拿手"),
+        })
+            foreach (var (when, from, brain, who) in new[]
+            {
+                ("", 500, "monk", "monk"), ("_start", 1, "monk", "monk"), ("_end", 1000, "monk", "monk"), ("_novice", 500, "novice", "novice"), ("_master", 500, "master", "master"),
+            })
+            {
+                bool pressed = false;
+                yield return new Scene
+                {
+                    Name = $"windup_{kind}{when}", Extra = when != "",
+                    Note = $"the {who} winding up {what}, read from the body alone",
+                    Setup = a =>
+                    {
+                        a.ShotFoeQi = qi;
+                        a.ShotPractice(brain, null, put == null ? null : (slot, put));
+                    },
+                    Script = d =>
+                    {
+                        if (d.DistanceCm > StrikingDistanceCm) return new ShotInput(SlotInput.None, MoveInput.WalkForward, SlotInput.None, MoveInput.None);
+                        if (pressed || !d.One.CanAct) return ShotInput.None;
+                        pressed = true;
+                        return new ShotInput(SlotInput.None, MoveInput.None, SlotInput.Press(slot), MoveInput.None);
+                    },
+                    FilmWhen = (a, _) => a.ShotDuel.Two.State == FighterState.Startup && WindUpCues.Progress(a.ShotDuel.Two) >= from,
+                };
+            }
         // You walk in and land 罗汉拳 1: the first frame of its hit-stop freeze.
         yield return new Scene
         {
@@ -111,6 +143,23 @@ public partial class FightShots : Node
             Script = WalkInAndPress(Slot.Square, hold: true),
             FilmWhen = (a, _) => a.ShotDuel.Two.State == FighterState.KnockedDown && a.ShotDuel.Two.DownFrame >= 30,
         };
+        // The line-up (Chan, Q3): you beside each enemy type at striking distance, side on (lineup_) and from the fight's own camera
+        // (lineup_..._play), so frame_check.py can weigh black against white on each.
+        foreach (var (type, brain, who) in new[] { ("easy", "novice", "the novice (弟子)"), ("medium", "monk", "the monk (武僧)"), ("boss", "master", "the master (方丈)") })
+            foreach (bool side in new[] { true, false })
+                yield return new Scene
+                {
+                    Name = $"lineup_{type}" + (side ? "" : "_play"), LineUp = type,
+                    Note = $"you beside {who} at striking distance, " + (side ? "side on" : "from the fight's camera"),
+                    Setup = a =>
+                    {
+                        a.ShotSideOn = side;
+                        a.ShotPractice(brain);
+                        if (side) a.ShotPlainFloor();
+                    },
+                    Script = d => d.DistanceCm > StrikingDistanceCm ? new ShotInput(SlotInput.None, MoveInput.WalkForward, SlotInput.None, MoveInput.None) : ShotInput.None,
+                    FilmWhen = StoodStill(90),
+                };
         // The plain floor (F6).
         yield return new Scene
         {
@@ -225,7 +274,7 @@ public partial class FightShots : Node
         show.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(show);
 
-        var scenes = Scenes().Where(s => _only.Count == 0 || _only.Contains(s.Name)).ToList();
+        var scenes = Scenes().Where(s => _only.Count == 0 ? !s.Extra : _only.Contains(s.Name)).ToList();
         foreach (var name in _only.Where(n => scenes.All(s => s.Name != n))) GD.PushWarning($"fight-shots: no scene '{name}'");
         int filmed = 0;
         foreach (var scene in scenes)
@@ -298,7 +347,7 @@ public partial class FightShots : Node
 
         var note = new Godot.Collections.Dictionary
         {
-            ["scene"] = scene.Name, ["note"] = scene.Note, ["gameplay"] = scene.Gameplay, ["theme"] = "paper", ["emblem"] = arena.ShotEmblem, ["measure_lines"] = scene.MeasureLines,
+            ["scene"] = scene.Name, ["note"] = scene.Note, ["gameplay"] = scene.Gameplay, ["theme"] = "paper", ["emblem"] = arena.ShotEmblem, ["measure_lines"] = scene.MeasureLines, ["lineup"] = scene.LineUp,
             ["tick"] = arena.ShotDuel.Tick, ["width"] = _size.X, ["height"] = _size.Y,
         };
         System.IO.File.WriteAllText(check + ".json", Json.Stringify(note, "  "));
@@ -342,14 +391,17 @@ public partial class FightShots : Node
             var g = (GeometryInstance3D)node;
             var material = g.MaterialOverride;
             bool shown = g.Visible;
+            uint layers = g.Layers;
             undo.Add(() =>
             {
                 g.MaterialOverride = material;
                 g.Visible = shown;
+                g.Layers = layers;
             });
             if (g is Label3D || g is CpuParticles3D || g is GpuParticles3D || g is FootShadow || g is FigureLines || g.Name == "InkLines")
             {
                 g.Visible = false;
+                g.Layers = 0;   // (the arena shows the opponent's shadow again every frame)
                 continue;
             }
             var colour = Within(g, arena.ShotPlayer) ? PlayerMask : Within(g, arena.ShotOpponent) ? OpponentMask
