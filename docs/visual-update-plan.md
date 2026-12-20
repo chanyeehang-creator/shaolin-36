@@ -1,11 +1,30 @@
 # Visual update plan: bringing the game in line with the brand guideline
 
-**Status: approved by Chan on 2026-12-19, with the decisions below.** Phase 0 starts once the gameplay branch is merged into
-`main`. Each phase branch is cut from `main` after the previous phase is merged.
+**Status: approved by Chan on 2026-12-19, with the decisions below.** Phases 0 to 2 are merged. **Phase 3 (wind-up rings) was
+built, playtested and dropped on 2026-12-20: there are no rings in this game** (the first decision below). Each phase branch is
+cut from `main` after the previous phase is merged.
 
 ## Decisions (Chan, 2026-12-19)
 
 Where these differ from the sections below, these win.
+
+**No wind-up signals: the enemy's movement is the cue (Chan, 2026-12-20, after playtesting the rings).** This replaces
+`03-combat-ink.md`'s wind-up rings, and every ring in this plan.
+- Chan's reasoning (typos fixed): "After the playtest, the ring is not necessary. Remove the entire concept of rings. We only use
+  the character's actual animation, e.g. arm positions and arms winding up, or other visual cues to let the player know the
+  attack is coming. No need to use rings to differentiate grab or energy type moves or hyper armor… I want to go for Devil May
+  Cry style combat, where reading enemy movement is the cue, not any UI/UX signals like the ring."
+- So nothing is drawn on the floor, on the body or on the HUD to announce an attack, its weight, a grab, pure energy or hyper
+  armor: no rings, colours, glows, icons or words. Later phases must not bring one back in another form.
+- What the art owes the animation in return: a wind-up must read by its outline. Arms, legs and head stand clear of the body and
+  of what is behind them (the contour, black against white on each fighter, a quiet wall at head height). Every phase films the
+  five kinds of wind-up at striking distance (the `windup_` scenes).
+- Where two wind-ups look alike, the fix is the pose (`poses.csv`, the hand studio), which is Chan's and outside this visual
+  update. This plan only reports what it finds.
+- The brand folder still describes the rings (`03-combat-ink.md:5-20`, `README.md:30`, `01-world.md:36` and `:43`, the
+  `WindUpCue` specimen). It is read-only here, so Chan changes it; until then this decision wins.
+- Gone with the rings: the rings inside the hit marks (perfect parry, perfect clash, Qi strikes, grabs, the energy break;
+  section 7, Q36). Q9, Q33, Q34 and Q35 no longer apply.
 
 **Setup.** The gameplay work is committed on `claude/project-thread-r20run`, in groups, and pushed for one PR into `main`. The
 罗汉拳 side-chop test is fixed. The 易筋经 test waits for Chan's answer. Chan opens every PR from the link I give; no `gh`.
@@ -25,8 +44,7 @@ Where these differ from the sections below, these win.
 - Q30: yes. The threshold applies to each painting's own tones, not to light. No shadow side on bodies.
 
 **Combat signals**
-- Q9: the three ring weights are settings in `Brand.cs`, default one step up (2, 4, 12 px). Phase 3 captures both sets
-  (1/2/12 and 2/4/12) in the game at 1920 × 1080 and 1280 × 720, side by side, for Chan to choose.
+- Q9: dropped with the rings (2026-12-20, above).
 - Q10: today's coloured sparks and hit flashes stay as placeholders until the ink marks are built. The colour check reports
   them as a known placeholder, not a failure. (Phase 1 therefore keeps them.)
 - Q11: the stick figures' state colours go behind a debug key, off by default. Q15: as suggested. Q27: yes to both.
@@ -86,8 +104,8 @@ Where these differ from the sections below, these win.
 - The hit flash stays (Q10), so the room keeps a light branch for it alone; it tints the paper as softly as before.
 - Found and fixed: the room's line pass misread about a quarter of the part numbers, so some pillars and books never had
   lines. The old grey shading hid it.
-- With the models on, the colour legend is hidden (it describes the stick figures). **Until phase 3's rings, a model's wind-up
-  shows only in its pose**; F5 still gives the coloured stick figures.
+- With the models on, the colour legend is hidden (it describes the stick figures). **A model's wind-up
+  shows only in its pose.**
 - The hand and face studios and pose-shots keep their old shaded look (Q25; `FighterModel.StudioLook`).
 - Doors already use the rarity pigments, flat and inside an ink line (Q20: the boss is gamboge, "New move" has none), since the
   glow had to go. Their strokes and layout come in phase 8.
@@ -108,6 +126,32 @@ Where these differ from the sections below, these win.
   choices.
 - The line pass can already draw far scenery in `ink-pale` (`pale_beyond` in `ink_lines.gdshader`); nothing uses it until phase 5.
 - Frame time in the chamber: about 8.4 ms at 1280 x 720 (about 8 in phase 1).
+
+**Phase 3 (2026-12-20): built, playtested, dropped.**
+- The rings (`claude/visual-3-wind-up-rings`) were never merged into `main`; that branch is only a record now. Why: the first
+  decision above.
+- Kept from that work, in phase 4's branch: the stick figures (F5) are plain paper and ink with the models' contour; their state
+  colours and the legend are a debug aid behind F10, off (Q11); the reach wedge (F8, off) is a one-pixel outline (G26).
+
+**Phase 4 (2026-12-20).**
+- **The hero** has one large black shape now: his sash, with its knot and tails. His robe is flat grey with no dark patches (the
+  painting's blotches went). Settings: `Brand.HeroInk` (`inkSash`, `robeInkBelow`).
+  `docs/visual-update/phase-4/compare_hero.png` shows before and after.
+- **The enemies** keep phase 1's thresholds. Tried and rejected: the novice at 0.8 (one black blob, his belt and folds gone), the
+  master at 0.5 (nearly all white, so no longer a mix). `lineup.png` shows the hero beside each type at 1.5 m, side on and from the
+  fight's camera.
+- **The foot shadow** is one brush load: its ends break into bristles, its long sides stay nearly clean. The edge is made in the
+  shader (`Brand.ShadowRagged`, `ShadowWobble`, `ShadowBristles`) and keeps its shape as the feet move, instead of crawling.
+- `frame_check.py` now weighs ink against paper on each fighter in the line-up, and checks that a fighter has the largest black
+  shape on screen (`README.md:9`). The novice does. Beside the monk and the master the black gaps in the bookshelves are bigger,
+  so that check fails until phase 5 clears them.
+- **The wind-ups** (`windups.png`) read by outline on all three enemy types. Two findings for
+  Chan's pose and timing work, not changed here:
+  - 打穴冲指 and the grab 小擒拿手 look alike for the first half: one hand drawn up by the shoulder, the other arm across the chest.
+    One can be parried, the other can't. The grab's wind-up is also only 10 frames (0.17 s), short for reading by eye; 打穴冲指
+    has 30.
+  - 铁砂掌 with Qi (hits can't stop it) has exactly the same wind-up as plain 铁砂掌.
+- Masks (Q2's option b) aren't needed yet. If any model wants one later, it is the master: his robe's pattern breaks into specks.
 
 **Brand folder:** `D:\Shaolin 36 pose reference\shaolin-36-brand\brand` (the folder that holds `NOTES.md`). It is read-only.
 Everything in it was read: `NOTES.md`, `README.md`, `guides/01-world.md` to `05-forms.md`, `tokens.json`, the 11 renders in
@@ -225,12 +269,12 @@ The last column is the phase that closes the gap (section 6).
 
 | # | Game now | Guideline asks | Source | Phase |
 | --- | --- | --- | --- | --- |
-| G24 | Wind-up shows only as the stick figure's colour; nothing on the 3D models | A brush ring on the floor round the attacker's feet that starts facing the opponent and closes on the active frame | `03-combat-ink.md:7`, `03-combat-ink.md:18` | 3 |
-| G25 | Weight shown by hue (yellow, orange, crimson), energy violet, grabs flash white and orange | Weight shown by line weight in `ink`: light `stroke-hair`, medium `stroke-line`, heavy `stroke-brush`. Energy: two `azurite` rings. Grab: a `cinnabar` brush ring with a flashing solid centre. Qi-empowered: the move's ring with a `gamboge` ring inside. | `03-combat-ink.md:11-16`, `README.md:30` | 3 |
-| G26 | The reach wedge is filled | A `stroke-hair` outline only, no fill | `03-combat-ink.md:19` | 3 |
-| G27 | Stick figures tinted by every state, with a colour legend on the HUD | Never tint or glow a fighter's body | `03-combat-ink.md:18` | 3 (Q11) |
-| G28 | An interrupted wind-up just stops | The ring breaks into dry-brush gaps over 6 frames | `03-combat-ink.md:20` | 3 |
-| G29 | Perfect clash: sparks and shake | The page inverts to the Ink theme for its 14 frozen frames, with one burst and a `gamboge` ring | `03-combat-ink.md:42`, `README.md:32`, `02-interface.md:51` | 7 |
+| G24 | Wind-up shows only as the stick figure's colour; nothing on the 3D models | A ring on the floor | `03-combat-ink.md:7`, `03-combat-ink.md:18` | Not followed: the body is the cue (Chan, 2026-12-20) |
+| G25 | Weight shown by hue (yellow, orange, crimson), energy violet, grabs flash white and orange | Weight, energy, grabs and Qi strikes told apart by the ring | `03-combat-ink.md:11-16`, `README.md:30` | Not followed (Chan, 2026-12-20). The hues are a debug aid (F10) |
+| G26 | The reach wedge is filled | A `stroke-hair` outline only, no fill | `03-combat-ink.md:19` | 4 |
+| G27 | Stick figures tinted by every state, with a colour legend on the HUD | Never tint or glow a fighter's body | `03-combat-ink.md:18` | 4 (Q11) |
+| G28 | An interrupted wind-up just stops | The ring breaks up | `03-combat-ink.md:20` | Not followed (Chan, 2026-12-20) |
+| G29 | Perfect clash: sparks and shake | The page inverts to the Ink theme for its 14 frozen frames, with one burst (no ring: Chan, 2026-12-20) | `03-combat-ink.md:42`, `README.md:32`, `02-interface.md:51` | 7 |
 | G30 | KO: sparks, then the slowdown | The page inverts for the freeze, the largest burst lands, then the `cinnabar` seal is stamped | `03-combat-ink.md:43` | 7 |
 | G31 | Pause: an 80% black panel you can see the fight through | The Ink theme, entered and left with a hard cut; panels are never see-through | `README.md:32`, `README.md:58`, `02-interface.md:51`, `menus/09-pause.png` | 7, 8 |
 | G32 | No trails; coloured sparks | One brush trail per strike and one ink mark per feel-sheet event | `03-combat-ink.md:22-58` | Planned only (section 7) |
@@ -277,8 +321,6 @@ The first group I settled by the order in `NOTES.md:19`. The second group needs 
 question in section 8.
 
 **Settled by the order of authority:**
-- The light and medium rings in the `WindUpCue` specimen are 1.2 px and 3.5 px wide; `03-combat-ink.md:11-12` and the tokens
-  say `stroke-hair` (1 px) and `stroke-line` (2 px). The guide wins.
 - The `Gauges` specimen leaves 8 px between Qi beads; `tokens.json:235-238` says `space-1` (4 px). The tokens win.
 - Several specimens show English and Chinese together; `NOTES.md:22` says the one-language rule in `04-voice.md` wins.
 
@@ -291,8 +333,6 @@ question in section 8.
   the stun gauge (`02-interface.md:13` already covers that).
 - `menus/07-reward-choose.png` shows "Max Qi 80 → 100" and "Max Stamina 100 → 110". The game's `qi_up` is 10 and `stamina_up`
   is 20. The screens will show the game's numbers.
-- `01-world.md:36` says rings are drawn in **heavier** line than the floor pattern, but `03-combat-ink.md:11` makes the light
-  ring `stroke-hair`, which is as thin as a floor drawn at `stroke-hair` can be (Q9).
 - `04-voice.md:20` writes "冲步. You are out." as an English line. That puts Chinese on an English screen, and the move is called
   瞬身术 now. I'll use its English name once you give one (Q21).
 
@@ -302,19 +342,15 @@ question in section 8.
 
 You asked me to say so here rather than work round them quietly. Nothing below is built until you decide.
 
-1. **The light wind-up ring at `stroke-hair` (1 px)** (`03-combat-ink.md:11`). At the fight camera's distance, a 1 px ring
-   round a fighter's feet is very hard to see in motion. In a 1280 × 720 window it is 0.67 px, so it either vanishes or
-   flickers. It is also as thin as the floor pattern, which breaks `01-world.md:36`. Reading the opponent's wind-up is the core of
-   this game, and light strikes are the most common. **I suggest moving each ring up one step:** light `stroke-line` (2 px),
-   medium `stroke-contour` (4 px), heavy `stroke-brush` (12 px). That keeps "weight shown as weight" and keeps every ring
-   heavier than a `stroke-hair` floor.
+1. **The wind-up rings** (`03-combat-ink.md:5-20`). Chan's call after playing with them: dropped, so the enemy's movement is the
+   only cue (Decisions).
 2. **"Keep the upper half of the screen blank"** (`README.md:7`, `01-world.md:37`). I think the rule is right for reading the
    fight, but it collides with two things you approved: the 藏经阁 layout with full-height walls, racks and clerestory windows
    (2026-12-09), and the fight camera at 3.5 m up looking down at the opponent. That camera puts the far wall in the top half of
    every frame. Something has to give (Q6, Q8).
 3. **The full-screen inversion for 14 frames** (`03-combat-ink.md:42`, `02-interface.md:51`). Each perfect clash flips the
    whole screen from white to black and back within a quarter of a second. Two or three clashes close together come near the
-   usual photosensitivity limit (no more than three full-screen flashes a second), and the grab ring also flashes. I suggest a
+   usual photosensitivity limit (no more than three full-screen flashes a second). I suggest a
    "reduce flashing" option, and never inverting more than once a second (Q27).
 4. **Binary light on 3D figures** (`01-world.md:19`, `01-world.md:28`). This is not wrong, but it costs something. Without
    shading, a fist or foot coming straight at the camera is white on white, separated only by the outline. The guideline answers
@@ -332,10 +368,9 @@ You asked me to say so here rather than work round them quietly. Nothing below i
 - **The plain foot shadow moves into phase 1.** Phase 1 has to remove the shadow maps, because they are the biggest source of
   grey. Without a replacement the fighters would float, and the height of a 纵云梯 jump is read from the shadow. Phase 1 adds a
   plain hard-edged ink pool, and phase 4 gives it the brush edge.
-- **The wind-up rings move from 6 to 3.** Since 2026-12-08 the 3D models show no wind-up at all; only stick figures do. The
-  rings bring back the most important thing to read in a fight, so they come as early as possible. They need phase 2's
-  fixed-pixel line drawing, so they come straight after it.
-- **The inverted page is its own phase (7).** It is a whole-screen effect with nothing in common with the rings. It also
+- **The wind-up rings were phase 3,** moved up because the 3D models showed no wind-up at all. Chan played with them and dropped
+  them: the movement is the cue. The phase numbers stay as they were, so phase 4 follows phase 2.
+- **The inverted page is its own phase (7).** It is a whole-screen effect. It also
   carries the plan for hit marks and trails, which you asked me to plan but not build yet.
 - **The menus split in two.** 8a holds the screens whose content already exists in the game. 8b holds the screens that need
   English names, descriptions, ratings and form lists from you.
@@ -355,7 +390,7 @@ You asked me to say so here rather than work round them quietly. Nothing below i
      blend along edges. It looks only inside the fighter and floor areas, which the shot tool finds by rendering the same frame
      again with those parts hidden.
    - **Solid black under about a fifth:** the share of `ink` pixels in the whole frame.
-   - **Colour only from tokens, and only on signals:** it renders the frame again with the signals hidden (rings, gauges,
+   - **Colour only from tokens, and only on signals:** it renders the frame again with the signals hidden (gauges,
      seals). Any pigment left over is colour in the wrong place. It also reports the pigment share against the 5% budget
      (`README.md:10`).
    - Each check is reported as **passed**, **failed** (with a picture marking where), or **couldn't check**.
@@ -377,7 +412,7 @@ phase once you merge it (base depends on question P3 in section 1).
 - New `game/scripts/Brand.cs`: the one copy of the tokens (both themes' colours, strokes, spacing, radii, type styles, font
   files). Its header names the source, `…\shaolin-36-brand\brand\tokens.json` version 1, and the date it was copied. A second,
   clearly separate section, "Look settings (not from tokens.json)", holds the numbers the guideline doesn't give (thresholds,
-  ring radius, pixels per HP and so on), each with a note on where it came from. Shaders get every colour and width from here
+  shadow size, pixels per HP and so on), each with a note on where it came from. Shaders get every colour and width from here
   as a uniform, so the shaders themselves hold no colours.
 - New `game/scripts/BrandTheme.cs`: builds the Godot `Theme` and font variations (weight, letter spacing, line height) from
   `Brand.cs`.
@@ -443,35 +478,23 @@ lists the pixel widths), at 1920 × 1080 and 1280 × 720.
 "unlit", and unlit materials may not write the surface-direction (normal) buffer that a line pass reads; if so, the fighter
 shader needs a small change to write it. A second line pass costs frame time on the UHD 620; I'll measure it like the room's.
 
-### Phase 3: wind-up rings
+### Phase 3: wind-up rings (dropped)
 
-**Files:** new `game/scripts/WindUpRing.cs` and `art/shaders/ink_ring.gdshader` (a floor ring drawn at a fixed pixel width, using
-phase 2's method), `Arena.cs` (`Place` drives the rings from the core's `WindUpCues.Of` and `WindUpCues.Progress`; the body tints
-and the colour legend come out; the reach wedge becomes a `stroke-hair` outline), `Mannequin.cs` (plain paper and ink),
-`Brand.cs` (ring radius, the 6-frame break-up).
-
-**What you will see:** when a fighter winds up, a ring draws itself on the floor round their feet. It starts at the point facing
-the opponent, closes on the frame the strike comes out, and has a short tick where it will close. It is thicker for heavier
-strikes. 狮吼功 gets two `azurite` rings, a grab a `cinnabar` ring with a flashing solid centre, and a Qi-empowered 铁砂掌 a
-`gamboge` ring inside its own. An interrupted wind-up's ring breaks up over 6 frames. No body is tinted any more.
-
-**How I verify:** shots at 0%, 50% and 100% of each cue (罗汉拳 1 light, 罗汉拳 4 medium, 铁砂掌 heavy, 狮吼功 energy,
-小擒拿手 grab, 铁砂掌 with Qi), and an interrupted one. The colour check expects pigment only inside the rings.
-
-**Risks:** the ring has to stay clear of the foot pool (an ink ring on an ink pool disappears), so its radius sits outside the
-pool. From behind, the player's own legs hide part of their ring. Line weights depend on Q9.
+Built, playtested and dropped on 2026-12-20: the enemy's movement is the only cue (Decisions). The stick figures' plain look and
+the outlined reach wedge moved into phase 4.
 
 ### Phase 4: fighters and shadows
 
-**Files:** `FighterModel.cs` and the ink shader (black shapes per model: by threshold, or by your masks per Q2), `Brand.cs`
-(each model's settings), `FootShadow.cs` and `ink_shadow.gdshader` (the ragged brush edge, procedural or from your picture per
-section 9).
+**Files:** `FighterModel.cs` and the ink shader (black shapes per model, by threshold: Q2), `Brand.cs` (each model's settings),
+`FootShadow.cs` and `ink_shadow.gdshader` (the ragged brush edge, made in the shader); from phase 3's work, `Mannequin.cs` (plain
+paper and ink) and `Arena.cs` (the outlined reach wedge, the debug colours behind F10); `FightShots.cs` (the line-up and the
+wind-up scenes) and `frame_check.py` (the two checks below).
 
-**What you will see:** the hero mostly paper with one or two solid black shapes, and the opponents the other way round, mostly
-black (per Q3). The pool under each fighter has a ragged brush edge.
+**What you will see:** the hero in paper skin, a flat grey robe and one black sash; the easy enemy mostly black, the medium mostly
+white, the boss a mix (Q3). The pool under each fighter has a ragged brush edge. Nothing warns of an attack but the body.
 
-**How I verify:** the standard checks, plus a count of the biggest connected black shapes: the two fighters' should be the
-largest on screen (`README.md:9`).
+**How I verify:** the standard checks, plus the share of black on each fighter in the line-up, and the biggest joined black shapes:
+a fighter's should be the largest on screen (`README.md:9`). The five kinds of wind-up, filmed on all three enemy types.
 
 **Risks:** an opponent dressed mostly black merges with the black doorways behind them (phase 5 has to keep doorways away from
 where they stand) and with their own foot pool. The boss's white beard and robe need their own choice. Your grey-iris and
@@ -481,6 +504,9 @@ back-of-head rulings change (Q1).
 
 **Files:** `ChamberRoom.cs`, `ink_room.gdshader`, `ink_lines.gdshader`, and far scenery in `game/art/room/far/` if Q7 is yes and
 you provide it.
+
+**What the wind-ups need from it:** the enemy's arms are the player's warning, so what stands behind an opponent's head and arms
+has to be quiet: thin, pale or empty, with no black there.
 
 **What you will see:** the floor is one regular flagstone pattern in hair lines, with black only in the shadows and on the
 floor's edge. Racks, pillars and railings are line drawings on paper with sparse books. Solid black is only in doorways and under
@@ -504,7 +530,8 @@ took and wears away; a thin green stamina stroke under it, hollow while exhauste
 from the bottom. Top right is the same, mirrored, with the opponent's name and rank, and their stun gauge as a thin gold stroke
 instead of stamina. Along the left edge or the bottom (Q18), the eight seals with their category characters and button glyphs,
 cut (black) when ready, plain when you can't afford them, struck through in red when sealed. Nothing in the middle of the screen.
-Event lines in the game's voice. The old text behind a debug key.
+Event lines in the game's voice. The old text behind a debug key
+(with it the line that names what the opponent's brain is about to do). Nothing on the HUD announces an attack.
 
 **How I verify:** shots at full, half and low HP; during recent damage; while exhausted; with a bead half filled; with a sealed
 seal; with the Qi version ready; on keyboard and on a pad. Colour check: pigment only in gauges and seals. Text sizes checked
@@ -560,10 +587,10 @@ Nothing here is built until you say so.
 
 - **Impact marks** (`03-combat-ink.md:31-46`): one mark per feel-sheet event, sized from that row's `spark` value in
   centimetres (so `feel.csv` tunes the picture, and its values stay untouched). A small `ink` burst with 3 to 5 droplets for
-  `hit`; 6 to 8 along the strike's direction for `heavy_hit` and `throw`; the heavy burst inside a `gamboge` ring for
-  `empowered_hit`; a burst cut flat on the defender's side for `armor_hit`; two or three hair arcs for `block`; a hollow burst in
-  a `gamboge` ring for `perfect_parry`; two crossing strokes for the clashes; a closed `cinnabar` ring for `grab` that breaks open
-  on `grab_break`; two `azurite` rings breaking each other for `energy_cancel`. Droplets fly in a 120° cone (`:53`), capped at 5,
+  `hit`; 6 to 8 along the strike's direction for `heavy_hit` and `throw`; the heavy burst for `empowered_hit`;
+  a burst cut flat on the defender's side for `armor_hit`; two or three hair arcs for `block`; a hollow burst for
+  `perfect_parry`; two crossing strokes for the clashes. The guide's marks for `grab`, `grab_break` and `energy_cancel` are only
+  rings, so they need another shape (Q36). Droplets fly in a 120° cone (`:53`), capped at 5,
   8 and 12 for a KO (`:54`), covering at most 3% of the screen (10% for a KO, `:55`). The mark is complete on the first frozen
   frame (`:52`), shrinks or breaks into bristles (never fades, `:57`), and is gone within 20 frames (`:56`).
 - **Trails** (`03-combat-ink.md:22-27`): one per strike along the striking hand's or foot's path (from the pose's hand and foot
@@ -615,7 +642,7 @@ the rest of that phase goes ahead.
 
 ### Combat signals (phases 1, 3, 7)
 
-- **Q9.** Ring weights as written (1, 2 and 12 px) or one step up (2, 4 and 12 px; section 5, item 1)? **One step up.**
+- **Q9.** (Ring weights: no longer applies, the rings were dropped.)
 - **Q10.** Until the ink marks are built, what do hits show? (a) today's coloured sparks, which break the colour rule; (b) the
   same sparks in `ink`, without the light flash; (c) nothing. **(b).**
 - **Q11.** The stick figures' state colours (recovery blue, stagger purple and so on) and the colour legend: remove them in phase 3,
@@ -661,9 +688,12 @@ the rest of that phase goes ahead.
 ### Process
 
 - **Q28.** Add the colour-literal check to `scripts/test.sh` so it runs on every test and on CI? **Yes.**
-- **Q29.** May I copy the brush shapes from the specimens' inline SVG (the health stroke and its dry end, the brush ring, the
+- **Q29.** May I copy the brush shapes from the specimens' inline SVG (the health stroke and its dry end, the
   ink marks) into the project? And is `docs/Shaolin 36 menus.html` (untracked in the repo, 1.3 MB) the source of the menu
   renders, so I may take the bagua's brush trigrams and the rating marks from it? **Yes to both would save you drawing them.**
+- **Q36.** (For when the hit marks are built, not now.) With no rings, what marks a grab, a grab broken and an energy break, and does
+  a Qi strike or a perfect parry still carry `gamboge` anywhere in its burst? These land with the hit, so they don't warn of
+  anything. **I'd draw two or three options when we get there.**
 - Also section 1: P1 (commit the gameplay work), P2 (the 2 failing tests), P3 (the PR base and `gh`).
 
 ---
@@ -675,7 +705,7 @@ Nothing here will be made up. Until an asset arrives, its part of a phase waits.
 | Asset | Needed by | Put it in |
 | --- | --- | --- |
 | **Fonts** (all SIL OFL, `NOTES.md:25`): Source Serif 4 (variable, with weights 400 to 900), Source Sans 3 (variable, 400 to 600), Ma Shan Zheng Regular. Later, for Chinese screens: Noto Serif SC and Noto Sans SC. Include each font's `OFL.txt`. | Phase 6 (seals, gauges), phase 8 | `game/art/fonts/` |
-| **Brush shapes:** the health stroke and its dry bristle end, the stamina stroke, the rating mark, the bagua's trigram bars, the focus underline, the heavy ring's brush edge. These come from the specimens or `menus.html` if Q29 is yes, otherwise as SVG from you. | Phases 3, 6, 8 | `game/art/ui/brush/` |
+| **Brush shapes:** the health stroke and its dry bristle end, the stamina stroke, the rating mark, the bagua's trigram bars, the focus underline. These come from the specimens or `menus.html` if Q29 is yes, otherwise as SVG from you. | Phases 6, 8 | `game/art/ui/brush/` |
 | **Button glyphs**, one set per device (PlayStation now; Xbox, keyboard and Steam Deck later), as SVG. Or permission to draw the simple ones (ring, □ △ ○ ✕, a box with L1 to R2) in code from the tokens. | Phase 6 | `game/art/ui/glyphs/<device>/` |
 | **The cinnabar seal** for the title and the KO verdict (its two characters are provisional, `README.md:50`), as SVG. Or permission to set it in Ma Shan Zheng inside a `radius-seal` square. | Phases 7, 8 | `game/art/ui/seal/` |
 | **Black-and-white masks**, one per model, the same size as its tone texture (only if Q2 is (b)). | Phase 4 | `game/art/characters/<model>/<model>_mask.png`, source in `art-source/` |

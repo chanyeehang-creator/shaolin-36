@@ -1,5 +1,12 @@
 # First playable test: how to play it
 
+**Visual update, phase 4: fighters and shadows (rules, timing and data unchanged).** There are no wind-up rings: after Chan's playtest an attack is announced only by the enemy's own movement. What to look at:
+
+- **Read the body.** Fight the novice, the monk and the master, and parry from the arms, legs and lean alone. Note any two wind-ups you mix up: the fix is the pose.
+- **You:** paper skin, a flat grey robe and one black sash. **Them:** the novice mostly black, the monk mostly white, the master a mix.
+- **The shadow** has a ragged brush edge. Walk, jump and get knocked down, and check the edge stays calm.
+- **F5** still shows the stick figures, plain now. **F10** brings back their state colours and the legend (a debug aid); **F8** outlines a strike's reach.
+
 **Visual update, phase 2: line (rules, timing and data unchanged).** What to look at:
 
 - **The fighters' outline** is heavier and keeps the same thickness on screen at any distance: walk to the back of the room and back. It swells slightly underneath and to the right, like a brush.
@@ -12,7 +19,7 @@
 - **The fighters:** you and your opponent start as the 3D models (F5 goes back to the stick figures). Each is flat paper and solid ink, with no shading; your robe is one flat grey, the only grey on any fighter. The novice is mostly black, the monk mostly white, the master half and half.
 - **The shadow:** a solid black pool under each fighter's feet. Jump with 纵云梯: it shrinks as you rise and grows as you land. Knocked down, it stretches under the body.
 - **The room:** paper and black lines, with black only inside the racks, beyond the doors and on the iron. No window light and no soft shadows. F6 shows the plain floor, a metre grid on paper.
-- **Wind-ups:** the 3D models show no wind-up colour, so until the floor rings come in phase 3, read the opponent's pose (or press F5 for the coloured stick figures).
+- **Wind-ups:** the 3D models show no wind-up colour: read the opponent's pose.
 - **Still the old way:** the HUD's bars and floating text (phase 6), the coloured sparks and hit flash (until the ink marks), the see-through pause and run screens (phases 7 and 8). The HUD's words are in ink so they can be read on paper.
 
 **Visual update, phase 0 (nothing changes in the game):** the groundwork for bringing the game in line with Chan's brand guideline (`docs/visual-update-plan.md`). The brand's colours, line weights and type sizes now live in one file, `game/scripts/Brand.cs`. `scripts\test.bat` also runs the brand check (the copy matches the brand folder's `tokens.json`, and no new colour is typed into the game). `scripts\fight-shots.bat docs\visual-update\phase-0` films a scripted fight in the real arena at set moments and checks each picture against the brand (`frame-check.md` in that folder). Play as before: the look changes from phase 1.

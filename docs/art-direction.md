@@ -6,8 +6,8 @@
 
 **Since 19 Dec 2026 the brand guideline leads.** Chan's brand folder (`D:\Shaolin 36 pose reference\shaolin-36-brand\brand`:
 `NOTES.md`, `README.md`, `guides/`, `tokens.json`, `menus/`) replaces the earlier rulings below wherever they differ: no grey on
-fighters, the floor or the interface; wind-ups as rings on the floor, weight shown by line weight in ink; colour only on
-signals and symbols. One exception, Chan's: the hero's robe stays grey, as one flat mid grey (`Brand.HeroRobeGrey`). How the game
+fighters, the floor or the interface; colour only on signals and symbols. Two exceptions, Chan's: **an attack is announced only by
+the enemy's own movement** (20 Dec 2026: no rings, tell colours, glows, icons or words; see the Rulings), and the hero's robe stays grey, as one flat mid grey (`Brand.HeroRobeGrey`). How the game
 gets there, phase by phase, with Chan's decisions: `docs/visual-update-plan.md`. The tokens live in `game/scripts/Brand.cs`.
 
 ## Chan's vision, in Chan's words
@@ -154,3 +154,4 @@ Baseline: measure today's stick-figure duel on this laptop before the model land
 - 2026-12-19 brand: Chan's brand guideline replaces the earlier rulings on colour, grey and tells (the 2026-12-07 colour and heavy tell rulings above, the grey robe, the grey iris and the dark back of the head). "Yes, the brand replaces the earlier rulings, with one exception: the hero's robe stays grey. Make it one flat mid grey (no wash, no gradient, no shading), set from a single value in Brand.cs under 'Look settings' so it can change as the story moves him toward black or white. No other fighter and nothing in the scene uses that grey." The plan and the rest of Chan's decisions: `docs/visual-update-plan.md`.
 - 2026-12-20 models by default: the game opens with the 3D models, and F5 brings back the stick figures. "Should the 3D models become the default look in phase 1, with F5 bringing back the stick figures? < Yes to this." The base look is built (phase 1 of `docs/visual-update-plan.md`): flat paper and ink, the hero's one grey robe, an ink pool for a shadow, no light on bodies or the room. It replaces the 2026-12-10 room paint's grey shade side, grain, window light and near-black racks, and the 2026-12-10 grey iris.
 - 2026-12-20 racks: only their insides are black, the frames and railings paper and line. Chan: "can keep the lighter racks". Don't make them solid black again.
+- 2026-12-20 wind-ups: no signals at all, replacing the tell colours (2026-12-07) and the brand guideline's floor rings, which Chan playtested and dropped. "We only use the character's actual animation, e.g. arm positions and arms winding up, or other visual cues to let the player know the attack is coming. No need to use rings to differentiate grab or energy type moves or hyper armor… I want to go for Devil May Cry style combat, where reading enemy movement is the cue, not any UI/UX signals like the ring." Weight, grabs, pure energy and hyper armor are all read from the pose. The stick figures' state colours stay as a debug aid (F10, off).

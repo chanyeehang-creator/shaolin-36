@@ -19,8 +19,9 @@ Where they disagree with this skill, this skill and Chan win.
 
 1. **Common foes are dumb on purpose.** They don't need the player's tools or advantages: for example, no guessing, no perfect parries and no stepping out of combos. They move in a predictable, choreographed way so the player can read it and react.
 2. **Every attack has a big, clear tell.**
-   - The tell is a distinct wind-up pose (poses.csv) plus the wind-up cue (`WindUpCue`: light, medium, heavy, energy or grab).
-   - Add sound and effects where they help.
+   - The tell is the enemy's own movement: a distinct wind-up pose (poses.csv), read by its outline. **No signals** (Chan, 20 Dec 2026, after playtesting floor rings: "Devil May Cry style combat, where reading enemy movement is the cue, not any UI/UX signals"): no rings, tell colours, glows, icons or words, not even for a grab, pure energy or hyper armor. `WindUpCue` only sorts moves for the core and the debug colours (F10).
+   - Two moves must not share a wind-up silhouette, above all a grab and something you can parry.
+   - Cloth, feet and sound may back the movement up; they never replace it.
    - A first-time player should be able to tell which attack is coming from its wind-up.
 3. **Each move has one fixed rhythm.**
    - The same wind-up always takes the same number of frames.
