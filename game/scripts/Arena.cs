@@ -238,6 +238,7 @@ public partial class Arena : Node3D
     {
         _hudView.Fight++;
         _voice = "";
+        InkFlashReset();
         _lean[0] = _lean[1] = 0;
         // A new fight: the guard hand starts from the stance's own, to be walked in again.
         _player?.NewFight();
@@ -393,6 +394,7 @@ public partial class Arena : Node3D
         hud.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         layer.AddChild(hud);
         BuildHud(layer);
+        BuildInkPass(layer);
         _status = Rich(new Vector2(16, 12), new Vector2(1100, 90));
         _event = Rich(new Vector2(16, 100), new Vector2(1100, 70));
         _pad = new Label { Position = new Vector2(16, 170) };
@@ -746,6 +748,11 @@ public partial class Arena : Node3D
             ToggleDebugText();
             return;
         }
+        if (command == Command.ReduceFlashing)
+        {
+            ToggleReduceFlashing();
+            return;
+        }
 
         if (_menuOpen)
         {
@@ -949,6 +956,7 @@ public partial class Arena : Node3D
             sb.Append($"{Slots.Label(s),-3}  {(t == null ? "—" : t.Name),-22}  [color=#aaaaaa]{Controls.LabelOf(s)}[/color]\n");
         }
         sb.Append("\nTab, Esc or the pad's Start button closes this screen.");
+        sb.Append($"\nF11: reduce flashing ({(ReduceFlashing ? "on" : "off")}).");
         _menu.Text = sb.ToString();
         // Keep the highlighted row in view, with a few rows above it (the top rows show the heading too).
         _menu.ScrollToParagraph(picked < 8 ? 0 : picked - 4);
@@ -981,6 +989,7 @@ public partial class Arena : Node3D
             _framesSinceStep = 0;
         }
         else _framesSinceStep++;
+        if (!_menuOpen && !RunScreenUp && !HoldStill) InkFlashTick();
         // The knockout's slowdown: each body glides from what it showed toward the latest tick (look only), so a quarter
         // speed plays smoothly instead of in jumps. Otherwise each frame shows the latest tick as it is.
         bool glide = (_duel.IsOver || _feelSlowGlides) && slowNow && _feelSlowEvery > 1;
@@ -1037,6 +1046,7 @@ public partial class Arena : Node3D
             Float(Side.One, "No stamina!", ExhaustedColor);
         int tickBefore = _duel.Tick;
         var hits = _clock.Step(input, opponent.Slots, walk.WithQuickStep(quickStep), opponent.Move);
+        InkFlashFrom(_clock.Cues);
         if (_feelOn) foreach (var cue in _clock.Cues) PlayCue(cue);
         // Your own just dodge slows the screen for a moment (only the screen: the rules still run tick by tick).
         foreach (var cue in _clock.Cues)
@@ -1684,6 +1694,7 @@ public partial class Arena : Node3D
             _textDue = false;
             DrawText();
         }
+        UpdatePage();
         UpdateFeel((float)delta);
         RoomCutaway();
         // The camera is placed for this frame: the fighters' lines follow.
@@ -1765,7 +1776,7 @@ public partial class Arena : Node3D
         _pad.Position = new Vector2(16, below + Mathf.Max(70f, _event.GetContentHeight()));
         _pad.Text = Controls.PadStatus() + (_lastPadInput.Length > 0 ? $"   ·   last pad input: {_lastPadInput}" : "");
         _help.Text =
-            (_runMode ? "Demo run (F4: practice arena)  ·  " : "Practice arena (F4: back to the demo run)  ·  ") + "Walk any way: W/A/S/D, arrows, D-pad or left stick (forward = toward your opponent)  ·  Quick step: double-tap a direction  ·  ✕ 轻功 (aim with a direction; the dash breaks combos, 纵云梯 jumps over)  ·  ○ 点穴  ·  R1 炼气  ·  R2 擒拿 (beats parry and guard; grabbed: press a grab to break out)  ·  L1 防身 (硬气功: hold)  ·  Knocked down: any button rises, a direction rolls  ·  " + (_runMode ? "Pause: Tab / Esc / pad Start  ·  " : "Pause menu (switch each category's move): Tab / Esc / pad Start  ·  Opponent still/fight: T / pad Select  ·  Restart: Enter  ·  ") + "Half speed: F1  ·  Floating text: F2  ·  Feel kit: F3  ·  3D model: F5  ·  Chamber: F6  ·  Ink paint: F7  ·  Hit areas: F8  ·  Playtest text: F9  ·  State colours: F10\n" +
+            (_runMode ? "Demo run (F4: practice arena)  ·  " : "Practice arena (F4: back to the demo run)  ·  ") + "Walk any way: W/A/S/D, arrows, D-pad or left stick (forward = toward your opponent)  ·  Quick step: double-tap a direction  ·  ✕ 轻功 (aim with a direction; the dash breaks combos, 纵云梯 jumps over)  ·  ○ 点穴  ·  R1 炼气  ·  R2 擒拿 (beats parry and guard; grabbed: press a grab to break out)  ·  L1 防身 (硬气功: hold)  ·  Knocked down: any button rises, a direction rolls  ·  " + (_runMode ? "Pause: Tab / Esc / pad Start  ·  " : "Pause menu (switch each category's move): Tab / Esc / pad Start  ·  Opponent still/fight: T / pad Select  ·  Restart: Enter  ·  ") + "Half speed: F1  ·  Floating text: F2  ·  Feel kit: F3  ·  3D model: F5  ·  Chamber: F6  ·  Ink paint: F7  ·  Hit areas: F8  ·  Playtest text: F9  ·  State colours: F10  ·  Reduce flashing: F11\n" +
             "Buttons: " + string.Join("   ", Slots.All.Where(s => PlayerLoadout[s] != null)
                 .Select(s => $"{Slots.Label(s)} {PlayerLoadout[s]!.Name}{UpgradeMark(PlayerLoadout, PlayerLoadout[s]!)} ({Controls.LabelOf(s)})"));
     }

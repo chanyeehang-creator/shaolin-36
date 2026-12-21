@@ -56,6 +56,8 @@ public partial class FightShots : Node
         public string LineUp = "";
         /// <summary>The fighters' contour is measured in this one (frame_check.py).</summary>
         public bool MeasureLines;
+        /// <summary>Reduce flashing on (F11) for this scene; off otherwise, whatever this machine has saved.</summary>
+        public bool ReduceFlashing;
     }
 
     public FightShots(Func<Arena> makeArena, string folder, IEnumerable<string> only, Vector2I size)
@@ -302,6 +304,125 @@ public partial class FightShots : Node
     }
 
     /// <summary>
+    /// Phase 7, the Ink theme, filmed by name: a perfect clash's freeze (ink_clash), the same with reduce flashing on
+    /// (ink_clash_calm), a knockout's first frames (ink_ko), the run's defeat screen (run_defeat), and a second flash refused
+    /// inside a second of the first (ink_gap). The pause menu (pause) is one of the standard scenes.
+    /// </summary>
+    private static IEnumerable<Scene> InkScenes()
+    {
+        foreach (bool calm in new[] { false, true })
+        {
+            var clash = new ClashScript();
+            yield return new Scene
+            {
+                Name = calm ? "ink_clash_calm" : "ink_clash", ReduceFlashing = calm, Extra = true,
+                Note = calm ? "a perfect clash's freeze with reduce flashing on (F11): the page stays paper"
+                    : "your 罗汉拳 1 meets the monk's 铁砂掌 in a perfect clash: the 3rd of its 14 frozen frames, the page inverted",
+                Setup = clash.Setup,
+                Script = clash.Input,
+                FilmWhen = clash.Filmed,
+                MaxFrames = 1500,
+            };
+        }
+        yield return new Scene
+        {
+            Name = "ink_ko", Note = "you knock the monk out with 罗汉拳 1: the 3rd of the knockout's 20 inverted frames", Extra = true,
+            Setup = a =>
+            {
+                a.ShotPractice("monk");
+                a.ShotHudState(0, 0, 20, a.ShotDuel.Two.MaxHp - 1, 0);
+            },
+            Script = WalkInAndPress(Slot.Square),
+            FilmWhen = (a, _) => a.ShotDuel.IsOver && a.ShotPage == Brand.Theme.Ink && a.ShotInkAge >= 2,
+        };
+        yield return new Scene
+        {
+            Name = "run_defeat", Note = "the demo run's defeat screen over chamber 1's fight, the page inverted", Extra = true, Gameplay = false,
+            Setup = a =>
+            {
+                a.ShotRun();
+                a.ShotRunPress(null);
+                a.ShotRunPress(Slot.Square);
+                a.ShotGoThrough(0);
+                a.ShotRunPress(Slot.Square);
+            },
+            FilmWhen = (a, frames) =>
+            {
+                if (frames == 30) a.ShotDuel.One.TakeHit(a.ShotDuel.One.Hp, 0);
+                if (frames == 40 && a.ShotDuel.IsOver) a.ShotFinishRunFight();
+                return frames > 45 && a.ShotRunPhase == Shaolin36.Core.Runs.RunPhase.Defeat;
+            },
+        };
+        // Flashes asked for at frames 10, 40, 72 and 100: the 1st and 3rd (62 frames apart) go through, the 2nd and 4th (30 and
+        // 28 frames after one) are refused. Filmed at 102, after the 3rd's 20 frames: paper.
+        var went = new bool[4];
+        yield return new Scene
+        {
+            Name = "ink_gap", Note = "four knockout flashes asked for at frames 10, 40, 72 and 100: only the 1st and 3rd go through (Q27); filmed at 102, paper",
+            Extra = true,
+            Setup = a => a.ShotPractice("monk"),
+            FilmWhen = (a, frames) =>
+            {
+                int at = System.Array.IndexOf(new[] { 10, 40, 72, 100 }, frames);
+                if (at >= 0) went[at] = a.ShotKoFlash(20);
+                if (frames == 101)
+                    GD.Print($"fight-shots: ink_gap: flashes went through: {string.Join(", ", went)} " +
+                             $"({(went[0] && !went[1] && went[2] && !went[3] ? "as Q27 asks" : "WRONG: expected True, False, True, False")})");
+                return frames >= 102;
+            },
+        };
+    }
+
+    /// <summary>
+    /// A perfect clash, staged: you walk in; the monk starts 铁砂掌 (its clash window is the 8 frames before its hit, the first
+    /// 2 of them perfect); your 罗汉拳 1 is pressed so its hit lands in those 2. If it misses them, the fight starts again
+    /// with the next timing. Filmed on the 3rd frozen frame.
+    /// </summary>
+    private sealed class ClashScript
+    {
+        private static readonly int[] Offsets = { 0, 1, -1, 2, -2, 3 };
+        private int _attempt, _foePress = -1;
+        private Shaolin36.Core.Data.Technique? _mine, _theirs;
+
+        public void Setup(Arena a)
+        {
+            a.ShotPractice("monk", foePut: (Slot.Triangle, "tiesha_zhang"));
+            _foePress = -1;
+            _mine = a.ShotDuel.One.Loadout[Slot.Square];
+            _theirs = a.ShotDuel.Two.Loadout[Slot.Triangle];
+        }
+
+        /// <summary>Your press lands your hit on the monk's first perfect frame, give or take this attempt's offset.</summary>
+        private int Lead => _theirs!.ClashWindowStart - _mine!.StartupFrames + Offsets[_attempt % Offsets.Length];
+
+        public ShotInput Input(Duel d)
+        {
+            if (_foePress < 0)
+            {
+                if (d.DistanceCm > _mine!.ReachCm - 15) return new ShotInput(SlotInput.None, MoveInput.WalkForward, SlotInput.None, MoveInput.None);
+                if (!d.One.CanAct || !d.Two.CanAct) return ShotInput.None;
+                _foePress = d.Tick + System.Math.Max(0, -Lead);
+            }
+            var two = d.Tick == _foePress ? SlotInput.Press(Slot.Triangle) : SlotInput.None;
+            var one = d.Tick == _foePress + Lead ? SlotInput.Press(Slot.Square) : SlotInput.None;
+            return new ShotInput(one, MoveInput.None, two, MoveInput.None);
+        }
+
+        public bool Filmed(Arena a, int frames)
+        {
+            bool perfect = a.ShotDuel.Hits.Any(h => h.Clash == ClashOutcome.PerfectClash);
+            if (perfect && a.ShotClock.IsFrozen && a.ShotClock.FrozenFor <= 11) return true;
+            if (_foePress >= 0 && a.ShotDuel.Tick > _foePress + _theirs!.TotalFrames && !perfect)
+            {
+                GD.Print($"fight-shots: no perfect clash with your press {Lead} ticks after the monk's: trying the next timing");
+                _attempt++;
+                Setup(a);
+            }
+            return false;
+        }
+    }
+
+    /// <summary>
     /// By name only, for chasing slowdowns and stalls: the demo run through chamber 0's first door into chamber 1's fight
     /// (run_fight), and a long practice fight that starts again at each KO (perf_long), printing each 5 s what a frame costs and
     /// how many objects are alive.
@@ -346,6 +467,32 @@ public partial class FightShots : Node
             },
             FilmWhen = Probe(3600, restart: true),
             MaxFrames = 4000,
+        };
+        yield return InkCostProbe();
+    }
+
+    /// <summary>
+    /// The Ink pass's cost: the fight standing still, the viewport's GPU time over 240 frames on paper, then 240 with the page
+    /// held in Ink (perf_ink, by name).
+    /// </summary>
+    private static Scene InkCostProbe()
+    {
+        double paper = 0, ink = 0;
+        return new Scene
+        {
+            Name = "perf_ink", Note = "the Ink pass's GPU cost, standing still", Extra = true, MaxFrames = 700,
+            Setup = a => a.ShotPractice("monk"),
+            FilmWhen = (a, n) =>
+            {
+                var rid = a.GetViewport().GetViewportRid();
+                if (n == 1) RenderingServer.ViewportSetMeasureRenderTime(rid, true);
+                if (n == 300) a.ShotInkHeld = true;
+                double gpu = RenderingServer.ViewportGetMeasuredRenderTimeGpu(rid);
+                if (n > 60 && n <= 300) paper += gpu;
+                if (n > 360 && n <= 600) ink += gpu;
+                if (n == 600) GD.Print($"perf_ink: GPU {paper / 240:0.00} ms a frame on paper, {ink / 240:0.00} ms with the Ink pass");
+                return n >= 600;
+            },
         };
     }
 
@@ -431,7 +578,7 @@ public partial class FightShots : Node
         show.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(show);
 
-        var scenes = Scenes().Concat(HudScenes()).Concat(ProbeScenes()).Where(s => _only.Count == 0 ? !s.Extra : _only.Contains(s.Name)).ToList();
+        var scenes = Scenes().Concat(HudScenes()).Concat(InkScenes()).Concat(ProbeScenes()).Where(s => _only.Count == 0 ? !s.Extra : _only.Contains(s.Name)).ToList();
         foreach (var name in _only.Where(n => scenes.All(s => s.Name != n))) GD.PushWarning($"fight-shots: no scene '{name}'");
         int filmed = 0;
         foreach (var scene in scenes)
@@ -451,6 +598,7 @@ public partial class FightShots : Node
         var script = scene.Script;
         arena.Script = script ?? (_ => ShotInput.None);
         _view.AddChild(arena);
+        arena.ReduceFlashing = scene.ReduceFlashing;
         scene.Setup(arena);
         // The same glyphs on every machine: the keyboard's unless the scene asks for the pad's.
         arena.ShotGlyphs ??= GlyphSet.Keyboard;
@@ -475,6 +623,7 @@ public partial class FightShots : Node
         Engine.TimeScale = 0;
         scene.BeforeFilm?.Invoke(arena);
         await Frames(3);
+        string theme = arena.ShotPage == Brand.Theme.Ink ? "ink" : "paper";
         string main = System.IO.Path.Combine(_folder, scene.Name + ".png");
         string check = System.IO.Path.Combine(_folder, "_check", scene.Name);
         Save(main);
@@ -492,8 +641,10 @@ public partial class FightShots : Node
         hud.Visible = hudShown;
 
         var restore = Mask(arena);
+        arena.ShotNoInkPass = true;   // the mask's flat colours as they are
         await Frames(2);
         Save(check + ".mask.png");
+        arena.ShotNoInkPass = false;
         restore();
 
         var signals = HideGroup(Brand.SignalGroup);
@@ -507,7 +658,7 @@ public partial class FightShots : Node
 
         var note = new Godot.Collections.Dictionary
         {
-            ["scene"] = scene.Name, ["note"] = scene.Note, ["gameplay"] = scene.Gameplay, ["theme"] = "paper", ["emblem"] = arena.ShotEmblem, ["measure_lines"] = scene.MeasureLines, ["lineup"] = scene.LineUp,
+            ["scene"] = scene.Name, ["note"] = scene.Note, ["gameplay"] = scene.Gameplay, ["theme"] = theme, ["emblem"] = arena.ShotEmblem, ["measure_lines"] = scene.MeasureLines, ["lineup"] = scene.LineUp,
             ["tick"] = arena.ShotDuel.Tick, ["width"] = _size.X, ["height"] = _size.Y,
         };
         System.IO.File.WriteAllText(check + ".json", Json.Stringify(note, "  "));

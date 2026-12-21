@@ -144,6 +144,20 @@ public partial class Arena
         RefreshMenu();
     }
 
+    /// <summary>The page's theme this frame (phase 7): Ink while paused, defeated, or in a clash's or KO's flash.</summary>
+    internal Brand.Theme ShotPage => PageTheme;
+
+    /// <summary>Drawn frames since the last Ink flash began.</summary>
+    internal long ShotInkAge => _physicsFrame - _inkFlashFrame;
+
+    /// <summary>A KO's flash, as a knockout would start one (refused within a second of the last: false).</summary>
+    internal bool ShotKoFlash(int frames) => TryInkFlash(ko: true, frames);
+
+    /// <summary>The run's fight ends now, as a press after its knockout would.</summary>
+    internal void ShotFinishRunFight() => FinishRunFight();
+
+    internal Shaolin36.Core.Runs.RunPhase ShotRunPhase => _run.Phase;
+
     /// <summary>Roaming in a run: walk through door <paramref name="door"/> (as □ at it would).</summary>
     internal void ShotGoThrough(int door) => GoThrough(door);
 

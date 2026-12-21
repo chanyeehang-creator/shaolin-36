@@ -64,6 +64,23 @@ def brand_colours():
     return tokens, {HERO_GREYS[name]: rgb(found.group(1)) for name, found in greys.items() if found}
 
 
+def ink_grey(colour, tokens):
+    """A grey's value on the Ink page: ink_invert.gdshader's mapping along the neutral tokens (Brand.InkNeutrals), in 0-255."""
+    text = open(BRAND_CS, encoding="utf-8").read()
+    names = [re.sub(r"(?<!^)([A-Z])", r"-\1", n.strip()).lower()
+             for n in re.search(r"InkNeutrals\s*=\s*\{([^}]*)\}", text).group(1).split(",") if n.strip()]
+    paper = [tokens[n]["paper"] for n in names]
+    ink = [tokens[n]["ink"] for n in names]
+    axis = [b - a for a, b in zip(paper[0], paper[-1])]
+    along = lambda c: max(0.0, min(1.0, sum((x - a) * d for x, a, d in zip(c, paper[0], axis)) / sum(d * d for d in axis)))
+    at, t = [along(p) for p in paper], along(colour)
+    for i in range(1, len(names)):
+        if t <= at[i]:
+            k = (t - at[i - 1]) / max(at[i] - at[i - 1], 1e-5)
+            return tuple(round(a + (b - a) * k) for a, b in zip(ink[i - 1], ink[i]))
+    return ink[-1]
+
+
 def stroke(name):
     """A stroke token's pixels at 1080 lines, from Brand.cs."""
     return float(re.search(r'new\("' + name + r'",\s*([0-9.]+)f?\)', open(BRAND_CS, encoding="utf-8").read()).group(1))
@@ -219,6 +236,8 @@ def check_scene(folder, scene, tokens, greys):
     check = os.path.join(folder, "_check", scene)
     note = json.load(open(check + ".json", encoding="utf-8"))
     theme = note.get("theme", "paper")
+    if theme == "ink":   # the hero's greys, turned over with the page
+        greys = {name: ink_grey(value, tokens) for name, value in greys.items()}
     palette = {n: v[theme] for n, v in tokens.items() if n not in ("on-pigment", "on-pale")}
     palette.update(greys)
     frame = Image.open(os.path.join(folder, scene + ".png")).convert("RGB")

@@ -314,6 +314,42 @@ checks that fail on the room (the largest black shape, the black share) keep fai
     every HUD shot passes the colour and pigment checks; each fails only "a fighter has the largest black shape", to the
     room's racks (the room homework), as before. Tests, brand check and smoke pass.
 
+**Phase 7 (2026-12-21): the inverted page.** On `claude/visual-7-invert`, cut from `main` after PR #45.
+- **How:** `game/art/shaders/ink_invert.gdshader`, a screen pass over the 3D world on a canvas layer just under the HUD's
+  (`ArenaInk.cs`). Each pixel is read as a Paper-theme colour and given its Ink value from `tokens.json`: paper, paper-shade,
+  ink-pale, ink-faded and ink lie on one line, and every tone on it is mapped piece by piece through those five
+  (`Brand.InkNeutrals`), so each token lands exactly on its Ink value and an anti-aliased edge stays an edge, with no fringe
+  (the plan's risk). A pigment, or its edge against paper or ink, becomes its Ink value over the background's
+  (`Brand.InkPigments`). Anything else, today only the placeholder sparks and hit flashes (Q10), keeps its hue with its
+  lightness turned over, as the pigments do (a red glow stays red; turning each channel over made the KO's glow cyan). The
+  shader holds no colour of its own: every value comes from `Brand.cs`. The HUD is never turned pixel by pixel: it draws
+  itself in the tokens' Ink values (`FightHud.Page`), so a ready seal becomes a light field with a dark character.
+- **When:** while paused (practice and the run), on the run's defeat screen, for a perfect clash's frozen frames, and for a
+  KO's first 20 frames. Hard cut in and out, on single frames. `stun_break` never inverts (Q15). With the feel kit off (F3)
+  there is no freeze, so nothing flashes.
+- **The KO has no freeze in today's game.** Its row in `feel.csv` has 20 hit-stop frames, but once HP reaches 0 the fight is
+  over and the clock is no longer stepped, so the KO goes straight into Chan's quarter-speed slowdown. The page therefore
+  inverts for the first 20 drawn frames of that slowdown (a third of a second), the length its hit-stop names (Q38).
+- **Flashing (Q27):** at most one flash a second (`Brand.InkFlashGapFrames`, 60 drawn frames from the start of the last;
+  pause and defeat hold, so they aren't flashes). **Reduce flashing** turns the clash's and the KO's inversion off: F11 for
+  now, saved in `user://settings.cfg`, shown on both pause screens and in the F9 help line. The guideline has no settings
+  screen to put it on (Q37).
+- **Cost** (`perf_ink`, by name: the viewport's GPU time at 1920 x 1080 in the shot tool on this laptop): 19.2 ms a frame on
+  paper, 21.2 ms with the pass, so 2.0 ms while the page is inverted and nothing otherwise (the pass is hidden). The first try
+  cost 4.7 ms; the pigment search now runs only on pixels with colour. At Godot's default 1152 x 648 window it is about a third
+  of that.
+- **Also fixed:** F9 (playtest text) did nothing on the run's screens (phase 6): it now passes through like the other F keys.
+- **Pictures:** `docs/visual-update/phase-7/`: the 25 standard scenes (`pause` is now inverted), and five filmed by name:
+  `ink_clash` (your 罗汉拳 1 meeting the monk's 铁砂掌 in a perfect clash, the 3rd frozen frame), `ink_clash_calm` (the same
+  with reduce flashing on: paper), `ink_ko` (the 3rd inverted frame of a knockout), `run_defeat`, and `ink_gap` (four flashes
+  asked for at frames 10, 40, 72 and 100: only the 1st and 3rd go through). `frame_check.py` checks a shot against the Ink
+  palette when the shot tool records it was taken on the inverted page, with the hero's greys mapped the same way as the
+  shader (the robe grey 128 stays mid, 134; the pale grey 201 becomes 60). `ink_overview.png` puts the moments side by side.
+  Frame check on all 30: the standard 25 as in phase 6 except `pause`, whose interface no longer fails for grey (17 failures,
+  was 18); the inverted fight shots pass every colour and grey check against the Ink palette and, like every fight shot, fail
+  only "a fighter has the largest black shape", to the room's racks; the defeat screen fails two colour checks for the old
+  menu text and panel (phase 8). Tests, brand check and smoke pass.
+
 **Brand folder:** `D:\Shaolin 36 pose reference\shaolin-36-brand\brand` (the folder that holds `NOTES.md`). It is read-only.
 Everything in it was read: `NOTES.md`, `README.md`, `guides/01-world.md` to `05-forms.md`, `tokens.json`, the 11 renders in
 `menus/`, the 3 pictures in `reference/`, and the notes and inline SVG in `specimens/`.
@@ -708,6 +744,8 @@ sealing have no design yet (Q13). Changing the design size moves every old text 
 
 ### Phase 7: the inverted page (perfect clash, KO, pause, defeat)
 
+**Built 2026-12-21 on `claude/visual-7-invert`; see "Phase 7" under Phase notes, and Q37 and Q38.**
+
 **Files:** new `art/shaders/ink_invert.gdshader` (a whole-screen pass that turns each paper-theme colour into its Ink-theme
 value from `tokens.json`: paper to `#100f0d`, ink to `#f5f1e8`, each pigment to its Ink value), `Arena.cs` and `ArenaFeel.cs`
 (switched on for the clock's freeze on `perfect_clash` (14 frames) and `ko` (20 frames), while paused, and on the defeat
@@ -860,6 +898,17 @@ the rest of that phase goes ahead.
 - **Q36.** (For when the hit marks are built, not now.) With no rings, what marks a grab, a grab broken and an energy break, and does
   a Qi strike or a perfect parry still carry `gamboge` anywhere in its burst? These land with the hit, so they don't warn of
   anything. **I'd draw two or three options when we get there.**
+
+### The inverted page (phase 7)
+
+- **Q37.** Reduce flashing has no home in the guideline: there is no settings screen, and the pause menu in `menus/09` has only
+  Resume, Techniques and Abandon Run. Where should it live, and should a new player be asked before the first fight?
+  **For now F11, saved between launches and shown on the pause screens; in phase 8, a fourth row on the pause menu, and one
+  line on the title screen's first launch.**
+- **Q38.** The KO has no freeze in today's game (it goes straight into its slowdown). The page inverts for its first 20 frames,
+  a third of a second. Keep that, invert for the whole slowdown (about a second), or give the KO a real 20-frame freeze before
+  the slowdown, as the guideline pictures it (a feel change)? **Keep the 20 frames; look at it in play first.**
+
 - Also section 1: P1 (commit the gameplay work), P2 (the 2 failing tests), P3 (the PR base and `gh`).
 
 ---
