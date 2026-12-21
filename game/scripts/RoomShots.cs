@@ -76,6 +76,11 @@ public partial class RoomShots : Node3D
             ("6_corner", new(-h + 0.4f, -h + 0.4f), new(-h + 2.5f, -h + 2.5f), false),
             ("7_them_at_the_doors", new(h - 3.2f, 0.4f), new(h - 0.4f, 0), false),
             ("8_roam_to_the_doors", new(0, 0), new(99, 0), true),
+            // Touching the room (Chan, 2026-12-21: what a fighter touches must stay): at the way out's door, your shoulder to
+            // a side rack, and them pressed into the far racks.
+            ("15_you_touch_the_way_out", new(h, ChamberRoom.DoorZ(0, 2)), new(99, 0), true),
+            ("16_your_shoulder_to_the_racks", new(h - 2.5f, h), new(99, 0), true),
+            ("17_them_pressed_into_the_racks", new(h - 3f, -1.6f), new(h, -2.2f), false),
         };
         foreach (var s in shots) await Shot(s.name, s.me, s.them, s.roam);
         await Overview("9_overview");
