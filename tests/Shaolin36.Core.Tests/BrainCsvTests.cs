@@ -9,13 +9,27 @@ public class BrainCsvTests
     private const string Header = "id,name,reaction,think_every,aggression,punish,chain,parry,perfect,step,circle,rest_below,heavy,guess,note\n";
 
     [Fact]
-    public void The_real_sheet_passes_and_has_the_three_brains()
+    public void The_real_sheet_passes_and_has_the_four_brains()
     {
         var r = BrainCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("brains.csv")));
         Assert.True(r.Ok, string.Join("\n", r.Errors));
-        Assert.Equal(new[] { "novice", "monk", "master" }, r.Sheet!.Styles.Select(s => s.Id));
+        Assert.Equal(new[] { "novice", "thin", "monk", "master" }, r.Sheet!.Styles.Select(s => s.Id));
         var monk = r.Sheet.Find("monk")!;
         Assert.InRange(monk.Reaction, 15, 20); // reacts like a person
+    }
+
+    [Fact]
+    public void The_thin_mob_plays_as_the_novice_for_now()
+    {
+        // Chan (2026-12-21): a second easy enemy that differs only in his look until Chan gives him his own behaviour.
+        var sheet = BrainCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("brains.csv"))).Sheet!;
+        var novice = sheet.Find("novice")!;
+        var thin = sheet.Find("thin")!;
+        var differ = typeof(BrainStyle).GetProperties()
+            .Where(p => p.Name != nameof(BrainStyle.Id) && p.Name != nameof(BrainStyle.Name) && p.Name != "Note")
+            .Where(p => !Equals(p.GetValue(novice), p.GetValue(thin)))
+            .Select(p => p.Name);
+        Assert.Empty(differ);
     }
 
     [Fact]

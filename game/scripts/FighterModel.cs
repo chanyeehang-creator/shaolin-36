@@ -46,8 +46,9 @@ public partial class FighterModel : Node3D
     /// </summary>
     public static string HeroPath { get; set; } = DefaultHeroPath;
 
-    /// <summary>The enemies' models by tier: easy (弟子), medium (武僧), boss (方丈, and any mini boss or boss).</summary>
-    public static readonly string[] EnemyTiers = { "easy", "medium", "boss" };
+    /// <summary>The enemies' models by tier: easy (弟子), medium (武僧), boss (方丈, and any mini boss or boss), and the thin mob
+    /// (Chan, 2026-12-21: a second easy enemy, only his look differs for now).</summary>
+    public static readonly string[] EnemyTiers = { "easy", "medium", "boss", "thin" };
 
     /// <summary>An enemy tier's model (<see cref="EnemyTiers"/>), from art-source/work/..._enemy_&lt;tier&gt;_5_assembled.glb.</summary>
     public static string EnemyPath(string tier) => $"res://art/characters/enemy_{tier}/enemy_{tier}.glb";

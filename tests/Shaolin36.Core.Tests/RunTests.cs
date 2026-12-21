@@ -58,6 +58,52 @@ public class RunTests
 
     private static int DoorOf(Run run, DoorKind kind) => run.Doors.ToList().FindIndex(d => d.Kind == kind);
 
+    [Fact]
+    public void Easy_doors_bring_the_novice_or_the_thin_mob_and_the_pick_changes_no_other_roll()
+    {
+        // Chan (2026-12-21): a second easy enemy, the thin mob, with the novice's numbers for now. Each chamber's is one of the two.
+        var met = new HashSet<string>();
+        for (int seed = 1; seed <= 24; seed++)
+        {
+            var run = Started(seed);
+            run.EnterDoor(0);
+            if (run.Enemy!.Tier is EnemyTier.Common or EnemyTier.Uncommon) met.Add(run.Enemy.BrainId);
+            var again = Started(seed);
+            again.EnterDoor(0);
+            Assert.Equal(run.Enemy.BrainId, again.Enemy!.BrainId); // the same seed, the same enemy
+        }
+        Assert.Equal(new[] { "novice", "thin" }, met.OrderBy(b => b));
+
+        // The pick has dice of its own: with the novice alone at those doors, a run is the same in everything but the brain.
+        var text = File.ReadAllText(GameDataTests.SheetPath("run.csv"))
+            .Replace("brain_common,novice thin,", "brain_common,novice,").Replace("brain_uncommon,novice thin,", "brain_uncommon,novice,");
+        var alone = RunCsv.Parse(text).Sheet!;
+        Assert.Equal(new[] { "novice" }, alone.BrainsOf(EnemyTier.Common));
+        foreach (int seed in new[] { 3, 11 })
+        {
+            var a = Started(seed);
+            var b = new Run(alone, Rules, Book, Learnable, seed, Upgrades);
+            b.ChooseStarter(0);
+            Assert.True(b.Place(Slot.Square));
+            for (int n = 1; n <= 6 && a.Phase == RunPhase.Roam; n++)
+            {
+                Assert.Equal(a.Doors.Select(d => (d.Kind, d.Tier)), b.Doors.Select(d => (d.Kind, d.Tier)));
+                int door = a.Doors.Count - 1;
+                a.EnterDoor(door);
+                b.EnterDoor(door);
+                Assert.Equal(Slots.All.Select(s => a.Enemy!.Loadout[s]?.Id), Slots.All.Select(s => b.Enemy!.Loadout[s]?.Id));
+                Assert.Equal(a.Enemy!.Stats.MaxHp, b.Enemy!.Stats.MaxHp);
+                foreach (var r in new[] { a, b })
+                {
+                    var duel = r.StartFight();
+                    duel.Two.TakeHit(duel.Two.Hp, 0);
+                    r.EndFight(duel);
+                    TakeRewards(r);
+                }
+            }
+        }
+    }
+
     /// <summary>
     /// Try seeds until the doors into some chamber include <paramref name="kind"/> (and <paramref name="when"/> holds there);
     /// returns the run roaming in front of them.
@@ -124,6 +170,10 @@ public class RunTests
         Assert.Equal(3, Sheet.EnemyMoves(EnemyTier.Common, 10)); // the end of a band
         Assert.Equal(new[] { "novice", "novice", "monk", "master", "master" },
             new[] { EnemyTier.Common, EnemyTier.Uncommon, EnemyTier.Rare, EnemyTier.Miniboss, EnemyTier.Boss }.Select(Sheet.BrainOf));
+        // Chan (2026-12-21): the novice and the thin mob are both easy enemies, met at common and uncommon doors.
+        Assert.Equal(new[] { "novice", "thin" }, Sheet.BrainsOf(EnemyTier.Common));
+        Assert.Equal(new[] { "novice", "thin" }, Sheet.BrainsOf(EnemyTier.Uncommon));
+        Assert.Equal(new[] { "monk" }, Sheet.BrainsOf(EnemyTier.Rare));
         Assert.Equal((80, 6, 40, 300), (Sheet.EnemyHp, Sheet.EnemyHpStep, Sheet.MinibossHpBonus, Sheet.BossHp));
         Assert.Equal((100, 0), (Sheet.EnemyQi, Sheet.EnemyQiStart));
         // Chan's stun gauge (Dec 2026): enemies have no stamina. The base is the lowest difficulty's: three whole 罗汉拳 strings
@@ -303,7 +353,7 @@ public class RunTests
         Assert.Equal(T("luohan_quan_1"), e.Loadout[Slot.Square]);
         Assert.Equal(2, Slots.All.Count(s => !e.Loadout.IsEmpty(s))); // Chan's table: 2 moves on floors 1-5
         Assert.Equal(80, e.Stats.MaxHp);
-        Assert.Equal("novice", e.BrainId);
+        Assert.Contains(e.BrainId, new[] { "novice", "thin" });
         Assert.Equal(EnemyTier.Common, e.Tier);
         Assert.False(e.IsMiniboss);
         Assert.Equal(0, e.OpeningFrames); // only mini bosses (and the boss, at boss_opening) get the opening
@@ -746,7 +796,7 @@ public class RunTests
             bool boss = n == 20, miniboss = tier == EnemyTier.Miniboss;
             Assert.Equal(boss, e.IsBoss);
             Assert.Equal(boss ? 300 : 80 + 6 * (n - 1) + (miniboss ? 40 : 0), e.Stats.MaxHp);
-            Assert.Equal(Sheet.BrainOf(tier), e.BrainId);
+            Assert.Contains(e.BrainId, Sheet.BrainsOf(tier));
             if (n == 10) Assert.Equal((EnemyTier.Miniboss, 5), (tier, moves.Count));
             if (boss) Assert.Equal((EnemyTier.Boss, 8, "master"), (tier, moves.Count, e.BrainId));
             Assert.Equal(boss ? Sheet.BossStepEscape : miniboss ? Sheet.MinibossStepEscape : 0, e.StepEscapePct);

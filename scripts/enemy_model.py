@@ -2,7 +2,7 @@
 
   D:\\Tools\\Blender\\blender.cmd -b -P scripts/enemy_model.py -- <model.fbx|glb> <concept prefix> <out.glb> <checks_dir>
         [--name enemy_easy] [--tris 10000] [--tex 1024] [--hands donor|own] [--hand-length 0.185] [--edge 12]
-        [--arms fit|none] [--seam-back 0.03] [--fit 0.16,0,16] [--pre 30000] [--quick]
+        [--arms fit|none] [--seam-back 0.03] [--fit 0.16,0,16] [--pre 30000] [--wrist 0] [--quick]
 
 Hunyuan's studio page gave the three enemies (11 Dec 2026) as shape only: about 1.5M triangles, no UVs, no paint, no
 skeleton. The hero's game_model.py needs his separate head and sash tails; this is the plain version for a fighter in
@@ -10,6 +10,9 @@ one piece, painted from Chan's own drawings (<prefix>_front.png and _back.png, w
 
 1. Imported, scaled to the stick figure's 1.79 m (crown), feet on the floor, the head over x = y = 0, facing -Y
    (model_gates.normalise).
+   With --wrist (metres, 0 = as made), each arm is then stretched along its length from 24 cm out to the wrist so the wrist
+   lies that far from his middle, as the hero's were (model_cleanup.fit_arm; the hand moves with it, its size kept): the
+   thin mob (2026-12-21) was made with his drawing's short arms, wrists 0.575 m out against the stick figure's 0.76.
 2. Hands (--hands donor): Hunyuan's fists are one lump each, and the game's hand forms need fingers, so both hands become
    the clean CC0 donor hand the hero has (hand_swap.attach), --hand-length long from the wrist (a fist measures short).
    The cut is made on a copy reduced to --pre triangles (default 3 x --tris). The boss's forearm is hidden by a wide
@@ -59,7 +62,7 @@ SOFT = 14            # the softened drawing's box radius, pixels (two passes)
 def parse():
     argv = sys.argv[sys.argv.index("--") + 1:]
     opts = {"name": None, "tris": "10000", "tex": "1024", "hands": "donor", "hand-length": "0.185", "edge": "12",
-            "arms": "fit", "seam-back": "0.03", "fit": "0.16,0,16", "pre": "0", "quick": False}
+            "arms": "fit", "seam-back": "0.03", "fit": "0.16,0,16", "pre": "0", "wrist": "0", "quick": False}
     pos, i = [], 0
     while i < len(argv):
         a = argv[i]
@@ -78,6 +81,7 @@ def parse():
     for k in ("tris", "tex", "edge", "pre"):
         opts[k] = int(opts[k])
     opts["hand-length"] = float(opts["hand-length"])
+    opts["wrist"] = float(opts["wrist"])
     opts["seam-back"] = float(opts["seam-back"])
     f = opts["fit"].split(",")
     opts["fit"] = (float(f[0]), float(f[1]), int(f[2]) if len(f) > 2 else 16)
@@ -168,6 +172,15 @@ def build_light(src, opts, rec):
     v = mg.verts(obj.data)
     rec["arms_before"] = {s: {k: a[k] for k in ("fingertip_reach", "fingertip_z", "wrist_reach", "hand_length")}
                           for s, a in (("right", mg.arm(v, -1)), ("left", mg.arm(v, +1)))}
+    rec["arms"] = rec["arms_before"]
+    if opts["wrist"] > 0:
+        import model_cleanup as mc
+        rec["arm_stretch"] = {name: mc.fit_arm(v, side, mg.arm(v, side), opts["wrist"], 0) for name, side in (("right", -1), ("left", 1))}
+        obj.data.vertices.foreach_set("co", v.astype(np.float32).ravel())
+        obj.data.update()
+        v = mg.verts(obj.data)
+        rec["arms"] = {s: {k: a[k] for k in ("fingertip_reach", "fingertip_z", "wrist_reach", "hand_length")}
+                       for s, a in (("right", mg.arm(v, -1)), ("left", mg.arm(v, +1)))}
     # reduce first: the donor hands keep their own clean faces, and a 1.5M body is slow to cut
     gm.reduce(obj, opts["pre"] or opts["tris"] * 3)
     if opts["hands"] == "donor":
@@ -427,7 +440,7 @@ def main():
     rec["uv"] = gm.uv_layout(obj, head_vertex, 1.6, 1.4, chin)
     rec["seconds"]["uv"] = round(time.time() - t0, 1)
 
-    img = paint(obj, prefix, opts["tex"], hand_vertex, opts, rec, P_, rec["arms_before"])
+    img = paint(obj, prefix, opts["tex"], hand_vertex, opts, rec, P_, rec["arms"])
     tex = save_texture(img, stem + "_tone.png", os.path.basename(stem) + "_tone")
     obj.data.materials.append(paint_material(opts["name"] + "_paint", tex))
     gm.outline_uv2(obj, np.ones(len(obj.data.vertices), np.float32))

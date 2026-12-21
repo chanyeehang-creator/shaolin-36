@@ -791,8 +791,18 @@ namespace Shaolin36.Core.Runs
             var stats = FighterStats.Enemy(hp, hp, stun, enemyQi, Math.Min(Sheet.EnemyQiStart, enemyQi));
             int opening = miniboss ? Sheet.MinibossOpening : boss ? Sheet.BossOpening : 0;
             int stepEscape = miniboss ? Sheet.MinibossStepEscape : boss ? Sheet.BossStepEscape : 0;
-            return new EnemyPlan(n, boss, miniboss, loadout, stats, Sheet.BrainOf(tier), unchecked(Seed * 100 + n), opening, stepEscape, tier,
+            return new EnemyPlan(n, boss, miniboss, loadout, stats, PickBrain(tier, n), unchecked(Seed * 100 + n), opening, stepEscape, tier,
                 boss ? Sheet.BossEscapeHits : (int?)null, boss ? Sheet.BossEscapeHitsFree : (int?)null, Sheet.PoiseOf(tier, n));
+        }
+
+        /// <summary>
+        /// Chamber <paramref name="n"/>'s brain: one of those its tier's row names (run.csv brain_common ...), picked by the run's seed
+        /// and the chamber on dice of their own, so every other roll of the run stays as it was.
+        /// </summary>
+        private string PickBrain(EnemyTier tier, int n)
+        {
+            var brains = Sheet.BrainsOf(tier);
+            return brains[new Dice(unchecked(Seed * 7919 + n * 104729 + 17)).Below(brains.Count)];
         }
 
         // ------------------------------------------------------------ helpers
