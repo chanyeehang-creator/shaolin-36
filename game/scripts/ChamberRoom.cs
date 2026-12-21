@@ -233,20 +233,31 @@ public partial class ChamberRoom : Node3D
     /// Hides every tall piece (a wall, a rack, a pillar, a door, a lamp) that stands between <paramref name="camera"/> and any of
     /// <paramref name="targets"/> (the fighters' chests), and every piece on a side of the room the camera has gone out past
     /// (behind a wall, or into an aisle past its pillars), so nothing looms in front of the lens; shows the rest.
+    /// A piece a fighter touches stays (Chan, 2026-12-21): every piece stands beyond the floor's edge, and while the camera is
+    /// over the floor too, nothing beyond the edge can come between them (a fighter's chest is always over the floor). So the
+    /// in-the-way test runs only once the camera is out past the floor's edge on that piece's side; its box is grown by
+    /// <see cref="CutawayMargin"/> for the fighter's width, which, with the camera over the floor, used to catch the chest of a
+    /// fighter pressed against a door or a rack and hide it.
     /// </summary>
     public void Cutaway(Vector3 camera, params Vector3[] targets)
     {
         foreach (var (node, box, sides) in _blockers)
         {
-            bool hide = false;
+            bool hide = false, outside = sides.Count == 0;
             foreach (var (axis, face, sign) in sides)
+            {
                 if (sign > 0 ? camera[axis] > face : camera[axis] < face) { hide = true; break; }
-            if (!hide)
+                if (sign > 0 ? camera[axis] > _half : camera[axis] < -_half) outside = true;
+            }
+            if (!hide && outside)
                 foreach (var t in targets)
-                    if (Crosses(box.Grow(0.12f), camera, t)) { hide = true; break; }
+                    if (Crosses(box.Grow(CutawayMargin), camera, t)) { hide = true; break; }
             node.Visible = !hide;
         }
     }
+
+    /// <summary>How far round a piece (metres) the in-the-way test reaches, for the fighter's width past their chest.</summary>
+    private const float CutawayMargin = 0.12f;
 
     /// <summary>True if the segment from <paramref name="a"/> to <paramref name="b"/> passes through <paramref name="box"/> (slabs).</summary>
     private static bool Crosses(Aabb box, Vector3 a, Vector3 b)

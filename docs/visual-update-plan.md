@@ -145,7 +145,7 @@ detail that was lost." The target is the two figures in `reference/world-look-fr
 - Kept from that work, in phase 4's branch: the stick figures (F5) are plain paper and ink with the models' contour; their state
   colours and the legend are a debug aid behind F10, off (Q11); the reach wedge (F8, off) is a one-pixel outline (G26).
 
-**Phase 4, the enemies reworked (2026-12-21): the same way as the hero, waiting for Chan's word.** Concept, before and after are in
+**Phase 4, the enemies reworked (2026-12-21): the same way as the hero, approved by Chan the same day; phase 4 merged as PR #43.** Concept, before and after are in
 `docs/visual-update/enemy-rework/`.
 - **How.** `scripts/enemy_sheets.py` draws each enemy flat, straight on from each side (`game/art/characters/enemy_<which>/ink/`),
   and `ink_foe.gdshaderinc` looks every spot up there, as `ink_hero.gdshader` does for the hero. This replaces the one threshold
@@ -229,6 +229,20 @@ detail that was lost." The target is the two figures in `reference/world-look-fr
   and 旧 Old, the shaded look from before. Two buttons beside the title, or G (`HandStudioLook.cs`, `FighterModel.Shaded`).
   The face studio and pose-shots still have only the old look.
 - Masks (Q2's option b) were never needed: the ink sheets do their work.
+
+**Phase 5 (2026-12-21): skipped; the room is Chan's own homework.** Built on `claude/visual-5-arena` (paper racks, sparser
+shelves, the far room in `ink-pale`) and shown; Chan: "not very happy with the environment, but I am not sure how to improve on it
+now and I need to do some survey and research on it." The room stays as phase 4 left it, the branch stays unmerged, and its
+checks that fail on the room (the largest black shape, the black share) keep failing until Chan's own room work.
+- **One fix kept (Chan's ask): what a fighter touches no longer vanishes.** The cut-away hid any piece whose box, grown 12 cm for
+  the fighter's width, met the line from the camera to a fighter's chest; a fighter pressed to a door or a rack has their chest
+  inside that grown box, so the door or rack vanished. Every piece stands beyond the floor's edge and every chest is over the
+  floor, so while the camera is over the floor too, nothing can come between them: the test now runs only once the camera is out
+  past the floor's edge on that piece's side (`ChamberRoom.Cutaway`). Pictures: `docs/visual-update/room-touch/before_after.png`,
+  from three new room-shot spots (`15_you_touch_the_way_out`, `16_your_shoulder_to_the_racks`, `17_them_pressed_into_the_racks`).
+- Still cut away, as before: the near wall when your back is to it (the camera stands behind it, so it would fill the screen), and
+  anything once the camera is out past the floor's edge.
+- Now shown where it was hidden: a pillar further along a wall you walk beside can stand in view; it can't cover a fighter.
 
 **Brand folder:** `D:\Shaolin 36 pose reference\shaolin-36-brand\brand` (the folder that holds `NOTES.md`). It is read-only.
 Everything in it was read: `NOTES.md`, `README.md`, `guides/01-world.md` to `05-forms.md`, `tokens.json`, the 11 renders in
@@ -578,6 +592,9 @@ where they stand) and with their own foot pool. The boss's white beard and robe 
 back-of-head rulings change (Q1).
 
 ### Phase 5: arena
+
+**Skipped (Chan, 2026-12-21).** Built and shown on `claude/visual-5-arena` (never merge it); Chan wasn't happy with the
+room and will research its look themselves. The room stays as phase 4 left it. See the phase notes.
 
 **Files:** `ChamberRoom.cs`, `ink_room.gdshader`, `ink_lines.gdshader`, and far scenery in `game/art/room/far/` if Q7 is yes and
 you provide it.
