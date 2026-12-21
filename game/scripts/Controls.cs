@@ -30,7 +30,7 @@ public enum Command
     ModelToggle,
     /// <summary>Fight in the test chamber (the 藏经阁 prison hall) or on the plain floor (F6).</summary>
     RoomToggle,
-    /// <summary>The test chamber in its ink paint, or the grey blocks it was laid out with (F7).</summary>
+    /// <summary>The test chamber's look, stepped through (F7): its ink paint with the far room pale, all in ink, or the grey blocks it was laid out with.</summary>
     InkToggle,
     /// <summary>The strikes' coloured hit areas on the floor on and off (F8; off since Chan's 2026-12-14 try).</summary>
     HitboxToggle,

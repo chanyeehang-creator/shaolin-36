@@ -26,6 +26,16 @@ Where these differ from the sections below, these win.
 - Gone with the rings: the rings inside the hit marks (perfect parry, perfect clash, Qi strikes, grabs, the energy break;
   section 7, Q36). Q9, Q33, Q34 and Q35 no longer apply.
 
+**Qi in icons (Chan, 2026-12-21), built with the HUD in phase 6.** A gameplay change Chan asked for, so phase 6 may touch the core
+and the sheets for it (with tests and the data check), and only for it.
+- One Qi icon is 10 of today's points. The sheets are written in icons too (铁砂掌 with Qi costs 3, a hit earns 0.2); inside,
+  the core counts tenths of an icon, so it stays whole numbers. 狮吼功's 15 rounds up to 2, the dive kick's 5 to 1.
+- Only full icons are spent. 山穷仙境 and 濒死逢生 ("all your Qi") take the full icons and leave the one still charging.
+  Taking the opponent's Qi (the 铁砂掌 upgrade, 擒王气崩) may take part of an icon.
+- Everyone's Qi stops at 10 icons. Once the player's max is 10, the Medicine and Elixirs doors stop offering Qi.
+- On screen: one bead per icon, the charging one filling from the bottom (`02-interface.md:10`; Chan picked this over a fade-in);
+  a bead that fills pops once and keeps its ink ring, with no glow. Every Qi text shows the bead ("Need 3 ●", "+0.2 ●").
+
 **Setup.** The gameplay work is committed on `claude/project-thread-r20run`, in groups, and pushed for one PR into `main`. The
 罗汉拳 side-chop test is fixed. The 易筋经 test waits for Chan's answer. Chan opens every PR from the link I give; no `gh`.
 
@@ -145,7 +155,7 @@ detail that was lost." The target is the two figures in `reference/world-look-fr
 - Kept from that work, in phase 4's branch: the stick figures (F5) are plain paper and ink with the models' contour; their state
   colours and the legend are a debug aid behind F10, off (Q11); the reach wedge (F8, off) is a one-pixel outline (G26).
 
-**Phase 4, the enemies reworked (2026-12-21): the same way as the hero, waiting for Chan's word.** Concept, before and after are in
+**Phase 4, the enemies reworked (2026-12-21): the same way as the hero, approved by Chan the same day; phase 4 merged as PR #43.** Concept, before and after are in
 `docs/visual-update/enemy-rework/`.
 - **How.** `scripts/enemy_sheets.py` draws each enemy flat, straight on from each side (`game/art/characters/enemy_<which>/ink/`),
   and `ink_foe.gdshaderinc` looks every spot up there, as `ink_hero.gdshader` does for the hero. This replaces the one threshold
@@ -229,6 +239,33 @@ detail that was lost." The target is the two figures in `reference/world-look-fr
   and 旧 Old, the shaded look from before. Two buttons beside the title, or G (`HandStudioLook.cs`, `FighterModel.Shaded`).
   The face studio and pose-shots still have only the old look.
 - Masks (Q2's option b) were never needed: the ink sheets do their work.
+
+**Phase 5 (2026-12-21): the arena.** Pictures and the frame check in `docs/visual-update/phase-5/`.
+- **The racks are line drawings on paper.** Their backs were the room's last big black (the gaps between the books): now paper,
+  and about one stretch of shelf in five is left bare (`Brand.RoomShelfGapChance`, 0 = as full as the sketches). The incense
+  burner and the lantern rods went paper too. Solid black is left in the doorways and the doors' iron locks (`01-world.md:30`).
+  The layout is Chan's, unchanged (Q6: (a)).
+- **The far room in ink-pale (the Q6 trial, on by default).** Past `Brand.RoomPaleBeyondM` (9.5 m) from the camera the room's
+  lines and black are `ink-pale`, as `01-world.md` draws far scenery: the far wall behind the opponent goes quiet, and the near
+  racks, pillars and railings stay in ink. Never the floor (`01-world.md:13`). F7 now steps through three looks: far room pale,
+  all in ink, the grey blocks. `compare_pale.png` shows both.
+  - What it costs: where the 9.5 m line crosses a piece, that piece is half pale, half ink (a door in `compare_room.png`,
+    "them at the doors"), and the line moves with the camera. It reads as depth in the pictures; play decides.
+  - It goes against one line of the guideline: `ink-pale` "never on anything a fighter can touch" (`01-world.md:13`). The far
+    wall's racks and doors stand at the floor's edge, so a fighter can be knocked into them. By then the camera is near and they
+    are in ink again; the decision to try it was Chan's (Q6).
+- **The doorways.** The plan feared a fighter in black against a black doorway. The cut-away already hides the door a fighter
+  backs into (it stands between the camera and them), so the novice stands against white; the doors beside him stay black
+  (`doors_novice.png`; the scene `doors_novice`, by name only).
+- **The floor** keeps its one pattern of staggered slabs in hair lines. No black edge was added: the guideline allows one at a
+  platform's edge (`01-world.md:35`), and this floor ends at the racks and railings.
+- **Measured** (`frame_check.py`, new in this phase: the black in the top half, and the room's black in a ring round the
+  opponent, lines included), phase 4 then now: black in a fight frame 15% then 4-5%; in the top half 18% then 3-6%; round the
+  opponent 23-29% then 0-1% (14-17% with the far room in ink). A fighter now has the largest black shape in every fight scene.
+- **Frame time** in the chamber at 1280 x 720: 9.3 ms (9.1 ms before; the grey blocks 8.9 to 9.4), measured alone. The room has
+  42,410 triangles instead of 51,106 (fewer books).
+- **Still failing, for later phases:** the HUD's colours (phase 6), the pause and choose screens' grey (phase 7), the hit
+  placeholders (Q10), and the HUD's see-through floating words ("Swept!"), which read as a hero's grey.
 
 **Brand folder:** `D:\Shaolin 36 pose reference\shaolin-36-brand\brand` (the folder that holds `NOTES.md`). It is read-only.
 Everything in it was read: `NOTES.md`, `README.md`, `guides/01-world.md` to `05-forms.md`, `tokens.json`, the 11 renders in

@@ -36,6 +36,10 @@ public partial class Arena
     /// <summary>The practice opponent's Qi at the start (null: the rules' own), for a shot of a Qi strike.</summary>
     internal int? ShotFoeQi { get; set; }
 
+    /// <summary>How many doors the room's far wall shows (null: the run's, none in the practice arena), for a shot of a fighter
+    /// against a doorway.</summary>
+    internal int? ShotDoors { get; set; }
+
     /// <summary>The camera beside the two fighters, both whole in the picture, instead of behind you (the line-up shots).</summary>
     internal bool ShotSideOn { get; set; }
 

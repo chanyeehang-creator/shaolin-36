@@ -13,6 +13,10 @@ render_mode specular_disabled, ambient_light_disabled, shadows_disabled;
 
 // A surface laid out darker than this is ink, the rest paper (Brand.RoomInkBelow).
 uniform float ink_below : hint_range(0.0, 1.0) = 0.5;
+// Beyond pale_beyond metres from the camera the ink is the far scenery's ink-pale (Brand.RoomPaleBeyondM; 0 = nowhere), as in
+// ink_lines.gdshader.
+uniform vec3 pale : source_color;
+uniform float pale_beyond = 0.0;
 uniform sampler2D board_carving : filter_linear_mipmap, repeat_disable;
 uniform sampler2D panel_carving : filter_linear_mipmap, repeat_disable;
 
@@ -55,7 +59,9 @@ void fragment() {
 		black = max(black, max(max(corner, band), stroke(UV.y - 0.5, fwidth(UV.y), hair_px, VIEWPORT_SIZE.y)));
 	}
 
-	vec3 colour = mix(paper, ink, black);
+	// (never the floor: ink-pale is for what a fighter can't reach, 01-world.md)
+	bool far = pale_beyond > 0.0 && -VERTEX.z > pale_beyond && kind != FLOOR;
+	vec3 colour = mix(paper, far ? pale : ink, black);
 	ALBEDO = colour;
 	EMISSION = colour;
 	SPECULAR = 0.0;

@@ -22,8 +22,9 @@ namespace Shaolin36.Game;
 ///
 /// The ink paint (the brand, 2026-12-19, phase 1 of docs/visual-update-plan.md; it replaced the grey washes of 12-10): the
 /// tones below were read off the sketches, and ink_room.gdshader turns each into paper or ink by one threshold
-/// (Brand.RoomInkBelow): ink inside the racks, beyond the doors and on the iron, paper everywhere else. No shade side, no
-/// shadows and no window light. It also draws the slabs' hair-line joints, the carved boards and panels and the lantern
+/// (Brand.RoomInkBelow): ink beyond the doors and on the doors' iron locks, paper everywhere else (phase 5: the racks' backs and
+/// the other iron went paper, so solid black stays in the doorways, 01-world.md). Past Brand.RoomPaleBeyondM from the camera
+/// the lines and black are ink-pale, as far scenery. No shade side, no shadows and no window light. It also draws the slabs' hair-line joints, the carved boards and panels and the lantern
 /// frames; ink_lines.gdshader draws the black line on every edge. F7 (Inked) shows the grey blocks it was laid out with, to
 /// compare.
 ///
@@ -53,7 +54,7 @@ public partial class ChamberRoom : Node3D
     // Tones read off the sketches (0 ink black .. 1 paper white): the ink paint makes each paper or ink (Brand.RoomInkBelow),
     // and the grey blocks (F7) show them as they are.
     private const float Paper = 0.96f, Plaster = 0.95f, Stone = 0.93f, StoneBase = 0.94f, Pale = 0.85f, Boards = 0.92f,
-        PanelGrey = 0.62f, Dark = 0.2f, Darker = 0.1f, Iron = 0.14f, Black = 0.02f;
+        PanelGrey = 0.62f, Dark = 0.2f, Iron = 0.14f, Black = 0.02f;
     private static readonly float[] BookTones = { 0.96f, 0.94f, 0.92f, 0.9f, 0.88f, 0.84f, 0.8f, 0.74f, 0.66f, 0.45f, 0.3f };
 
     /// <summary>The paint's patterns (ink_room.gdshader's kinds, carried in UV2.y).</summary>
@@ -86,7 +87,8 @@ public partial class ChamberRoom : Node3D
     private readonly StandardMaterial3D _blocks = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.9f };
     private readonly List<MeshInstance3D> _meshes = new();
     private MeshInstance3D _lines = null!;
-    private bool _inked = true;
+    private ShaderMaterial _pen = null!;
+    private bool _inked = true, _paleFar = true;
 
     /// <summary>
     /// Pieces that can stand between the camera and the fighters: their box in the room, and the sides of the floor they stand
@@ -123,7 +125,8 @@ public partial class ChamberRoom : Node3D
     /// <param name="floorWidthCm">The fight floor's width each way (arena_width or boss_arena_width).</param>
     /// <param name="exits">How many doors lead out (0 to 3; Run.ExitDoorCount): the far wall has exactly these.</param>
     /// <param name="inked">The ink paint (true) or the grey blocks (F7).</param>
-    public ChamberRoom(int floorWidthCm, int exits, bool inked = true)
+    /// <param name="paleFar">The far room in ink-pale (true) or all in ink (F7).</param>
+    public ChamberRoom(int floorWidthCm, int exits, bool inked = true, bool paleFar = true)
     {
         Name = "ChamberRoom";
         _exits = new Door[System.Math.Clamp(exits, 0, 3)];
@@ -137,8 +140,11 @@ public partial class ChamberRoom : Node3D
         _ink.SetShaderParameter("board_carving", GD.Load<Texture2D>("res://art/room/carving_board.png"));
         _ink.SetShaderParameter("panel_carving", GD.Load<Texture2D>("res://art/room/carving_panel.png"));
         _ink.SetShaderParameter("ink_below", Brand.RoomInkBelow);
+        _ink.SetShaderParameter("pale", Brand.InkPale.Paper);
+        _ink.SetShaderParameter("pale_beyond", paleFar ? Brand.RoomPaleBeyondM : 0f);
         InkPage.Set(_ink);
         _inked = inked;
+        _paleFar = paleFar;
         Build();
         Inked = inked;
     }
@@ -155,6 +161,22 @@ public partial class ChamberRoom : Node3D
             _inked = value;
             foreach (var m in _meshes) m.MaterialOverride = value ? _ink : _blocks;
             _lines.Visible = value;
+        }
+    }
+
+    /// <summary>
+    /// The far room (past Brand.RoomPaleBeyondM from the camera) in ink-pale, as far scenery (true), or all in ink: the phase 5
+    /// trial Chan judges (Q6), F7 in the arena.
+    /// </summary>
+    public bool PaleFar
+    {
+        get => _paleFar;
+        set
+        {
+            _paleFar = value;
+            float beyond = value ? Brand.RoomPaleBeyondM : 0f;
+            _ink.SetShaderParameter("pale_beyond", beyond);
+            _pen.SetShaderParameter("pale_beyond", beyond);
         }
     }
 
@@ -498,6 +520,8 @@ public partial class ChamberRoom : Node3D
         var pen = new ShaderMaterial { Shader = _lineShader, RenderPriority = InkPage.RoomLinesOrder };
         InkPage.Set(pen);
         pen.SetShaderParameter("pale", Brand.InkPale.Paper);
+        pen.SetShaderParameter("pale_beyond", _paleFar ? Brand.RoomPaleBeyondM : 0f);
+        _pen = pen;
         _lines = new MeshInstance3D
         {
             Name = "InkLines",
@@ -567,8 +591,9 @@ public partial class ChamberRoom : Node3D
     }
 
     /// <summary>
-    /// Book racks along a wall between <paramref name="from"/> and <paramref name="to"/>, in bays about 1.6 m wide: a near-black
-    /// frame on a carved plinth, five shelves of white volumes, flat stacks and pyramids of scrolls (the sketches).
+    /// Book racks along a wall between <paramref name="from"/> and <paramref name="to"/>, in bays about 1.6 m wide: a dark-toned
+    /// frame on a carved plinth, five shelves of white volumes, flat stacks and pyramids of scrolls (the sketches), with bare
+    /// stretches (Brand.RoomShelfGapChance) and a paper back.
     /// </summary>
     private void Racks(Wall w, float from, float to, string name)
     {
@@ -593,7 +618,7 @@ public partial class ChamberRoom : Node3D
             p.Box(w.At(mid, RackHeight - 0.05f, depth + 0.02f), new Vector3(each + 0.03f, 0.1f, RackDepth + 0.04f), Dark, turn: turn);
             p.Box(w.At(mid, 0.2f, depth), new Vector3(each - 0.14f, 0.4f, RackDepth), Dark, turn: turn);
             p.Box(w.At(mid, 0.21f, 0.01f), new Vector3(each - 0.3f, 0.27f, 0.02f), PanelGrey, Ink.Panel, turn);
-            p.Box(w.At(mid, RackHeight / 2, -RackDepth + 0.02f), new Vector3(each - 0.14f, RackHeight - 0.2f, 0.04f), Darker, turn: turn);
+            p.Box(w.At(mid, RackHeight / 2, -RackDepth + 0.02f), new Vector3(each - 0.14f, RackHeight - 0.2f, 0.04f), Plaster, turn: turn);
             for (int s = 0; s < 5; s++)
             {
                 float y = 0.42f + s * 0.5f;
@@ -605,6 +630,11 @@ public partial class ChamberRoom : Node3D
                     uint h = Hash(name, i, s, n++);
                     int pick = (int)(h % 100);
                     float room = b - 0.08f - x;
+                    if ((h >> 20) % 1000 < Brand.RoomShelfGapChance * 1000)
+                    {
+                        x += 0.15f + (h / 100 % 21) / 100f;   // a bare stretch
+                        continue;
+                    }
                     if (pick < 7)
                     {
                         x += 0.06f + (h / 100 % 8) / 100f;   // a gap
@@ -834,7 +864,7 @@ public partial class ChamberRoom : Node3D
         foreach (var s in spots)
         {
             const float bottom = 5.4f;
-            p.Box(s + new Vector3(0, (bottom + 0.95f + beamY) / 2, 0), new Vector3(0.025f, beamY - bottom - 0.95f, 0.025f), Iron);
+            p.Box(s + new Vector3(0, (bottom + 0.95f + beamY) / 2, 0), new Vector3(0.025f, beamY - bottom - 0.95f, 0.025f), Dark);
             p.Cylinder(s + new Vector3(0, bottom + 0.36f, 0), 0.26f, 0.62f, Paper, Ink.Lantern, sides: 6);
             p.Cylinder(s + new Vector3(0, bottom + 0.76f, 0), 0.34f, 0.18f, Dark, sides: 6, topRadius: 0.06f);
             p.Cylinder(s + new Vector3(0, bottom + 0.9f, 0), 0.04f, 0.1f, Dark, sides: 6);
@@ -882,12 +912,12 @@ public partial class ChamberRoom : Node3D
         for (int k = 0; k < 3; k++)
         {
             float a = k * Mathf.Tau / 3 + 0.5f;
-            p.Cylinder(table + new Vector3(0.13f * Mathf.Cos(a), 0.71f, 0.13f * Mathf.Sin(a)), 0.025f, 0.1f, Iron, sides: 6);
+            p.Cylinder(table + new Vector3(0.13f * Mathf.Cos(a), 0.71f, 0.13f * Mathf.Sin(a)), 0.025f, 0.1f, Dark, sides: 6);
         }
-        p.Cylinder(table + new Vector3(0, 0.86f, 0), 0.2f, 0.22f, Iron, sides: 14, topRadius: 0.22f);
-        p.Cylinder(table + new Vector3(0, 0.98f, 0), 0.24f, 0.04f, Iron, sides: 14);
+        p.Cylinder(table + new Vector3(0, 0.86f, 0), 0.2f, 0.22f, Dark, sides: 14, topRadius: 0.22f);
+        p.Cylinder(table + new Vector3(0, 0.98f, 0), 0.24f, 0.04f, Dark, sides: 14);
         foreach (float dx in new[] { -0.2f, 0.2f })
-            p.Box(table + new Vector3(dx, 1.06f, 0), new Vector3(0.04f, 0.13f, 0.06f), Iron);
+            p.Box(table + new Vector3(dx, 1.06f, 0), new Vector3(0.04f, 0.13f, 0.06f), Dark);
         Place(p, "Aisles", true, false);
     }
 }

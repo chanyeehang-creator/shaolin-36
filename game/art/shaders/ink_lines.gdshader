@@ -12,7 +12,7 @@ render_mode unshaded, depth_draw_never, depth_test_disabled, cull_disabled, shad
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D normal_tex : hint_normal_roughness_texture, filter_nearest, repeat_disable;
 uniform vec3 ink : source_color;   // Brand.Ink, set by ChamberRoom
-// Beyond pale_beyond metres from the camera the line is the far scenery's paler ink (0 = nowhere: there is none yet).
+// Beyond pale_beyond metres from the camera the line is the far scenery's paler ink (Brand.RoomPaleBeyondM; 0 = nowhere).
 uniform vec3 pale : source_color;
 uniform float pale_beyond = 0.0;
 // Line weights on a screen design_height pixels tall; they scale with it and are never under one pixel (InkPage.cs).
@@ -44,6 +44,9 @@ vec3 view_at(vec2 uv, mat4 inv_projection) {
 	vec4 v = inv_projection * vec4(uv * 2.0 - 1.0, depth, 1.0);
 	return v.xyz / v.w;
 }
+
+// The floor's part number here (ChamberRoom.FloorPart 0, written as 1).
+const int FLOOR_PART = 1;
 
 bool is_room(int part) {
 	return part >= 1 && part <= 100;
@@ -84,6 +87,7 @@ void fragment() {
 	}
 
 	if (line < 0.5) discard;
-	ALBEDO = pale_beyond > 0.0 && far > pale_beyond ? pale : ink;
+	// (the floor's own lines stay ink: ink-pale is for what a fighter can't reach, 01-world.md)
+	ALBEDO = pale_beyond > 0.0 && far > pale_beyond && part != FLOOR_PART ? pale : ink;
 	ALPHA = 1.0;
 }

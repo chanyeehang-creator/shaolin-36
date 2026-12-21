@@ -21,6 +21,9 @@ For every <scene>.png in the folder (with its _check/<scene>.nohud.png, .world.p
      count: a shape is ink at least SHAPE_PX wide each way.
   6. In the line-up scenes, the black and white on each fighter (Chan, Q3): the easy enemy mostly black, the medium mostly
      white, the boss a mix.
+  7. Measured in a fight (phase 5): the black in the top half of the frame (01-world.md: leave the top half empty), and the
+     room's black right round the opponent, within RING_PX of them, where their arms are the player's warning (no wind-up
+     signals: Chan, 2026-12-20). Lines count here: a busy rack behind a head is many line pixels.
 Writes <folder>/frame-check.md and, for each scene, _check/<scene>.check.png marking what failed (grey in red, stray colour
 in magenta, a hero's grey off the hero in orange) over a faded copy of the frame.
 """
@@ -46,6 +49,8 @@ LINE_OFF = 0.15          # the contour passes within this share of its token's w
 SHAPE_CELL = 4           # black shapes are traced on cells this many pixels wide, wholly ink, less one cell all round...
 SHAPE_PX = 3 * SHAPE_CELL  # ...so anything thinner than this (every line) is left out
 LINE_UP = {"easy": (0.5, 1.0, "mostly black"), "medium": (0.0, 0.5, "mostly white"), "boss": (0.3, 0.7, "a mix")}   # ink's share of the figure
+RING_PX = 28            # (7) the ring round the opponent, in pixels of a 1080-line frame...
+CONTOUR_PX = 10         # ...starting this far out, past their own contour
 EMBLEM_MAX = 0.02        # an enemy may carry one small flat emblem in one pigment (Chan, Q2): at most this share of the figure
 
 HERO_GREYS = {"HeroRobeGrey": "hero-robe", "HeroPaleGrey": "hero-pale"}   # Brand.cs: the only greys a fighter may carry
@@ -275,6 +280,23 @@ def check_scene(folder, scene, tokens, greys):
         big = black_shapes(w.token("ink"), player, opponent, floor)
         rows.append(("A fighter has the largest black shape", "passed" if max(big["hero"], big["opponent"]) > big["elsewhere"] else "failed",
                      f"the opponent's {big['opponent']} pixels, the hero's {big['hero']}, the room's {big['elsewhere']}"))
+
+    # 7. Measured: black in the top half, and the room's black round the opponent (the world alone).
+    if note.get("gameplay", True) and count(player) and count(opponent):
+        ink_w = w.token("ink")
+        top = ink_w.crop((0, 0, frame.size[0], frame.size[1] // 2))
+        rows.append(("Black in the top half", "measured", pct(count(top), top.size[0] * top.size[1])))
+        quarter = (frame.size[0] // 4, frame.size[1] // 4)
+        small = opponent.resize(quarter, Image.Resampling.BOX)
+        def near(px):   # the opponent grown by about px pixels (of a 1080-line frame), with a max filter on the quarter-size mask
+            return threshold(small.filter(ImageFilter.MaxFilter(2 * round(px * frame.size[1] / 1080 / 4) + 1)).resize(frame.size), 0)
+        # (less their own contour, which can lie just outside the mask, the hero and the floor with the foot shadows)
+        ring = without(without(without(near(RING_PX), near(CONTOUR_PX)), player), floor)
+        if count(ring):
+            rows.append(("The room's black round the opponent", "measured",
+                         f"{pct(count(both(ink_w, ring)), count(ring))} of a {RING_PX}-pixel ring round them"))
+        else:
+            rows.append(("The room's black round the opponent", "couldn't check", "only floor round them"))
 
     # 6. Black against white in a line-up.
     if note.get("lineup"):

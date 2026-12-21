@@ -188,6 +188,21 @@ public partial class FightShots : Node
                     },
                     FilmWhen = (_, frames) => frames >= 25,
                 };
+        // The novice (in black) backed against a doorway (black beyond its bars), you walked in to striking distance: does he
+        // stand out from it (phase 5)? Three doors on the practice room's far wall; by name only.
+        yield return new Scene
+        {
+            Name = "doors_novice", Extra = true, Note = "the novice backed against the far wall's doorways, you at striking distance",
+            Setup = a =>
+            {
+                a.ShotDoors = 3;
+                a.ShotPractice("novice");
+            },
+            Script = d => d.Tick < 150
+                ? new ShotInput(SlotInput.None, d.DistanceCm > StrikingDistanceCm ? MoveInput.WalkForward : MoveInput.None, SlotInput.None, MoveInput.WalkBack)
+                : d.DistanceCm > StrikingDistanceCm ? new ShotInput(SlotInput.None, MoveInput.WalkForward, SlotInput.None, MoveInput.None) : ShotInput.None,
+            FilmWhen = (a, frames) => frames >= 240,
+        };
         // The plain floor (F6).
         yield return new Scene
         {

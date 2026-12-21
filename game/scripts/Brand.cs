@@ -256,6 +256,18 @@ public static class Brand
     /// </summary>
     public const float RoomInkBelow = 0.15f;
 
+    /// <summary>
+    /// The chamber (phase 5; Chan, Q6: try the far wall, and what hangs on it, in ink-pale beyond a set distance from the
+    /// camera): the room's lines and black more than this many metres from the camera are ink-pale, as far scenery
+    /// (01-world.md). 0 = all in ink. The fight camera stands about 7.5 m from the opponent at a fight's start and 11 m from the
+    /// far wall behind them.
+    /// </summary>
+    public const float RoomPaleBeyondM = 9.5f;
+
+    /// <summary>The chamber's shelves (phase 5: racks drawn as sparse line drawings, 01-world.md): the chance that the next
+    /// stretch of a shelf is left bare, 15 to 35 cm of it. 0 = as full as Chan's sketches.</summary>
+    public const float RoomShelfGapChance = 0.2f;
+
     /// <summary>The foot shadow: how far the pool reaches past the feet (metres), and how it shrinks to
     /// <see cref="ShadowSmallest"/> of its size for a fighter <see cref="ShadowRiseM"/> metres up (the top of a full 纵云梯).</summary>
     public const float ShadowPastFeetM = 0.2f, ShadowSmallest = 0.35f, ShadowRiseM = 2.4f;

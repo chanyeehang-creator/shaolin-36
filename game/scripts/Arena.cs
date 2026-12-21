@@ -453,8 +453,9 @@ public partial class Arena : Node3D
     /// </summary>
     private ChamberRoom? _room;
     private bool _roomOn = true;
-    /// <summary>The chamber's ink paint (Chan's sketches); F7 shows the grey blocks it was laid out with.</summary>
-    private bool _inkOn = true;
+    /// <summary>The chamber's look, F7 stepping through them: 0 the ink paint (Chan's sketches) with the far room in ink-pale
+    /// (phase 5), 1 all in ink, 2 the grey blocks it was laid out with.</summary>
+    private int _roomLook;
     private Godot.Environment _world = null!;
     /// <summary>The HUD's layer (FightShots hides it for its check renders).</summary>
     private CanvasLayer _hudLayer = null!;
@@ -498,12 +499,12 @@ public partial class Arena : Node3D
     }
 
     /// <summary>How many ways out the chamber shows: the run's (Run.ExitDoorCount); none in the practice arena.</summary>
-    private int RoomExits => _runMode ? _run.ExitDoorCount : 0;
+    private int RoomExits => ShotDoors ?? (_runMode ? _run.ExitDoorCount : 0);
 
     private void BuildRoom(int widthCm, int exits)
     {
         _room?.QueueFree();
-        _room = new ChamberRoom(widthCm, exits, _inkOn);
+        _room = new ChamberRoom(widthCm, exits, _roomLook < 2, _roomLook == 0);
         AddChild(_room);
         ShowRoom(_roomOn);
     }
@@ -691,7 +692,7 @@ public partial class Arena : Node3D
             ShowRoom(!_roomOn);
             if (_runMode) RefreshDoors();
             _event.Text = _roomOn
-                ? "The test chamber [b]on[/b] (Chan's 藏经阁 prison hall; anything between the camera and the fighters hides). F6 goes back to the plain floor, F7 switches its ink paint and the grey blocks."
+                ? "The test chamber [b]on[/b] (Chan's 藏经阁 prison hall; anything between the camera and the fighters hides). F6 goes back to the plain floor, F7 steps through its looks (far room pale, all in ink, the grey blocks)."
                 : "The plain floor. F6 shows the test chamber.";
             return;
         }
@@ -713,11 +714,18 @@ public partial class Arena : Node3D
         }
         if (command == Command.InkToggle)
         {
-            _inkOn = !_inkOn;
-            if (_room != null) _room.Inked = _inkOn;
-            _event.Text = _inkOn
-                ? "The chamber's ink paint [b]on[/b]: paper, ink and black lines. F7 shows the grey blocks."
-                : "The chamber's grey blocks (the layout version). F7 brings back the ink paint.";
+            _roomLook = (_roomLook + 1) % 3;
+            if (_room != null)
+            {
+                _room.Inked = _roomLook < 2;
+                _room.PaleFar = _roomLook == 0;
+            }
+            _event.Text = _roomLook switch
+            {
+                0 => "The chamber's ink paint [b]on[/b], the far room in pale ink. F7: all of it in ink.",
+                1 => "The chamber [b]all in ink[/b], near and far. F7 shows the grey blocks.",
+                _ => "The chamber's grey blocks (the layout version). F7 brings back the ink paint, the far room pale.",
+            };
             return;
         }
         if (command == Command.FeelKit)
