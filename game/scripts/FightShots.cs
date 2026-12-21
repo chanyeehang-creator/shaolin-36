@@ -240,6 +240,50 @@ public partial class FightShots : Node
         };
     }
 
+    /// <summary>
+    /// The HUD (phase 6), by name only: the practice fight against the monk held still, with 铁砂掌 on △ (its Qi version needs
+    /// 3 full icons) and the gauges set: full, half, low (exhausted, 外功 sealed, the Qi version ready), the dry end just after
+    /// a hit, and the pad's glyphs.
+    /// </summary>
+    private static IEnumerable<Scene> HudScenes()
+    {
+        foreach (var (name, note, hp, stamina, qi, foeHp, foeStun, sealedYou, statuses, pad) in new (string, string, int, int, int, int, int, bool, bool, bool)[]
+        {
+            ("hud_full", "full gauges, 4.5 Qi icons (a half-filled bead), the keyboard's glyphs", 0, 0, 45, 0, 0, false, false, false),
+            ("hud_half", "half HP and stamina, 2.3 icons (the Qi version wanting), the opponent at 70% HP and half its stun, statuses as words", 50, 50, 23, 30, 0, false, true, false),
+            ("hud_low", "low HP, exhausted (the stamina stroke hollow), 外功 sealed (struck through), 3 icons (the Qi version ready)", 88, 999, 30, 70, 0, true, false, false),
+            ("hud_pad", "as hud_half with the PlayStation glyphs", 50, 50, 23, 30, 0, false, true, true),
+        })
+            yield return new Scene
+            {
+                Name = name, Note = note, Extra = true,
+                Setup = a =>
+                {
+                    a.ShotPractice("monk", (Slot.Triangle, "tiesha_zhang"));
+                    a.ShotHudState(hp, stamina, qi, foeHp, foeStun > 0 ? foeStun : name == "hud_half" || name == "hud_pad" ? a.ShotDuel.Two.MaxStunGauge / 2 : 0, sealedYou, statuses);
+                    a.ShotGlyphs = pad ? GlyphSet.PlayStation : GlyphSet.Keyboard;
+                    a.HoldStill = true;
+                },
+            };
+        // The dry end of the health stroke a few frames after a hit (it wears away over half a second).
+        yield return new Scene
+        {
+            Name = "hud_damage", Note = "the dry end of the health stroke 4 frames after a 30 HP hit", Extra = true,
+            Setup = a =>
+            {
+                a.ShotPractice("monk", (Slot.Triangle, "tiesha_zhang"));
+                a.ShotHudState(10, 20, 15, 0, 0);
+                a.ShotGlyphs = GlyphSet.Keyboard;
+                a.HoldStill = true;
+            },
+            FilmWhen = (a, frames) =>
+            {
+                if (frames == 50) a.ShotDuel.One.TakeHit(30, 0);
+                return frames >= 54;
+            },
+        };
+    }
+
     private static byte Bit(Slot slot) => (byte)(1 << (int)slot);
 
     /// <summary>The distance between the fighters hasn't changed for <paramref name="frames"/> frames.</summary>
@@ -302,7 +346,7 @@ public partial class FightShots : Node
         show.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(show);
 
-        var scenes = Scenes().Where(s => _only.Count == 0 ? !s.Extra : _only.Contains(s.Name)).ToList();
+        var scenes = Scenes().Concat(HudScenes()).Where(s => _only.Count == 0 ? !s.Extra : _only.Contains(s.Name)).ToList();
         foreach (var name in _only.Where(n => scenes.All(s => s.Name != n))) GD.PushWarning($"fight-shots: no scene '{name}'");
         int filmed = 0;
         foreach (var scene in scenes)
@@ -322,6 +366,8 @@ public partial class FightShots : Node
         arena.Script = script ?? (_ => ShotInput.None);
         _view.AddChild(arena);
         scene.Setup(arena);
+        // The same glyphs on every machine: the keyboard's unless the scene asks for the pad's.
+        arena.ShotGlyphs ??= GlyphSet.Keyboard;
 
         int frames = 0;
         bool ready = false;

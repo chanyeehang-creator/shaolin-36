@@ -270,7 +270,34 @@ public static class Brand
     /// <summary>The flat light on the stick figures when their state colours are on (F10), and on the chamber's grey blocks (F7).</summary>
     public const float StickFigureAmbient = 0.8f;
 
-    /// <summary>The playtest HUD until phase 6: a paper edge round its ink text, so it reads over the black racks too (pixels).</summary>
+    // ================================================================ the HUD (02-interface.md; the Gauges and SkillSeal specimens), at 1080p
+
+    /// <summary>Gauges: track per point (Q16: the specimen's 260 px for 100 HP), and the longest track (Q16: past it, both scale).</summary>
+    public const float GaugePxPerPoint = 2.6f, GaugeTrackMax = 720f;
+    /// <summary>The HP row's centre from the top (level for both fighters, the opponent's name above), and the rows' step.</summary>
+    public const float GaugeHpY = 136f, GaugeRowStep = 40f;
+    /// <summary>Half the height of a track's end tick: on HP, on stamina and the stun gauge (Gauges specimen).</summary>
+    public const float HpTickHalf = 9f, ThinTickHalf = 6f;
+    /// <summary>A stroke starts this far before its track (Gauges specimen: 185 against 188).</summary>
+    public const float StrokeLead = 3f;
+    /// <summary>A Qi bead: its radius, the step between beads, the first one's centre in from the track's start (Gauges specimen).</summary>
+    public const float BeadRadius = 9f, BeadPitch = 26f, BeadInset = 12f;
+    /// <summary>The dry end of the HP stroke (recent damage) wears away over this long (02-interface.md: about half a second).</summary>
+    public const float DryEndSeconds = 0.5f;
+    /// <summary>A stroke draws in over this many frames; a stamp (a bead that fills) lands in this many (README.md Motion: 12-18, 5-7).</summary>
+    public const int StrokeDrawFrames = 15, StampFrames = 6;
+    /// <summary>A bead that fills lands from this much bigger, with no bounce (the "pop", Chan 2026-12-21).</summary>
+    public const float StampStartScale = 1.35f;
+    /// <summary>A seal is 72 px (02-interface.md); the gap down the rack; the corner bead; the held frame's margin (SkillSeal specimen).</summary>
+    public const float SealSize = 72f, SealGap = 14f, SealBeadRadius = 7f, SealHeldMargin = 7f;
+    /// <summary>A face-button glyph's ring and the mark inside it; a shoulder or key glyph's box (SkillSeal specimen).</summary>
+    public const float GlyphRadius = 12f, GlyphMark = 5f, KeyBoxWidth = 34f, KeyBoxHeight = 22f;
+    /// <summary>The dashed square of an empty slot: dash and gap (SkillSeal specimen: 4 5).</summary>
+    public const float EmptyDash = 4f, EmptyGap = 5f;
+    /// <summary>How wide the event lines run under your gauges, and the chain counter's column at the right edge.</summary>
+    public const float EventLineWidth = 760f, ChainColumnWidth = 320f;
+
+    /// <summary>A paper edge round ink text on screen (the HUD and the F9 playtest text), so it reads over the black racks (pixels).</summary>
     public const int PlaytestTextEdge = 6;
 
     /// <summary>The pause and run screens' backing until phase 7 turns them into the Ink page: ink, a little see-through as before.</summary>

@@ -36,6 +36,8 @@ public enum Command
     HitboxToggle,
     /// <summary>The stick figures' state colours and their legend on and off (F10, a debug aid, off: Chan, Q11).</summary>
     StateColours,
+    /// <summary>The playtest text (status lines, numbers, pad line, help, the brain's intent) on and off (F9; off: Chan, Q12).</summary>
+    DebugText,
 }
 
 /// <summary>
@@ -84,6 +86,24 @@ public static class Controls
 
     // Last value of each pad's trigger, to turn a trigger pull into one press.
     private static readonly Dictionary<(int device, JoyAxis axis), float> LastAxis = new();
+
+    /// <summary>The slot's first key, short, for the seals' keyboard glyphs (J, I, L, K, Q, Shift, E, F).</summary>
+    public static string KeyName(Slot slot)
+    {
+        foreach (var b in Bindings)
+            if (b.Slot == slot && b.Keys.Length > 0) return b.Keys[0].ToString();
+        return "";
+    }
+
+    /// <summary>The device behind a press, if any: the seals' glyphs follow the last one used (02-interface.md).</summary>
+    public static GlyphSet? DeviceOf(InputEvent e) => e switch
+    {
+        InputEventKey { Pressed: true } => GlyphSet.Keyboard,
+        InputEventMouseButton { Pressed: true } => GlyphSet.Keyboard,
+        InputEventJoypadButton { Pressed: true } => GlyphSet.PlayStation,
+        InputEventJoypadMotion m when System.Math.Abs(m.AxisValue) >= Deadzone => GlyphSet.PlayStation,
+        _ => null,
+    };
 
     /// <summary>The keys and buttons for a slot, for the loadout screen.</summary>
     public static string LabelOf(Slot slot)
@@ -176,6 +196,7 @@ public static class Controls
                     case Key.F6: return key.Echo ? Command.None : Command.RoomToggle;
                     case Key.F7: return key.Echo ? Command.None : Command.InkToggle;
                     case Key.F8: return key.Echo ? Command.None : Command.HitboxToggle;
+                    case Key.F9: return key.Echo ? Command.None : Command.DebugText;
                     case Key.F10: return key.Echo ? Command.None : Command.StateColours;
                     case Key.T: return key.Echo ? Command.None : Command.DummyToggle;
                     case Key.W:

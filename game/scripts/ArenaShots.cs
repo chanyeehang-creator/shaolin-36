@@ -69,6 +69,32 @@ public partial class Arena
         spot = look + right * 3.1f + Vector3.Up * 0.35f;
     }
 
+    /// <summary>The seals' glyphs in a shot (null: the last device used, as in play; a pad plugged in would pick its glyphs).</summary>
+    internal GlyphSet? ShotGlyphs { get; set; }
+
+    /// <summary>
+    /// The HUD scenes (phase 6): you lose <paramref name="hpLost"/> HP and <paramref name="staminaLost"/> stamina and hold
+    /// <paramref name="qi"/> Qi (tenths of an icon); the opponent loses <paramref name="foeHpLost"/> HP and
+    /// <paramref name="foeStunLost"/> stun; <paramref name="sealYou"/>: your 外功 is sealed (点穴), and a few statuses for the words.
+    /// </summary>
+    internal void ShotHudState(int hpLost, int staminaLost, int qi, int foeHpLost, int foeStunLost, bool sealYou = false, bool statuses = false)
+    {
+        var you = _duel.One;
+        var foe = _duel.Two;
+        if (hpLost > 0) you.TakeHit(hpLost, 0);
+        if (staminaLost > 0) you.LoseStamina(staminaLost);
+        // Run dry, some breath is back but not enough: the stroke shows hollow, as while exhausted in play.
+        if (you.IsExhausted) you.GainStamina(you.MaxStamina / 4);
+        if (qi > 0) you.GainQi(qi);
+        if (foeHpLost > 0) foe.TakeHit(foeHpLost, 0);
+        if (foeStunLost > 0) foe.TakeStunDamage(foeStunLost);
+        if (sealYou) you.Seal(600);
+        if (!statuses) return;
+        you.WeakenAttack(600, _rules.AttackDownPct);
+        foe.Cripple(600);
+        foe.WeakenDefense(600, _rules.DefenseDownPct);
+    }
+
     /// <summary>No ticks while true (the frame being filmed); the screen still draws.</summary>
     internal bool HoldStill { get; set; }
 

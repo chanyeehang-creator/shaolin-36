@@ -65,7 +65,7 @@ public partial class Arena : Node3D
     /// Debug floating text over the capsules ("-6", "Blocked!", "Parried!"). A playtest aid,
     /// not the real game's UI: set this to false to start with it off, or press F2 in game.
     /// </summary>
-    private const bool FloatingTextOnByDefault = true;
+    private const bool FloatingTextOnByDefault = false;
     private const float FloatSeconds = 0.9f;
     private const float FloatRise = 0.8f; // metres over its life
 
@@ -235,6 +235,8 @@ public partial class Arena : Node3D
 
     private void NewDuel()
     {
+        _hudView.Fight++;
+        _voice = "";
         _lean[0] = _lean[1] = 0;
         // A new fight: the guard hand starts from the stance's own, to be walked in again.
         _player?.NewFight();
@@ -389,6 +391,7 @@ public partial class Arena : Node3D
         var hud = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Theme = PlaytestTheme(font) };
         hud.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         layer.AddChild(hud);
+        BuildHud(layer);
         _status = Rich(new Vector2(16, 12), new Vector2(1100, 90));
         _event = Rich(new Vector2(16, 100), new Vector2(1100, 70));
         _pad = new Label { Position = new Vector2(16, 170) };
@@ -637,6 +640,7 @@ public partial class Arena : Node3D
     {
         // Played by a FightShots script: the pad, keyboard and mouse do nothing.
         if (Script != null) return;
+        if (Controls.DeviceOf(e) is { } device) _glyphs = device;
         var described = Controls.Describe(e);
         if (described != null) _lastPadInput = described;
 
@@ -733,6 +737,12 @@ public partial class Arena : Node3D
         {
             _floatingText = !_floatingText;
             if (!_floatingText) ClearFloats();
+            Say(_floatingText ? "Floating text on. F2 hides it." : "Floating text off. F2 shows it.");
+            return;
+        }
+        if (command == Command.DebugText)
+        {
+            ToggleDebugText();
             return;
         }
 
@@ -1005,9 +1015,12 @@ public partial class Arena : Node3D
         var scripted = Script?.Invoke(_duel);
         var input = scripted?.One ?? new SlotInput(_pending, Controls.SlotsHeld());
         _pending = 0;
-        if (_floatingText && _duel.One.IsExhausted && PressedUnaffordable(input))
-            Float(Side.One, "No stamina!", ExhaustedColor);
-        if (_floatingText && _duel.One.CanAct) PressedBlocked(input);
+        if (_duel.One.IsExhausted && PressedUnaffordable(input))
+        {
+            Say("No stamina.");
+            if (_floatingText) Float(Side.One, "No stamina!", ExhaustedColor);
+        }
+        if (_duel.One.CanAct) PressedBlocked(input);
 
         // The opponent doesn't think during hit-stop, so its own timers stay in step with the fight.
         var opponent = _clock.IsFrozen ? BrainInput.None
@@ -1045,6 +1058,7 @@ public partial class Arena : Node3D
             if (hit.Wall)
             {
                 _event.Text = Describe(hit);
+                Say(Voice(hit));
                 if (_floatingText) FloatsFor(hit);
                 continue;
             }
@@ -1063,6 +1077,7 @@ public partial class Arena : Node3D
                 _combo = 0;
             }
             _event.Text = Describe(hit);
+            Say(Voice(hit));
             if (_floatingText) FloatsFor(hit);
         }
 
@@ -1091,11 +1106,13 @@ public partial class Arena : Node3D
             _event.Text += _duel.Two.IsDown
                 ? $"\n[font_size=28][b]You clear chamber {_run.Chamber}![/b][/font_size]  Press any button to go on."
                 : "\n[font_size=28][b]You were defeated.[/b][/font_size]  Press any button.";
+            Say(_duel.Two.IsDown ? $"Chamber {_run.Chamber} falls." : "You fall.");
         }
         else if (_duel.IsOver)
         {
             var winner = _duel.Two.IsDown ? "You win" : "Your opponent wins";
             _event.Text += $"\n[font_size=28][b]{winner}![/b][/font_size]  Press Enter, or Start on the pad, to fight again.";
+            Say(_duel.Two.IsDown ? "It falls." : "You fall.");
         }
     }
 
@@ -1108,6 +1125,7 @@ public partial class Arena : Node3D
             _event.Text = side == Side.One
                 ? $"[color=#ccffff][b]Escaped![/b][/color] You quick-stepped out of the combo ({f.QuickStepStamina} stamina). No just dodge from an escape."
                 : "[color=#ccffff][b]Your opponent stepped out[/b][/color] of your combo.";
+            Say(side == Side.One ? "Quick step. You are out." : "It steps out.");
             if (_floatingText) Float(side, "Escape!", InvincibleColor);
             return;
         }
@@ -1115,6 +1133,7 @@ public partial class Arena : Node3D
         _event.Text = side == Side.One
             ? $"[color=#ccffff][b]Escaped![/b][/color] You broke out of the combo with {f.Technique!.Name} ({f.Technique.StaminaCost} stamina). No just dodge from an escape."
             : $"[color=#ccffff][b]Your opponent escaped[/b][/color] your combo with {f.Technique!.Name}.";
+        Say(side == Side.One ? $"{f.Technique!.Name}. You are out." : "It breaks out.");
         if (_floatingText) Float(side, "Escape!", InvincibleColor);
     }
 
@@ -1126,10 +1145,12 @@ public partial class Arena : Node3D
         {
             var t = PlayerLoadout[s];
             if (!input.IsPressed(s) || t == null) continue;
+            Say(VoiceBlocked(f, t));
+            if (!_floatingText) { if (f.IsSealedFrom(t) || f.Qi < t.QiCost) return; continue; }
             if (f.IsSealedFrom(t))
                 Float(Side.One, t.Category == Category.Qinggong ? (f.IsPetrified ? "Petrified!" : "轻功 locked!")
                     : t.Category == Category.Neigong ? "内功 sealed!" : t.IsGrab ? "No grabs!" : "外功 sealed!", SealColor);
-            else if (f.Qi < t.QiCost) Float(Side.One, $"Need {t.QiCost} Qi", QiColor);
+            else if (f.Qi < t.QiCost) Float(Side.One, $"{QiText.Of(t.QiCost - f.Qi)} short", QiColor);
             else continue;
             return;
         }
@@ -1173,8 +1194,9 @@ public partial class Arena : Node3D
         {
             if (hit.Defender != side || !hit.Landed) continue;
             _event.Text += you
-                ? $"\n[color=#ff6666][b]{before.Name} broken![/b][/color] The hit stopped it; the {before.QiCost} Qi is gone."
-                : $"\n[color=#7dffb0][b]You broke its {before.Name}![/b][/color] Nothing from it, and its {before.QiCost} Qi is gone.";
+                ? $"\n[color=#ff6666][b]{before.Name} broken![/b][/color] The hit stopped it; the {QiText.Of(before.QiCost)} is gone."
+                : $"\n[color=#7dffb0][b]You broke its {before.Name}![/b][/color] Nothing from it, and its {QiText.Of(before.QiCost)} is gone.";
+            Say(you ? $"{before.Name} breaks. {QiText.Of(before.QiCost)} lost." : $"Its {before.Name} breaks.");
             if (_floatingText) Float(side, before.IsHeal ? "Heal broken!" : "易筋经 broken!", DamageOnYouColor);
             return;
         }
@@ -1197,12 +1219,13 @@ public partial class Arena : Node3D
         var f = side == Side.One ? _duel.One : _duel.Two;
         if (!f.Empowered || f.Technique == before || f.MoveFrame != 0) return;
         var t = f.Technique!;
-        _event.Text = $"[color=#ffd640][b]Qi {t.Name}![/b][/color] {(side == Side.One ? "You spent" : "Your opponent spent")} {t.EmpowerQi} Qi: " +
+        if (side == Side.One) Say($"{t.Name} with Qi. {QiText.Of(t.EmpowerQi)} spent.");
+        _event.Text = $"[color=#ffd640][b]Qi {t.Name}![/b][/color] {(side == Side.One ? "You spent" : "Your opponent spent")} {QiText.Of(t.EmpowerQi)}: " +
                       $"{t.EmpowerDamagePct}% damage{(t.EmpowerArmor ? ", and hits won't stop it until it lands (hyper armor)" : "")}.";
         if (_floatingText)
         {
             Float(side, $"Qi {t.Name}!", QiColor);
-            Float(side, $"-{t.EmpowerQi} Qi", QiColor);
+            Float(side, QiText.Spent(t.EmpowerQi), QiColor);
         }
     }
 
@@ -1212,12 +1235,14 @@ public partial class Arena : Node3D
         var f = _duel[side];
         if (f.SecondWindThisTick > 0)
         {
-            _event.Text += $"\n[color=#ffd640][b]山穷仙境![/b][/color] All your Qi became {f.SecondWindThisTick} stamina: you're not exhausted.";
+            _event.Text += $"\n[color=#ffd640][b]山穷仙境![/b][/color] Your full Qi icons became {f.SecondWindThisTick} stamina: you're not exhausted.";
+            if (side == Side.One) Say("山穷仙境. Your Qi becomes stamina.");
             if (_floatingText) Float(side, $"山穷仙境 +{f.SecondWindThisTick} stamina", StaminaColor);
         }
         if (f.LastStandThisTick > 0)
         {
-            _event.Text = $"[color=#ffd640][b]濒死逢生![/b][/color] Knocked out, but all your Qi turned into {f.LastStandThisTick} HP (once a chamber).";
+            _event.Text = $"[color=#ffd640][b]濒死逢生![/b][/color] Knocked out, but your full Qi icons turned into {f.LastStandThisTick} HP (once a chamber).";
+            if (side == Side.One) Say("濒死逢生. Your Qi becomes life.");
             if (_floatingText) Float(side, $"濒死逢生 +{f.LastStandThisTick} HP", HealColor);
         }
     }
@@ -1228,8 +1253,9 @@ public partial class Arena : Node3D
         var f = _duel.One;
         if (f.ChainVersion == chainBefore || f.Chain.Count == 0 || !f.Chain[f.Chain.Count - 1].QiChain) return;
         int cost = f.Loadout.KnackOf(KnackIds.WuzhaoRuyi)?.Value("qi_cost") ?? 0;
-        _event.Text = $"[color=#ffd640][b]Qi chain![/b][/color] 无招如意 spent {cost} Qi to chain {f.Technique!.Name} from its first hit.";
-        if (_floatingText) Float(Side.One, $"Qi chain! -{cost} Qi", QiColor);
+        _event.Text = $"[color=#ffd640][b]Qi chain![/b][/color] 无招如意 spent {QiText.Of(cost)} to chain {f.Technique!.Name} from its first hit.";
+        Say($"无招如意. {QiText.Of(cost)} spent.");
+        if (_floatingText) Float(Side.One, $"Qi chain! {QiText.Spent(cost)}", QiColor);
     }
 
     private static readonly Color StunColor = new(1.00f, 0.70f, 0.25f);
@@ -1248,6 +1274,7 @@ public partial class Arena : Node3D
         if (f.StunBrokeThisTick)
         {
             if (_floatingText) Float(side, "DIZZY!", StunDizzyColor);
+            Say(you ? "You are dizzy." : "It is dizzy.");
             _event.Text += you
                 ? "\n[color=#ff4d4d][b]Stun broken: you're dizzy![/b][/color]"
                 : $"\n[color=#ff4d4d][b]Stun broken: your opponent is dizzy for {Seconds(f.DizzyFramesLeft)}![/b][/color] It can't act or " +
@@ -1376,12 +1403,12 @@ public partial class Arena : Node3D
 
         if (hit.JustDodged && hit.EarlyDodge)
             return mine
-                ? $"[color=#ccffff][b]Just dodged.[/b][/color] Your opponent read your {name} and dashed clear before it came out (+{hit.DefenderQiGained} Qi to it)."
-                : $"[color=#ccffff][b]JUST DODGE![/b][/color] You read {name} and dashed clear before it came out. +{hit.DefenderQiGained} Qi.";
+                ? $"[color=#ccffff][b]Just dodged.[/b][/color] Your opponent read your {name} and dashed clear before it came out ({QiText.Gained(hit.DefenderQiGained)} to it)."
+                : $"[color=#ccffff][b]JUST DODGE![/b][/color] You read {name} and dashed clear before it came out. {QiText.Gained(hit.DefenderQiGained)}.";
         if (hit.JustDodged)
             return mine
-                ? $"[color=#ccffff][b]Just dodged.[/b][/color] Your opponent's 轻功 dash slipped your {name} (+{hit.DefenderQiGained} Qi to it)."
-                : $"[color=#ccffff][b]JUST DODGE![/b][/color] {name} passed through your 轻功 dash. +{hit.DefenderQiGained} Qi.";
+                ? $"[color=#ccffff][b]Just dodged.[/b][/color] Your opponent's 轻功 dash slipped your {name} ({QiText.Gained(hit.DefenderQiGained)} to it)."
+                : $"[color=#ccffff][b]JUST DODGE![/b][/color] {name} passed through your 轻功 dash. {QiText.Gained(hit.DefenderQiGained)}.";
 
         switch (hit.Parry)
         {
@@ -1557,7 +1584,7 @@ public partial class Arena : Node3D
         if (hit.JustDodged)
         {
             Float(defender, "Just dodge!", InvincibleColor);
-            if (hit.DefenderQiGained > 0) Float(defender, $"+{hit.DefenderQiGained} Qi", QiColor);
+            if (hit.DefenderQiGained > 0) Float(defender, QiText.Gained(hit.DefenderQiGained), QiColor);
             return;
         }
 
@@ -1568,7 +1595,7 @@ public partial class Arena : Node3D
                 if (hit.ParryEffect!.DefenderStaminaRefund > 0) Float(defender, $"+{hit.ParryEffect.DefenderStaminaRefund} stamina", StaminaColor);
                 Float(attacker, "Stagger!", StaggerColor);
                 if (_duel[attacker].UsesStamina) Float(attacker, $"-{hit.ParryEffect.AttackerStaminaLoss} stamina", StaminaColor);
-                if (hit.DefenderQiGained > 0) Float(defender, $"+{hit.DefenderQiGained} Qi", QiColor);
+                if (hit.DefenderQiGained > 0) Float(defender, QiText.Gained(hit.DefenderQiGained), QiColor);
                 return;
             case ParryOutcome.Parried:
                 Float(defender, hit.Damage > 0 ? $"Blocked -{hit.Damage}" : "Blocked!", ParryColor);
@@ -1588,7 +1615,7 @@ public partial class Arena : Node3D
             case ClashOutcome.PerfectClash:
                 Float(attacker, "Perfect clash!", ParryPerfectColor);
                 Float(defender, "Stagger!", StaggerColor);
-                if (hit.AttackerQiGained > 0) Float(attacker, $"+{hit.AttackerQiGained} Qi", QiColor);
+                if (hit.AttackerQiGained > 0) Float(attacker, QiText.Gained(hit.AttackerQiGained), QiColor);
                 return;
             case ClashOutcome.TargetWins:
                 Float(defender, "CLASH!", StartupColor);
@@ -1720,8 +1747,9 @@ public partial class Arena : Node3D
         _event.Position = new Vector2(16, below);
         _pad.Position = new Vector2(16, below + Mathf.Max(70f, _event.GetContentHeight()));
         _pad.Text = Controls.PadStatus() + (_lastPadInput.Length > 0 ? $"   ·   last pad input: {_lastPadInput}" : "");
+        UpdateHud();
         _help.Text =
-            (_runMode ? "Demo run (F4: practice arena)  ·  " : "Practice arena (F4: back to the demo run)  ·  ") + "Walk any way: W/A/S/D, arrows, D-pad or left stick (forward = toward your opponent)  ·  Quick step: double-tap a direction  ·  ✕ 轻功 (aim with a direction; the dash breaks combos, 纵云梯 jumps over)  ·  ○ 点穴  ·  R1 炼气  ·  R2 擒拿 (beats parry and guard; grabbed: press a grab to break out)  ·  L1 防身 (硬气功: hold)  ·  Knocked down: any button rises, a direction rolls  ·  " + (_runMode ? "Pause: Tab / Esc / pad Start  ·  " : "Pause menu (switch each category's move): Tab / Esc / pad Start  ·  Opponent still/fight: T / pad Select  ·  Restart: Enter  ·  ") + "Half speed: F1  ·  Floating text: F2  ·  Feel kit: F3  ·  3D model: F5  ·  Chamber: F6  ·  Ink paint: F7  ·  Hit areas: F8  ·  State colours: F10\n" +
+            (_runMode ? "Demo run (F4: practice arena)  ·  " : "Practice arena (F4: back to the demo run)  ·  ") + "Walk any way: W/A/S/D, arrows, D-pad or left stick (forward = toward your opponent)  ·  Quick step: double-tap a direction  ·  ✕ 轻功 (aim with a direction; the dash breaks combos, 纵云梯 jumps over)  ·  ○ 点穴  ·  R1 炼气  ·  R2 擒拿 (beats parry and guard; grabbed: press a grab to break out)  ·  L1 防身 (硬气功: hold)  ·  Knocked down: any button rises, a direction rolls  ·  " + (_runMode ? "Pause: Tab / Esc / pad Start  ·  " : "Pause menu (switch each category's move): Tab / Esc / pad Start  ·  Opponent still/fight: T / pad Select  ·  Restart: Enter  ·  ") + "Half speed: F1  ·  Floating text: F2  ·  Feel kit: F3  ·  3D model: F5  ·  Chamber: F6  ·  Ink paint: F7  ·  Hit areas: F8  ·  Playtest text: F9  ·  State colours: F10\n" +
             "Buttons: " + string.Join("   ", Slots.All.Where(s => PlayerLoadout[s] != null)
                 .Select(s => $"{Slots.Label(s)} {PlayerLoadout[s]!.Name}{UpgradeMark(PlayerLoadout, PlayerLoadout[s]!)} ({Controls.LabelOf(s)})"));
     }
@@ -1911,6 +1939,7 @@ public partial class Arena : Node3D
         bool live = f.State.IsInMove() && f.Technique!.Chains;
         bool show = !RunRoaming && !RunScreenUp && f.Chain.Count > 0 && (live || _duel.Tick < _chainUntilTick);
         _chainLabel.Visible = show;
+        FillChain(f, show);
         if (!show)
         {
             _comboShown = combo;
@@ -1943,7 +1972,7 @@ public partial class Arena : Node3D
     {
         const int width = 10;
         int filled = f.MaxQi == 0 ? 0 : (int)System.Math.Round(width * (double)f.Qi / f.MaxQi);
-        return $"[color=#ffd640]{new string('█', filled)}[/color][color=#444444]{new string('█', width - filled)}[/color] {f.Qi}/{f.MaxQi}";
+        return $"[color=#ffd640]{new string('█', filled)}[/color][color=#444444]{new string('█', width - filled)}[/color] {QiText.OutOf(f.Qi, f.MaxQi)}";
     }
 
     /// <summary>What the opponent brain is up to, in plain words.</summary>

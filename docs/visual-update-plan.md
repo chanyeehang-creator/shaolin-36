@@ -26,6 +26,16 @@ Where these differ from the sections below, these win.
 - Gone with the rings: the rings inside the hit marks (perfect parry, perfect clash, Qi strikes, grabs, the energy break;
   section 7, Q36). Q9, Q33, Q34 and Q35 no longer apply.
 
+**Qi in icons (Chan, 2026-12-21), built with the HUD in phase 6.** A gameplay change Chan asked for, so phase 6 may touch the core
+and the sheets for it (with tests and the data check), and only for it.
+- One Qi icon is 10 of today's points. The sheets are written in icons too (铁砂掌 with Qi costs 3, a hit earns 0.2); inside,
+  the core counts tenths of an icon, so it stays whole numbers. 狮吼功's 15 rounds up to 2, the dive kick's 5 to 1.
+- Only full icons are spent. 山穷仙境 and 濒死逢生 ("all your Qi") take the full icons and leave the one still charging.
+  Taking the opponent's Qi (the 铁砂掌 upgrade, 擒王气崩) may take part of an icon.
+- Everyone's Qi stops at 10 icons. Once the player's max is 10, the Medicine and Elixirs doors stop offering Qi.
+- On screen: one bead per icon, the charging one filling from the bottom (`02-interface.md:10`; Chan picked this over a fade-in);
+  a bead that fills pops once and keeps its ink ring, with no glow. Every Qi text shows the bead ("3 ● short.", "+0.2 ●").
+
 **Setup.** The gameplay work is committed on `claude/project-thread-r20run`, in groups, and pushed for one PR into `main`. The
 罗汉拳 side-chop test is fixed. The 易筋经 test waits for Chan's answer. Chan opens every PR from the link I give; no `gh`.
 
@@ -243,6 +253,38 @@ checks that fail on the room (the largest black shape, the black share) keep fai
 - Still cut away, as before: the near wall when your back is to it (the camera stands behind it, so it would fill the screen), and
   anything once the camera is out past the floor's edge.
 - Now shown where it was hidden: a pillar further along a wall you walk beside can stand in view; it can't cover a fighter.
+
+**Phase 6 (2026-12-21): the HUD, and Qi in icons.** On `claude/visual-6-hud`, cut from the touch fix.
+- **Qi in icons** (the decision above): `QiIcons` in the core reads and writes icons to one decimal; the rules, run, techniques,
+  upgrades and knacks sheets are in icons, the data check names the unit, and 18 new tests hold Chan's values, the cap and the
+  doors at the cap. Only full icons are spent: 山穷仙境 and 濒死逢生 now take the full icons and leave the one charging. Every
+  Qi text in the game goes through `QiText` ("3 ●", "+0.2 ●", "0.5 ● short.").
+- **The HUD** (`game/scripts/Hud/FightHud.cs`, one drawn control instead of the four files the plan named): laid out at 1920 ×
+  1080 and scaled by the screen's height, in place of a stretch setting in `project.godot`, which would have moved every old text
+  line too. Type never drops under the README's floors (20 px running text, 14 px any text). Every size is in `Brand.cs`.
+  - Health: the specimen's brush stroke (its wobbly edges and torn tip copied, then stretched) in `cinnabar` on a hair track,
+    2.6 px a point up to 720 px (Q16). Damage leaves the specimen's four dry bristles, which shrink away over half a second.
+  - Stamina: the thin `malachite` stroke, drawn as an outline while exhausted. The enemy's stun gauge in its place: a `gamboge`
+    hairline as long as its health track, emptying and refilling over the dizzy time (Q15).
+  - Qi: one bead per icon, `azurite` in an ink ring, the charging one filled from the bottom. A bead that fills lands from 1.35×
+    in 6 frames, no bounce, no glow. Beads carried into a fight don't pop.
+  - The opponent mirrored at the top right, its rank above (Disciple, Monk, Abbot; no names yet, Q21).
+  - The eight seals down the left edge (Q18): ink field and paper character when ready; paper field and ink frame when short of
+    stamina or Qi; the specimen's `cinnabar` stroke through when sealed (封, 封内, 禁擒: Q13); a second frame while its move is
+    on; the corner bead on a move with a Qi version (`gamboge` when you have the full icons for it, empty when not); a dashed
+    square on an empty button. Each seal's glyph to its right: the keyboard's key in a box, or the PlayStation marks in a ring
+    (the specimen's), following the last device touched; shots always show the keyboard's unless the scene asks.
+  - Other statuses as plain words under that fighter's gauges (Q13). The chain counter in plain ink at the right edge (Q14).
+  - The event line under your gauges, in the game's voice (04-voice.md): short, no exclamation marks, nothing the gauges
+    already show (no damage numbers). It holds two seconds, or while you stand at a door, then goes (no fade). The opponent's
+    Qi version is never announced (no word may warn of an attack). Ink text has a thin paper edge so it reads over the racks.
+- **The old text behind F9** (Q12, off): the status lines, numbers by the gauges, the pad line, the help line, the long event
+  text and the brain's intent. **F2** floating text is now off by default too.
+- **Pictures:** `docs/visual-update/phase-6/`: the 25 standard scenes, five HUD scenes filmed by name (`hud_full`, `hud_half`,
+  `hud_low`, `hud_damage`, `hud_pad`), `hud_closeups.png` (the five side by side, enlarged) and two at Godot's default 1152 × 648
+  window. Frame check on the standard 25: 18 failures, down from phase 4's 44. The 26 gone are the old playtest text's colours
+  (its gold and grey bars). None is new. What is left: the room's black shapes (11, the room homework), the pause and run
+  screens (6, phase 7), and the grab wind-up's 92 grey pixels (as before). The HUD scenes pass every colour and pigment check.
 
 **Brand folder:** `D:\Shaolin 36 pose reference\shaolin-36-brand\brand` (the folder that holds `NOTES.md`). It is read-only.
 Everything in it was read: `NOTES.md`, `README.md`, `guides/01-world.md` to `05-forms.md`, `tokens.json`, the 11 renders in
@@ -615,6 +657,8 @@ when pieces are rebuilt.
 
 ### Phase 6: HUD
 
+**Built 2026-12-21 on `claude/visual-6-hud`, with the Qi-in-icons change; see "Phase 6" under Phase notes.**
+
 **Files:** new `game/scripts/Hud/` (`Gauges.cs`, `SkillSeals.cs`, `Glyphs.cs`, `HudRoot.cs`), `Arena.cs` (the playtest text
 moves to a debug layer, per Q12), `Controls.cs` (remembers the last device used, for glyphs), `game/project.godot` (design size
 1920 × 1080, interface scaled to the window), `BrandTheme.cs`, the fonts.
@@ -798,9 +842,9 @@ Nothing here will be made up. Until an asset arrives, its part of a phase waits.
 
 | Asset | Needed by | Put it in |
 | --- | --- | --- |
-| **Fonts** (all SIL OFL, `NOTES.md:25`): Source Serif 4 (variable, with weights 400 to 900), Source Sans 3 (variable, 400 to 600), Ma Shan Zheng Regular. Later, for Chinese screens: Noto Serif SC and Noto Sans SC. Include each font's `OFL.txt`. | Phase 6 (seals, gauges), phase 8 | `game/art/fonts/` |
-| **Brush shapes:** the health stroke and its dry bristle end, the stamina stroke, the rating mark, the bagua's trigram bars, the focus underline. These come from the specimens or `menus.html` if Q29 is yes, otherwise as SVG from you. | Phases 6, 8 | `game/art/ui/brush/` |
-| **Button glyphs**, one set per device (PlayStation now; Xbox, keyboard and Steam Deck later), as SVG. Or permission to draw the simple ones (ring, □ △ ○ ✕, a box with L1 to R2) in code from the tokens. | Phase 6 | `game/art/ui/glyphs/<device>/` |
+| **Fonts** (all SIL OFL, `NOTES.md:25`): Source Serif 4 (variable, with weights 400 to 900), Source Sans 3 (variable, 400 to 600), Ma Shan Zheng Regular. Later, for Chinese screens: Noto Serif SC and Noto Sans SC. Include each font's `OFL.txt`. **Still needed:** phase 6 runs on the system fallbacks in `Brand.cs` (on this Windows 11 machine: KaiTi for the seals, Noto Serif SC for the event line, Noto Sans SC for labels; another machine may pick others), which change the look until the real fonts arrive. | Phase 6 (seals, gauges), phase 8 | `game/art/fonts/` |
+| **Brush shapes:** the health stroke and its dry bristle end, the stamina stroke, the rating mark, the bagua's trigram bars, the focus underline. These come from the specimens or `menus.html` if Q29 is yes, otherwise as SVG from you. **Phase 6:** the health stroke, its dry end and the stamina stroke are copied from the Gauges specimen into code (Q29 yes); nothing needed. | Phases 6, 8 | `game/art/ui/brush/` |
+| **Button glyphs**, one set per device (PlayStation now; Xbox, keyboard and Steam Deck later), as SVG. Or permission to draw the simple ones (ring, □ △ ○ ✕, a box with L1 to R2) in code from the tokens. **Phase 6:** drawn in code from the SkillSeal specimen (Q29), keyboard and PlayStation (Q19); SVGs only if you want other shapes. | Phase 6 | `game/art/ui/glyphs/<device>/` |
 | **The cinnabar seal** for the title and the KO verdict (its two characters are provisional, `README.md:50`), as SVG. Or permission to set it in Ma Shan Zheng inside a `radius-seal` square. | Phases 7, 8 | `game/art/ui/seal/` |
 | **Black-and-white masks**, one per model, the same size as its tone texture (only if Q2 is (b)). | Phase 4 | `game/art/characters/<model>/<model>_mask.png`, source in `art-source/` |
 | **The foot shadow's ragged edge** as a picture, or permission to make the edge in the shader from noise. | Phase 4 | `game/art/fx/foot_shadow.png` |
