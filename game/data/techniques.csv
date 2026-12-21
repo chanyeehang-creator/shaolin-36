@@ -5,6 +5,8 @@
 # 罗汉拳 rhythm (Chan's 2nd playtest, then 30% faster after hit-stop arrived): 0.22 s wind-up, hit 1, 0.37 s, hit 2, 0.15 s, hit 3, 0.37 s, hit 4.
 # Chained on the first frame the hits land on frames 13, 35, 44, 66 (were 19, 49, 61, 91). Each link still has 5 frames to chain and combo.
 # stamina = paid when the move starts (each hit of a string pays its own). A perfect parry refunds the parry's cost.
+# qi = Qi icons the move needs and spends when it starts (Chan, 2026-12-21: Qi is counted in icons, one bead each on screen;
+#   whole icons only are spent, so a cost is a whole number).
 # 罗汉拳 and 虎形拳 cost about 30% less (Chan: stamina mattered more than expected): 罗汉拳 6, 6, 6, 10 (was 8, 8, 9, 14), 虎形拳 6, 6, 8 (was 9, 9, 12).
 # next = id of the next hit in the string; chain_window = first N recovery frames where pressing again starts it.
 # chain = Chan's combo chain number, 1 (a starter) to 5 (a finisher), on every attack hit (外功 内功 点穴 擒拿); empty for 轻功 防身 炼气.
@@ -21,9 +23,9 @@
 # 少林柔掌 (Chan's balance patch): 2 wind-up, then 3 block + 4 perfect + 10 block = 17-frame window, 10 recovery if nothing hits.
 #           Press 2-4 frames early: blocked. 5-8 frames before the hit: perfect. After a block you're free in parry_recovery (5).
 #           You and the boss (chamber 10) can raise 少林柔掌 or 硬气功 out of hitstun, in the middle of a combo; no other opponent can (Chan).
-# empower_qi = if you have this much Qi when the move starts, it spends it and is empowered (0 = no empowered version).
+# empower_qi = if you have this many Qi icons when the move starts, it spends them and is empowered (0 = no empowered version).
 # empower_damage_pct = empowered damage as % of damage (200 = double). empower_armor = empowered move has hyper armor in startup and active (hits deal damage but don't interrupt it).
-# 铁砂掌 (Chan's test): one heavy palm, 0.6 s wind-up, 3 hit frames, 0.53 s recovery. With 30+ Qi: spends 30, hyper armor, double damage.
+# 铁砂掌 (Chan's test): one heavy palm, 0.6 s wind-up, 3 hit frames, 0.53 s recovery. With 3 Qi icons: spends 3, hyper armor, double damage.
 #           It stands its ground through the wind-up; its 20 cm step comes with the palm (a lunge over the hit frames, Chan).
 # knockback = cm a landed hit pushes the defender back (slid over knockback_frames in rules.csv; hyper armor ignores it).
 # 罗汉拳 hits 1-3 push 4 cm each (the step forward more than makes up for it); the finisher sends them 70 cm away
@@ -87,9 +89,9 @@
 #           so you can still get away while it holds its finish. Another attack still waits for the recovery to end (the
 #           string's next hit chains in its chain window as usual). Empty = false. 无相劫指 hit 1 uses it (Chan).
 # 铁砂掌 is 内功 (Chan: a heavy strike), so 打穴冲指's seal doesn't stop it.
-# 佛心法 (was 佛心法; Chan): a monk's 双手合十 prayer. Spend 20 Qi to heal 20 HP (was 10 for 10). 0.5 s wind-up, 1 s channel, then the heal
+# 佛心法 (was 佛心法; Chan): a monk's 双手合十 prayer. Spend 2 Qi icons to heal 20 HP (was 1 for 10). 0.5 s wind-up, 1 s channel, then the heal
 #           lands, then 0.33 s to finish.
-#           1.8 s in all with no armor: any hit in the first 1.5 s cancels it and the 10 Qi is lost.
+#           1.8 s in all with no armor: any hit in the first 1.5 s cancels it and the Qi is lost.
 # hold (擒拿 only) = frames a grab holds the defender once it catches, before the throw lands its damage, hitstun and knockback.
 #           Every 擒拿 technique is a grab and needs it. The grabber's move pauses on the frame it caught, so the hold adds to its length.
 #           A grab can't be parried (it beats guard), can't be clashed, goes through hyper armor, and can't catch a fighter in hitstun
@@ -210,10 +212,10 @@ luohan_quan_5b1,罗汉拳 5 三连掌 1 (triple palm),waigong,light,false,14,3,8
 luohan_quan_5b2,罗汉拳 5 三连掌 2 (triple palm),waigong,light,false,7,3,8,4,2,4,0,3,true,20,130,luohan_quan_5b3,1,0,0,100,false,25,60,0,,,,,,33,,,,,,,,true,,,,,,,,,,,,,,,,5,,中路,,,,,,,,,,l,50,luohan_quan_1,,
 luohan_quan_5b3,罗汉拳 5 三连掌 3 (triple palm),waigong,light,false,7,3,22,4,2,4,0,3,true,20,130,,6,0,0,100,false,50,60,0,,,,,,33,,,,,,,,,,,,,,,,,,,,,,,,5,,中路,,,,,,,,,,r,50,luohan_quan_1,,
 timed_parry,少林柔掌 (timed parry),fangshen,light,false,2,17,10,0,0,10,0,0,false,0,0,,0,4,0,100,false,0,,0,,,,,,,,,,3,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
-tiesha_zhang,铁砂掌 (iron palm),neigong,heavy,false,36,3,32,8,2,20,0,15,true,40,130,,6,0,30,200,true,50,60,,,,,,,20,,,,,,,,,,,,,,,,,,,,50,,,,5,false,中路,,,,,,,,,,r,
+tiesha_zhang,铁砂掌 (iron palm),neigong,heavy,false,36,3,32,8,2,20,0,15,true,40,130,,6,0,3,200,true,50,60,,,,,,,20,,,,,,,,,,,,,,,,,,,,50,,,,5,false,中路,,,,,,,,,,r,
 qinggong_dash,瞬身术 (flash step dash),qinggong,light,false,2,23,32,0,0,15,0,0,false,0,0,,0,0,0,100,false,0,,0,260,10,true,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,60
 fengxue,打穴冲指 (acupoint thrust),dianxue,medium,false,30,8,60,6,2,25,0,4,true,30,115,,6,0,0,100,false,10,50,0,0,0,false,300,0,140,,,,,24,,,,,,,,,,,,,,,,,,,1,,中路,,,,,,,,,,r,
-xianliao_shu,佛心法 (healing 炼气),lianqi,light,false,30,60,20,0,0,5,20,0,false,0,0,,0,0,0,100,false,0,,0,0,0,false,0,20,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+xianliao_shu,佛心法 (healing 炼气),lianqi,light,false,30,60,20,0,0,5,2,0,false,0,0,,0,0,0,100,false,0,,0,0,0,false,0,20,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
 qinna_shou,小擒拿手 (grab),qinna,medium,false,10,4,32,0,0,15,0,14,false,0,100,,0,0,0,100,false,130,60,15,0,0,false,0,0,0,40,true,false,,,,,,,,,,,,,110,,30,21,,,,,4,,中路,,,,,,,,r>l;l@15-37,,r,
 # ---- Second move in each category (Chan's brief). Pick between the two in the pause menu.
 # 虎形拳 (外功): 3 hits, each a leap, 26 damage (罗汉拳 31). Hit 1 leaps 125 cm (打穴冲指's lunge is 140) and rolls on 90 cm,
@@ -311,14 +313,14 @@ saotang_tui_1,扫堂腿 1 前扫,waigong,light,false,12,6,34,4,2,6,0,7,true,40,1
 saotang_tui_2,扫堂腿 2 后扫,waigong,light,false,10,6,50,4,2,6,0,7,true,32,156,,6,0,0,100,false,50,120,0,,,,,,20,,,,,,,,,,,,,,,,,,,,,,,,2,,下路,,,,,,,true,,,l,
 saotang_tui_c,扫堂腿 蓄力扫 (charged sweep),waigong,medium,false,34,6,28,4,2,8,0,15,true,30,163,,6,0,0,100,false,20,150,0,,,,,,15,,,,,,,,,,,,,,,true,,,,,50,,,,1,,下路,,true,,21,,,true,,,r,
 # 狮吼功 (内功): pure energy (weight energy). Stands still; 0.4 s wind-up, then a 220 cm ring all round (hit_angle empty = 360) that stays live
-#           for 12 frames (0.2 s; Chan: was 6, so a roar a little early still catches someone stepping in). Needs and spends 15 Qi (Chan's roguelike update: was 5).
+#           for 12 frames (0.2 s; Chan: was 6, so a roar a little early still catches someone stepping in). Needs and spends 2 Qi icons (Chan's roguelike update: was 0.5; 1.5 rounded up when Qi went to icons, 2026-12-21).
 #           20 damage. Chan (poise update): no knockdown any more. Chan (Dec 2026): no dizzy any more either, on anyone: on a standing
 #           fighter with no poise left who isn't blocking it is a 中路 hit (0.5 s hitstun, the body leans back) that pushes them 80 cm
 #           (like every push, none while they have poise left), and from an enemy it takes stun_energy (70) stun. It also strikes a fighter lying down in
 #           range (hits_down: damage only, rules.csv down_hits_max). Poise left, a block or hyper armor: damage only (energy takes no poise).
 #           No light/medium/heavy move can clash it; two energy moves that meet (clash window or going off) cancel out.
 #           Blocked by 少林柔掌 (its perfect frames only block it: energy can't be parried) and by 硬气功 (half damage). 0.6 s recovery: punish a miss.
-shihou_gong,狮吼功 (lion roar),neigong,energy,false,24,12,36,8,0,15,15,20,true,30,220,,6,0,,,,80,,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,5,false,中路,,,,,,,,,,m,
+shihou_gong,狮吼功 (lion roar),neigong,energy,false,24,12,36,8,0,15,2,20,true,30,220,,6,0,,,,80,,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,5,false,中路,,,,,,,,,,m,
 # 纵云梯 (轻功): a high jump you steer (Chan). It travels only while the stick is held: 300 cm with it held all the way, the way it was first
 #           held (on take-off or in the air), fixed on the floor, passing over them, so from 150 cm away you land 150 cm behind; no direction
 #           goes straight up. Hold the button to the top for the full height; let go sooner for a lower jump that lands sooner (rules.csv
@@ -334,9 +336,9 @@ zongyun_ti,纵云梯 (cloud ladder jump),qinggong,light,false,4,26,12,0,0,15,0,0
 #           No invincible frames. It lands when it is back on the floor.
 # 纵云梯 下劈踢 (Lv3 B): drops straight down over its 8-frame startup (0.13 s) and lands on its active frame with an energy
 #           wave (rules.csv wave_reach, wave_stagger): no damage, it staggers whoever is close, all round; a guard or a parry blocks
-#           it. 5 Qi. 24 frames (0.4 s) to stand up: a miss can be punished.
+#           it. 1 Qi icon (0.5 rounded up, 2026-12-21). 24 frames (0.4 s) to stand up: a miss can be punished.
 zongyun_ti_double,纵云梯 二段跳 (double jump),qinggong,light,false,2,28,12,0,0,0,0,0,false,0,0,,0,0,0,100,false,0,,,150,0,false,,,,,,,,,true,,,,,,,,,,,,,,,,,true,,,,,,,,,,,,,,
-zongyun_ti_dive,纵云梯 下劈踢 (dive kick),qinggong,light,false,8,1,24,0,0,0,5,0,false,0,0,,0,0,0,100,false,0,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,true,,,,,,,,,,,,,,
+zongyun_ti_dive,纵云梯 下劈踢 (dive kick),qinggong,light,false,8,1,24,0,0,0,1,0,false,0,0,,0,0,0,100,false,0,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,true,,,,,,,,,,,,,,
 # 无相劫指 (点穴): two taps, two light finger strikes (Chan: tap ○ again for hit 2, any time in hit 1's recovery). Reach 95 (touching is 80).
 #           5 + 5 damage (打穴冲指 4). Both land: 5 s movement lock (no quick step, no 轻功, walk at cripple_walk_pct).
 #           Hit 1 holds its finish (Chan): a 24-frame recovery (0.4 s, was 6), all of it a chain window for hit 2 (was 6) and
@@ -359,6 +361,6 @@ yingqi_gong,硬气功 (iron shirt guard),fangshen,light,false,1,1,8,0,0,0,0,0,fa
 #           no tap in time and they slip free while you play the 0.5 s recovery. Held by any grab, press a grab of your own to break out (both recoil):
 #           any time in 小擒拿手's hold, but only before 龙爪手's 1st and 2nd strikes (the 3rd window is too late).
 longzhua_shou,龙爪手 (dragon claw),qinna,light,false,12,4,30,0,0,18,0,7,false,34,100,,0,0,,,,40,60,15,,,,,,,45,false,false,,,,,,,3,,,,,,85,,,,,,,,2,,中路;上路;下路,,,,,,,,,,l;r;r,
-# 易筋经 (炼气): 0.3 s wind-up and 0.6 s channel (Chan: 40% quicker to power up than 佛心法's 0.5 s + 1 s), 0.33 s finish, for 10 Qi;
+# 易筋经 (炼气): 0.3 s wind-up and 0.6 s channel (Chan: 40% quicker to power up than 佛心法's 0.5 s + 1 s), 0.33 s finish, for 1 Qi icon;
 #           when the channel ends, all your damage is 1.5x for 10 s (Chan: was 1.2x for 5 s). Hit before then: lost.
-yijinjing,易筋经 (sinew-changing classic),lianqi,light,false,18,36,20,0,0,5,10,0,false,0,0,,0,0,,,,,,,,,,,,,,,,,,,,,,,600,150,,,,,,,,,,,,,,,,,,,,,,,,,
+yijinjing,易筋经 (sinew-changing classic),lianqi,light,false,18,36,20,0,0,5,1,0,false,0,0,,0,0,,,,,,,,,,,,,,,,,,,,,,,600,150,,,,,,,,,,,,,,,,,,,,,,,,,

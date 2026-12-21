@@ -162,8 +162,8 @@ public class NewActionTests
     public void Cloud_ladder_lv3_B_dive_kick_drops_and_staggers_whoever_is_close()
     {
         var dive = T("zongyun_ti_dive");
-        Assert.Equal(5, dive.QiCost);
-        var d = Jump(100, 5, null, null, out var hits, 15 + dive.StartupFrames, "dive_kick=1");
+        Assert.Equal(10, dive.QiCost); // 1 Qi icon (0.5 rounded up when Qi went to icons, 2026-12-21)
+        var d = Jump(100, 10, null, null, out var hits, 15 + dive.StartupFrames, "dive_kick=1");
         Assert.Equal("zongyun_ti_dive", d.One.Technique!.Id);
         Assert.Equal(0, d.One.Qi);
         Assert.False(d.One.IsAirborne);
@@ -181,7 +181,7 @@ public class NewActionTests
     public void Cloud_ladder_dive_kick_drops_straight_down()
     {
         var dive = T("zongyun_ti_dive");
-        var d = Jump(400, 5, null, null, out _, 15, "dive_kick=1");
+        var d = Jump(400, 10, null, null, out _, 15, "dive_kick=1");
         int start = d.HeightCm(d.One);
         Assert.True(start > 0);
         int last = start;
@@ -200,15 +200,15 @@ public class NewActionTests
     {
         int lands = 15 + T("zongyun_ti_dive").StartupFrames;
         // No Qi: the tap does nothing, the jump carries on.
-        var broke = Jump(100, 4, null, null, out _, 15, "dive_kick=1");
+        var broke = Jump(100, 9, null, null, out _, 15, "dive_kick=1");
         Assert.Equal("zongyun_ti", broke.One.Technique!.Id);
 
         // Out of wave_reach: no wave.
-        Jump(Rules.WaveReach + 20, 5, null, null, out var far, lands, "dive_kick=1");
+        Jump(Rules.WaveReach + 20, 10, null, null, out var far, lands, "dive_kick=1");
         Assert.Empty(far);
 
         // A 硬气功 guard facing it blocks it.
-        var d = Jump(100, 5, HeldFrom(0, Slot.L2), With(Slot.L2, "yingqi_gong"), out var hits, lands, "dive_kick=1");
+        var d = Jump(100, 10, HeldFrom(0, Slot.L2), With(Slot.L2, "yingqi_gong"), out var hits, lands, "dive_kick=1");
         var wave = Assert.Single(hits);
         Assert.True(wave.Wave);
         Assert.True(wave.Guarded);

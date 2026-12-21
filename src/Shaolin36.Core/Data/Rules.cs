@@ -6,8 +6,8 @@ namespace Shaolin36.Core.Data
 {
     /// <summary>
     /// The rules sheet (game/data/rules.csv): base fighter stats and the numbers
-    /// behind every clash and parry result. Frames are sim ticks, stamina and Qi
-    /// are points, rates are points per second.
+    /// behind every clash and parry result. Frames are sim ticks, stamina is points, rates are points per second. Qi is
+    /// written in icons and read in tenths of an icon (<see cref="QiKeys"/>).
     /// </summary>
     public sealed class Rules
     {
@@ -49,6 +49,14 @@ namespace Shaolin36.Core.Data
 
         private int V(string key) => _values[key];
 
+        /// <summary>
+        /// The keys the sheet writes in Qi icons (<see cref="QiIcons"/>, such as 0.2); this class gives them in tenths of an icon.
+        /// </summary>
+        public static readonly HashSet<string> QiKeys = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "qi_max", "qi_start", "qi_per_hit", "clash_perfect_qi", "parry_perfect_qi", "just_dodge_qi",
+        };
+
         public int HpMax => V("hp_max");
         public int StaminaMax => V("stamina_max");
         /// <summary>Stamina regained per second while not acting.</summary>
@@ -63,6 +71,7 @@ namespace Shaolin36.Core.Data
         public int ExhaustedDamagePct => V("exhausted_damage_pct");
         /// <summary>Walking speed while exhausted, as a percentage of walk_speed (50 = half speed).</summary>
         public int ExhaustedWalkPct => V("exhausted_walk_pct");
+        /// <summary>Max Qi, in tenths of an icon: no fighter's Qi goes past it (Chan: 10 icons), however a run raises it.</summary>
         public int QiMax => V("qi_max");
         public int QiStart => V("qi_start");
         public int QiPerHit => V("qi_per_hit");
@@ -554,7 +563,16 @@ namespace Shaolin36.Core.Data
 
                 if (!known.Contains(key)) { errors.Add($"line {lineNo}: unknown key '{key}'"); continue; }
                 if (values.ContainsKey(key)) { errors.Add($"line {lineNo}: duplicate key '{key}' (first on line {lineOf[key]})"); continue; }
-                if (!int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) || v < 0)
+                int v;
+                if (Rules.QiKeys.Contains(key))
+                {
+                    if (!QiIcons.TryParse(raw, out v))
+                    {
+                        errors.Add($"line {lineNo} ({key}): value must be {QiIcons.Expected}, got '{raw}'");
+                        continue;
+                    }
+                }
+                else if (!int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out v) || v < 0)
                 {
                     errors.Add($"line {lineNo} ({key}): value must be a whole number 0 or more, got '{raw}'");
                     continue;

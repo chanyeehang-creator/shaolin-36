@@ -83,7 +83,7 @@ public class DizzyTests
         Assert.Equal(80, roar.KnockbackCm); // Chan: the push stays
         Assert.Equal(30, roar.HitstunFrames);
         Assert.True(roar.HitsDown);
-        Assert.Equal(15, roar.QiCost); // Chan: the Qi cost stays
+        Assert.Equal(20, roar.QiCost); // Chan: the Qi cost stays (2 icons: 1.5 rounded up, 2026-12-21)
         Assert.Equal(60, Rules.DizzyFrames);
         Assert.DoesNotContain(real.All, t => t.Dizzy);
         // The tests below play the old dizzying roar.

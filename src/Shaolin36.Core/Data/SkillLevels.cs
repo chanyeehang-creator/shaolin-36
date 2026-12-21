@@ -331,7 +331,16 @@ namespace Shaolin36.Core.Data
                 }
                 return UpgradeEffect.Linking(key, raw, hit);
             }
-            if (!int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) || value < 0)
+            int value;
+            if (TechniqueUpgrades.QiKeys.Contains(key))
+            {
+                if (!QiIcons.TryParse(raw, out value))
+                {
+                    problem = $"'{token}': the value must be {QiIcons.Expected}";
+                    return null;
+                }
+            }
+            else if (!int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out value) || value < 0)
             {
                 problem = $"'{token}': the value must be a whole number 0 or more";
                 return null;

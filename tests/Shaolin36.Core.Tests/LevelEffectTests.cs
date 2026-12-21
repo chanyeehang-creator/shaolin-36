@@ -158,7 +158,7 @@ public class LevelEffectTests
         var more = Hit(Sheeted(Slot.Square, "luohan_quan_1", 0, 'A'), out _); // no levels: same as plain
         Assert.Equal(plain.Two.Stamina, more.Two.Stamina);
 
-        var leveled = Hit(With(Slot.Square, "luohan_quan_1", "qi_gain_pct=200", "drain_stamina=25", "drain_qi=15", "drain_hp=5"), out var h);
+        var leveled = Hit(With(Slot.Square, "luohan_quan_1", "qi_gain_pct=200", "drain_stamina=25", "drain_qi=1.5", "drain_hp=5"), out var h);
         Assert.Equal(2 * Rules.QiPerHit, h.AttackerQiGained);
         Assert.Equal(plain.Two.Stamina - 25, leveled.Two.Stamina);
         Assert.Equal(plain.Two.Qi - 15, leveled.Two.Qi);
@@ -169,7 +169,7 @@ public class LevelEffectTests
     [Fact]
     public void A_blocked_hit_drains_nothing()
     {
-        var d = new Duel(Rules, With(Slot.Square, "luohan_quan_1", "drain_stamina=25", "drain_qi=15"), With(Slot.L1, "yingqi_gong"), 0, 100, twoQi: 40);
+        var d = new Duel(Rules, With(Slot.Square, "luohan_quan_1", "drain_stamina=25", "drain_qi=1.5"), With(Slot.L1, "yingqi_gong"), 0, 100, twoQi: 40);
         var hit = Assert.Single(RunTo(d, 14, one: At(0, Slot.Square), two: Holding(Slot.L1)));
         Assert.True(hit.Guarded);
         Assert.Equal(Rules.StaminaMax - Rules.BlockStaminaLight, d.Two.Stamina); // 罗汉拳 1 is light (Chan)
@@ -205,7 +205,7 @@ public class LevelEffectTests
     [Fact]
     public void A_levelled_guard_gives_qi_and_chips_the_striker()
     {
-        var d = new Duel(Rules, Jab(), With(Slot.L1, "yingqi_gong", "block_qi=3", "block_damage=2"), 0, 100, twoQi: 0);
+        var d = new Duel(Rules, Jab(), With(Slot.L1, "yingqi_gong", "block_qi=0.3", "block_damage=2"), 0, 100, twoQi: 0);
         var hit = Assert.Single(RunTo(d, 14, one: At(0, Slot.Square), two: Holding(Slot.L1)));
         Assert.True(hit.Guarded);
         Assert.Equal(3, d.Two.Qi);
@@ -263,7 +263,7 @@ public class LevelEffectTests
         Assert.Equal(Rules.JustDodgeQi, plain.One.Qi);
         Assert.NotEqual(FighterState.Stagger, plain.Two.State);
 
-        var d = Dodge(With(Slot.Cross, "qinggong_dash", "just_dodge_qi=10", "just_dodge_stagger=60", "just_dodge_heal=5"), press, out var h);
+        var d = Dodge(With(Slot.Cross, "qinggong_dash", "just_dodge_qi=1", "just_dodge_stagger=60", "just_dodge_heal=5"), press, out var h);
         Assert.True(Assert.Single(h).JustDodged);
         Assert.Equal(10, d.One.Qi);
         Assert.Equal(FighterState.Stagger, d.Two.State);
@@ -324,7 +324,7 @@ public class LevelEffectTests
             return d;
         }
         var plain = Throw(With(Slot.R2, "qinna_shou"), out var p);
-        var d = Throw(With(Slot.R2, "qinna_shou", "hit_qi=5", "grab_refund=1"), out var t);
+        var d = Throw(With(Slot.R2, "qinna_shou", "hit_qi=0.5", "grab_refund=1"), out var t);
         Assert.Equal(p.AttackerQiGained + 5, t.AttackerQiGained);
         Assert.Equal(plain.One.Stamina + T("qinna_shou").StaminaCost, d.One.Stamina);
     }
@@ -353,7 +353,7 @@ public class LevelEffectTests
     {
         var one = Sheeted(Slot.Triangle, "shihou_gong", 1, option);
         one.Assign(Slot.Square, T("luohan_quan_1"));
-        var d = new Duel(Rules, one, Jab(), 0, 100, oneQi: 15);
+        var d = new Duel(Rules, one, Jab(), 0, 100, oneQi: 20);
         hit = Assert.Single(RunTo(d, T("shihou_gong").StartupFrames, one: At(0, Slot.Triangle)));
         Assert.True(hit.Landed);
         return d;
@@ -407,7 +407,7 @@ public class LevelEffectTests
         Assert.Equal((jab * Rules.DefenseDownPct + 50) / 100, JabAfter(d, Side.One));
 
         // A plain roar puts nothing on.
-        var plain = new Duel(Rules, With(Slot.Triangle, "shihou_gong"), Jab(), 0, 100, oneQi: 15);
+        var plain = new Duel(Rules, With(Slot.Triangle, "shihou_gong"), Jab(), 0, 100, oneQi: 20);
         var p = Assert.Single(RunTo(plain, T("shihou_gong").StartupFrames, one: At(0, Slot.Triangle)));
         Assert.Null(p.Afflictions);
         Assert.False(plain.Two.HasDebuff);
@@ -416,7 +416,7 @@ public class LevelEffectTests
     [Fact]
     public void A_blocked_roar_puts_no_debuff_on()
     {
-        var d = new Duel(Rules, Sheeted(Slot.Triangle, "shihou_gong", 1, 'A'), With(Slot.L1, "yingqi_gong"), 0, 100, oneQi: 15);
+        var d = new Duel(Rules, Sheeted(Slot.Triangle, "shihou_gong", 1, 'A'), With(Slot.L1, "yingqi_gong"), 0, 100, oneQi: 20);
         var hit = Assert.Single(RunTo(d, T("shihou_gong").StartupFrames, one: At(0, Slot.Triangle), two: Holding(Slot.L1)));
         Assert.True(hit.Guarded);
         Assert.False(d.Two.HasDebuff);

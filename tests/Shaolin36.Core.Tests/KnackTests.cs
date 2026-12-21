@@ -44,7 +44,7 @@ public class KnackTests
     [InlineData("nope,X,qi_cost=10,,text", "not a 窍门 the game knows")]
     [InlineData("wuzhao_ruyi,无招如意,,,text", "needs 'qi_cost=N'")]
     [InlineData("wuzhao_ruyi,无招如意,qi_cost=10 heal_pct=5,,text", "has no 'heal_pct'")]
-    [InlineData("wuzhao_ruyi,无招如意,qi_cost=-1,,text", "whole number 0 or more")]
+    [InlineData("wuzhao_ruyi,无招如意,qi_cost=-1,,text", "Qi icons, 0 or more")]
     [InlineData("wuzhao_ruyi,无招如意,qi_cost=10,kungfu,text", "'kungfu' is not a category")]
     [InlineData("wuzhao_ruyi,无招如意,qi_cost=10,,", "needs the text")]
     [InlineData("jiexue_qicai,解穴奇才,duration_pct=0,,text", "a percentage of 0")]
@@ -177,13 +177,16 @@ public class KnackTests
     [Fact]
     public void The_move_must_also_be_paid_for_on_top()
     {
-        // 铁砂掌 (5) then 狮吼功 (5, 15 Qi): 10 + 15 = 25 Qi.
-        var poor = Far(qi: 24);
+        // 铁砂掌 (5) then 狮吼功 (5, 2 Qi icons): 1 + 2 = 3 icons (30 tenths). The Qi comes once the palm has started, so it
+        // stays the plain palm (with 3 icons as it starts, it would spend them on its empowered version).
+        var poor = Far(qi: 0);
         poor.Step(P(Slot.Circle), None);
+        poor.One.GainQi(29);
         Assert.Equal("tiesha_zhang", ChainWith(poor, Slot.R1));
-        Assert.Equal(24, poor.One.Qi);
-        var enough = Far(qi: 25);
+        Assert.Equal(29, poor.One.Qi);
+        var enough = Far(qi: 0);
         enough.Step(P(Slot.Circle), None);
+        enough.One.GainQi(30);
         Assert.Equal("shihou_gong", ChainWith(enough, Slot.R1));
         Assert.Equal(0, enough.One.Qi);
         Assert.True(enough.One.Chain[1].QiChain);

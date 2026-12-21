@@ -2049,16 +2049,18 @@ namespace Shaolin36.Core.Fighters
         public int SecondWindThisTick { get; private set; }
 
         /// <summary>
-        /// 山穷仙境 (窍门, Chan's fix: it was too strong on a little Qi): running out of stamina with min_qi Qi or more drains all of
-        /// it into stamina_pct as much stamina (rounded down), and the fighter isn't exhausted. With less Qi, nothing happens.
+        /// 山穷仙境 (窍门, Chan's fix: it was too strong on a little Qi): running out of stamina with min_qi full Qi icons or more
+        /// drains them into stamina_pct as much stamina (rounded down), and the fighter isn't exhausted. Only full icons are spent
+        /// (Chan, 2026-12-21): the one still charging stays. With fewer, nothing happens.
         /// </summary>
         private void SecondWind()
         {
             var knack = Loadout.KnackOf(KnackIds.ShanqiongXianjing);
-            if (knack == null || Qi <= 0 || Qi < knack.Value("min_qi")) return;
-            int stamina = Math.Min(MaxStamina, Qi * knack.Value("stamina_pct") / 100);
+            int full = QiIcons.FullPart(Qi);
+            if (knack == null || full <= 0 || full < knack.Value("min_qi")) return;
+            int stamina = Math.Min(MaxStamina, full * knack.Value("stamina_pct") / 100);
             if (stamina <= 0) return;
-            Qi = 0;
+            Qi -= full;
             Stamina = stamina;
             IsExhausted = false;
             SecondWindThisTick += stamina;
@@ -2167,17 +2169,19 @@ namespace Shaolin36.Core.Fighters
         public int LastStandThisTick { get; private set; }
 
         /// <summary>
-        /// 濒死逢生 (窍门): once a fight (a chamber), knocked to 0 HP, all the Qi drains and heals heal_pct of it, rounded down.
-        /// With too little Qi for 1 HP, it does nothing (and isn't used up).
+        /// 濒死逢生 (窍门): once a fight (a chamber), knocked to 0 HP, the full Qi icons drain and heal heal_pct of them (in
+        /// tenths of an icon, as the old Qi points), rounded down; the icon still charging stays (Chan, 2026-12-21). With no full
+        /// icon, it does nothing (and isn't used up).
         /// </summary>
         private void LastStand()
         {
             var knack = Loadout.KnackOf(KnackIds.BinsiFengsheng);
             if (knack == null || _stoodLast) return;
-            int heal = Math.Min(MaxHp, Qi * knack.Value("heal_pct") / 100);
+            int full = QiIcons.FullPart(Qi);
+            int heal = Math.Min(MaxHp, full * knack.Value("heal_pct") / 100);
             if (heal <= 0) return;
             _stoodLast = true;
-            Qi = 0;
+            Qi -= full;
             Hp = heal;
             LastStandThisTick = heal;
         }

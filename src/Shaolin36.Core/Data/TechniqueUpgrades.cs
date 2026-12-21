@@ -9,6 +9,15 @@ namespace Shaolin36.Core.Data
     /// </summary>
     public static class TechniqueUpgrades
     {
+        /// <summary>
+        /// The effects written in Qi icons (such as qi_cost=1 or block_qi=0.3); their values come in tenths of an icon
+        /// (<see cref="QiIcons"/>).
+        /// </summary>
+        public static readonly IReadOnlyCollection<string> QiKeys = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "qi_cost", "hit_qi", "drain_qi", "block_qi", "just_dodge_qi",
+        };
+
         /// <summary>Every effect key the sheet may use.</summary>
         public static readonly IReadOnlyCollection<string> Keys = new HashSet<string>(StringComparer.Ordinal)
         {

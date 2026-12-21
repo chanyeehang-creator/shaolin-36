@@ -29,7 +29,7 @@ public class KnockbackTests
     private static Rules RulesWith(int knockbackFrames = 8, int recoilPush = 25, int arena = 1400)
     {
         var r = RulesCsv.Parse(Make.RulesText(("exhausted_until", "50"), ("input_buffer", "6"), ("hp_max", "1000"),
-            ("qi_max", "100"), ("qi_start", "0"), ("knockback_frames", knockbackFrames.ToString()),
+            ("qi_max", "10"), ("qi_start", "0"), ("knockback_frames", knockbackFrames.ToString()),
             ("clash_recoil_push", recoilPush.ToString()), ("arena_width", arena.ToString()), ("start_distance", "100"),
             ("min_distance", "80")));
         Assert.True(r.Ok, string.Join("\n", r.Errors));

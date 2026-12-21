@@ -162,6 +162,15 @@ namespace Shaolin36.Core.Data
                     return 0;
                 }
 
+                // Qi columns (qi, empower_qi) are written in icons and read in tenths of an icon (QiIcons).
+                int Qi(string name)
+                {
+                    var raw = Cell(name);
+                    if (QiIcons.TryParse(raw, out var v)) return v;
+                    rowErrors.Add($"'{name}' must be {QiIcons.Expected}, got '{raw}'");
+                    return 0;
+                }
+
                 bool Bool(string name)
                 {
                     var raw = Cell(name).ToLowerInvariant();
@@ -192,7 +201,7 @@ namespace Shaolin36.Core.Data
                 int window = Int("clash_window");
                 int perfect = Int("perfect_clash");
                 int stamina = Int("stamina");
-                int qi = Int("qi");
+                int qi = Qi("qi");
                 int damage = Int("damage");
                 bool clashable = Bool("clashable");
                 int hitstun = Int("hitstun");
@@ -200,7 +209,7 @@ namespace Shaolin36.Core.Data
                 var next = Cell("next");
                 int chain = Int("chain_window");
                 int perfectParry = Int("perfect_parry");
-                int empowerQi = Cell("empower_qi").Length == 0 ? 0 : Int("empower_qi");
+                int empowerQi = Cell("empower_qi").Length == 0 ? 0 : Qi("empower_qi");
                 int empowerPct = Cell("empower_damage_pct").Length == 0 ? 100 : Int("empower_damage_pct");
                 bool empowerArmor = Cell("empower_armor").Length != 0 && Bool("empower_armor");
                 int knockback = Cell("knockback").Length == 0 ? 0 : Int("knockback");

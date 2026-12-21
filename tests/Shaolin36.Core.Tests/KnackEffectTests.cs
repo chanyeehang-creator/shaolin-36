@@ -52,24 +52,25 @@ public class KnackEffectTests
     // ---------------------------------------------------------------- 山穷仙境
 
     [Fact]
-    public void Shanqiong_xianjing_turns_all_the_Qi_into_half_as_much_stamina_from_30_Qi()
+    public void Shanqiong_xianjing_turns_the_full_Qi_icons_into_stamina_from_3_icons()
     {
+        // 4.1 icons (41 tenths): the 4 full icons go, 5 stamina each; the icon still charging stays (Chan, 2026-12-21).
         var f = You(KnackIds.ShanqiongXianjing);
         f.GainQi(41);
         f.LoseStamina(f.Stamina);
         Assert.False(f.IsExhausted);
-        Assert.Equal(20, f.Stamina); // half of 41, rounded down
-        Assert.Equal(0, f.Qi);
+        Assert.Equal(20, f.Stamina);
+        Assert.Equal(1, f.Qi);
         Assert.Equal(20, f.SecondWindThisTick);
 
-        // Exactly 30 is enough.
+        // Exactly 3 icons is enough.
         var thirty = You(KnackIds.ShanqiongXianjing);
         thirty.GainQi(30);
         thirty.LoseStamina(thirty.Stamina);
         Assert.False(thirty.IsExhausted);
         Assert.Equal(15, thirty.Stamina);
 
-        // Under 30 Qi (Chan: a few Qi from a hit mustn't refill you forever): exhausted as usual, and the Qi stays.
+        // Under 3 full icons (Chan: a few Qi from a hit mustn't refill you forever): exhausted as usual, and the Qi stays.
         var short29 = You(KnackIds.ShanqiongXianjing);
         short29.GainQi(29);
         short29.LoseStamina(short29.Stamina);
@@ -86,18 +87,19 @@ public class KnackEffectTests
     [Fact]
     public void Shanqiong_xianjing_looks_at_the_Qi_a_move_left()
     {
-        // 狮吼功 costs 15 stamina and 15 Qi, and pays its Qi first. With 10 stamina: 50 Qi leaves 35, all of it to 17 stamina.
+        // 狮吼功 costs 15 stamina and 2 Qi icons, and pays its Qi first. With 10 stamina: 5.5 icons leave 3.5, whose 3 full
+        // icons give 15 stamina; the half icon stays.
         var d = At(450, KnackIds.ShanqiongXianjing);
-        d.One.GainQi(50);
+        d.One.GainQi(55);
         d.One.LoseStamina(d.One.Stamina - 10);
         d.Step(P(Slot.L2), None);
         Assert.Equal("shihou_gong", d.One.Technique!.Id);
-        Assert.Equal(0, d.One.Qi);
-        Assert.Equal(17, d.One.Stamina);
+        Assert.Equal(5, d.One.Qi);
+        Assert.Equal(15, d.One.Stamina);
         Assert.False(d.One.IsExhausted);
-        // 40 Qi leaves 25: under 30, so exhausted.
+        // 4.5 icons leave 2.5: only 2 full, under 3, so exhausted.
         var low = At(450, KnackIds.ShanqiongXianjing);
-        low.One.GainQi(40);
+        low.One.GainQi(45);
         low.One.LoseStamina(low.One.Stamina - 10);
         low.Step(P(Slot.L2), None);
         Assert.Equal(25, low.One.Qi);
@@ -188,14 +190,15 @@ public class KnackEffectTests
     // ---------------------------------------------------------------- 濒死逢生
 
     [Fact]
-    public void Binsi_fengsheng_turns_all_the_Qi_into_half_as_much_HP_once_a_fight()
+    public void Binsi_fengsheng_turns_the_full_Qi_icons_into_HP_once_a_fight()
     {
+        // 3.1 icons: the 3 full icons heal 5 HP each; the icon still charging stays (Chan, 2026-12-21).
         var f = You(KnackIds.BinsiFengsheng);
         f.GainQi(31);
         f.TakeHit(f.Hp, 0);
         Assert.False(f.IsDown);
-        Assert.Equal(15, f.Hp); // half of 31, rounded down
-        Assert.Equal(0, f.Qi);
+        Assert.Equal(15, f.Hp);
+        Assert.Equal(1, f.Qi);
         Assert.Equal(15, f.LastStandThisTick);
         // Once a fight.
         f.GainQi(40);
@@ -204,10 +207,10 @@ public class KnackEffectTests
     }
 
     [Fact]
-    public void Binsi_fengsheng_needs_2_Qi()
+    public void Binsi_fengsheng_needs_a_full_Qi_icon()
     {
         var f = You(KnackIds.BinsiFengsheng);
-        f.GainQi(1);
+        f.GainQi(9);
         f.TakeHit(f.Hp, 0);
         Assert.True(f.IsDown);
         Assert.True(You().Hp > 0);

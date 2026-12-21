@@ -7,7 +7,7 @@ namespace Shaolin36.Core.Tests;
 
 /// <summary>
 /// 铁砂掌 (Chan's test technique): one heavy hit, and a Qi-empowered version. If the fighter has
-/// empower_qi (30) Qi when it starts, it spends it, deals empower_damage_pct (200%) damage and has
+/// empower_qi (3 icons, 30 tenths) of Qi when it starts, it spends it, deals empower_damage_pct (200%) damage and has
 /// hyper armor through startup and active: hits still hurt but don't interrupt it.
 /// </summary>
 public class IronPalmTests
@@ -29,7 +29,7 @@ public class IronPalmTests
     private static Rules RulesWith()
     {
         var r = RulesCsv.Parse(Make.RulesText(("exhausted_until", "50"), ("input_buffer", "6"), ("hp_max", "1000"),
-            ("qi_max", "100"), ("qi_start", "0"), ("qi_per_hit", "2"), ("parry_perfect_qi", "10"), ("clash_perfect_qi", "10"),
+            ("qi_max", "10"), ("qi_start", "0"), ("qi_per_hit", "0.2"), ("parry_perfect_qi", "1"), ("clash_perfect_qi", "1"),
             ("parry_perfect_stagger", "30")));
         Assert.True(r.Ok, string.Join("\n", r.Errors));
         return r.Rules!;
@@ -190,7 +190,7 @@ public class IronPalmTests
     public void Reads_the_empower_columns()
     {
         var r = TechniqueCsv.Parse(Header + ",empower_qi,empower_damage_pct,empower_armor\n" +
-                                   "p,P,waigong,heavy,false,36,4,36,8,2,20,0,15,true,40,130,,0,0,30,200,yes\n");
+                                   "p,P,waigong,heavy,false,36,4,36,8,2,20,0,15,true,40,130,,0,0,3,200,yes\n");
         Assert.True(r.Ok, string.Join("\n", r.Errors));
         var t = r.Techniques[0];
         Assert.Equal(30, t.EmpowerQi);
@@ -201,7 +201,7 @@ public class IronPalmTests
     [Theory]
     [InlineData("0,200,false")]
     [InlineData("0,100,true")]
-    [InlineData("30,0,true")]
+    [InlineData("3,0,true")]
     public void Rejects_an_empowered_version_that_cannot_happen(string empower)
     {
         var r = TechniqueCsv.Parse(Header + ",empower_qi,empower_damage_pct,empower_armor\n" +

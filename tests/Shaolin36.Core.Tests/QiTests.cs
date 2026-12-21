@@ -9,7 +9,8 @@ namespace Shaolin36.Core.Tests;
 /// Stage 1 step 7, last part: Qi. Fighters start a duel on qi_start (or what they carried in),
 /// gain qi_per_hit for each strike that deals damage, parry_perfect_qi for a perfect parry and
 /// clash_perfect_qi for a perfect clash, never above qi_max. Techniques with a Qi cost need that
-/// much Qi to start and pay it when they do.
+/// much Qi to start and pay it when they do. The sheets write Qi in icons (0.2 a hit); the core counts tenths of an icon, so
+/// the numbers below are tenths (2 = 0.2 icons, 100 = the 10-icon cap).
 ///
 /// Duel scenarios work like <see cref="ClashParryDuelTests"/>: One presses on tick 0 and its hit
 /// lands on tick 10; Two's press tick sets what Two is doing then.
@@ -36,7 +37,7 @@ public class QiTests
         var all = new List<(string, string)>
         {
             ("exhausted_until", "50"), ("input_buffer", "6"), ("hp_max", "1000"),
-            ("qi_max", "100"), ("qi_start", "0"), ("qi_per_hit", "2"), ("parry_perfect_qi", "10"), ("clash_perfect_qi", "10"),
+            ("qi_max", "10"), ("qi_start", "0"), ("qi_per_hit", "0.2"), ("parry_perfect_qi", "1"), ("clash_perfect_qi", "1"),
         };
         all.AddRange(extra);
         var r = RulesCsv.Parse(Make.RulesText(all.ToArray()));
@@ -65,7 +66,7 @@ public class QiTests
     [Fact]
     public void A_duel_starts_both_fighters_on_qi_start()
     {
-        var d = Duel.Start(RulesWith(("qi_start", "20")), Holding(Punch), Holding(Punch));
+        var d = Duel.Start(RulesWith(("qi_start", "2")), Holding(Punch), Holding(Punch));
         Assert.Equal(100, d.One.MaxQi);
         Assert.Equal(20, d.One.Qi);
         Assert.Equal(20, d.Two.Qi);
@@ -167,7 +168,7 @@ public class QiTests
     [Fact]
     public void Qi_never_goes_above_qi_max()
     {
-        var d = Run(Punch, Parry, twoPressTick: 7, rules: RulesWith(("qi_start", "95")));
+        var d = Run(Punch, Parry, twoPressTick: 7, rules: RulesWith(("qi_start", "9.5")));
         var hit = Assert.Single(d.Hits);
         Assert.Equal(5, hit.DefenderQiGained); // only room for 5
         Assert.Equal(100, d.Two.Qi);

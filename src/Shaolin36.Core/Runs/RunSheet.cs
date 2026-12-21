@@ -69,6 +69,15 @@ namespace Shaolin36.Core.Runs
         public int PlayerStamina => N("player_stamina");
         /// <summary>The starting max Qi. The run starts with the rules' qi_start (0), so Qi is built in fights.</summary>
         public int PlayerQi => N("player_qi");
+
+        /// <summary>
+        /// The keys the sheet writes in Qi icons (such as 1, or 0.5); this class gives them in tenths of an icon
+        /// (<see cref="Data.QiIcons"/>).
+        /// </summary>
+        public static readonly HashSet<string> QiKeys = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "player_qi", "qi_up", "enemy_qi", "enemy_qi_start",
+        };
         /// <summary>药之房 Medicine's max HP reward (Elixirs give the same in a pair). No cap.</summary>
         public int HpUp => N("hp_up");
         public int StaminaUp => N("stamina_up");
@@ -357,7 +366,16 @@ namespace Shaolin36.Core.Runs
                 var key = cells[0].Trim();
                 var raw = cells.Count > 1 ? cells[1].Trim() : string.Empty;
                 if (lineOf.ContainsKey(key)) { errors.Add($"line {lineNo}: duplicate key '{key}' (first on line {lineOf[key]})"); continue; }
-                if (numberKeys.Contains(key))
+                if (RunSheet.QiKeys.Contains(key))
+                {
+                    if (!Data.QiIcons.TryParse(raw, out var q))
+                    {
+                        errors.Add($"line {lineNo} ({key}): value must be {Data.QiIcons.Expected}, got '{raw}'");
+                        continue;
+                    }
+                    numbers[key] = q;
+                }
+                else if (numberKeys.Contains(key))
                 {
                     if (!int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) || v < 0)
                     {

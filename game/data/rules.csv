@@ -1,4 +1,5 @@
-# Rules sheet. Frames are 1/60 s sim ticks; stamina, Qi and HP are points; regen is points per second.
+# Rules sheet. Frames are 1/60 s sim ticks; stamina and HP are points; regen is points per second. Qi is in icons (Chan, 2026-12-21:
+# one bead each on screen), to one decimal place: a hit earns 0.2.
 # Stage 1 starting values: tune freely, then run scripts/test.sh.
 key,value,note
 hp_max,120,Starting and max HP (4 clean 罗汉拳 strings at 31 each)
@@ -9,21 +10,21 @@ stamina_regen_delay,30,Frames after your last move (or last stamina lost) before
 exhausted_until,50,At 0 stamina you are exhausted until it refills to this: no moves that cost stamina (so no parry: your guard is broken)
 exhausted_damage_pct,120,Damage taken while exhausted (100 = normal). A dizzy enemy (its stun gauge emptied) takes this too (Chan)
 exhausted_walk_pct,50,The opponents' walking speed while exhausted (100 = normal). You always walk at full speed: out of breath you just can't quick step 轻功 or attack (Chan)
-qi_max,100,Max Qi
-qi_start,0,Qi at the start of a run
-qi_per_hit,2,Qi for landing a hit
+qi_max,10,Max Qi in icons: no fighter's Qi goes past this (Chan: 10). A run's max Qi grows to it and the doors then stop offering Qi
+qi_start,0,Qi icons at the start of a run
+qi_per_hit,0.2,Qi icons for landing a hit
 clash_recoil_frames,14,Same weight: both recoil this long
 clash_recoil_stamina,5,Same weight: both lose this much stamina
 clash_lose_stagger,24,Lighter move: its owner is staggered this long
 clash_lose_stamina,8,Lighter move: its owner loses this much stamina
 clash_perfect_stagger,40,Perfect clash: the target is staggered this long. The striker doesn't flinch (Chan): its move carries on through its hit and recovery (no damage) and can chain its string's next hit
-clash_perfect_qi,10,Perfect clash: the striker gains this much Qi
+clash_perfect_qi,1,Perfect clash: the striker gains this many Qi icons
 clash_recoil_push,25,Same weight: each fighter is pushed back this many cm (a real reset: 110 cm apart becomes 160)
 parry_recovery,5,Parry: after a block the defender recovers in this many frames (Chan's balance patch: was 8)
 parry_perfect_recovery,4,Perfect parry: the defender recovers in this many frames
 parry_perfect_stagger,30,Perfect parry: the attacker is staggered this long
 parry_perfect_drain,15,Perfect parry: the attacker loses this much stamina (the defender's parry cost is refunded). An enemy has no stamina: it loses stun_perfect_parry stun instead
-parry_perfect_qi,10,Perfect parry: the defender gains this much Qi
+parry_perfect_qi,1,Perfect parry: the defender gains this many Qi icons
 parry_guard_hold,30,少林柔掌 (look only): after a plain block the guard holds with its hands swapped this many frames (0.5 s) unless you walk or act; press it again meanwhile and it keeps the hands as they are, and the next block swaps them back (Chan)
 input_buffer,6,A press made while busy is kept this many frames and used as soon as it can be (chain window or idle)
 knockback_frames,8,Knockback and clash pushes slide the fighter back over this many frames (8 = 0.13 s)
@@ -42,7 +43,7 @@ quick_step_stamina,6,Quick step: stamina it costs (none while exhausted)
 quick_step_tap_window,14,Quick step: the second tap must come within this many frames of the first (14 = 0.23 s)
 opponent_ready,30,Frames the opponent brain waits at the start of a duel before it does anything (30 = 0.5 s)
 quick_step_side_distance,90,Quick step: how far a left or right step goes in cm (Chan's playtest: a bit farther than forward/back, was 70)
-just_dodge_qi,5,Qi for a just dodge: a strike passing through your 轻功 dash's invincible frames. Not from a dash out of hitstun (a combo escape)
+just_dodge_qi,0.5,Qi icons for a just dodge: a strike passing through your 轻功 dash's invincible frames. Not from a dash out of hitstun (a combo escape)
 down_min,20,Knocked down (the 擒拿手 throw): frames on the floor before you can get up (0.33 s). Nothing can hit you while you're down
 down_max,90,Knocked down: after this many frames you rise by yourself (1.5 s). Exhausted you stay down until stamina is back to exhausted_until
 rise_frames,20,Quick rise (any button once you can get up): frames to stand (0.33 s), a kip-up 鲤鱼打挺; invincible. Lying there until down_max rises naturally instead (rise_natural_frames)
