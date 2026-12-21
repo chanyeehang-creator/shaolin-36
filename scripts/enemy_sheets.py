@@ -172,7 +172,8 @@ def zones_boss(t, x, y, side, mm):
 
 def zones_thin(t, x, y, side, mm):
     """The thin mob (Chan, 2026-12-21: a second easy enemy, only his look differs): his drawing's darkest cloth black, the collar's
-    band, the sash and the shoes, on a paper tunic and trousers; look D blackens the trousers too."""
+    band, the sash and the shoes, on a paper tunic and trousers; look D blackens the trousers too (Chan's pick, 2026-12-21:
+    "D black trousers look nicer")."""
     # where the collar's band can be (up to its top, round his neck), the sash, the shoes: the drawing's shade under his sleeves
     # is as dark, and isn't cloth
     cap = np.array(THIN_COLLAR[side], float)
