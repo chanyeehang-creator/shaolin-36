@@ -80,6 +80,9 @@ public partial class FightHud : Control
     /// <summary>How big the gauges are (Chan, 2026-12-21: bigger; the other two looks are for comparing in pictures).</summary>
     public static Brand.GaugeLook Gauges = Brand.GaugesBig;
 
+    /// <summary>The theme to draw in: Ink while the page is inverted (phase 7), each token in its Ink value.</summary>
+    public Brand.Theme Page { get; set; } = Brand.Theme.Paper;
+
     private HudView _view = new();
     private float _s = 1f;
     private Vector2 _screen;
@@ -105,6 +108,8 @@ public partial class FightHud : Control
     private StyleBoxFlat _sealCut = null!, _sealShort = null!, _sealHeld = null!, _keyBox = null!, _band = null!;
     private float _boxesFor = -1;
     private string _boxesLook = "";
+    private Brand.Theme _boxesTheme;
+    private Brand.Theme? _lineTheme;
 
     // Reused while drawing a stroke, so drawing makes no garbage.
     private readonly List<Vector2> _top = new(), _bottom = new();
@@ -119,9 +124,6 @@ public partial class FightHud : Control
             BbcodeEnabled = true, FitContent = true, ScrollActive = false, MouseFilter = MouseFilterEnum.Ignore,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
-        _line.AddThemeColorOverride("default_color", Brand.Ink.Paper);
-        // A thin paper edge, so ink text still reads where it crosses the racks' black (as the playtest text had).
-        _line.AddThemeColorOverride("font_outline_color", Brand.Paper.Paper);
         _line.AddThemeFontOverride("normal_font", BrandTheme.Font(Brand.TextBody));
         _line.AddThemeFontOverride("bold_font", BrandTheme.Font(Brand.TextBody, Brand.TextName.Weight));
         AddChild(_line);
@@ -134,7 +136,7 @@ public partial class FightHud : Control
     {
         _screen = GetViewportRect().Size;
         _s = _screen.Y / Brand.DesignHeight;
-        if (_s != _boxesFor || Gauges.Name != _boxesLook) MakeBoxes();
+        if (_s != _boxesFor || Gauges.Name != _boxesLook || Page != _boxesTheme) MakeBoxes();
         float dt = (float)delta;
         if (_view.Fight != _fight)
         {
@@ -204,6 +206,7 @@ public partial class FightHud : Control
         h.Add(_view.Hits);
         h.Add(_screen);
         h.Add(Gauges.Name);
+        h.Add(Page);
         Add(ref h, _view.You, _you);
         Add(ref h, _view.Them, _them);
         foreach (var seal in _view.Seals)
@@ -243,6 +246,7 @@ public partial class FightHud : Control
     {
         _boxesFor = _s;
         _boxesLook = Gauges.Name;
+        _boxesTheme = Page;
         _sealCut = Box(C(Brand.Ink), 0);
         _sealShort = Box(C(Brand.Paper), Brand.StrokeLine.Px);
         _sealHeld = Box(null, Brand.StrokeContour.Px);
@@ -254,7 +258,7 @@ public partial class FightHud : Control
 
     private float W => _screen.X / _s;   // the screen's width in design pixels
     private Vector2 P(float x, float y) => new(x * _s, y * _s);
-    private static Color C(Brand.Token t) => t.Paper;
+    private Color C(Brand.Token t) => t.In(Page);
     private float Hair => Brand.StrokeHair.At(_screen.Y);
 
     // The rows, from the gauge look: health, then stamina (or stun), then the beads, each a row gap below the last.
@@ -266,7 +270,7 @@ public partial class FightHud : Control
     public override void _Draw()
     {
         if (!_view.Shown) return;
-        if (_s != _boxesFor || Gauges.Name != _boxesLook) MakeBoxes();
+        if (_s != _boxesFor || Gauges.Name != _boxesLook || Page != _boxesTheme) MakeBoxes();
         float px = Gauges.PxPerPoint;
         int longest = Math.Max(_view.You.MaxHp, _view.ShowThem ? _view.Them.MaxHp : 0);
         if (longest * px > Brand.GaugeTrackMax) px = Brand.GaugeTrackMax / longest;
@@ -595,10 +599,17 @@ public partial class FightHud : Control
     /// </summary>
     private void PlaceLine()
     {
-        if (_view.EventLine != _lineSource)
+        if (_view.EventLine != _lineSource || Page != _lineTheme)
         {
+            if (Page != _lineTheme)
+            {
+                _lineTheme = Page;
+                _line.AddThemeColorOverride("default_color", C(Brand.Ink));
+                // A thin paper edge, so ink text still reads where it crosses the racks' black (as the playtest text had).
+                _line.AddThemeColorOverride("font_outline_color", C(Brand.Paper));
+            }
             _lineSource = _view.EventLine;
-            _line.Text = Colours.Replace(_lineSource, "").Replace(QiText.Bead, $"[color={Brand.Azurite.Paper.ToHtml(false)}]{QiText.Bead}[/color]");
+            _line.Text = Colours.Replace(_lineSource, "").Replace(QiText.Bead, $"[color={C(Brand.Azurite).ToHtml(false)}]{QiText.Bead}[/color]");
         }
         int fs = BrandTheme.Size(Brand.TextBody, _s);
         if (fs != _lineSize)

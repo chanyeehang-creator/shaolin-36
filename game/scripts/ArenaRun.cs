@@ -93,7 +93,8 @@ public partial class Arena
     {
         // The F-key toggles work everywhere.
         if (command == Command.SlowMotion || command == Command.FloatingText || command == Command.FeelKit || command == Command.ModelToggle
-            || command == Command.RoomToggle || command == Command.InkToggle || command == Command.HitboxToggle || command == Command.StateColours) return false;
+            || command == Command.RoomToggle || command == Command.InkToggle || command == Command.HitboxToggle || command == Command.StateColours
+            || command == Command.DebugText || command == Command.ReduceFlashing) return false;
 
         if (_runFighting || RunRoaming)
         {
@@ -530,6 +531,7 @@ public partial class Arena
             sb.Append("[font_size=26][b]Paused[/b][/font_size]\n\n");
             AppendPlayer(sb);
             sb.Append("\nTab, Esc or Start goes back.   [color=#ff6666]Enter: give this run up and start over.[/color]");
+            sb.Append($"\nF11: reduce flashing ({(ReduceFlashing ? "on" : "off")}).");
             _menu.Text = sb.ToString();
             return;
         }

@@ -70,6 +70,22 @@ public static class Brand
         Paper, PaperShade, Ink, InkFaded, InkPale, Cinnabar, Azurite, Malachite, Gamboge, MalachitePale, Ochre, OnPigment, OnPale,
     };
 
+    /// <summary>
+    /// The Ink theme's screen pass (phase 7, ink_invert.gdshader): the neutral tokens in order from paper to ink, each mapped to
+    /// its Ink value with the tones between them, and the pigments, each mapped with its edges against paper and ink.
+    /// </summary>
+    public static readonly Token[] InkNeutrals = { Paper, PaperShade, InkPale, InkFaded, Ink };
+    public static readonly Token[] InkPigments = { Cinnabar, Azurite, Malachite, Gamboge, MalachitePale, Ochre };
+
+    /// <summary>How far a pixel may sit from the page's colours (0-1 a channel) and still be mapped as one; past it, turned over.</summary>
+    public const float InkMatchTolerance = 0.06f;
+
+    /// <summary>
+    /// At most one Ink flash (a perfect clash's or a KO's) in this many drawn frames: one a second (Q27, for players sensitive to
+    /// flashing: no more than three full-screen flashes a second, and each flash here is two changes, in and out).
+    /// </summary>
+    public const int InkFlashGapFrames = 60;
+
     // ================================================================ tokens.json: stroke, spacing, radius
 
     /// <summary>A size token, in pixels at 1920 × 1080 (or a fraction, for radius-bead's 50%).</summary>
