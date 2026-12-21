@@ -17,6 +17,9 @@ project/assembly_name="Shaolin36"
 [physics]
 
 common/physics_ticks_per_second=60
+; On a slow frame Godot runs extra ticks to catch up (8 by default). Past 3 the game runs a little slow instead: catching up
+; on a slow laptop made the next frame slower still, until it crawled (Chan, 2026-12-21). The rules' ticks are unchanged.
+common/max_physics_steps_per_frame=3
 
 [rendering]
 

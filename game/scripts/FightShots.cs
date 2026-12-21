@@ -265,6 +265,23 @@ public partial class FightShots : Node
                     a.HoldStill = true;
                 },
             };
+        // The gauges' three looks side by side (Chan, 2026-12-21: bigger, standing out a bit more): hud_half and hud_low as built
+        // (the Gauges specimen) and half way; the scenes above are the full change, the game's default.
+        foreach (var (look, suffix) in new[] { (Brand.GaugesSpecimen, "built"), (Brand.GaugesHalfWay, "halfway") })
+        foreach (var (name, hp, stamina, qi, foeHp, sealedYou, statuses) in new[]
+            { ("hud_half", 50, 50, 23, 30, false, true), ("hud_low", 88, 999, 30, 70, true, false) })
+            yield return new Scene
+            {
+                Name = $"{name}_{suffix}", Note = $"{name} with the gauges {look.Name}", Extra = true,
+                Setup = a =>
+                {
+                    FightHud.Gauges = look;
+                    a.ShotPractice("monk", (Slot.Triangle, "tiesha_zhang"));
+                    a.ShotHudState(hp, stamina, qi, foeHp, name == "hud_half" ? a.ShotDuel.Two.MaxStunGauge / 2 : 0, sealedYou, statuses);
+                    a.ShotGlyphs = GlyphSet.Keyboard;
+                    a.HoldStill = true;
+                },
+            };
         // The dry end of the health stroke a few frames after a hit (it wears away over half a second).
         yield return new Scene
         {
@@ -281,6 +298,74 @@ public partial class FightShots : Node
                 if (frames == 50) a.ShotDuel.One.TakeHit(30, 0);
                 return frames >= 54;
             },
+        };
+    }
+
+    /// <summary>
+    /// By name only, for chasing slowdowns and stalls: the demo run through chamber 0's first door into chamber 1's fight
+    /// (run_fight), and a long practice fight that starts again at each KO (perf_long), printing each 5 s what a frame costs and
+    /// how many objects are alive.
+    /// </summary>
+    private static IEnumerable<Scene> ProbeScenes()
+    {
+        yield return new Scene
+        {
+            Name = "run_fight", Note = "the demo run: chamber 0's first door, its page, then chamber 1's fight", Extra = true,
+            Setup = a =>
+            {
+                a.ShotRun();
+                a.ShotRunPress(null);
+                a.ShotRunPress(Slot.Square);
+                a.ShotGoThrough(0);
+                a.ShotRunPress(Slot.Square);
+            },
+            FilmWhen = Probe(120, restart: false),
+        };
+        yield return new Scene
+        {
+            Name = "run_page", Note = "the demo run: the page after chamber 0's first door, before its fight", Extra = true, Gameplay = false,
+            Setup = a =>
+            {
+                a.ShotRun();
+                a.ShotRunPress(null);
+                a.ShotRunPress(Slot.Square);
+                a.ShotGoThrough(0);
+            },
+            FilmWhen = (_, frames) => frames >= 20,
+        };
+        yield return new Scene
+        {
+            Name = "perf_long", Note = "a long practice fight, started again at each KO, with the cost of a frame printed", Extra = true,
+            Setup = a => a.ShotPractice("monk"),
+            Script = d =>
+            {
+                var walk = d.DistanceCm > StrikingDistanceCm ? MoveInput.WalkForward : MoveInput.None;
+                var one = d.One.CanAct && d.Tick % 20 == 0 ? SlotInput.Press(Slot.Square) : SlotInput.None;
+                var two = d.Two.CanAct && d.Tick % 45 == 0 ? SlotInput.Press(Slot.Square) : SlotInput.None;
+                return new ShotInput(one, walk, two, walk);
+            },
+            FilmWhen = Probe(3600, restart: true),
+            MaxFrames = 4000,
+        };
+    }
+
+    private static Func<Arena, int, bool> Probe(int frames, bool restart)
+    {
+        ulong last = Time.GetTicksUsec();
+        return (a, n) =>
+        {
+            if (restart && a.ShotDuel.IsOver) a.ShotPractice("monk");
+            if (n % 300 == 0)
+            {
+                ulong now = Time.GetTicksUsec();
+                GD.Print($"probe {n}: {(now - last) / 300000.0:0.00} ms a frame (wall), process {Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:0.00} ms, " +
+                         $"physics {Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000:0.00} ms, objects {Performance.GetMonitor(Performance.Monitor.ObjectCount)}, " +
+                         $"resources {Performance.GetMonitor(Performance.Monitor.ObjectResourceCount)}, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, " +
+                         $"orphans {Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}, draw calls {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)}, " +
+                         $"static {Performance.GetMonitor(Performance.Monitor.MemoryStatic) / 1e6:0.0} MB, managed {GC.GetTotalMemory(false) / 1e6:0.0} MB, tick {a.ShotDuel.Tick}");
+                last = now;
+            }
+            return n >= frames;
         };
     }
 
@@ -346,7 +431,7 @@ public partial class FightShots : Node
         show.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(show);
 
-        var scenes = Scenes().Concat(HudScenes()).Where(s => _only.Count == 0 ? !s.Extra : _only.Contains(s.Name)).ToList();
+        var scenes = Scenes().Concat(HudScenes()).Concat(ProbeScenes()).Where(s => _only.Count == 0 ? !s.Extra : _only.Contains(s.Name)).ToList();
         foreach (var name in _only.Where(n => scenes.All(s => s.Name != n))) GD.PushWarning($"fight-shots: no scene '{name}'");
         int filmed = 0;
         foreach (var scene in scenes)
@@ -361,6 +446,7 @@ public partial class FightShots : Node
     private async Task<bool> Play(Scene scene)
     {
         Engine.TimeScale = 1;
+        FightHud.Gauges = Brand.GaugesBig;   // the game's gauges, unless the scene asks for another look
         var arena = _makeArena();
         var script = scene.Script;
         arena.Script = script ?? (_ => ShotInput.None);

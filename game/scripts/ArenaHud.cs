@@ -56,7 +56,7 @@ public partial class Arena
         Say(_debugText ? "Playtest text on. F9 hides it." : "Playtest text off. F9 shows it.");
     }
 
-    /// <summary>Called from <see cref="Draw"/>: what the HUD shows this frame.</summary>
+    /// <summary>Called from <see cref="DrawText"/> once a drawn frame: what the HUD shows.</summary>
     private void UpdateHud()
     {
         foreach (var c in new Control[] { _status, _event, _pad, _help }) c.Visible = _debugText;

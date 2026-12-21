@@ -161,6 +161,7 @@ public partial class Arena : Node3D
     /// <summary>The stick figures in their state colours, with the legend (F10; a debug aid).</summary>
     private bool _stateColours;
     private InkLabel _status = null!, _event = null!, _chainLabel = null!;
+    private bool _textDue;   // a physics step ran since the text and HUD were last brought up to date
     /// <summary>The colour legend for the stick figures' states, shown only while one is on screen.</summary>
     private RichTextLabel _legend = null!;
     private RichTextLabel _menu = null!;
@@ -990,6 +991,7 @@ public partial class Arena : Node3D
             body.Tween = tween;
         }
         Draw();
+        _textDue = true;
         Ticked?.Invoke();
     }
 
@@ -1677,6 +1679,11 @@ public partial class Arena : Node3D
 
     public override void _Process(double delta)
     {
+        if (_textDue)
+        {
+            _textDue = false;
+            DrawText();
+        }
         UpdateFeel((float)delta);
         RoomCutaway();
         // The camera is placed for this frame: the fighters' lines follow.
@@ -1729,7 +1736,18 @@ public partial class Arena : Node3D
         // The colour legend is the stick figures' state colours' (F10): nothing to read by it otherwise.
         _legend.Visible = _stateColours && (_player.FigureVisible || (!RunRoaming && _opponent.FigureVisible));
         if (RunRoaming) _opponentReach.Visible = false;
+    }
 
+    /// <summary>
+    /// The HUD and the playtest text, once a drawn frame (from _Process). On a slow frame Godot runs up to 8 physics steps to
+    /// catch up; building all this on every one of them made the slow frame slower still, until the game crawled (Chan,
+    /// 2026-12-21). The playtest text (F9) is only built while it shows.
+    /// </summary>
+    private void DrawText()
+    {
+        DrawChain();
+        UpdateHud();
+        if (!_debugText) return;
         _status.Text =
             $"[b]You[/b]    HP {Bar(_duel.One)}{StatusIcons(_duel.One)}  stamina {StaminaBar(_duel.One)}  Qi {QiBar(_duel.One)}  {Doing(_duel.One)}\n" +
             $"[b]Foe[/b]   HP {Bar(_duel.Two)}{StatusIcons(_duel.Two)}  {GaugeBar(_duel.Two)}  Qi {QiBar(_duel.Two)}  {Doing(_duel.Two)}\n" +
@@ -1741,13 +1759,11 @@ public partial class Arena : Node3D
                 $"[b]You[/b]    HP {Bar(_duel.One)}{StatusIcons(_duel.One)}  stamina {StaminaBar(_duel.One)}  Qi {QiBar(_duel.One)}  {Doing(_duel.One)}\n" +
                 RunStatusLine() + "Walk with the left stick or W/A/S/D (the way the camera looks)  ·  turn the camera: right stick or Z / C  ·  at a door: □ goes through";
         if (RunScreenUp) _status.Text = ""; // a run screen is up: no duel to show
-        DrawChain();
         // The status wraps on a narrow window: keep the event line and pad line just under it, never on top of it.
         float below = 12 + Mathf.Max(88f, _status.GetContentHeight()) + 2;
         _event.Position = new Vector2(16, below);
         _pad.Position = new Vector2(16, below + Mathf.Max(70f, _event.GetContentHeight()));
         _pad.Text = Controls.PadStatus() + (_lastPadInput.Length > 0 ? $"   ·   last pad input: {_lastPadInput}" : "");
-        UpdateHud();
         _help.Text =
             (_runMode ? "Demo run (F4: practice arena)  ·  " : "Practice arena (F4: back to the demo run)  ·  ") + "Walk any way: W/A/S/D, arrows, D-pad or left stick (forward = toward your opponent)  ·  Quick step: double-tap a direction  ·  ✕ 轻功 (aim with a direction; the dash breaks combos, 纵云梯 jumps over)  ·  ○ 点穴  ·  R1 炼气  ·  R2 擒拿 (beats parry and guard; grabbed: press a grab to break out)  ·  L1 防身 (硬气功: hold)  ·  Knocked down: any button rises, a direction rolls  ·  " + (_runMode ? "Pause: Tab / Esc / pad Start  ·  " : "Pause menu (switch each category's move): Tab / Esc / pad Start  ·  Opponent still/fight: T / pad Select  ·  Restart: Enter  ·  ") + "Half speed: F1  ·  Floating text: F2  ·  Feel kit: F3  ·  3D model: F5  ·  Chamber: F6  ·  Ink paint: F7  ·  Hit areas: F8  ·  Playtest text: F9  ·  State colours: F10\n" +
             "Buttons: " + string.Join("   ", Slots.All.Where(s => PlayerLoadout[s] != null)

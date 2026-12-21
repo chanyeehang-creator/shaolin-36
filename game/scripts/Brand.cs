@@ -272,11 +272,42 @@ public static class Brand
 
     // ================================================================ the HUD (02-interface.md; the Gauges and SkillSeal specimens), at 1080p
 
-    /// <summary>Gauges: track per point (Q16: the specimen's 260 px for 100 HP), and the longest track (Q16: past it, both scale).</summary>
-    public const float GaugePxPerPoint = 2.6f, GaugeTrackMax = 720f;
-    /// <summary>The HP row's centre from the top (level for both fighters, the opponent's name above), and the rows' step.</summary>
-    public const float GaugeHpY = 136f, GaugeRowStep = 40f;
-    /// <summary>Half the height of a track's end tick: on HP, on stamina and the stun gauge (Gauges specimen).</summary>
+    /// <summary>
+    /// How big the health, stamina and stun gauges are drawn: track length per point, each stroke's half height, and the paper
+    /// band behind it (its margin round the stroke and its ink edge; 0: the specimen's hair track and end tick instead).
+    /// </summary>
+    public readonly struct GaugeLook
+    {
+        public readonly string Name;
+        public readonly float PxPerPoint, HpHalf, ThinHalf, BandInset, BandEdge;
+
+        public GaugeLook(string name, float pxPerPoint, float hpHalf, float thinHalf, float bandInset, float bandEdge)
+        {
+            Name = name;
+            PxPerPoint = pxPerPoint;
+            HpHalf = hpHalf;
+            ThinHalf = thinHalf;
+            BandInset = bandInset;
+            BandEdge = bandEdge;
+        }
+    }
+
+    /// <summary>The Gauges specimen's own sizes: 2.6 px a point (Q16), stroke-brush health, stroke-contour stamina, a hair track.</summary>
+    public static readonly GaugeLook GaugesSpecimen = new("as built", 2.6f, StrokeBrush.Px / 2, StrokeContour.Px / 2, 0f, 0f);
+    /// <summary>Half way to <see cref="GaugesBig"/>.</summary>
+    public static readonly GaugeLook GaugesHalfWay = new("half way", 3.3f, 8f, 3.5f, Space1.Px, StrokeHair.Px);
+    /// <summary>
+    /// Chan, 2026-12-21: "a bit too small and hard to read, need to increase their width and length, and maybe give some more
+    /// highlights so they stand out just a bit more". Longer (4 px a point, half as long again), taller strokes (20 px health,
+    /// 10 px stamina and stun), each on a paper band (space-1 round it) with a stroke-line ink edge and cut corners
+    /// (radius-none: gauges), so it stands off the room behind. The game's default.
+    /// </summary>
+    public static readonly GaugeLook GaugesBig = new("bigger", 4f, 10f, 5f, Space1.Px, StrokeLine.Px);
+    /// <summary>The longest track (Q16: past it, both fighters' tracks scale down together).</summary>
+    public const float GaugeTrackMax = 800f;
+    /// <summary>The health row's centre from the top (level for both fighters), and the space between the gauge rows.</summary>
+    public const float GaugeHpY = 136f, GaugeRowGap = 24f;
+    /// <summary>Half the height of a hair track's end tick (the specimen look only): on health, on stamina and stun.</summary>
     public const float HpTickHalf = 9f, ThinTickHalf = 6f;
     /// <summary>A stroke starts this far before its track (Gauges specimen: 185 against 188).</summary>
     public const float StrokeLead = 3f;

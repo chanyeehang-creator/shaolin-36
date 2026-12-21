@@ -144,6 +144,9 @@ public partial class Arena
         RefreshMenu();
     }
 
+    /// <summary>Roaming in a run: walk through door <paramref name="door"/> (as □ at it would).</summary>
+    internal void ShotGoThrough(int door) => GoThrough(door);
+
     /// <summary>Opens or closes the pause menu.</summary>
     internal void ShotPause(bool open)
     {

@@ -285,6 +285,34 @@ checks that fail on the room (the largest black shape, the black share) keep fai
   window. Frame check on the standard 25: 18 failures, down from phase 4's 44. The 26 gone are the old playtest text's colours
   (its gold and grey bars). None is new. What is left: the room's black shapes (11, the room homework), the pause and run
   screens (6, phase 7), and the grab wind-up's 92 grey pixels (as before). The HUD scenes pass every colour and pigment check.
+- **Round 2 (2026-12-21, after Chan's playtest).** Chan: "after awhile it starting become laggy, I restart the game also it lags
+  quite bad ... a demo run would freeze the game at the info page upon entering a new door and the fight won't start", and the
+  HP and stamina gauges "look great but abit too small and hard to read, need to increase their width and length, and maybe
+  give some more highlights so they stand out just abit more".
+  - **The slowdown.** The first build drew the HUD twice a frame, made new style boxes and polygon arrays each time (engine
+    objects swung between 2,100 and 3,300), set the event line's size every frame (which lays its text out again), and rebuilt
+    every hidden playtest string and the HUD on every physics step. On a slow frame Godot runs up to 8 physics steps to catch
+    up, so a slow frame made the next one slower: the spiral Chan felt, worst on a warm laptop or with the editor open. Fixed:
+    the HUD redraws only when something it shows changes or moves, makes no engine objects while drawing, and touches the event
+    line only on a change; the text and HUD are brought up to date once a drawn frame, the playtest text only while F9 shows it;
+    and `project.godot` caps the catch-up at 3 steps (past that the game runs a little slow instead of snowballing; the rules'
+    ticks are unchanged). Measured on this laptop in a real window with vsync off, the same practice fight: the build Chan
+    played 73 fps with frames up to 149 ms; now 96 fps, worst 41 ms; the build before the HUD 98 fps, worst 67 ms. Engine
+    objects now hold at about 2,110. The door, the chamber page and the fight's start were driven through in a real window
+    and work; the freeze at the page is put down to the slowdown, and Chan is asked to say if it comes back.
+  - **Bigger gauges, a departure from `02-interface.md:7`, `:9` and `:13`, on Chan's word.** The guideline's weights
+    (`stroke-brush` health, `stroke-contour` stamina, `stroke-line` stun on a `stroke-hair` track) read too small at play
+    distance on a laptop screen. Now (`Brand.GaugesBig`): 4 px a point (half as long again, the longest track 800 px), health
+    20 px tall, stamina and the stun gauge 10 px, the specimen's edges and torn tip scaled with them. In place of the hair
+    track, each gauge sits on a `paper` band with a `stroke-line` `ink` edge and cut corners (`radius-none`, as gauges take):
+    that is the "highlight", made of line and paper only, so `README.md:8` (no grey, gradient, shadow or glow) still holds,
+    and `README.md:28` too (health stays the heavy stroke, stamina the thin one). The other two looks stay in `Brand.cs` for
+    comparing (`GaugesSpecimen`, as built; `GaugesHalfWay`), filmed as `hud_half_built`, `hud_low_built`,
+    `hud_half_halfway` and `hud_low_halfway` beside `hud_half` and `hud_low` in `hud_gauges_compare.png`.
+  - **Pictures and checks:** everything in `docs/visual-update/phase-6/` filmed again with the bigger gauges, `hud_closeups.png`
+    remade, `hud_gauges_compare.png` new. Frame check over all 34 shots: the standard 25 unchanged (the same 18 failures), and
+    every HUD shot passes the colour and pigment checks; each fails only "a fighter has the largest black shape", to the
+    room's racks (the room homework), as before. Tests, brand check and smoke pass.
 
 **Brand folder:** `D:\Shaolin 36 pose reference\shaolin-36-brand\brand` (the folder that holds `NOTES.md`). It is read-only.
 Everything in it was read: `NOTES.md`, `README.md`, `guides/01-world.md` to `05-forms.md`, `tokens.json`, the 11 renders in
@@ -657,7 +685,7 @@ when pieces are rebuilt.
 
 ### Phase 6: HUD
 
-**Built 2026-12-21 on `claude/visual-6-hud`, with the Qi-in-icons change; see "Phase 6" under Phase notes.**
+**Built 2026-12-21 on `claude/visual-6-hud`, with the Qi-in-icons change; see "Phase 6" under Phase notes. Round 2 the same day: the slowdown fixed, and the gauges bigger on paper bands (Chan).**
 
 **Files:** new `game/scripts/Hud/` (`Gauges.cs`, `SkillSeals.cs`, `Glyphs.cs`, `HudRoot.cs`), `Arena.cs` (the playtest text
 moves to a debug layer, per Q12), `Controls.cs` (remembers the last device used, for glyphs), `game/project.godot` (design size
