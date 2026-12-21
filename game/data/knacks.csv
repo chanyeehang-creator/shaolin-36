@@ -3,19 +3,20 @@
 # have every one the game plays. Enemies never have them. Tune freely, then run scripts/test.sh.
 #
 # id      = the effect the game plays (one row each; tools/DataCheck lists the ids it knows).
-# values  = its numbers, space-separated key=N. Percentages: 100 = unchanged.
+# values  = its numbers, space-separated key=N. Percentages: 100 = unchanged. Qi amounts (qi_cost, min_qi) are in icons
+#           (Chan, 2026-12-21); only full icons are spent. In the text, ● stands for a Qi icon (the screen draws the bead).
 # favours = the move categories it works with (waigong neigong qinggong dianxue fangshen qinna lianqi); empty = it helps anyone.
 # text    = what the player reads on the Awakening card.
 #
 # All 12 are built. A knack the game plays must have its row here (DataCheck says if one is missing).
 id,name,values,favours,text
-wuzhao_ruyi,无招如意,qi_cost=10,waigong neigong dianxue qinna,"In a chain window, an attack the chain numbers don't allow chains anyway, from its first hit, for 10 Qi: after a finisher (5), or to start a new chain. Not after a grab."
-shanqiong_xianjing,山穷仙境,min_qi=30 stamina_pct=50,,"When you become exhausted with 30 Qi or more, all your Qi is instantly converted into half as much stamina."
+wuzhao_ruyi,无招如意,qi_cost=1,waigong neigong dianxue qinna,"In a chain window, an attack the chain numbers don't allow chains anyway, from its first hit, for 1 ●: after a finisher (5), or to start a new chain. Not after a grab."
+shanqiong_xianjing,山穷仙境,min_qi=3 stamina_pct=50,,"When you become exhausted with 3 ● or more, your full ● instantly turn into stamina, 5 for each."
 shenqing_ruyan,身轻如燕,stamina_pct=50,,"The quick step and 轻功 cost half the stamina."
 pogong_liquan,破功厉拳,drain_stamina_pct=2,waigong,"Every 外功 hit, landed or blocked, drains 2% of your opponent's max stun gauge."
 qinwang_qibeng,擒王气崩,drain_qi_pct=30,qinna,"Every damaging 擒拿 hit drains 30% of your opponent's Qi."
 yangqi_shengong,阳气神功,heal_pct=10,,"Winning a fight heals 10% of your max HP."
-binsi_fengsheng,濒死逢生,heal_pct=50,,"Once a chamber, at 0 HP: all your Qi drains and heals you half of it (you need at least 2 Qi)."
+binsi_fengsheng,濒死逢生,heal_pct=50,,"Once a chamber, at 0 HP: your full ● drain and heal you 5 HP each (you need at least 1 ●)."
 neijin_jingtian,内劲惊天,qi_pct=50,neigong,"With your Qi at half or more, 内功 costs no stamina."
 jiexue_qicai,解穴奇才,duration_pct=50,,"点穴 seals and locks on you last half as long."
 juejing_jianjin,绝境坚金,hp_pct=30 stamina_pct=70,fangshen,"At 30% HP or less, 防身 costs 30% less stamina."

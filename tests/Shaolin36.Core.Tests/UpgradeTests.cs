@@ -127,7 +127,7 @@ public class UpgradeTests
 
         // A move that cost stamina never becomes free.
         Assert.Equal(1, TechniqueUpgrades.Apply(T("luohan_quan_1"), new[] { E("stamina_pct=1") }).StaminaCost);
-        Assert.Equal(10, TechniqueUpgrades.Apply(T("shihou_gong"), new[] { E("qi_cost=10") }).QiCost);
+        Assert.Equal(10, TechniqueUpgrades.Apply(T("shihou_gong"), new[] { E("qi_cost=1") }).QiCost); // 1 icon, in tenths
         // I-frames all through the wind-up.
         var tiger = TechniqueUpgrades.Apply(T("huxing_quan_1"), new[] { E("invincible_startup=1") });
         Assert.Equal(T("huxing_quan_1").StartupFrames, tiger.InvincibleFrames);
@@ -212,7 +212,7 @@ public class UpgradeTests
         Assert.False(plain.One.CanAfford(T("shihou_gong")));
 
         var l = With((Slot.Triangle, "shihou_gong"));
-        l.AddPick(T("shihou_gong"), Option("shihou_gong", 1, "qi_cost=10"));
+        l.AddPick(T("shihou_gong"), Option("shihou_gong", 1, "qi_cost=1"));
         var d = new Duel(Rules, l, new Loadout(Book), 0, 500, oneQi: 12);
         Assert.True(d.One.CanAfford(T("shihou_gong")));
         d.Step(SlotInput.Press(Slot.Triangle), None);

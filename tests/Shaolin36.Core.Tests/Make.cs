@@ -94,6 +94,8 @@ internal static class Make
                 : key == "down_land_frames" ? "0" : key == "down_bounce_height" ? "0" : key == "pushback_min" ? "0"
                 // The roll slides its whole length, as the tests were written for.
                 : key == "roll_slide_frames" ? RollFramesOf(overrides)
+                // Qi is written in icons (QiIcons): 10.1 icons reads as 101 tenths, so RuleValue holds for Qi too.
+                : Rules.QiKeys.Contains(key) ? QiIcons.Format(101 + i)
                 : (101 + i).ToString();
             foreach (var (k, v) in overrides) if (k == key) value = v;
             sb.Append(key).Append(',').Append(value).Append(",test\n");

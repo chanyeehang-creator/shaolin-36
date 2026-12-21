@@ -7,10 +7,10 @@ fights,20,Chambers with a fight in a run; the last is the boss (Chan: 20 / was 1
 miniboss_room,10,This chamber is always a 试炼之房 mini boss: the chamber before it has that one door (Chan)
 player_hp,100,Your starting max HP. No cap: Chan wants to see how far it goes
 player_stamina,100,Your starting max stamina. No cap
-player_qi,50,Your starting max Qi. No cap. You start the run with qi_start from rules.csv (0) so you build Qi in fights; Qi carries over between fights (Chan)
+player_qi,5,Your starting max Qi in icons. It grows to rules.csv qi_max (10) and no further (Chan, 2026-12-21). You start the run with qi_start from rules.csv (0) so you build Qi in fights; Qi carries over between fights (Chan)
 hp_up,20,药之房 Medicine: max HP +this
 stamina_up,20,药之房 Medicine: max stamina +this (Chan: 20 / was 10)
-qi_up,10,药之房 Medicine: max Qi +this (Chan: 10 / was 20). 秘药之房 Elixirs raise two of the three by these same amounts
+qi_up,1,药之房 Medicine: max Qi +this many icons (Chan: 1 / was 2); not offered once max Qi is at qi_max. 秘药之房 Elixirs raise two of the three by these same amounts
 rarity_common,50,Chance out of 100 a door is common: 药 Medicine / 力 Strength (外功 内功) / 技 Skill (点穴 擒拿) / 心 Mental (轻功 防身) / 气 Spirit (炼气). The last three only if you know a move of theirs (Chan: 50)
 rarity_uncommon,30,Chance out of 100 a door is uncommon: 试炼之房 Trial (a mini boss who teaches a new move) or 顿悟之房 Awakening (a 窍门) / half each when both are open (Chan: 30)
 rarity_rare,20,Chance out of 100 a door is rare: 秘卷之房 Secret Scroll or 秘药之房 Elixirs / a stronger brain. The three must add up to 100 (Chan: 20)
@@ -44,8 +44,8 @@ enemy_stun,240,Chan's stun gauge (Dec 2026): a common or uncommon door's enemy's
 rare_stun,360,A rare door's enemy's max stun gauge (Chan: medium difficulty takes 1.5 times as long as the base)
 miniboss_stun,480,A mini boss's max stun gauge (Chan: 2 times the base)
 boss_stun,720,The boss's max stun gauge (Chan: 3 times the base)
-enemy_qi,100,Every enemy's max Qi
-enemy_qi_start,0,Qi every enemy starts a fight with (Chan: 0)
+enemy_qi,10,Every enemy's max Qi in icons (at most rules.csv qi_max)
+enemy_qi_start,0,Qi icons every enemy starts a fight with (Chan: 0)
 enemy_tiger_from,3,From this fight on the enemy's 外功 can be any of enemy_waigong; before it always enemy_first
 starters,luohan_quan_1 huxing_quan_1 saotang_tui_1,The 外功 scrolls you choose between at the start (Chan: all three 外功)
 enemy_first,luohan_quan_1,The early enemies' 外功

@@ -88,7 +88,7 @@ public class SecondMoveTests
         var roar = T("shihou_gong");
         Assert.Equal(Category.Neigong, roar.Category);
         Assert.True(roar.IsEnergy);
-        Assert.Equal(15, roar.QiCost); // Chan's roguelike update: was 5
+        Assert.Equal(20, roar.QiCost); // 2 Qi icons (Chan's roguelike update: was 0.5; 1.5 rounded up, 2026-12-21)
         Assert.Equal(20, roar.Damage);
         // Chan's poise update: a 中路 hit that pushes (no knockdown), and strikes a fighter lying down too. No dizzy (Chan, Dec 2026).
         Assert.False(roar.Knockdown);
@@ -214,15 +214,15 @@ public class SecondMoveTests
     // ---------- 狮吼功 ----------
 
     [Fact]
-    public void Shihou_gong_needs_15_Qi_hits_for_20_and_pushes_them_reeling()
+    public void Shihou_gong_needs_2_Qi_icons_hits_for_20_and_pushes_them_reeling()
     {
-        var broke = DuelOf(Second(), Second(), 200, oneQi: 14);
+        var broke = DuelOf(Second(), Second(), 200, oneQi: 19);
         RunTo(broke, 2, one: At(0, Slot.Triangle));
         Assert.Equal(FighterState.Idle, broke.One.State);
 
-        var d = DuelOf(Second(), Second(), 200, oneQi: 15);
+        var d = DuelOf(Second(), Second(), 200, oneQi: 20);
         var hits = RunTo(d, 30, one: At(0, Slot.Triangle));
-        Assert.Equal(Rules.QiPerHit, d.One.Qi); // spent all 15, then earned a hit's worth
+        Assert.Equal(Rules.QiPerHit, d.One.Qi); // spent both icons, then earned a hit's worth
         var roar = Assert.Single(hits, h => h.Attacker == Side.One);
         Assert.Equal(T("shihou_gong").StartupFrames, roar.Tick);
         Assert.Equal(20, roar.Damage);
@@ -241,7 +241,7 @@ public class SecondMoveTests
         var roar = T("shihou_gong");
         Assert.Equal(12, roar.ActiveFrames);
         Assert.True(Rules.WalkSpeed * 6 / 60 < 35, "6 frames' walk must fall short of the 35 cm");
-        var d = DuelOf(Second(), Second(), roar.ReachCm + 35, oneQi: 15);
+        var d = DuelOf(Second(), Second(), roar.ReachCm + 35, oneQi: 20);
         var hits = new List<HitEvent>();
         while (d.Tick < roar.TotalFrames && !d.IsOver)
         {
@@ -258,7 +258,7 @@ public class SecondMoveTests
     public void A_physical_strike_cant_clash_pure_energy_it_just_hits_the_wind_up()
     {
         // 罗汉拳 hit 1 (13 frames) pressed on tick 5 lands on tick 18, inside 狮吼功's clash window (frames 16-23).
-        var d = DuelOf(First(), Second(), 100, twoQi: 15);
+        var d = DuelOf(First(), Second(), 100, twoQi: 20);
         var hits = RunTo(d, 20, one: At(5, Slot.Square), two: At(0, Slot.Triangle));
         var hit = Assert.Single(hits);
         Assert.Equal(ClashOutcome.NoClash, hit.Clash);
@@ -271,7 +271,7 @@ public class SecondMoveTests
     [Fact]
     public void Two_energy_moves_that_meet_cancel_out_whatever_their_cost()
     {
-        var d = DuelOf(Second(), Second(), 150, oneQi: 15, twoQi: 50);
+        var d = DuelOf(Second(), Second(), 150, oneQi: 20, twoQi: 50);
         var hits = RunTo(d, 30, one: At(0, Slot.Triangle), two: At(0, Slot.Triangle));
         var cancel = Assert.Single(hits);
         Assert.Equal(ClashOutcome.EnergyCancel, cancel.Clash);
@@ -289,7 +289,7 @@ public class SecondMoveTests
         // 少林柔掌's perfect frames are 5-8; pressed 6 frames before the roar goes off it would be perfect against a strike.
         var parry = T("timed_parry");
         int press = T("shihou_gong").StartupFrames - parry.PerfectParryStart - 1;
-        var d = DuelOf(Second(), First(), 150, oneQi: 15);
+        var d = DuelOf(Second(), First(), 150, oneQi: 20);
         var hits = RunTo(d, 30, one: At(0, Slot.Triangle), two: At(press, Slot.L1));
         var hit = Assert.Single(hits);
         Assert.Equal(ParryOutcome.Parried, hit.Parry);
@@ -329,7 +329,7 @@ public class SecondMoveTests
         Assert.Contains(RunTo(seal, 40, one: At(0, Slot.Circle), two: Holding(Slot.L1)), h => h.Guarded);
         Assert.False(seal.Two.IsSealed);
 
-        var roar = DuelOf(Second(), Second(), 150, oneQi: 15);
+        var roar = DuelOf(Second(), Second(), 150, oneQi: 20);
         var r = Assert.Single(RunTo(roar, 30, one: At(0, Slot.Triangle), two: Holding(Slot.L1)));
         Assert.True(r.Guarded);
         Assert.Equal(10, r.Damage);

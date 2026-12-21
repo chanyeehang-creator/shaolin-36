@@ -3,10 +3,11 @@
 # Secret Scroll lets the player pick the move. Enemies never level.
 #
 # effects: space-separated key=value (every hit of the move's string) or key@hit_id=value (one hit). Percentages: 100 = unchanged,
-# rounded half up. A move that cost stamina never drops below 1.
+# rounded half up. A move that cost stamina never drops below 1. Qi amounts (qi_cost hit_qi drain_qi block_qi just_dodge_qi) are
+# in icons, to one decimal place (Chan, 2026-12-21); in the text, ● stands for a Qi icon (the screen draws the bead).
 #   damage_pct stamina_pct reach_pct knockback_pct lunge_pct advance_pct dash_pct startup_pct active_pct heal_pct seal_pct
 #   invincible_pct block_through_pct (heavy/energy damage let through a block) block_stamina_pct (stamina a guard loses per block)
-#   qi_cost=N (the Qi it costs), buff_damage_add=N (易筋经's buff, in % points), buff_frames_add=N (frames, 60 = 1 s)
+#   qi_cost=N (the Qi icons it costs), buff_damage_add=N (易筋经's buff, in % points), buff_frames_add=N (frames, 60 = 1 s)
 #   invincible_startup=1 (i-frames all through the wind-up, until the hit comes out), knockdown=1/0, evade_cancel=1 (a quick
 #   step or 轻功 can cut its recovery short)
 # The move itself: armor=1 (hyper armor in startup and active), unblockable=1 (beats a 硬气功 guard and a 少林柔掌 plain block;
@@ -68,30 +69,30 @@ saotang_tui_1,3,A,2nd kick pushes very far (50 -> 200 cm),knockback_pct@saotang_
 saotang_tui_1,3,B,The charged sweep drains 50 of the opponent's stun gauge,drain_stamina@saotang_tui_c=50
 # ---- 内功
 tiesha_zhang,1,A,Drains 35 of the opponent's stun gauge on hit,drain_stamina=35
-tiesha_zhang,1,B,Drains 15 of the opponent's Qi on hit,drain_qi=15
+tiesha_zhang,1,B,Drains 1.5 ● from the opponent on hit,drain_qi=1.5
 tiesha_zhang,2,A,Take 50% less damage while doing it,damage_taken_pct=50
 tiesha_zhang,2,B,Costs 50% less stamina,stamina_pct=50
-tiesha_zhang,3,A,With 30 Qi: heals 10 HP on hit,empowered_heal=10
-tiesha_zhang,3,B,With 30 Qi: double the reach,empowered_reach_pct=200
+tiesha_zhang,3,A,With 3 ●: heals 10 HP on hit,empowered_heal=10
+tiesha_zhang,3,B,With 3 ●: double the reach,empowered_reach_pct=200
 shihou_gong,1,A,Hit: attack down for 5 s (deals 30% less),attack_down=300
 shihou_gong,1,B,Hit: defense down for 5 s (takes 30% more),defense_down=300
 shihou_gong,2,A,Hyper armor while roaring,armor=1
-shihou_gong,2,B,Costs only 10 Qi,qi_cost=10
+shihou_gong,2,B,Costs only 1 ●,qi_cost=1
 shihou_gong,3,A,The blast can't be blocked,unblockable=1
 shihou_gong,3,B,The blast reaches 50% further,reach_pct=150
 # ---- 轻功
 qinggong_dash,1,A,Costs less stamina (15 -> 10),stamina_pct=67
 qinggong_dash,1,B,Dashes 30% further,dash_pct=130
 qinggong_dash,2,A,Dash twice without stopping,dash_twice=1
-qinggong_dash,2,B,Just dodge gives 10 Qi,just_dodge_qi=10
+qinggong_dash,2,B,Just dodge gives 1 ●,just_dodge_qi=1
 qinggong_dash,3,A,Just dodge staggers the opponent for 1 s,just_dodge_stagger=60
 qinggong_dash,3,B,Just dodge heals 5 HP,just_dodge_heal=5
 zongyun_ti,1,A,Costs less stamina (15 -> 10),stamina_pct=67
 zongyun_ti,1,B,Invincible 50% longer,invincible_pct=150
 zongyun_ti,2,A,Landing gives a 1 s attack buff,land_buff_frames=60 land_buff_pct=150
-zongyun_ti,2,B,A well-timed jump is a just dodge (Qi),just_dodge=1
+zongyun_ti,2,B,A well-timed jump is a just dodge (+0.5 ●),just_dodge=1
 zongyun_ti,3,A,Tap again in the air: double jump,double_jump=1
-zongyun_ti,3,B,Tap again in the air: dive kick (5 Qi),dive_kick=1
+zongyun_ti,3,B,Tap again in the air: dive kick (1 ●),dive_kick=1
 # ---- 防身
 timed_parry,1,A,Costs 50% less stamina,stamina_pct=50
 timed_parry,1,B,Heavy and energy hits let 50% less damage through,block_through_pct=50
@@ -101,7 +102,7 @@ timed_parry,3,A,A block or parry heals 5 HP,block_heal=5
 timed_parry,3,B,A block or parry deals 10 damage back,block_damage=10
 yingqi_gong,1,A,Each block costs 50% less stamina,block_stamina_pct=50
 yingqi_gong,1,B,Heavy and energy hits let 50% less damage through,block_through_pct=50
-yingqi_gong,2,A,Each block gives 3 Qi,block_qi=3
+yingqi_gong,2,A,Each block gives 0.3 ●,block_qi=0.3
 yingqi_gong,2,B,Walk while guarding,guard_walk=1
 yingqi_gong,3,A,Each block deals 2 chip damage,block_damage=2
 yingqi_gong,3,B,Guarding at parry timing parries,guard_parry=1
@@ -111,7 +112,7 @@ qinna_shou,1,B,The throw deals 30% more damage,damage_pct=130
 qinna_shou,2,A,A grab drains 25 stun even if they escape,drain_stamina=25
 qinna_shou,2,B,Invincible all through the wind-up,invincible_startup=1
 qinna_shou,3,A,The throw stops their grabs for 3 s,no_grab=180
-qinna_shou,3,B,A hit gives 5 Qi,hit_qi=5
+qinna_shou,3,B,A hit gives 0.5 ●,hit_qi=0.5
 longzhua_shou,1,A,Grabs from 25% further,reach_pct=125
 longzhua_shou,1,B,Each strike deals 30% more damage,damage_pct=130
 longzhua_shou,2,A,A grab drains 25 stun even if they escape,drain_stamina=25

@@ -270,7 +270,65 @@ public static class Brand
     /// <summary>The flat light on the stick figures when their state colours are on (F10), and on the chamber's grey blocks (F7).</summary>
     public const float StickFigureAmbient = 0.8f;
 
-    /// <summary>The playtest HUD until phase 6: a paper edge round its ink text, so it reads over the black racks too (pixels).</summary>
+    // ================================================================ the HUD (02-interface.md; the Gauges and SkillSeal specimens), at 1080p
+
+    /// <summary>
+    /// How big the health, stamina and stun gauges are drawn: track length per point, each stroke's half height, and the paper
+    /// band behind it (its margin round the stroke and its ink edge; 0: the specimen's hair track and end tick instead).
+    /// </summary>
+    public readonly struct GaugeLook
+    {
+        public readonly string Name;
+        public readonly float PxPerPoint, HpHalf, ThinHalf, BandInset, BandEdge;
+
+        public GaugeLook(string name, float pxPerPoint, float hpHalf, float thinHalf, float bandInset, float bandEdge)
+        {
+            Name = name;
+            PxPerPoint = pxPerPoint;
+            HpHalf = hpHalf;
+            ThinHalf = thinHalf;
+            BandInset = bandInset;
+            BandEdge = bandEdge;
+        }
+    }
+
+    /// <summary>The Gauges specimen's own sizes: 2.6 px a point (Q16), stroke-brush health, stroke-contour stamina, a hair track.</summary>
+    public static readonly GaugeLook GaugesSpecimen = new("as built", 2.6f, StrokeBrush.Px / 2, StrokeContour.Px / 2, 0f, 0f);
+    /// <summary>Half way to <see cref="GaugesBig"/>.</summary>
+    public static readonly GaugeLook GaugesHalfWay = new("half way", 3.3f, 8f, 3.5f, Space1.Px, StrokeHair.Px);
+    /// <summary>
+    /// Chan, 2026-12-21: "a bit too small and hard to read, need to increase their width and length, and maybe give some more
+    /// highlights so they stand out just a bit more". Longer (4 px a point, half as long again), taller strokes (20 px health,
+    /// 10 px stamina and stun), each on a paper band (space-1 round it) with a stroke-line ink edge and cut corners
+    /// (radius-none: gauges), so it stands off the room behind. The game's default.
+    /// </summary>
+    public static readonly GaugeLook GaugesBig = new("bigger", 4f, 10f, 5f, Space1.Px, StrokeLine.Px);
+    /// <summary>The longest track (Q16: past it, both fighters' tracks scale down together).</summary>
+    public const float GaugeTrackMax = 800f;
+    /// <summary>The health row's centre from the top (level for both fighters), and the space between the gauge rows.</summary>
+    public const float GaugeHpY = 136f, GaugeRowGap = 24f;
+    /// <summary>Half the height of a hair track's end tick (the specimen look only): on health, on stamina and stun.</summary>
+    public const float HpTickHalf = 9f, ThinTickHalf = 6f;
+    /// <summary>A stroke starts this far before its track (Gauges specimen: 185 against 188).</summary>
+    public const float StrokeLead = 3f;
+    /// <summary>A Qi bead: its radius, the step between beads, the first one's centre in from the track's start (Gauges specimen).</summary>
+    public const float BeadRadius = 9f, BeadPitch = 26f, BeadInset = 12f;
+    /// <summary>The dry end of the HP stroke (recent damage) wears away over this long (02-interface.md: about half a second).</summary>
+    public const float DryEndSeconds = 0.5f;
+    /// <summary>A stroke draws in over this many frames; a stamp (a bead that fills) lands in this many (README.md Motion: 12-18, 5-7).</summary>
+    public const int StrokeDrawFrames = 15, StampFrames = 6;
+    /// <summary>A bead that fills lands from this much bigger, with no bounce (the "pop", Chan 2026-12-21).</summary>
+    public const float StampStartScale = 1.35f;
+    /// <summary>A seal is 72 px (02-interface.md); the gap down the rack; the corner bead; the held frame's margin (SkillSeal specimen).</summary>
+    public const float SealSize = 72f, SealGap = 14f, SealBeadRadius = 7f, SealHeldMargin = 7f;
+    /// <summary>A face-button glyph's ring and the mark inside it; a shoulder or key glyph's box (SkillSeal specimen).</summary>
+    public const float GlyphRadius = 12f, GlyphMark = 5f, KeyBoxWidth = 34f, KeyBoxHeight = 22f;
+    /// <summary>The dashed square of an empty slot: dash and gap (SkillSeal specimen: 4 5).</summary>
+    public const float EmptyDash = 4f, EmptyGap = 5f;
+    /// <summary>How wide the event lines run under your gauges, and the chain counter's column at the right edge.</summary>
+    public const float EventLineWidth = 760f, ChainColumnWidth = 320f;
+
+    /// <summary>A paper edge round ink text on screen (the HUD and the F9 playtest text), so it reads over the black racks (pixels).</summary>
     public const int PlaytestTextEdge = 6;
 
     /// <summary>The pause and run screens' backing until phase 7 turns them into the Ink page: ink, a little see-through as before.</summary>

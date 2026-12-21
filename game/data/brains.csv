@@ -21,7 +21,7 @@
 #               too fast to react to (罗汉拳 hit 1 lands in 13 frames, quicker than anyone reacts). A wrong guess leaves it open (an enemy pays no stamina for it now): bait it and punish.
 # heavy       = when it attacks, the chance it picks a heavy technique (such as 铁砂掌) over a lighter one. With enough Qi it always uses the empowered one.
 # heal        = rolled every think_every frames while it is hurt by at least a heal's worth and 60 cm beyond your longest reach (打穴冲指's lunge reaches 255 cm, so that's 315 cm; resting, it backs off that far to heal) (you not mid-move):
-#               the chance it channels its 炼气 heal (佛心法, 20 Qi for 20 HP). Hit it in the 1.5 s before the heal lands to cancel it.
+#               the chance it channels its 炼气 heal (佛心法, 2 Qi icons for 20 HP). Hit it in the 1.5 s before the heal lands to cancel it.
 # It uses 点穴 打穴冲指 like its other light attacks (but not on you while you're already sealed), and while you have it sealed it can't use 外功 either.
 # grab        = at each choice in reach of its 擒拿 grab (you not in hitstun), the chance it grabs, rolled before aggression. A grab beats a parry,
 #               so it's how it cracks a guard; it never parries your grab (it steps or dashes instead). Stay out of 115 cm or hit it as it reaches in.
@@ -44,7 +44,7 @@
 #               It still parries, guards, clashes, dodges and punishes an opening. It walking in to you doesn't count. The mini boss
 #               and the boss never pause (they have their opening after each attack instead). 20 = 0.33 s.
 # With 硬气功 on its 防身 slot instead of 少林柔掌, parry is the chance it raises and holds the guard against a strike it sees coming, and guess
-#               the chance it raises it on a guess. 易筋经 uses the heal chance: out of reach, unbuffed and with 10 Qi, it channels it.
+#               the chance it raises it on a guess. 易筋经 uses the heal chance: out of reach, unbuffed and with 1 Qi icon, it channels it.
 # cross_chain = Chan's combo chains: at the end of its own string (罗汉拳 4, 虎形拳 3, a single hit ...) the chance it chains on into
 #               another of its attacks whose next hit in line has a higher chain number (techniques.csv chain) and reaches: the
 #               lowest number first, so 罗汉拳 1-4 goes on into 狮吼功 5. The novice never does; the slow 5s leave you a gap to escape.

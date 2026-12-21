@@ -388,7 +388,7 @@ namespace Shaolin36.Core.Runs
             Player = new Loadout(_book);
             MaxHp = Hp = Sheet.PlayerHp;
             MaxStamina = Sheet.PlayerStamina;
-            MaxQi = Sheet.PlayerQi;
+            MaxQi = Math.Min(Sheet.PlayerQi, _rules.QiMax);
             Qi = Math.Min(_rules.QiStart, MaxQi);
             Chamber = 0;
             LastHeal = 0;
@@ -504,7 +504,7 @@ namespace Shaolin36.Core.Runs
                     MaxHp += o.Hp;
                     Hp += o.Hp;
                     MaxStamina += o.Stamina;
-                    MaxQi += o.Qi;
+                    MaxQi = Math.Min(MaxQi + o.Qi, _rules.QiMax);
                     break;
                 case OfferKind.NewMove:
                     _offers = new List<Offer>();
@@ -685,6 +685,9 @@ namespace Shaolin36.Core.Runs
 
         // ------------------------------------------------------------ rewards
 
+        /// <summary>A Qi raise from a door right now: qi_up, or what is left below the rules' qi_max (0 there: no Qi offered).</summary>
+        public int QiRoom => Math.Max(0, Math.Min(Sheet.QiUp, _rules.QiMax - MaxQi));
+
         private List<Offer> RewardsFor(Door door)
         {
             var offers = new List<Offer>();
@@ -693,15 +696,20 @@ namespace Shaolin36.Core.Runs
                 case DoorKind.LearnMove:
                     if (HasEmptySlot && door.Move != null && !Knows(door.Move)) offers.Add(new Offer(OfferKind.NewMove, door.Move));
                     break;
+                // Max Qi stops at the rules' qi_max (Chan: 10 icons): once it's there, these doors stop offering Qi, and a raise
+                // that would pass it gives what is left.
                 case DoorKind.Medicine:
                     offers.Add(new Offer(OfferKind.Stats, hp: Sheet.HpUp));
                     offers.Add(new Offer(OfferKind.Stats, stamina: Sheet.StaminaUp));
-                    offers.Add(new Offer(OfferKind.Stats, qi: Sheet.QiUp));
+                    if (QiRoom > 0) offers.Add(new Offer(OfferKind.Stats, qi: QiRoom));
                     break;
                 case DoorKind.Elixirs:
                     offers.Add(new Offer(OfferKind.Stats, hp: Sheet.HpUp, stamina: Sheet.StaminaUp));
-                    offers.Add(new Offer(OfferKind.Stats, stamina: Sheet.StaminaUp, qi: Sheet.QiUp));
-                    offers.Add(new Offer(OfferKind.Stats, hp: Sheet.HpUp, qi: Sheet.QiUp));
+                    if (QiRoom > 0)
+                    {
+                        offers.Add(new Offer(OfferKind.Stats, stamina: Sheet.StaminaUp, qi: QiRoom));
+                        offers.Add(new Offer(OfferKind.Stats, hp: Sheet.HpUp, qi: QiRoom));
+                    }
                     break;
                 case DoorKind.Trial:
                 {
@@ -779,7 +787,8 @@ namespace Shaolin36.Core.Runs
             int hp = boss ? Sheet.BossHp : Sheet.EnemyHp + (n - 1) * Sheet.EnemyHpStep + (miniboss ? Sheet.MinibossHpBonus : 0);
             // Chan's stun gauge: an enemy has no stamina; a harder tier's gauge is bigger (rare 1.5x, mini boss 2x, boss 3x).
             int stun = Sheet.StunOf(tier);
-            var stats = FighterStats.Enemy(hp, hp, stun, Sheet.EnemyQi, Sheet.EnemyQiStart);
+            int enemyQi = Math.Min(Sheet.EnemyQi, _rules.QiMax);
+            var stats = FighterStats.Enemy(hp, hp, stun, enemyQi, Math.Min(Sheet.EnemyQiStart, enemyQi));
             int opening = miniboss ? Sheet.MinibossOpening : boss ? Sheet.BossOpening : 0;
             int stepEscape = miniboss ? Sheet.MinibossStepEscape : boss ? Sheet.BossStepEscape : 0;
             return new EnemyPlan(n, boss, miniboss, loadout, stats, Sheet.BrainOf(tier), unchecked(Seed * 100 + n), opening, stepEscape, tier,

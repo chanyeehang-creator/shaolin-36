@@ -36,6 +36,9 @@ namespace Shaolin36.Core.Data
         /// <summary>睿眼看破: just dodge, parry and perfect clash windows are window_pct as long.</summary>
         public const string RuiyanKanpo = "ruiyan_kanpo";
 
+        /// <summary>The values written in Qi icons (qi_cost=1, min_qi=3); they come in tenths of an icon (<see cref="QiIcons"/>).</summary>
+        public static readonly IReadOnlyCollection<string> QiKeys = new HashSet<string>(StringComparer.Ordinal) { "qi_cost", "min_qi" };
+
         private static readonly Dictionary<string, string[]> Keys = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
             [WuzhaoRuyi] = new[] { "qi_cost" },
@@ -196,9 +199,13 @@ namespace Shaolin36.Core.Data
                 {
                     int eq = token.IndexOf('=');
                     string key = eq > 0 ? token.Substring(0, eq) : token;
-                    if (eq <= 0 || !int.TryParse(token.Substring(eq + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) || value < 0)
+                    int value = 0;
+                    bool qi = eq > 0 && KnackIds.QiKeys.Contains(key);
+                    if (eq <= 0 || (qi ? !QiIcons.TryParse(token.Substring(eq + 1), out value)
+                        : !int.TryParse(token.Substring(eq + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out value) || value < 0))
                     {
-                        errors.Add($"line {lineNo} (values): '{token}' is not key=N with N a whole number 0 or more");
+                        errors.Add(qi ? $"line {lineNo} (values): '{token}': {key} must be {QiIcons.Expected}"
+                            : $"line {lineNo} (values): '{token}' is not key=N with N a whole number 0 or more");
                         continue;
                     }
                     if (!KnackIds.KeysOf(id).Contains(key))

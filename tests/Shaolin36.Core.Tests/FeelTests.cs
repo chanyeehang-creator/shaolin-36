@@ -29,7 +29,7 @@ public class FeelTests
     private static Rules RulesWith()
     {
         var r = RulesCsv.Parse(Make.RulesText(("exhausted_until", "50"), ("input_buffer", "6"), ("hp_max", "1000"),
-            ("qi_max", "100"), ("qi_start", "0"), ("walk_speed", "120")));
+            ("qi_max", "10"), ("qi_start", "0"), ("walk_speed", "120")));
         Assert.True(r.Ok, string.Join("\n", r.Errors));
         return r.Rules!;
     }
@@ -62,7 +62,7 @@ public class FeelTests
     {
         if (hp == 1000) return R;
         var r = RulesCsv.Parse(Make.RulesText(("exhausted_until", "50"), ("input_buffer", "6"), ("hp_max", hp.ToString()),
-            ("qi_max", "100"), ("qi_start", "0")));
+            ("qi_max", "10"), ("qi_start", "0")));
         return r.Rules!;
     }
 

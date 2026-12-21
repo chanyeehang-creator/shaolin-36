@@ -214,6 +214,8 @@ public partial class Arena
         _event.Text = (_runNote.Length > 0 ? _runNote + "\n" : "") + (_run.Chamber == 0
             ? "Chamber 0: no enemy here. Walk to the door you want (turn the camera with the right stick or Z / C); when its □ shows, press □ to go through."
             : $"Chamber {_run.Chamber} cleared. Walk to the door you want (turn the camera with the right stick or Z / C); when its □ shows, press □ to go through.");
+        _doorLine = "";
+        Say(_run.Chamber == 0 ? "Choose a door." : $"Chamber {_run.Chamber} falls.");
         RefreshMenu();
     }
 
@@ -340,8 +342,10 @@ public partial class Arena
         if (at == _atDoor) return;
         _atDoor = at;
         for (int i = 0; i < _doorPrompts.Count; i++) _doorPrompts[i].Visible = i == at;
+        _doorLine = "";
         if (at < 0) return;
         var d = _run.Doors[at];
+        _doorLine = $"{DoorRarityName(d)} door: {DoorName(d)}. {DoorWhat(d)}";
         _event.Text = $"[color=#{DoorColor(d).ToHtml(false)}][b]{DoorRarityName(d)} door: {DoorName(d)}[/b][/color] to chamber {_run.Chamber + 1} of {_run.Sheet.Fights}. {DoorWhat(d)}\n[b]Press □ ({Controls.LabelOf(Slot.Square)}) to go through.[/b]";
     }
 
@@ -438,7 +442,9 @@ public partial class Arena
     private string DoorWhat(Door d) => d.Kind switch
     {
         DoorKind.LearnMove => $"Win: learn {d.Move!.Name}.",
-        DoorKind.Medicine => $"Win: max HP +{_run.Sheet.HpUp}, stamina +{_run.Sheet.StaminaUp} or Qi +{_run.Sheet.QiUp} (choose one), and heal fully.",
+        DoorKind.Medicine => _run.QiRoom > 0
+            ? $"Win: max HP +{_run.Sheet.HpUp}, stamina +{_run.Sheet.StaminaUp} or Qi +{QiText.Of(_run.QiRoom)} (choose one), and heal fully."
+            : $"Win: max HP +{_run.Sheet.HpUp} or stamina +{_run.Sheet.StaminaUp} (choose one), and heal fully. Your Qi is at its most.",
         DoorKind.Strength => "Win: level up one of your 外功 or 内功 moves (picked at random): take option A or B.",
         DoorKind.Skill => "Win: level up one of your 点穴 or 擒拿 moves (picked at random): take option A or B.",
         DoorKind.Mental => "Win: level up one of your 轻功 or 防身 moves (picked at random): take option A or B.",
@@ -446,7 +452,9 @@ public partial class Arena
         DoorKind.Trial => $"A mini boss. Win: learn one of {_run.Sheet.TrialChoices} new moves.",
         DoorKind.Awakening => $"Win: take one of {_run.Sheet.AwakeningChoices} 窍门, a passive knack for the rest of this run.",
         DoorKind.SecretScroll => "A stronger opponent. Win: learn a new move, or level up a move of your choice.",
-        DoorKind.Elixirs => "A stronger opponent. Win: raise two of max HP, stamina and Qi, and heal fully.",
+        DoorKind.Elixirs => _run.QiRoom > 0
+            ? "A stronger opponent. Win: raise two of max HP, stamina and Qi, and heal fully."
+            : "A stronger opponent. Win: raise max HP and stamina, and heal fully. Your Qi is at its most.",
         _ => $"The last fight: {_run.Sheet.BossHp} HP.",
     };
 
@@ -548,7 +556,7 @@ public partial class Arena
                 var tag = e.IsBoss ? " · [color=#ff6666]BOSS[/color]" : e.IsMiniboss ? " · [color=#7dffb0]MINI BOSS[/color]"
                     : e.Tier == EnemyTier.Rare ? " · [color=#5aa6ff]a stronger opponent[/color]" : "";
                 sb.Append($"[b]Chamber {e.Number}{tag}[/b] ({DoorName(_run.Door!)}) against {RunBrainStyle.Name}\n");
-                sb.Append($"   HP {e.Stats.MaxHp}   ·   stun {e.Stats.MaxStun}   ·   Qi {e.Stats.Qi}/{e.Stats.MaxQi}\n");
+                sb.Append($"   HP {e.Stats.MaxHp}   ·   stun {e.Stats.MaxStun}   ·   Qi {QiText.OutOf(e.Stats.Qi, e.Stats.MaxQi)}\n");
                 sb.Append("   Its moves: ").Append(string.Join(", ", Slots.All.Where(s => e.Loadout[s] != null).Select(s => e.Loadout[s]!.Name)))
                   .Append(" (and walking and quick step)\n   ").Append(DoorWhat(_run.Door!)).Append("\n\n");
                 AppendPlayer(sb);
@@ -584,7 +592,7 @@ public partial class Arena
     /// <summary>Your stats and buttons, with each move's skill levels.</summary>
     private void AppendPlayer(System.Text.StringBuilder sb)
     {
-        sb.Append($"[b]You[/b]   HP {_run.Hp}/{_run.MaxHp}   ·   stamina {_run.MaxStamina}   ·   Qi {_run.Qi}/{_run.MaxQi}\n");
+        sb.Append($"[b]You[/b]   HP {_run.Hp}/{_run.MaxHp}   ·   stamina {_run.MaxStamina}   ·   Qi {QiText.OutOf(_run.Qi, _run.MaxQi)}\n");
         foreach (var s in Slots.All)
         {
             var t = _run.Player[s];
@@ -610,7 +618,7 @@ public partial class Arena
                 var parts = new List<string>();
                 if (o.Hp > 0) parts.Add($"max HP +{o.Hp} ({_run.MaxHp} → {_run.MaxHp + o.Hp})");
                 if (o.Stamina > 0) parts.Add($"max stamina +{o.Stamina} ({_run.MaxStamina} → {_run.MaxStamina + o.Stamina})");
-                if (o.Qi > 0) parts.Add($"max Qi +{o.Qi} ({_run.MaxQi} → {_run.MaxQi + o.Qi})");
+                if (o.Qi > 0) parts.Add($"max Qi +{QiText.Of(o.Qi)} ({QiIcons.Format(_run.MaxQi)} → {QiText.Of(_run.MaxQi + o.Qi)})");
                 var text = string.Join(" and ", parts);
                 return text.Length > 0 ? char.ToUpperInvariant(text[0]) + text.Substring(1) : text;
             case OfferKind.NewMove: return $"Learn {CategoryName(o.Move!.Category)} · {o.Move!.Name} (goes on an empty button)";
