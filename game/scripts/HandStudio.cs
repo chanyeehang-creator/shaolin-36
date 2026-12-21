@@ -340,19 +340,21 @@ public partial class HandStudio : Node3D
         DisplayServer.WindowSetTitle("Shaolin 36 · 手型工作室 Hand Studio");
         GetTree().AutoAcceptQuit = false;
 
-        AddChild(new WorldEnvironment
+        // The old look's room; the game look's is BuildGameSet (HandStudioLook.cs).
+        _oldWorld = new Environment
         {
-            Environment = new Environment
-            {
-                BackgroundMode = Environment.BGMode.Color,
-                BackgroundColor = new Color(0.82f, 0.82f, 0.80f),
-                AmbientLightSource = Environment.AmbientSource.Color,
-                AmbientLightColor = new Color(1, 1, 1),
-                AmbientLightEnergy = 0.45f,
-            },
-        });
-        AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-50, 30, 0), ShadowEnabled = true });
-        AddChild(new MeshInstance3D
+            BackgroundMode = Environment.BGMode.Color,
+            BackgroundColor = new Color(0.82f, 0.82f, 0.80f),
+            AmbientLightSource = Environment.AmbientSource.Color,
+            AmbientLightColor = new Color(1, 1, 1),
+            AmbientLightEnergy = 0.45f,
+        };
+        AddChild(_world = new WorldEnvironment());
+        AddChild(_oldSet);
+        AddChild(_gameSet);
+        BuildGameSet();
+        _oldSet.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-50, 30, 0), ShadowEnabled = true });
+        _oldSet.AddChild(new MeshInstance3D
         {
             Mesh = new PlaneMesh { Size = new Vector2(60, 60) },
             MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.62f, 0.62f, 0.60f) },
@@ -366,7 +368,6 @@ public partial class HandStudio : Node3D
         });
         AddChild(_body);
         _body.Paint(new Color(0.30f, 0.62f, 0.50f), Colors.Black, 0);
-        FighterModel.StudioLook = true;
         _model = FighterModel.Load(FighterModel.HeroPath, _hands, _face, out var problem);
         AddChild(_camera);
         BuildPanel();
@@ -380,6 +381,7 @@ public partial class HandStudio : Node3D
         _body.AddChild(_model);
         _body.Model = _model;
         _body.FigureVisible = false;
+        ShowLook(_gameLook);
         Open(_edit.Pose, 0);
         if (_script != null) RunScript(_script);
     }
@@ -1756,7 +1758,7 @@ public partial class HandStudio : Node3D
 
         var title = new Label { Text = "手型工作室 Hand Studio" };
         title.AddThemeFontSizeOverride("font_size", 24);
-        box.AddChild(title);
+        box.AddChild(Row(title, LookButtons()));
 
         // (long titles end in "…" here instead of widening the panel; the list itself shows them whole)
         _moveList = new OptionButton { FocusMode = Control.FocusModeEnum.None, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, FitToLongestItem = false,
@@ -1870,7 +1872,7 @@ public partial class HandStudio : Node3D
                 + "Legs (the 腿 parts, T from the hand): where the foot is and which way its knee and toes point, or the angles; the body view shows them (F: in close on the foot). "
                 + "Body (the 身体 Body part, B): the hips', chest's and head's turn, bend and tilt (one for the whole key; the hips' turn swings both legs round with it); a drag on the figure turns the selected part (Shift: tilt); Copy and Paste carry a body from key to key. F shows the whole body. "
                 + "A 轻功 key the game shows in the air stays up in the air here, as the game holds it at that moment.\n"
-                + "Keys: ↑↓ pick a setting · ←→ change it (Shift ×5) · 1-5 mode · Tab other side · T hand/leg · B body · PgUp/PgDn key · F close/body view · H face view · N numbers · Home camera · "
+                + "Keys: ↑↓ pick a setting · ←→ change it (Shift ×5) · 1-5 mode · Tab other side · T hand/leg · B body · PgUp/PgDn key · F close/body view · H face view · G old look / game look · N numbers · Home camera · "
                 + "Ctrl+C copy · Ctrl+V paste (a hand: the whole hand; Ctrl+Shift+V the shape and wrist only) · Ctrl+S save this part · Ctrl+Shift+S save all · Ctrl+Z undo this part\n"
                 + "Gamepad: D-pad ↑↓ pick, ←→ change · left stick wrist · right stick look · LT/RT zoom · LB/RB mode · Y other side · X view · Back/Start key\n"
                 + "Replay (bar top left): Space play/pause · R from the start · , . one frame · [ ] slower/faster · L loop · O opponent · Esc back to the key · "
@@ -2013,6 +2015,7 @@ public partial class HandStudio : Node3D
             case Godot.Key.Pagedown: StepKey(1); break;
             case Godot.Key.F when !key.Echo: _handView = !_handView; _faceView = false; break;
             case Godot.Key.H when !key.Echo: _faceView = !_faceView; _handView = true; _snapFrames = 2; break;
+            case Godot.Key.G when !key.Echo && !key.CtrlPressed: ShowLook(!_gameLook); break;
             case Godot.Key.N when !key.Echo: _numbersBox.Visible = !_numbersBox.Visible; break;
             case Godot.Key.Home: _handDistance = HandDistance; _bodyDistance = BodyDistance; Frame(); break;
             case Godot.Key.C when key.CtrlPressed && !key.Echo: Copy(); break;
@@ -2159,6 +2162,7 @@ public partial class HandStudio : Node3D
         // ...and a little low, so the hand sits above the numbers' box.
         _camera.VOffset = -0.05f * (_handView ? _handDistance : _bodyDistance);
         _camera.LookAtFromPosition(_focus + dir * (_handView ? _handDistance : _bodyDistance), _focus);
+        DrawGameLook();
     }
 
     public override void _Notification(int what)
@@ -2283,6 +2287,7 @@ public partial class HandStudio : Node3D
                     Screenshot(Arg(1));
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                     break;
+                case "look": ShowLook(Arg(1) != "old"); break;   // look game|old
                 case "numbers": _numbersBox.Visible = Arg(1) != "off"; break;
                 // panels off|on: the side panel and the replay bar (pictures of the model alone)
                 case "panels": _sidePanel.Visible = _replayBox.Visible = Arg(1) != "off"; break;

@@ -12,6 +12,7 @@ render_mode unshaded, depth_draw_never, depth_test_disabled, cull_disabled, shad
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D normal_tex : hint_normal_roughness_texture, filter_nearest, repeat_disable;
 uniform vec3 ink : source_color;
+uniform vec3 paper : source_color;
 uniform int figure = 110;
 // The rectangle of the screen to work on: left, top, right, bottom, 0..1.
 uniform vec4 area = vec4(0.0, 0.0, 1.0, 1.0);
@@ -27,7 +28,20 @@ uniform float head_width = 1.0;
 uniform float crease_cos = 0.5;
 const float SMOOTH = 0.9;
 // A part in front of another: it stands this far off the other's surface, metres. (More than a finger off the next one.)
-const float OVERLAP_M = 0.05;
+uniform float overlap_m = 0.05;
+// A fighter drawn from ink sheets also numbers his pieces, pieces_from to pieces_to. The hero (ink_hero.gdshader), from 101: the
+// robe's panels (101 to 103), his fingers (104 to 106) and the sash's tails (107 to 109). The opponent (ink_foe.gdshaderinc):
+// fingers (122 to 124) and black cloth (125). One piece gets a line against the next, whatever their depth;
+// fingers only while a pixel covers less than finger_lines_m of him, and against his palm only standing FINGER_M off it.
+uniform bool pieces = false;
+uniform int pieces_from = 101;
+uniform int pieces_to = 109;
+uniform int fingers = 104;
+uniform float finger_lines_m = 0.002;
+// Lines where his cloth creases sharply. (An enemy's folds are all in their sheets.)
+uniform bool creases = true;
+const float FINGER_M = 0.006;
+const int HERO_PIECES_END = 109, BLACK_CLOTH = 125;
 
 // ink.gdshaderinc numbers the hero's head and his bare skin this much higher.
 const int HEAD = 10, SKIN = 4;
@@ -46,7 +60,29 @@ int figure_at(vec2 uv) {
 }
 
 bool mine(int is) {
-	return is == figure || is == figure + HEAD || is == figure + SKIN;
+	return is == figure || is == figure + HEAD || is == figure + SKIN || (pieces && is >= pieces_from && is <= pieces_to);
+}
+
+bool finger(int is) {
+	return is >= fingers && is < fingers + 3;
+}
+
+// His body, neither a loose piece of cloth nor a finger.
+bool body(int is) {
+	return is > HERO_PIECES_END && !finger(is);
+}
+
+// Whether the line between two of a fighter's pieces falls on this side of their edge (once only: on the one behind, or, side
+// by side, on the lower number).
+bool parted(int here_is, int there_is, float in_front, float metres_a_pixel) {
+	if (here_is == there_is || (body(here_is) && body(there_is))) return false;
+	bool by_finger = finger(here_is) || finger(there_is);
+	if (by_finger && metres_a_pixel > finger_lines_m) return false;
+	if (finger(here_is) != finger(there_is) && by_finger) return in_front > FINGER_M;
+	// (where cloth and body pass through each other there is no edge to draw)
+	bool cloth_by_body = body(here_is) != body(there_is);
+	if (cloth_by_body && abs(in_front) < FINGER_M) return false;
+	return abs(in_front) > FINGER_M ? in_front > 0.0 : here_is < there_is;
 }
 
 vec3 normal_at(vec2 uv) {
@@ -66,22 +102,30 @@ void fragment() {
 	int here_is = figure_at(SCREEN_UV);
 	vec3 here = view_at(SCREEN_UV, INV_PROJECTION_MATRIX);
 	float line = 0.0;
+	vec3 pen = ink;
 
 	if (mine(here_is)) {
 		float wide = max(round(line_px * scale), 1.0);
 		vec3 normal = normal_at(SCREEN_UV);
+		float metres_a_pixel = 2.0 * abs(here.z * INV_PROJECTION_MATRIX[1][1]) / VIEWPORT_SIZE.y;
 		vec2 around[4] = { vec2(1.0, 0.0), vec2(0.0, 1.0), vec2(-1.0, 0.0), vec2(0.0, -1.0) };
 		for (int i = 0; i < 4 && line < 1.0; i++) {
 			vec2 step_uv = around[i] * pixel * wide;
 			vec2 uv = SCREEN_UV + step_uv;
-			if (!mine(figure_at(uv))) continue;
+			int there_is = figure_at(uv);
+			if (!mine(there_is)) continue;
 			vec3 there = view_at(uv, INV_PROJECTION_MATRIX);
-			if (there.z > here.z && dot(there - here, normal) > OVERLAP_M) line = 1.0;
-			else if (i < 2 && here_is == figure) {   // (on cloth; a crease is inked on one side of it only)
+			// (small on screen, one step along his skin already dips this far: ask for more)
+			float overlap = pieces ? max(overlap_m, 4.0 * wide * metres_a_pixel) : overlap_m;
+			if (there.z > here.z && dot(there - here, normal) > overlap) line = 1.0;
+			else if (pieces && parted(here_is, there_is, there.z - here.z, metres_a_pixel)) line = 1.0;
+			else if (creases && i < 2 && here_is == figure) {   // (on cloth; a crease is inked on one side of it only)
 				vec3 over = normal_at(uv);
 				if (dot(normal, over) < crease_cos && dot(over, normal_at(uv + step_uv)) > SMOOTH
 					&& dot(normal, normal_at(SCREEN_UV - step_uv)) > SMOOTH) line = 1.0;
 			}
+			// Black in front of black: the line between them is left in paper, as an ink drawing does.
+			if (line > 0.0 && here_is == BLACK_CLOTH && there_is == BLACK_CLOTH) pen = paper;
 		}
 	} else {
 		// Outside: is the fighter within the contour's width, some way round? At the far edge, half covered. (The figure's edge is
@@ -111,6 +155,6 @@ void fragment() {
 	}
 
 	if (line <= 0.0) discard;
-	ALBEDO = ink;
+	ALBEDO = pen;
 	ALPHA = line;
 }

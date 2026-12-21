@@ -24,7 +24,8 @@ namespace Shaolin36.Game;
 /// </summary>
 public partial class Arena : Node3D
 {
-    // Colours for each phase, so the timing can be read by eye.
+    // The stick figures' state colours, so the timing can be read by eye: a debug aid, off until F10 (Chan, Q11). In play a
+    // wind-up shows only in the body's own movement: no rings, colours or other signals (Chan, 2026-12-20).
     private static readonly Color StartupColor = new(1.00f, 0.82f, 0.10f);
     private static readonly Color ActiveColor = new(0.95f, 0.15f, 0.10f);
     private static readonly Color ParryPerfectColor = new(0.20f, 1.00f, 0.35f);
@@ -53,8 +54,6 @@ public partial class Arena : Node3D
     private static readonly Color HeavyWindUpColor = new(0.80f, 0.04f, 0.42f);
     private static readonly Color EnergyWindUpColor = new(0.42f, 0.25f, 1.00f);
     private static readonly Color GrabFlashColor = new(1.00f, 1.00f, 1.00f);
-    /// <summary>Ticks each half of a grab's flash lasts (8 ticks = 7.5 flashes a second).</summary>
-    private const int FlashTicks = 4;
 
     private const string Legend =
         "Wind-up: [color=#ffe033]■ light[/color] [color=#ff800d]■ medium[/color] [color=#cc0a6b]■ heavy[/color] [color=#6b40ff]■ energy[/color] [color=#e67333]■[/color][color=#ffffff]■[/color] flashing = grab (parry and guard can't stop it)\n" +
@@ -155,17 +154,19 @@ public partial class Arena : Node3D
     private bool _modelOn = true;
     private MeshInstance3D _playerReach = null!, _opponentReach = null!;
     /// <summary>
-    /// Whether a strike's hit area shows on the floor (the coloured wedge of its reach through the wind-up and the hit). Off:
+    /// Whether a strike's hit area shows on the floor (the outline of its reach through the wind-up and the hit). Off:
     /// Chan (2026-12-14) wants to feel the fight without them. F8 brings them back.
     /// </summary>
     private bool _showHitboxes;
+    /// <summary>The stick figures in their state colours, with the legend (F10; a debug aid).</summary>
+    private bool _stateColours;
     private InkLabel _status = null!, _event = null!, _chainLabel = null!;
     /// <summary>The colour legend for the stick figures' states, shown only while one is on screen.</summary>
     private RichTextLabel _legend = null!;
     private RichTextLabel _menu = null!;
     // Each fighter's shadow: the ink pool under it (look only).
     private FootShadow _playerShadow = null!, _opponentShadow = null!;
-    // Each 3D model's contour and inner lines (look only).
+    // Each fighter's contour and inner lines (look only).
     private FigureLines _playerLines = null!, _opponentLines = null!;
     private Label _help = null!, _pad = null!;
     private ColorRect _menuBack = null!;
@@ -243,7 +244,7 @@ public partial class Arena : Node3D
         _cameraPlaced = false;
         _doubleTap?.Reset();
         _overFrames = 0;
-        _duel = RunFighting ? _run.StartFight() : RunRoaming ? RoamDuel() : Duel.Start(_rules, _playerLoadout, _dummyLoadout);
+        _duel = RunFighting ? _run.StartFight() : RunRoaming ? RoamDuel() : Duel.Start(_rules, _playerLoadout, _dummyLoadout, twoQi: ShotFoeQi);
         // Chan's stun gauge (Dec 2026): the practice opponent (and the dummy) is an enemy too: no stamina, a stun gauge (rules stun_max).
         if (!RunFighting && !RunRoaming) _duel.Two.UseStunGauge(StunRules.FromRules(_rules));
         // A cleared chamber keeps the floor its fight was on (a mini boss's is bigger); chamber 0 has a normal one.
@@ -368,8 +369,10 @@ public partial class Arena : Node3D
         else GD.PushWarning($"Hero model: {modelProblem}");
         PickOpponentModel();
         ShowModel(_modelOn);
-        AddChild(_playerShadow = new FootShadow());
-        AddChild(_opponentShadow = new FootShadow());
+        _player.Figure = FighterModel.HeroFigure;
+        _opponent.Figure = FighterModel.OpponentFigure;
+        AddChild(_playerShadow = new FootShadow(1));
+        AddChild(_opponentShadow = new FootShadow(2));
         AddChild(_playerLines = new FigureLines(FighterModel.HeroFigure));
         AddChild(_opponentLines = new FigureLines(FighterModel.OpponentFigure));
         _playerReach = ReachBar();
@@ -575,42 +578,31 @@ public partial class Arena : Node3D
         return m;
     }
 
-    /// <summary>The strike's reach shown on the floor: a wedge as wide as its hit angle, as long as its reach.</summary>
+    /// <summary>The strike's reach shown on the floor: a wedge as wide as its hit angle, as long as its reach, in outline (one pixel, no fill).</summary>
     private MeshInstance3D ReachBar()
     {
-        var m = new MeshInstance3D
-        {
-            MaterialOverride = new StandardMaterial3D
-            {
-                AlbedoColor = new Color(1, 1, 1, 0.45f),
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-            },
-            Visible = false,
-        };
+        var m = new MeshInstance3D { MaterialOverride = InkPage.Flat(Brand.Ink.Paper), Visible = false };
         AddChild(m);
         return m;
     }
 
     private readonly Dictionary<int, ArrayMesh> _wedges = new();
 
-    /// <summary>A flat wedge of radius 1 m, <paramref name="degrees"/> wide, pointing along -Z (a node's forward).</summary>
+    /// <summary>The outline of a flat wedge of radius 1 m, <paramref name="degrees"/> wide, pointing along -Z (a node's forward).</summary>
     private ArrayMesh Wedge(int degrees)
     {
         if (_wedges.TryGetValue(degrees, out var mesh)) return mesh;
         var st = new SurfaceTool();
-        st.Begin(Mesh.PrimitiveType.Triangles);
+        st.Begin(Mesh.PrimitiveType.LineStrip);
         int segments = System.Math.Max(2, degrees / 6);
         float half = Mathf.DegToRad(degrees / 2f);
-        for (int i = 0; i < segments; i++)
+        st.AddVertex(Vector3.Zero);
+        for (int i = 0; i <= segments; i++)
         {
-            float a0 = -half + 2 * half * i / segments;
-            float a1 = -half + 2 * half * (i + 1) / segments;
-            st.AddVertex(Vector3.Zero);
-            st.AddVertex(new Vector3(Mathf.Sin(a0), 0, -Mathf.Cos(a0)));
-            st.AddVertex(new Vector3(Mathf.Sin(a1), 0, -Mathf.Cos(a1)));
+            float a = -half + 2 * half * i / segments;
+            st.AddVertex(new Vector3(Mathf.Sin(a), 0, -Mathf.Cos(a)));
         }
+        st.AddVertex(Vector3.Zero);
         mesh = st.Commit();
         _wedges[degrees] = mesh;
         return mesh;
@@ -707,8 +699,16 @@ public partial class Arena : Node3D
         {
             _showHitboxes = !_showHitboxes;
             _event.Text = _showHitboxes
-                ? "Hit areas [b]on[/b]: a strike's reach shows as a coloured wedge on the floor through its wind-up and hit. F8 hides them."
-                : "Hit areas [b]off[/b]: no coloured wedges on the floor. F8 shows them.";
+                ? "Hit areas [b]on[/b]: a strike's reach shows as a wedge outlined on the floor through its wind-up and hit. F8 hides them."
+                : "Hit areas [b]off[/b]: no wedges on the floor. F8 shows them.";
+            return;
+        }
+        if (command == Command.StateColours)
+        {
+            _stateColours = !_stateColours;
+            _event.Text = _stateColours
+                ? "State colours [b]on[/b] (a debug aid): the stick figures (F5) are painted by state. F10 hides them."
+                : "State colours [b]off[/b]: the stick figures are plain. F10 shows them.";
             return;
         }
         if (command == Command.InkToggle)
@@ -1652,7 +1652,9 @@ public partial class Arena : Node3D
     {
         UpdateFeel((float)delta);
         RoomCutaway();
-        // The camera is placed for this frame: the models' lines follow.
+        // The camera is placed for this frame: the fighters' lines follow.
+        _playerLines.Pieces = _modelOn;
+        _opponentLines.Pieces = _modelOn && _opponentModel != null;
         DrawLines(_playerLines, _player, true);
         DrawLines(_opponentLines, _opponent, _opponent.Visible);
         for (int i = _floats.Count - 1; i >= 0; i--)
@@ -1677,7 +1679,7 @@ public partial class Arena : Node3D
     {
         System.Span<Vector3> points = stackalloc Vector3[Mannequin.BodyPointCount];
         body.BodyPoints(points);
-        lines.Frame(_camera, points, body.Scale.Y, there && body.Model is { Visible: true });
+        lines.Frame(_camera, points, body.Scale.Y, there);
     }
 
     private void ClearFloats()
@@ -1697,8 +1699,8 @@ public partial class Arena : Node3D
         // Roaming a chamber there is nobody else: the hidden fighter Two isn't shown.
         _opponent.Visible = !RunRoaming;
         _opponentShadow.Visible = !RunRoaming;
-        // The colour legend is the stick figures': with both fighters as models there is nothing to read it by.
-        _legend.Visible = _player.FigureVisible || (!RunRoaming && _opponent.FigureVisible);
+        // The colour legend is the stick figures' state colours' (F10): nothing to read by it otherwise.
+        _legend.Visible = _stateColours && (_player.FigureVisible || (!RunRoaming && _opponent.FigureVisible));
         if (RunRoaming) _opponentReach.Visible = false;
 
         _status.Text =
@@ -1719,7 +1721,7 @@ public partial class Arena : Node3D
         _pad.Position = new Vector2(16, below + Mathf.Max(70f, _event.GetContentHeight()));
         _pad.Text = Controls.PadStatus() + (_lastPadInput.Length > 0 ? $"   ·   last pad input: {_lastPadInput}" : "");
         _help.Text =
-            (_runMode ? "Demo run (F4: practice arena)  ·  " : "Practice arena (F4: back to the demo run)  ·  ") + "Walk any way: W/A/S/D, arrows, D-pad or left stick (forward = toward your opponent)  ·  Quick step: double-tap a direction  ·  ✕ 轻功 (aim with a direction; the dash breaks combos, 纵云梯 jumps over)  ·  ○ 点穴  ·  R1 炼气  ·  R2 擒拿 (beats parry and guard; grabbed: press a grab to break out)  ·  L1 防身 (硬气功: hold)  ·  Knocked down: any button rises, a direction rolls  ·  " + (_runMode ? "Pause: Tab / Esc / pad Start  ·  " : "Pause menu (switch each category's move): Tab / Esc / pad Start  ·  Opponent still/fight: T / pad Select  ·  Restart: Enter  ·  ") + "Half speed: F1  ·  Floating text: F2  ·  Feel kit: F3  ·  3D model: F5  ·  Chamber: F6  ·  Ink paint: F7  ·  Hit areas: F8\n" +
+            (_runMode ? "Demo run (F4: practice arena)  ·  " : "Practice arena (F4: back to the demo run)  ·  ") + "Walk any way: W/A/S/D, arrows, D-pad or left stick (forward = toward your opponent)  ·  Quick step: double-tap a direction  ·  ✕ 轻功 (aim with a direction; the dash breaks combos, 纵云梯 jumps over)  ·  ○ 点穴  ·  R1 炼气  ·  R2 擒拿 (beats parry and guard; grabbed: press a grab to break out)  ·  L1 防身 (硬气功: hold)  ·  Knocked down: any button rises, a direction rolls  ·  " + (_runMode ? "Pause: Tab / Esc / pad Start  ·  " : "Pause menu (switch each category's move): Tab / Esc / pad Start  ·  Opponent still/fight: T / pad Select  ·  Restart: Enter  ·  ") + "Half speed: F1  ·  Floating text: F2  ·  Feel kit: F3  ·  3D model: F5  ·  Chamber: F6  ·  Ink paint: F7  ·  Hit areas: F8  ·  State colours: F10\n" +
             "Buttons: " + string.Join("   ", Slots.All.Where(s => PlayerLoadout[s] != null)
                 .Select(s => $"{Slots.Label(s)} {PlayerLoadout[s]!.Name}{UpgradeMark(PlayerLoadout, PlayerLoadout[s]!)} ({Controls.LabelOf(s)})"));
     }
@@ -1754,12 +1756,16 @@ public partial class Arena : Node3D
         body.Grip = grip.Permille > 0 ? (other.GripPoint(grip.Hand, grip.ToHand, grip.ToPermille / 1000f), grip.Arm, grip.Permille / 1000f) : null;
         // Chan's guard hand lock: as you walk in your stance, your guard hand slowly turns to point at the opponent's head.
         body.Show(f, _poses, side == Side.One ? _opponent.HeadCentre : null, (side == Side.One ? _opponent : _player).HeadCentre);
-        var cue = WindUpCues.Of(f);
-        var color = cue != WindUpCue.None && !f.HasArmor ? CueColor(cue, _duel.Tick) : ColorOf(f, idle);
-        // The wind-up glows brighter as the strike nears, so you can read when it lands as well as what it is.
-        float glow = cue == WindUpCue.None ? 0f : 0.15f + 0.65f * WindUpCues.Progress(f) / 1000f;
-        body.Paint(color, color, glow);
-        // (The 3D models are never tinted: Chan, 2026-12-08, and the brand's 03-combat-ink.md. Their wind-ups get rings in phase 3.)
+        // A wind-up is read from the body alone: nothing is tinted and nothing is drawn round it (Chan, 2026-12-20).
+        if (_stateColours)
+        {
+            // The debug colours: by state, the wind-up glowing brighter as the strike nears.
+            var cue = WindUpCues.Of(f);
+            var color = cue != WindUpCue.None && !f.HasArmor ? CueColor(cue, _duel.Tick) : ColorOf(f, idle);
+            float glow = cue == WindUpCue.None ? 0f : 0.15f + 0.65f * WindUpCues.Progress(f) / 1000f;
+            body.Paint(color, color, glow);
+        }
+        else body.PaintPlain();
         System.Span<Vector3> points = stackalloc Vector3[Mannequin.BodyPointCount];
         body.BodyPoints(points);
         (side == Side.One ? _playerShadow : _opponentShadow).Under(points, size);
@@ -1772,10 +1778,6 @@ public partial class Arena : Node3D
         reach.Mesh = Wedge(t.HitAngle);
         reach.Transform = new Transform3D(new Basis(Vector3.Up, Yaw(f.Facing)).Scaled(new Vector3(length, 1, length)),
             feet + new Vector3(0, 0.03f, 0));
-        ((StandardMaterial3D)reach.MaterialOverride).AlbedoColor =
-            f.State == FighterState.Active ? new Color(ActiveColor, 0.6f)
-            : WindUpCues.Of(f) != WindUpCue.None ? new Color(CueColor(WindUpCues.Of(f), _duel.Tick), 0.4f)
-            : new Color(StartupColor, 0.35f);
     }
 
     /// <summary>
@@ -1791,14 +1793,14 @@ public partial class Arena : Node3D
         return (f.HasArmor ? ArmorColor : CueColor(cue, tick), 0.15f + 0.65f * WindUpCues.Progress(f) / 1000f);
     }
 
-    /// <summary>The wind-up colour for a cue; a grab flashes, every <see cref="FlashTicks"/> ticks.</summary>
+    /// <summary>The wind-up colour for a cue; a grab flashes, every <see cref="Brand.GrabFlashTicks"/> ticks.</summary>
     private static Color CueColor(WindUpCue cue, long tick) => cue switch
     {
         WindUpCue.Light => LightWindUpColor,
         WindUpCue.Medium => MediumWindUpColor,
         WindUpCue.Heavy => HeavyWindUpColor,
         WindUpCue.Energy => EnergyWindUpColor,
-        WindUpCue.Grab => tick / FlashTicks % 2 == 0 ? GrabFlashColor : GrabColor,
+        WindUpCue.Grab => tick / Brand.GrabFlashTicks % 2 == 0 ? GrabFlashColor : GrabColor,
         _ => StartupColor,
     };
 

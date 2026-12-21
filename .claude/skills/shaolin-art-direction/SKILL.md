@@ -22,7 +22,7 @@ Copy these into the art bible's rulings when it is written. The three directions
 
 - **Style: stylized,** after **姜云行's illustrations for 金庸's wuxia novels**: the feel of a Chinese wuxia 2D illustration. Not realistic.
 - **Colour: black, white and grey.** Backgrounds, environments and characters are mostly ink tones, after 姜云行's illustrations and Chinese **水墨** (ink-wash) painting.
-- **The bright colours are the attack tells:** light = yellow, medium = orange, heavy = red. The same colours go on the **strike trail arcs** of punches and kicks, so a trail is a tell, not decoration.
+- **(Replaced 20 Dec 2026: an attack is announced only by the enemy's movement, with no tell colours and no signals; see `docs/art-direction.md`, Rulings.)** **The bright colours are the attack tells:** light = yellow, medium = orange, heavy = red. The same colours go on the **strike trail arcs** of punches and kicks, so a trail is a tell, not decoration.
 - **The hero's default outfit is a grey monk robe.** A future mechanic may turn the robe bright white or dark black; it will be designed later. Don't design it ahead of Chan.
 - **Target machine: this laptop only.** Use the lowest polygon and texture amounts that still hold the style (see Performance budget).
 - **Animation:** the model is driven from Chan's approved poses in poses.csv, not Mixamo clips. Chan keeps collecting real Shaolin and Chinese martial-arts references for new and improved poses.
@@ -49,6 +49,8 @@ Start it from `references/art-direction-template.md` once Chan has shared the vi
 - **The movement side** (stances, hand forms, the Shaolin feel) is `shaolin-wushu-movement`: a guideline, not a 1:1 copy; Chan's design wins.
 
 ## The gameplay colours art must not steal
+
+**Since 20 Dec 2026 wind-ups have no colour or signal at all (Chan); the five wind-up rows are only the stick figures' debug colours (F10). What art must not steal now is the wind-up's outline: keep arms, legs and head clear of the body and the background.**
 
 The colours below are game rules, not decoration (`game/scripts/Arena.cs`, `ArenaFeel.cs`). A player reads them in a split second, so no costume, prop, light or effect may use them in a big, saturated area that competes:
 

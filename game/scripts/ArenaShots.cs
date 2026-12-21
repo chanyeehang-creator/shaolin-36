@@ -33,6 +33,42 @@ public partial class Arena
     /// <summary>Both fighters' input each tick, instead of the pad, keyboard and brain (null: play as usual). Real input is ignored.</summary>
     internal Func<Duel, ShotInput>? Script { get; set; }
 
+    /// <summary>The practice opponent's Qi at the start (null: the rules' own), for a shot of a Qi strike.</summary>
+    internal int? ShotFoeQi { get; set; }
+
+    /// <summary>The camera beside the two fighters, both whole in the picture, instead of behind you (the line-up shots).</summary>
+    internal bool ShotSideOn { get; set; }
+
+    /// <summary>The fight's camera turned round to face you, as far from you as ever, with the opponent out of the picture: how
+    /// your front reads at the size a fight shows you.</summary>
+    internal bool ShotFromAhead { get; set; }
+
+    private void FromAhead(Vector3 me, ref Vector3 spot, ref Vector3 look)
+    {
+        _opponent.Visible = false;
+        spot = new Vector3(2 * me.X - spot.X, spot.Y, 2 * me.Z - spot.Z);
+        look = new Vector3(2 * me.X - look.X, look.Y, 2 * me.Z - look.Z);
+    }
+
+    /// <summary>The camera round the opponent alone: the degrees round from their front (to their left), how far off and how high
+    /// the spot it looks at is (metres).</summary>
+    internal (float Degrees, float Off, float High)? ShotRoundFoe { get; set; }
+
+    private void RoundFoe((float Degrees, float Off, float High) round, Vector3 me, Vector3 them, out Vector3 spot, out Vector3 look)
+    {
+        _player.Visible = _playerLines.Visible = _playerShadow.Visible = false;
+        float size = _opponent.Scale.Y;
+        var front = (me - them) with { Y = 0 };
+        look = them with { Y = round.High * size };
+        spot = look + front.Normalized().Rotated(Vector3.Up, Mathf.DegToRad(round.Degrees)) * round.Off * size;
+    }
+
+    private static void SideOn(Vector3 me, Vector3 them, Vector3 right, out Vector3 spot, out Vector3 look)
+    {
+        look = (me + them) / 2 + Vector3.Up * 0.95f;
+        spot = look + right * 3.1f + Vector3.Up * 0.35f;
+    }
+
     /// <summary>No ticks while true (the frame being filmed); the screen still draws.</summary>
     internal bool HoldStill { get; set; }
 
@@ -50,11 +86,12 @@ public partial class Arena
 
     /// <summary>
     /// The practice arena against <paramref name="brainId"/> (brains.csv), the 3D models on; <paramref name="put"/>: a move put
-    /// on one of your buttons first.
+    /// on one of your buttons first; <paramref name="foePut"/>: one on the opponent's.
     /// </summary>
-    internal void ShotPractice(string brainId, (Slot slot, string id)? put = null)
+    internal void ShotPractice(string brainId, (Slot slot, string id)? put = null, (Slot slot, string id)? foePut = null)
     {
         if (put is { } p) _playerLoadout.Assign(p.slot, Find(p.id));
+        if (foePut is { } q) _dummyLoadout.Assign(q.slot, Find(q.id));
         if (_runMode) ToggleRunMode();
         int at = -1;
         for (int i = 0; i < _brains.Styles.Count; i++)

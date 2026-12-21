@@ -1,6 +1,8 @@
-// The ink look (docs/visual-update-plan.md, phase 1; 01-world.md): flat, no light on the body at all. Each tone of the model's
-// painting becomes paper or ink by one threshold (Brand.cs, one per model; Chan, Q2 and Q30: the painting's own tones, never
-// the light). The hero has a third flat tone: his robe's one grey (Q1). Shared by ink.gdshader (the outside only) and
+// The ink look from a model's painting (docs/visual-update-plan.md, phase 1; 01-world.md): flat, no light on the body at all, each
+// tone paper or ink by one threshold (Chan, Q2 and Q30: the painting's own tones, never the light). In the game every fighter is
+// now drawn from ink sheets instead (ink_hero.gdshader, ink_foe.gdshaderinc): this shows only a model that has none yet, and
+// the studios' old look.
+// Shared by ink.gdshader (the outside only) and
 // ink_cloth.gdshader (both sides). The colours come from Brand.cs, set by FighterModel.
 
 uniform sampler2D tone : source_color, filter_linear_mipmap;
@@ -9,15 +11,7 @@ uniform vec3 ink : source_color;
 // Painted darker than this (as seen, 0 black .. 1 white) is ink.
 uniform float ink_below : hint_range(0.0, 1.0) = 0.5;
 
-// The hero's robe (robe_part: 0 none of this surface; 1 the trousers, where the vertex colour's red marks them; 2 all of it,
-// the torn skirt and the sash tails). In it: ink below robe_ink_below, the one robe grey above that, and, on the trousers
-// only, paper from robe_paper_from up (the sash's white ties).
-uniform int robe_part = 0;
-uniform vec3 robe : source_color;
-uniform float robe_ink_below : hint_range(0.0, 1.0) = 0.5;
-uniform float robe_paper_from : hint_range(0.0, 1.0) = 1.0;
-
-// The fighter's number, over the room's parts (1..100): FighterModel.Figure. The hero's head carries HEAD more, his skin SKIN more.
+// The fighter's number, over the room's parts (1..100): FighterModel.Figure.
 uniform int figure = 110;
 
 // One small flat emblem in a token's pigment, with an ink line round it (allowed for an enemy later: Chan, Q2; none yet). The
@@ -36,14 +30,8 @@ uniform vec3 tell_color : source_color;
 uniform float tell_amount : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 world_normal;
-// The hero's head piece (its UV2.x, the old outline's width, is under 1), numbered HEAD above the rest of him.
-varying float head;
-const int HEAD = 10;
-// His bare skin (a model with a robe, outside it), numbered SKIN above: no fold lines there, so the bagua stays clear.
-const int SKIN = 4;
 
 void vertex() {
-	head = UV2.x > 0.0 && UV2.x < 0.99 ? 1.0 : 0.0;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
@@ -52,11 +40,10 @@ float as_seen(float c) {
 	return c <= 0.0031308 ? c * 12.92 : 1.055 * pow(c, 1.0 / 2.4) - 0.055;
 }
 
-// The painting made flat at one spot: ink, paper or the robe's grey, nothing between.
-vec3 flat_at(vec2 uv, vec2 dx, vec2 dy, bool in_robe) {
+// The painting made flat at one spot: ink or paper, nothing between.
+vec3 flat_at(vec2 uv, vec2 dx, vec2 dy) {
 	float seen = as_seen(textureGrad(tone, uv, dx, dy).r);
 	vec3 made = seen < ink_below ? ink : paper;
-	if (in_robe) made = seen < robe_ink_below ? ink : (robe_part == 1 && seen >= robe_paper_from ? paper : robe);
 	vec4 mark = textureGrad(emblem, uv, dx, dy);
 	if (mark.a > 0.5) made = mark.r > 0.5 ? emblem_colour : ink;
 	return made;
@@ -76,18 +63,16 @@ void fragment() {
 	if (studio) {
 		ALBEDO = studio_look(texture(tone, UV).rgb, FRONT_FACING, NORMAL, VIEW, texture(unlit, UV).r);
 	} else {
-		// Four spots in the pixel, each made flat first and then averaged: a thin painted line (a trigram's bar on his back)
+		// Four spots in the pixel, each made flat first and then averaged: a thin painted line
 		// stays a line from the fight camera. Averaged first, as a mipmap does, it would turn to grey and then to paper.
-		bool in_robe = robe_part == 2 || (robe_part == 1 && COLOR.r > 0.5);
 		vec2 dx = dFdx(UV), dy = dFdy(UV);
 		vec2 fine_x = dx * 0.5, fine_y = dy * 0.5;
-		vec3 flat_tone = flat_at(UV + dx * 0.125 + dy * 0.375, fine_x, fine_y, in_robe);
-		flat_tone += flat_at(UV - dx * 0.125 - dy * 0.375, fine_x, fine_y, in_robe);
-		flat_tone += flat_at(UV + dx * 0.375 - dy * 0.125, fine_x, fine_y, in_robe);
-		flat_tone += flat_at(UV - dx * 0.375 + dy * 0.125, fine_x, fine_y, in_robe);
+		vec3 flat_tone = flat_at(UV + dx * 0.125 + dy * 0.375, fine_x, fine_y);
+		flat_tone += flat_at(UV - dx * 0.125 - dy * 0.375, fine_x, fine_y);
+		flat_tone += flat_at(UV + dx * 0.375 - dy * 0.125, fine_x, fine_y);
+		flat_tone += flat_at(UV - dx * 0.375 + dy * 0.125, fine_x, fine_y);
 		ALBEDO = flat_tone * 0.25;
 	}
 	// Which fighter this is, for the pass that draws their lines (ink_figures.gdshader).
-	bool skin = robe_part == 1 && COLOR.r <= 0.5;
-	ROUGHNESS = float(figure + (head > 0.5 ? HEAD : skin ? SKIN : 0)) / 127.0;
+	ROUGHNESS = float(figure) / 127.0;
 }

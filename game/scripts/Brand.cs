@@ -88,9 +88,9 @@ public static class Brand
         public float At(float viewportHeight) => Mathf.Max(1f, Px * viewportHeight / DesignHeight);
     }
 
-    /// <summary>Background detail in the world; gauge tracks; a plate's inner rule; light wind-up rings.</summary>
+    /// <summary>Background detail in the world; gauge tracks; a plate's inner rule.</summary>
     public static readonly Size StrokeHair = new("stroke-hair", 1);
-    /// <summary>Interior lines on figures; seal frames; medium wind-up rings; glyph rings.</summary>
+    /// <summary>Interior lines on figures; seal frames; the rings round button glyphs.</summary>
     public static readonly Size StrokeLine = new("stroke-line", 2);
     /// <summary>A plate's outer rule; the stamina stroke; the frame of a held skill seal.</summary>
     public static readonly Size StrokeContour = new("stroke-contour", 4);
@@ -182,46 +182,53 @@ public static class Brand
     // ================================================================ Look settings (not from tokens.json)
 
     /// <summary>
-    /// The hero's robe (Chan, 2026-12-19, plan question Q1): one flat mid grey, with no wash, gradient or shading, the only
-    /// grey on any fighter. It lives here so it can move toward black or white as the story goes. No other fighter and nothing
-    /// in the scene uses it; scripts/frame_check.py allows exactly this value, on the hero only. A starting value, Chan's to tune.
+    /// The hero's robe (Chan, 2026-12-19, plan question Q1): one flat mid grey, with no wash, gradient or shading; with
+    /// <see cref="HeroPaleGrey"/> the only greys on any fighter. It lives here so it can move toward black or white as the story
+    /// goes. No other fighter and nothing in the scene uses it; scripts/frame_check.py allows exactly this value, on the hero only. A starting value, Chan's to tune.
     /// </summary>
     public static readonly Color HeroRobeGrey = Color.FromHtml("#807a72");
 
     /// <summary>
-    /// How one model's painting becomes flat ink (Chan, 2026-12-19, plan questions Q2, Q3 and Q30). A tone painted darker than
-    /// <see cref="InkBelow"/> (as seen, 0 black to 1 white) is ink, anything lighter paper: the painting's own tones, never the
-    /// light. One number per model, to tune by eye.
+    /// The hero's second flat grey (Chan, 2026-12-21: at most two greys on a fighter, each one value): his shaved head, the
+    /// paler patches of his torn robe, and the few small shade shapes on his cloth. On the hero only, never on skin;
+    /// scripts/frame_check.py allows exactly this value there. A starting value, Chan's to tune.
+    /// </summary>
+    public static readonly Color HeroPaleGrey = Color.FromHtml("#c9c3b8");
+
+    /// <summary>On the hero a part in front of another gets its line from this far off it (metres), and his fingers get lines
+    /// between them while a screen pixel covers less than <see cref="FingerLinesM"/> of him (further off they would close up).</summary>
+    public const float HeroOverlapM = 0.022f, FingerLinesM = 0.0065f;
+
+    /// <summary>
+    /// How one model is drawn flat (Chan, 2026-12-19, plan questions Q2 and Q3; 2026-12-21: every fighter from ink sheets, so
+    /// every mark is a deliberate line or flat shape). What is paper and what is ink is settled in the sheets
+    /// (scripts/hero_sheets.py, scripts/enemy_sheets.py), never by the light.
     /// </summary>
     public readonly struct FigureInk
     {
-        public readonly float InkBelow;
-        /// <summary>The robe's one grey (the hero's only; null: no robe grey on this model).</summary>
-        public readonly Color? Robe;
-        /// <summary>In the robe, ink is darker than this, and everything lighter the robe grey.</summary>
-        public readonly float RobeInkBelow;
-        /// <summary>On the trousers under the robe, paper from this tone up (the sash's white ties).</summary>
-        public readonly float RobePaperFrom;
+        /// <summary>The folder of the model's ink sheets (FighterModelHero.cs).</summary>
+        public readonly string Sheets;
+        /// <summary>An enemy's hem: above this height at rest (metres) what faces sideways is drawn from the side.</summary>
+        public readonly float SideFromM;
         /// <summary>One small flat emblem (allowed for an enemy later, Q2; none yet): its pigment, and its mask picture (white the
         /// pigment, black the ink line round it, clear elsewhere).</summary>
         public readonly Token? Emblem;
         public readonly string? EmblemMask;
 
-        public FigureInk(float inkBelow, Color? robe = null, float robeInkBelow = 0, float robePaperFrom = 1, Token? emblem = null, string? emblemMask = null)
+        public FigureInk(string model, float sideFromM = 0f, Token? emblem = null, string? emblemMask = null)
         {
-            InkBelow = inkBelow;
-            Robe = robe;
-            RobeInkBelow = robeInkBelow;
-            RobePaperFrom = robePaperFrom;
+            Sheets = $"res://art/characters/{model}/ink/";
+            SideFromM = sideFromM;
             Emblem = emblem;
             EmblemMask = emblemMask;
         }
     }
 
-    /// <summary>智诛: paper skin, the grey robe, black accents.</summary>
-    public static readonly FigureInk HeroInk = new(0.45f, HeroRobeGrey, robeInkBelow: 0.12f, robePaperFrom: 0.72f);
-    /// <summary>The enemies (Chan's trial, Q3): easy mostly black, medium mostly white, the mini boss and boss a mix.</summary>
-    public static readonly FigureInk EasyInk = new(0.7f), MediumInk = new(0.5f), BossInk = new(0.6f);
+    /// <summary>智诛: paper skin with its detail in line, the torn robe in four flat tones (scripts/hero_sheets.py).</summary>
+    public static readonly FigureInk HeroInk = new("zhizhu");
+    /// <summary>The enemies, paper and ink only (Chan's trial, Q3; scripts/enemy_sheets.py): easy mostly black, medium mostly
+    /// white, the mini boss and boss a mix.</summary>
+    public static readonly FigureInk EasyInk = new("enemy_easy", 0.36f), MediumInk = new("enemy_medium", 0.36f), BossInk = new("enemy_boss", 0.24f);
 
     /// <summary>The flat look of a model by its file's name (game/art/characters); any other file is one being tried for the hero.</summary>
     public static FigureInk InkOf(string model) => model switch
@@ -253,7 +260,14 @@ public static class Brand
     /// <see cref="ShadowSmallest"/> of its size for a fighter <see cref="ShadowRiseM"/> metres up (the top of a full 纵云梯).</summary>
     public const float ShadowPastFeetM = 0.2f, ShadowSmallest = 0.35f, ShadowRiseM = 2.4f;
 
-    /// <summary>The flat light on the stick figures (F5), which keep their state colours until the wind-up rings (phase 3).</summary>
+    /// <summary>The pool's ragged brush edge (01-world.md): how far the bristles at its two ends and the wobble all round eat into
+    /// it (shares of its half size; 0 = a plain oval), and how many bristles cross its half width.</summary>
+    public const float ShadowRagged = 0.34f, ShadowWobble = 0.06f, ShadowBristles = 12f;
+
+    /// <summary>The stick figures' debug colours (F10): a grab's wind-up flashes, on then off, this many ticks each.</summary>
+    public const int GrabFlashTicks = 4;
+
+    /// <summary>The flat light on the stick figures when their state colours are on (F10), and on the chamber's grey blocks (F7).</summary>
     public const float StickFigureAmbient = 0.8f;
 
     /// <summary>The playtest HUD until phase 6: a paper edge round its ink text, so it reads over the black racks too (pixels).</summary>
@@ -263,7 +277,7 @@ public static class Brand
     public static readonly Color MenuBack = new(Ink.Paper, 0.8f);
 
     /// <summary>
-    /// Node groups for the frame check (scripts/fight-shots.bat): a signal (a wind-up ring, a gauge, a seal) may carry a
+    /// Node groups for the frame check (scripts/fight-shots.bat): a signal (a gauge, a seal) may carry a
     /// pigment; a placeholder (today's coloured sparks and hit flashes, Chan's Q10, until the ink marks are built) is
     /// reported apart, not as a failure.
     /// </summary>
