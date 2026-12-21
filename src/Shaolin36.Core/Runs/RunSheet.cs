@@ -184,15 +184,23 @@ namespace Shaolin36.Core.Runs
             return list[band];
         }
 
-        /// <summary>The brain id of an enemy of <paramref name="tier"/>.</summary>
-        public string BrainOf(EnemyTier tier) => Text(tier switch
+        /// <summary>The brain id of an enemy of <paramref name="tier"/> (the first, where its row names several).</summary>
+        public string BrainOf(EnemyTier tier) => Text(BrainKey(tier));
+
+        /// <summary>
+        /// Every brain an enemy of <paramref name="tier"/> may have: each chamber's enemy is one of them (Chan, 2026-12-21: the
+        /// novice 弟子 and the thin mob are both easy enemies, met at common and uncommon doors).
+        /// </summary>
+        public IReadOnlyList<string> BrainsOf(EnemyTier tier) => _texts[BrainKey(tier)];
+
+        private static string BrainKey(EnemyTier tier) => tier switch
         {
             EnemyTier.Common => "brain_common",
             EnemyTier.Uncommon => "brain_uncommon",
             EnemyTier.Rare => "brain_rare",
             EnemyTier.Miniboss => "miniboss_brain",
             _ => "boss_brain",
-        });
+        };
 
         /// <summary>
         /// Chan's 架势: how much poise chamber <paramref name="chamber"/>'s enemy of <paramref name="tier"/> has, light, medium or heavy
@@ -267,7 +275,11 @@ namespace Shaolin36.Core.Runs
             if (Starters.Count == 0) errors.Add("starters: name at least one technique");
             if (EnemyWaigong.Count == 0) errors.Add("enemy_waigong: name at least one technique");
             foreach (var key in new[] { "brain_common", "brain_uncommon", "brain_rare", "miniboss_brain", "boss_brain" })
-                if (brains.Find(Text(key)) == null) errors.Add($"{key}: no brain '{Text(key)}' in brains.csv");
+            {
+                foreach (var id in _texts[key])
+                    if (brains.Find(id) == null) errors.Add($"{key}: no brain '{id}' in brains.csv");
+                if (_texts[key].Length == 0) errors.Add($"{key}: name at least one brain");
+            }
             foreach (var key in new[] { "poise_common", "poise_uncommon", "poise_rare", "poise_trial", "poise_miniboss_room", "poise_boss" })
                 if (!BrainCsv.TryParsePoise(Text(key), out _)) errors.Add($"{key}: light, medium or heavy (轻 中 重), got '{Text(key)}'");
             foreach (var key in new[] { "first_doors_a", "first_doors_b" })

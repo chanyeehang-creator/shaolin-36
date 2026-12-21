@@ -144,7 +144,8 @@ public partial class Arena : Node3D
     // The hero as a 3D model (null if it didn't load), shown instead of the player's stick figure while _modelOn (F5).
     private FighterModel? _playerModel;
     // The opponent as a 3D model by tier (FighterModel.EnemyTiers; Chan, 2026-12-11: easy for the novice 弟子, medium for the
-    // monk 武僧, one for the master 方丈 and every mini boss and boss), each loaded the first time a fight needs it and kept.
+    // monk 武僧, one for the master 方丈 and every mini boss and boss; 2026-12-21: the thin mob, a second easy enemy), each loaded
+    // the first time a fight needs it and kept.
     // Shown with the hero's (F5); the training dummy and a cleared chamber stay as they were.
     private readonly Dictionary<string, FighterModel?> _enemyModels = new();
     private FighterModel? _opponentModel;
@@ -542,7 +543,7 @@ public partial class Arena : Node3D
         if (RunRoaming || UsingDummy) return null;
         if (RunFighting && (_run.Enemy!.IsBoss || _run.Enemy.IsMiniboss)) return "boss";
         string brain = RunFighting ? _run.Enemy!.BrainId : _brains.Styles[_opponentMode].Id;
-        return brain switch { "novice" => "easy", "monk" => "medium", "master" => "boss", _ => null };
+        return brain switch { "novice" => "easy", "thin" => "thin", "monk" => "medium", "master" => "boss", _ => null };
     }
 
     /// <summary>Puts this fight's opponent model on the opponent (loading it the first time), the others hidden.</summary>

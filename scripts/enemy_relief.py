@@ -1,12 +1,13 @@
 """Shaolin 36: an enemy's full-detail sculpt seen straight on, as where each pixel's surface lies (enemy_sheets.py reads it).
 
-  blender.cmd -b -P scripts/enemy_relief.py -- <easy|medium|boss> [...]
+  blender.cmd -b -P scripts/enemy_relief.py -- <easy|medium|boss|thin> [...]
 
 Hunyuan's 1.5M-triangle shape, made from Chan's drawings, has the folds, ears and belts carved in that the game's 10,000 triangles
 lost, and there are no drawings of the enemies from the side: so the sides' lines are taken from it.
 Writes art-source/work/enemy_<which>_relief.npz: for each view (front, back, left, right, and the same four of the head) a
 picture of points, x to their left, y up, z ahead, in metres (as the game's GLB), nan where there is nothing.
 """
+import json
 import os
 import sys
 
@@ -18,6 +19,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import model_gates as mg  # noqa: E402
+import model_cleanup as mc  # noqa: E402
+from enemy_sheets_marks import GAME, MADE  # noqa: E402
 
 RES, HEAD_RES = 1200, 3000                       # pixels per metre
 # which way the camera looks from, with its picture's frame in metres: middle x, middle height, width, height
@@ -69,8 +72,16 @@ def main():
     argv = sys.argv[sys.argv.index("--") + 1:]
     again = argv.pop(argv.index("--only") + 1).split(",") if "--only" in argv else None      # just these views, the rest as they were
     for which in (a for a in argv if not a.startswith("--")):
-        obj, _ = mg.import_model(os.path.join(ROOT, "art-source", f"enemy_{which}", f"20261211_char_enemy_{which}_1.fbx"))
+        obj, _ = mg.import_model(os.path.join(ROOT, "art-source", f"enemy_{which}", f"{MADE[which]}_char_enemy_{which}_1.fbx"))
         mg.normalise(obj, mg.STICK["height"])
+        # (the game model's arms stretched as enemy_model.py --wrist did: the thin mob's)
+        made = json.load(open(os.path.join(ROOT, "art-source", "checks", GAME[which], "enemy_model.json"), encoding="utf-8"))
+        wrist = float(made["opts"].get("wrist") or 0)
+        if wrist > 0:
+            v = mg.verts(obj.data)
+            print("STRETCH", {side: mc.fit_arm(v, side, mg.arm(v, side), wrist, 0) for side in (-1, 1)})
+            obj.data.vertices.foreach_set("co", v.astype(np.float32).ravel())
+            obj.data.update()
         obj.data.materials.clear()
         obj.data.materials.append(points_material())
         s = bpy.context.scene

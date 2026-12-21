@@ -2,8 +2,9 @@
 (Chan, 2026-12-21: the enemies the same way as the hero; paper and ink only, the novice mostly black, the monk mostly white,
 the master a mix).
 
-  blender.cmd -b -P scripts/enemy_relief.py -- easy medium boss      (once: the sculpts seen straight on)
-  blender.cmd -b -P scripts/enemy_sheets.py -- <easy|medium|boss> [--only front,back,sides,head] [--fast] [--preview <folder>]
+  blender.cmd -b -P scripts/enemy_relief.py -- easy medium boss thin      (once: the sculpts seen straight on)
+  blender.cmd -b -P scripts/enemy_sheets.py -- <easy|medium|boss|thin> [--only front,back,sides,head] [--fast] [--preview <folder>]
+      [--look A|D] [--preview-only]  (the thin mob: A his drawing's darkest cloth black, D his trousers too)
 
 Where the drawing comes from (nothing is invented):
 - front and back: Chan's own drawings of each enemy (art-source/enemy_<which>/..._noline_front.png, _back.png), bent onto the
@@ -27,7 +28,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import hero_sheets as hs  # noqa: E402
-from enemy_sheets_marks import ARMS, BEADS_BACK, BEADS_FRONT, BLACK, EYES, PAPER, PLAIN, POINTS, SHOULDER, SKIN  # noqa: E402
+from enemy_sheets_marks import (ARMS, BEADS_BACK, BEADS_FRONT, BLACK, EYES, GAME, MADE, PAPER, PLAIN, POINTS, SHOULDER, SKIN,  # noqa: E402
+                                THIN_COLLAR, THIN_TROUSERS)
 from hero_sheets import blur, distance, grow, joined, sample, smooth, strokes, thin, within, without_bits, without_holes  # noqa: E402
 
 RES, HEAD_RES = 1000, 3000                       # sheet pixels per metre
@@ -37,6 +39,7 @@ MAIN_FOLD = 175                                  # mm: a fold in black cloth at 
 MAIN_LINE, FACE_LINE = 42, 24                    # and a line on paper, one on a face
 HEAD_W, HEAD_H = 0.30, 0.36                      # each side of the head, from 1.80 m down
 FINE = 2
+THIN_LOOK = "D"                                  # the thin mob: see zones_thin
 
 
 class Foe:
@@ -44,8 +47,8 @@ class Foe:
         src = os.path.join(ROOT, "art-source")
         self.which = which
         self.relief = dict(np.load(os.path.join(src, "work", f"enemy_{which}_relief.npz")))
-        self.fit = json.load(open(os.path.join(src, "checks", f"20261211_char_enemy_{which}_2_game", "enemy_model.json"), encoding="utf-8"))
-        self.drawing = {s: hs.load_grey(os.path.join(src, f"enemy_{which}", f"20261211_concept_enemy_{which}_noline_{s}.png"))
+        self.fit = json.load(open(os.path.join(src, "checks", GAME[which], "enemy_model.json"), encoding="utf-8"))
+        self.drawing = {s: hs.load_grey(os.path.join(src, f"enemy_{which}", f"{MADE[which]}_concept_enemy_{which}_noline_{s}.png"))
                         for s in ("front", "back")}
         self.spread = {s: self._spread(t) for s, t in self.drawing.items()}
         self.beads = self._beads() if which == "boss" else []
@@ -167,7 +170,26 @@ def zones_boss(t, x, y, side, mm):
     return black, np.zeros_like(black)
 
 
-ZONES = {"easy": zones_easy, "medium": zones_medium, "boss": zones_boss}
+def zones_thin(t, x, y, side, mm):
+    """The thin mob (Chan, 2026-12-21: a second easy enemy, only his look differs): his drawing's darkest cloth black, the collar's
+    band, the sash and the shoes, on a paper tunic and trousers; look D blackens the trousers too."""
+    # where the collar's band can be (up to its top, round his neck), the sash, the shoes: the drawing's shade under his sleeves
+    # is as dark, and isn't cloth
+    cap = np.array(THIN_COLLAR[side], float)
+    collar = (np.abs(x) < 142) & (y >= 1140) & (y < np.interp(x, cap[:, 0], cap[:, 1]))
+    where = collar | ((np.abs(x) < 175) & (y > 1035) & (y < 1140)) | (y < 110)
+    black = where & mostly(t, 0.68, mm) & ~marked(SKIN["thin"][side], x, y)
+    if THIN_LOOK == "D":
+        black |= marked(THIN_TROUSERS[side], x, y) & mostly(t, 0.80, mm, 3.0)
+    return black, np.zeros_like(black)
+
+
+def black_marks(which, side):
+    """The shapes marked black for a view."""
+    return BLACK[which][side] + (THIN_TROUSERS[side] if which == "thin" and THIN_LOOK == "D" else [])
+
+
+ZONES = {"easy": zones_easy, "medium": zones_medium, "boss": zones_boss, "thin": zones_thin}
 
 
 def settle(black, light, mm, small=260):
@@ -322,7 +344,7 @@ def side_sheet(foe, side, res):
     line, deep = carved(foe.relief[side], 0, 1 if side == "left" else -1, 1.2, 0.28, 0.75)
     rows, cols = np.meshgrid((H - py) * 1200 - 0.5, (px + SIDE_W / 2) * 1200 - 0.5, indexing="ij")
     X, Y = np.meshgrid(px * 1000, py * 1000)
-    black = smooth(marked(BLACK[foe.which][side], X, Y) & ~marked(PAPER[foe.which][side], X, Y), 2.0 * mm)
+    black = smooth(marked(black_marks(foe.which, side), X, Y) & ~marked(PAPER[foe.which][side], X, Y), 2.0 * mm)
     ink = (sample(line, rows, cols, 0.0) > 0.5) & (sample(deep, rows, cols, 0.0) > 5) & ~marked(PLAIN[foe.which][side], X, Y)
     ink = grow(without_bits(smooth(joined(ink, 1.0 * mm), 0.5 * mm), 26 * mm, 30 * mm * mm), 0.5 * mm)
     lines, fine = far_folds(lines_on(ink, black, mm), black, mm)
@@ -338,7 +360,7 @@ def head_tile(foe, view, res):
         t, seen, there = foe.laid(view, x, y, 6.0)
         black = settle(*ZONES[foe.which](t, X, Y, view, mm), mm)
         ink = without_bits(folds(seen, there, black, mm, 6.0, 0.10, 0.30), 9 * mm, 9 * mm * mm)
-        chin = {"easy": 1551, "medium": 1539, "boss": 0}[foe.which]
+        chin = {"easy": 1551, "medium": 1539, "boss": 0, "thin": 1536}[foe.which]
         if view == "front":
             # (under his chin the drawing is hatched and black: only the chin's own line)
             under = (np.abs(X) < 75) & (Y > chin - 42) & ~black
@@ -350,7 +372,7 @@ def head_tile(foe, view, res):
         rows, cols = (1800 - Y) * 3 - 0.5, (X + 150) * 3 - 0.5
         edge = np.array(SHOULDER[foe.which], float) * (1 if view == "left" else -1, 1)
         edge = edge[np.argsort(edge[:, 0])]
-        black = smooth(marked(BLACK[foe.which][view], X, Y) & (Y < np.interp(x, edge[:, 0], edge[:, 1])[None]), 1.0 * mm)
+        black = smooth(marked(black_marks(foe.which, view), X, Y) & (Y < np.interp(x, edge[:, 0], edge[:, 1])[None]), 1.0 * mm)
         ink = (sample(line, rows, cols, 0.0) > 0.5) & (sample(deep, rows, cols, 0.0) > 2.5)
         ink = grow(without_bits(smooth(joined(ink, 0.6 * mm), 0.3 * mm), 9 * mm, 9 * mm * mm), 0.25 * mm)
         if foe.which == "boss":                                  # (the hollow of his cheek, between the lines)
@@ -358,29 +380,33 @@ def head_tile(foe, view, res):
     # From afar a face is its eyes, brows, nose and mouth; the neck and the shaved head are plain.
     lines, fine = far_folds(lines_on(ink, black, mm, 1.0), black, mm, FACE_LINE)
     kept = eyes(foe.which, X, Y)[1] if view == "front" else np.zeros_like(black)
-    plain = (Y < {"easy": 1546, "medium": 1534, "boss": 0}[foe.which]) | (Y > 1735)
+    plain = (Y < {"easy": 1546, "medium": 1534, "boss": 0, "thin": 1531}[foe.which]) | (Y > 1735)
     lines, fine = (lines | (fine & kept)) & ~plain, (fine & ~kept) | (lines & plain)
     return add_beads(foe, black, lines, fine, X, Y, view, mm)
 
 
 def main():
-    global FINE
+    global FINE, THIN_LOOK
     argv = sys.argv[sys.argv.index("--") + 1:]
     value = lambda k: argv[argv.index(k) + 1] if k in argv else None
     preview, only = value("--preview"), (value("--only") or "front,back,sides,head").split(",")
+    THIN_LOOK = value("--look") or THIN_LOOK
     if "--fast" in argv:                                         # a rough look, for working on this script
         FINE = hs.FINE = 1
-    for which in ("easy", "medium", "boss"):
+    for which in ("easy", "medium", "boss", "thin"):
         if which not in argv:
             continue
         foe = Foe(which)
         folder = os.path.join(ROOT, "game", "art", "characters", f"enemy_{which}", "ink")
+        os.makedirs(folder, exist_ok=True)
 
         def write(name, masks, res, rng):
             if preview:
                 tone = np.where(masks[1], 0.07, 0.96)
                 tone = np.where(masks[0] | masks[2], 1.03 - tone, tone)
-                hs.save_png(os.path.join(preview, f"{which}_{name}.png"), tone[::FINE, ::FINE])
+                hs.save_png(os.path.join(preview, f"{which}{THIN_LOOK if which == 'thin' else ''}_{name}.png"), tone[::FINE, ::FINE])
+            if "--preview-only" in argv:
+                return
             a = [hs.field(m, res, rng) for m in masks]
             hs.save_png(os.path.join(folder, name + ".png"), np.stack([a[0], a[1], np.zeros_like(a[0]), a[2]], -1))
 

@@ -25,8 +25,8 @@ enemy_moves_uncommon,4 5 6 7,Moves an uncommon enemy knows per band: the 顿悟�
 enemy_moves_rare,4 5 6 7,Moves a rare door's enemy knows per band
 enemy_moves_miniboss,4 5 6 7,Moves a mini boss knows per band
 boss_moves,8,Moves the boss knows (Chan: every button)
-brain_common,novice,The brain of a common door's enemy (Chan: lowest difficulty / 弟子)
-brain_uncommon,novice,The brain of an uncommon enemy (Chan: lowest difficulty)
+brain_common,novice thin,The brains of a common door's enemy (Chan: lowest difficulty / 弟子 and the thin mob, 2026-12-21): each chamber's enemy is one of them
+brain_uncommon,novice thin,The brains of an uncommon enemy (Chan: lowest difficulty; one of them)
 brain_rare,monk,The brain of a rare door's enemy (Chan: medium difficulty / 武僧)
 miniboss_brain,master,The mini boss's brain (Chan: highest difficulty / 方丈)
 boss_brain,master,The boss's brain (Chan: highest difficulty)

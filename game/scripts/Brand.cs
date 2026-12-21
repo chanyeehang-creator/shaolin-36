@@ -243,8 +243,9 @@ public static class Brand
     /// <summary>智诛: paper skin with its detail in line, the torn robe in four flat tones (scripts/hero_sheets.py).</summary>
     public static readonly FigureInk HeroInk = new("zhizhu");
     /// <summary>The enemies, paper and ink only (Chan's trial, Q3; scripts/enemy_sheets.py): easy mostly black, medium mostly
-    /// white, the mini boss and boss a mix.</summary>
-    public static readonly FigureInk EasyInk = new("enemy_easy", 0.36f), MediumInk = new("enemy_medium", 0.36f), BossInk = new("enemy_boss", 0.24f);
+    /// white, the mini boss and boss a mix; the thin mob (a second easy enemy) a white tunic over black trousers.</summary>
+    public static readonly FigureInk EasyInk = new("enemy_easy", 0.36f), MediumInk = new("enemy_medium", 0.36f), BossInk = new("enemy_boss", 0.24f),
+        ThinInk = new("enemy_thin", 0.36f);
 
     /// <summary>The flat look of a model by its file's name (game/art/characters); any other file is one being tried for the hero.</summary>
     public static FigureInk InkOf(string model) => model switch
@@ -252,6 +253,7 @@ public static class Brand
         "enemy_easy" => EasyInk,
         "enemy_medium" => MediumInk,
         "enemy_boss" => BossInk,
+        "enemy_thin" => ThinInk,
         _ => HeroInk,
     };
 

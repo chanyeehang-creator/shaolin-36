@@ -81,6 +81,7 @@ public partial class Arena
     private static string RankOf(string brainId) => brainId switch
     {
         "novice" => "Disciple",
+        "thin" => "Disciple",              // (the thin mob: his own name is Chan's to give)
         "monk" => "Monk",
         "master" => "Abbot",
         _ => "",

@@ -20,7 +20,7 @@ For every <scene>.png in the folder (with its _check/<scene>.nohud.png, .world.p
   5. In a fight, that the largest black shape on screen is a fighter's, his foot shadow with it (README.md rule 3). Lines don't
      count: a shape is ink at least SHAPE_PX wide each way.
   6. In the line-up scenes, the black and white on each fighter (Chan, Q3): the easy enemy mostly black, the medium mostly
-     white, the boss a mix.
+     white, the boss a mix, the thin mob (a second easy enemy, 2026-12-21) a white tunic over black trousers.
 Writes <folder>/frame-check.md and, for each scene, _check/<scene>.check.png marking what failed (grey in red, stray colour
 in magenta, a hero's grey off the hero in orange) over a faded copy of the frame.
 """
@@ -45,7 +45,8 @@ PIGMENT_MAX = 0.05       # README.md rule 4: pigment under about 5% of a gamepla
 LINE_OFF = 0.15          # the contour passes within this share of its token's width (its brush swell averages out)
 SHAPE_CELL = 4           # black shapes are traced on cells this many pixels wide, wholly ink, less one cell all round...
 SHAPE_PX = 3 * SHAPE_CELL  # ...so anything thinner than this (every line) is left out
-LINE_UP = {"easy": (0.5, 1.0, "mostly black"), "medium": (0.0, 0.5, "mostly white"), "boss": (0.3, 0.7, "a mix")}   # ink's share of the figure
+LINE_UP = {"easy": (0.5, 1.0, "mostly black"), "medium": (0.0, 0.5, "mostly white"), "boss": (0.3, 0.7, "a mix"),   # ink's share of the figure
+           "thin": (0.2, 0.6, "a white tunic over black trousers")}
 EMBLEM_MAX = 0.02        # an enemy may carry one small flat emblem in one pigment (Chan, Q2): at most this share of the figure
 
 HERO_GREYS = {"HeroRobeGrey": "hero-robe", "HeroPaleGrey": "hero-pale"}   # Brand.cs: the only greys a fighter may carry
