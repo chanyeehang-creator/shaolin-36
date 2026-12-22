@@ -970,7 +970,7 @@ namespace Shaolin36.Core.Brains
             foreach (var s in Slots.All)
             {
                 if (s == me.Slot) continue;
-                var entry = me.Loadout[s]?.ChainEntryAfter(ending.ChainNumber, me.Loadout.Book!.Find);
+                var entry = me.Loadout.ChainEntry(s, ending.ChainNumber);
                 if (entry == null || !me.CanUse(entry) || me.FullReachCm(entry) < distance) continue;
                 if (entry.SealFrames > 0 && foe.IsSealed || foe.IsKnockedDown && !entry.HitsDown) continue;
                 if (entry.ChainNumber < bestNumber)

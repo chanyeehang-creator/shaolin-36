@@ -117,6 +117,18 @@ namespace Shaolin36.Core.Fighters
         public Technique Effective(Technique hit) =>
             _upgraded.TryGetValue((hit ?? throw new ArgumentNullException(nameof(hit))).Id, out var t) ? t : hit;
 
+        /// <summary>
+        /// The hit a chain from a hit numbered <paramref name="after"/> goes into when <paramref name="slot"/> is pressed: the first
+        /// with a higher number in that move's string as this fighter's skill levels made it (Chan, 2026-12-23: a level's extra
+        /// last hit, 罗汉拳's 5th or 虎形拳's 4th, is reached from any move's chain like every other hit). Null if none has.
+        /// </summary>
+        public Technique? ChainEntry(Slot slot, int after)
+        {
+            var move = this[slot];
+            return move == null || Book == null ? null
+                : Effective(move).ChainEntryAfter(after, id => Book.Find(id) is { } hit ? Effective(hit) : null);
+        }
+
         /// <summary>The 窍门 knacks this loadout's fighter has (a run's, found at Awakening doors; a new run starts with none).</summary>
         public IReadOnlyList<Knack> Knacks => _knacks;
 
