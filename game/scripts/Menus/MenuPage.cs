@@ -175,17 +175,13 @@ public partial class MenuPage : Control
 
     // ------------------------------------------------------------------ parts
 
-    /// <summary>The TitleLockup: "Shaolin 36", a hair rule, the Chinese title down a column and one seal.</summary>
+    /// <summary>The game's name in the screen's language and one seal beside it (one language a screen: Chan, 2026-12-22).</summary>
     private void Lockup(float x, float top)
     {
-        const string name = "Shaolin 36";
+        string name = Words.Of("word.title");
         float baseline = top + Brand.DisplayTitle.SizePx * 0.8f;
         Text(name, Brand.DisplayTitle, x, baseline, C(Brand.Ink));
-        float rx = x + Width(name, Brand.DisplayTitle) + 28;
-        DrawLine(P(rx, top), P(rx, top + 164), C(Brand.Ink), Hair, true);
-        float cx = rx + 28;
-        Vertical("少林卅六", Brand.TextName, cx, top, 0.14f, weight: 900);
-        Stamp(cx - 4, top + 4 * Brand.TextName.SizePx * 1.14f + 14, 40);
+        Stamp(x + Width(name, Brand.DisplayTitle) + 28, top + 12, 72);
     }
 
     /// <summary>One cinnabar seal, 卅六 down it in the brush face, turned 3 degrees (the specimens' stamp).</summary>
@@ -388,7 +384,7 @@ public partial class MenuPage : Control
             {
                 Text(place.Name, Brand.TextName, x + 90, y + h / 2 + Brand.TextName.SizePx * 0.35f, C(Brand.Ink), weight: 700);
                 if (place.Level > 0)
-                    Text($"LV{place.Level}", Brand.SysLabel, x + w - 16, y + h / 2 + 6, C(Brand.InkFaded), HorizontalAlignment.Right);
+                    Text(Words.Level(place.Level).ToUpperInvariant(), Brand.SysLabel, x + w - 16, y + h / 2 + 6, C(Brand.InkFaded), HorizontalAlignment.Right);
             }
         }
         DrawLine(P(x, top + _view.Places.Length * h), P(x + w, top + _view.Places.Length * h), C(Brand.Ink), Hair, true);
@@ -685,6 +681,27 @@ public partial class MenuPage : Control
     }
 
     /// <summary>
+    /// What a line may break between: each Chinese character, each run of Latin letters or figures with the space after it. A
+    /// closing mark (，。、) never starts a line and an opening one never ends it.
+    /// </summary>
+    private static IEnumerable<string> Pieces(string text)
+    {
+        const string closing = "，。、：；？！）」』》…·%", opening = "（「『《";
+        int start = 0;
+        for (int i = 1; i <= text.Length; i++)
+        {
+            if (i < text.Length)
+            {
+                char before = text[i - 1], now = text[i];
+                if (closing.Contains(now) || opening.Contains(before) || now == ' ') continue;
+                if (before != ' ' && before < 0x2E80 && now < 0x2E80) continue;   // inside a word or a number
+            }
+            yield return text.Substring(start, i - start);
+            start = i;
+        }
+    }
+
+    /// <summary>
     /// Running text wrapped to <paramref name="width"/>, its first baseline at <paramref name="firstBaseline"/>, at most
     /// <paramref name="maxLines"/> lines (an ellipsis ends a cut one). Returns the last line's baseline.
     /// </summary>
@@ -698,22 +715,21 @@ public partial class MenuPage : Control
         foreach (var para in text.Split('\n'))
         {
             var line = "";
-            foreach (var word in para.Split(' '))
+            foreach (var piece in Pieces(para))
             {
-                var tryLine = line.Length == 0 ? word : line + " " + word;
-                if (line.Length > 0 && font.GetStringSize(tryLine, HorizontalAlignment.Left, -1, fs).X > max)
+                if (line.Length > 0 && font.GetStringSize((line + piece).TrimEnd(), HorizontalAlignment.Left, -1, fs).X > max)
                 {
-                    lines.Add(line);
-                    line = word;
+                    lines.Add(line.TrimEnd());
+                    line = piece.TrimStart();
                 }
-                else line = tryLine;
+                else line += piece;
             }
-            lines.Add(line);
+            lines.Add(line.TrimEnd());
         }
         if (lines.Count > maxLines)
         {
             lines.RemoveRange(maxLines, lines.Count - maxLines);
-            lines[maxLines - 1] = lines[maxLines - 1].TrimEnd('.', ',', ' ') + " …";
+            lines[maxLines - 1] = lines[maxLines - 1].TrimEnd('.', ',', ' ', '，', '。') + "…";
         }
         float b = firstBaseline;
         for (int i = 0; i < lines.Count; i++)

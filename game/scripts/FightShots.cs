@@ -28,6 +28,7 @@ public partial class FightShots : Node
     private readonly string _folder;
     private readonly HashSet<string> _only;
     private readonly Vector2I _size;
+    private readonly bool _checks;
     private SubViewport _view = null!;
 
     private static readonly Color PlayerMask = new(1, 0, 0), OpponentMask = new(1, 1, 0), FloorMask = new(0, 1, 0),
@@ -60,8 +61,9 @@ public partial class FightShots : Node
         public bool ReduceFlashing;
     }
 
-    public FightShots(Func<Arena> makeArena, string folder, IEnumerable<string> only, Vector2I size)
+    public FightShots(Func<Arena> makeArena, string folder, IEnumerable<string> only, Vector2I size, bool checks = true)
     {
+        _checks = checks;
         _makeArena = makeArena;
         _folder = folder;
         _only = new HashSet<string>(only);
@@ -325,6 +327,37 @@ public partial class FightShots : Node
                 return false;
             },
         };
+        // Every kind of choice menu (Chan's UI changes, 2026-12-22), and the run won: played on at once until it comes up.
+        foreach (var (name, note, want, there) in new (string, string, Shaolin36.Core.Runs.DoorKind[], Func<Arena, bool>)[]
+        {
+            ("choose_level", "a level-up: its A and B", new[] { Shaolin36.Core.Runs.DoorKind.Strength, Shaolin36.Core.Runs.DoorKind.Mental }, a => a.ShotOffer == Shaolin36.Core.Runs.OfferKind.Upgrade),
+            ("choose_gauge", "Medicine: one gauge to raise", new[] { Shaolin36.Core.Runs.DoorKind.Medicine }, a => a.ShotOffer == Shaolin36.Core.Runs.OfferKind.Stats && !a.ShotOfferIsPair),
+            ("choose_gauges", "Elixirs: two gauges to raise", new[] { Shaolin36.Core.Runs.DoorKind.Elixirs }, a => a.ShotOfferIsPair),
+            ("choose_scroll", "the Secret Scroll", new[] { Shaolin36.Core.Runs.DoorKind.SecretScroll }, a => a.ShotOffer == Shaolin36.Core.Runs.OfferKind.ChooseUpgrade),
+            ("choose_which", "the Secret Scroll's level: which technique", new[] { Shaolin36.Core.Runs.DoorKind.SecretScroll }, a => a.ShotOffer == Shaolin36.Core.Runs.OfferKind.PickMove),
+            ("choose_new", "a Trial's new techniques", new[] { Shaolin36.Core.Runs.DoorKind.Trial }, a => a.ShotOffer == Shaolin36.Core.Runs.OfferKind.NewMove),
+            ("choose_knack", "an Awakening's knacks", new[] { Shaolin36.Core.Runs.DoorKind.Awakening }, a => a.ShotOffer == Shaolin36.Core.Runs.OfferKind.Knack),
+            ("run_victory", "the run won", new[] { Shaolin36.Core.Runs.DoorKind.Trial, Shaolin36.Core.Runs.DoorKind.Awakening }, a => a.ShotRunPhase == Shaolin36.Core.Runs.RunPhase.Victory),
+        })
+        {
+            int held = 0;
+            yield return new Scene
+            {
+                Name = name, Note = note, Gameplay = false, Extra = true, MaxFrames = 3000,
+                Setup = a =>
+                {
+                    held = 0;
+                    a.ShotRun();
+                },
+                FilmWhen = (a, _) =>
+                {
+                    if (there(a)) return ++held > 5;
+                    // Won or lost without it: a new run, on another seed.
+                    for (int i = 0; i < 8 && !there(a); i++) a.ShotRunOn(want);
+                    return false;
+                },
+            };
+        }
         // Chamber 1 won and its new technique put on △: roaming chamber 1, its doors with their rarity strokes.
         int roamed = 0;
         yield return new Scene
@@ -687,7 +720,7 @@ public partial class FightShots : Node
 
     public override async void _Ready()
     {
-        System.IO.Directory.CreateDirectory(System.IO.Path.Combine(_folder, "_check"));
+        System.IO.Directory.CreateDirectory(_checks ? System.IO.Path.Combine(_folder, "_check") : _folder);
         _view = new SubViewport
         {
             Size = _size, OwnWorld3D = true, TransparentBg = false,
@@ -752,6 +785,14 @@ public partial class FightShots : Node
         string main = System.IO.Path.Combine(_folder, scene.Name + ".png");
         string check = System.IO.Path.Combine(_folder, "_check", scene.Name);
         Save(main);
+        if (!_checks)
+        {
+            GD.Print($"fight-shots: {scene.Name}");
+            Engine.TimeScale = 1;
+            arena.QueueFree();
+            await Frames(2);
+            return true;
+        }
 
         // The world alone: without the HUD, then without the placeholders too (a hit flash tints the floor).
         var hud = arena.ShotHud;

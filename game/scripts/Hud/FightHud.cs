@@ -571,7 +571,7 @@ public partial class FightHud : Control
     {
         float y = Brand.DesignHeight / 2f;
         if (_view.Chain.Length > 0) Text(_view.Chain, Brand.TextHeading, right, y, HorizontalAlignment.Right, C(Brand.Ink));
-        if (_view.Hits >= 2) Text($"{_view.Hits} hits", Brand.TextBody, right, y + Brand.TextHeading.SizePx, HorizontalAlignment.Right, C(Brand.Ink));
+        if (_view.Hits >= 2) Text(Words.Fill("word.hits", _view.Hits), Brand.TextBody, right, y + Brand.TextHeading.SizePx, HorizontalAlignment.Right, C(Brand.Ink));
     }
 
     private void Number(string text, float x, float y, int dir) =>

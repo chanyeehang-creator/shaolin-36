@@ -196,6 +196,39 @@ public partial class Arena
 
     internal Shaolin36.Core.Runs.RunPhase ShotRunPhase => _run.Phase;
 
+    /// <summary>The kind of the first reward on offer (none: null), and whether it raises two gauges.</summary>
+    internal Shaolin36.Core.Runs.OfferKind? ShotOffer => _run.Phase == Shaolin36.Core.Runs.RunPhase.Reward && _run.Offers.Count > 0 ? _run.Offers[0].Kind : null;
+    internal bool ShotOfferIsPair => ShotOffer == Shaolin36.Core.Runs.OfferKind.Stats && (_run.Offers[0].Hp > 0 ? 1 : 0) + (_run.Offers[0].Stamina > 0 ? 1 : 0) + (_run.Offers[0].Qi > 0 ? 1 : 0) > 1;
+
+    /// <summary>One step on through the run, winning every fight at once: the next door (one of <paramref name="want"/> if there is
+    /// one), the first reward, a technique on the first empty button.</summary>
+    internal void ShotRunOn(params Shaolin36.Core.Runs.DoorKind[] want)
+    {
+        if (_onTitle) LeaveTitle();   // the last run is over: another, on the next seed
+        if (_runFighting)
+        {
+            if (!_duel.IsOver) _duel.Two.TakeHit(_duel.Two.Hp, 0);
+            else FinishRunFight();
+            return;
+        }
+        switch (_run.Phase)
+        {
+            case Shaolin36.Core.Runs.RunPhase.PlaceMove:
+                foreach (var s in Slots.All)
+                    if (_run.Player.IsEmpty(s)) { ShotRunPress(s); return; }
+                break;
+            case Shaolin36.Core.Runs.RunPhase.Roam:
+                int door = 0;
+                for (int i = 0; i < _run.Doors.Count; i++)
+                    if (Array.IndexOf(want, _run.Doors[i].Kind) >= 0) door = i;
+                GoThrough(door);
+                break;
+            default:
+                ShotRunPress(Slot.Square);
+                break;
+        }
+    }
+
     /// <summary>The run's chamber (0 before the first fight).</summary>
     internal int ShotRunChamber => _run.Chamber;
 

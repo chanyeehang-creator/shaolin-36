@@ -1,115 +1,356 @@
-# The words the menus show (docs/visual-update-plan.md, phase 8a). One language per screen (brand guides/04-voice.md): an English
-# screen shows only the en column. A zh column can be added later; until then Chinese is not offered.
+# Every line the player reads, in one table (Chan, 2026-12-22): English beside Chinese. The game shows the zh column.
 # Edit freely: the game reads this file when it starts (game/scripts/Menus/Words.cs). Lines starting with # are notes.
-# DRAFT for Chan's approval (Q21, 2026-12-22): every English name below. Change any of them here.
-# key = move.<id> for the technique on a button (techniques.csv id), knack.<id> (knacks.csv), door.<kind>, category.<name>,
-#       word.<name> for the screens' own words.
-key,en
-# Techniques: the moves that go on a button (in the style of LuoHan Fist and Iron Palm, as the brand names them).
-move.luohan_quan_1,LuoHan Fist
-move.huxing_quan_1,Tiger Fist
-move.hexing_quan_1,Crane Fist
-move.saotang_tui_1,Sweeping Leg
-move.tiesha_zhang,Iron Palm
-move.shihou_gong,Lion's Roar
-move.qinggong_dash,Flash Step
-move.zongyun_ti,Cloud Ladder
-move.fengxue,Acupoint Thrust
-move.wuxiang_zhi_1,Formless Finger
-move.timed_parry,Soft Palm
-move.yingqi_gong,Iron Shirt
-move.qinna_shou,Seizing Hand
-move.longzhua_shou,Dragon Claw
-move.xianliao_shu,Buddha's Heart
-move.yijinjing,Sinew Changing
-# Categories: the seal keeps its character (外 内 轻 点 防 擒 炼) in both languages; these are the words for them.
-category.waigong,External
-category.neigong,Internal
-category.qinggong,Lightness
-category.dianxue,Pressure Points
-category.fangshen,Defence
-category.qinna,Seizing
-category.lianqi,Qi Refining
-# What each category does (brand guides/02-interface.md, Skill seals).
-category.waigong.does,"Combo strings, the main damage."
-category.neigong.does,One heavy strike or a Qi blast.
-category.qinggong.does,"Dashes, jumps, dodges."
-category.dianxue.does,Seals and debuffs.
-category.fangshen.does,Parries and guards.
-category.qinna.does,Grabs and throws.
-category.lianqi.does,Heals and buffs.
-# Knacks (窍门): passive gifts from the Awakening door. Their rules text is knacks.csv's, with its Chinese words in English.
-knack.wuzhao_ruyi,Moves at Will
-knack.shanqiong_xianjing,Second Wind
-knack.shenqing_ruyan,Light as a Swallow
-knack.pogong_liquan,Breaking Fist
-knack.qinwang_qibeng,Seize the King
-knack.yangqi_shengong,Yang Qi Art
-knack.binsi_fengsheng,Back from the Brink
-knack.neijin_jingtian,Inner Thunder
-knack.jiexue_qicai,Point Unsealer
-knack.juejing_jianjin,Iron at the Edge
-knack.qiruo_taishan,Steady as Taishan
-knack.ruiyan_kanpo,Seeing Eye
-# Doors (the chamber's rooms).
-door.learn_move,New Technique
-door.medicine,Medicine
-door.strength,Strength
-door.skill,Skill
-door.mental,Mind
-door.spirit,Spirit
-door.trial,Trial
-door.awakening,Awakening
-door.secret_scroll,Ancient Scroll
-door.elixirs,Elixirs
-door.boss,Boss
-# The screens' own words (brand guides/04-voice.md: short, plain, no exclamation marks).
-word.new_run,New Run
-word.quit,Quit
-word.resume,Resume
-word.techniques,Techniques
-word.reduce_flashing,Reduce Flashing
-word.abandon_run,Abandon Run
-word.paused,Paused
-word.choose_one,Choose one.
-word.choose_button,Choose a button.
-word.take_this,Take this one?
-word.abandon_this,Abandon this run?
-word.confirm,Confirm
-word.back,Back
-word.select,Select
-word.choose,Choose
-word.fight,Fight
-word.continue,Continue
-word.on,On
-word.off,Off
-word.empty,Empty
-word.now,Now
-word.after,After
-word.defeat,Defeat
-word.victory,Victory
-word.first_launch,Clashes and knockouts flash the whole screen. Reduce Flashing is in the pause menu (F11).
-word.chamber_of,Chamber {0} of {1}
-word.first_technique,First Technique
-word.new_technique,New Technique
-word.you,You
-word.stamina,Stamina
-word.knack,Knack
-word.knacks,Knacks
-word.no_levels,No levels taken.
-word.abandon_line,The run ends here.
-word.boss,Boss
-word.mini_boss,Mini Boss
-word.stronger,A Stronger Opponent
-word.knows,It knows {0}.
-word.a_or_b,Take A or B. The other is gone for this run.
-word.max_hp,Max HP
-word.max_stamina,Max Stamina
-word.max_qi,Max Qi
-word.options_next,Its A and B come next.
-word.goes_on_empty,It goes on an empty button.
-word.level_up,Level Up
-word.level_choice,Level up a technique of your choice.
-word.choose_which,Choose which next.
-word.fell_in,You fell in chamber {0}.
-word.all_fall,All {0} chambers fall.
+# by = whose Chinese it is: chan (Chan's own words), draft (written by Claude, for Chan to rewrite: change it to chan when done),
+#      sheet (the Chinese name comes from techniques.csv or knacks.csv, so the zh cell stays empty).
+# Keep {0} and {1}: the game puts a name or a number there. ● is a Qi icon. The tips have their own file: tips.csv.
+key,en,zh,by
+# Techniques: the names are techniques.csv's, without the English in brackets.
+move.luohan_quan_1,LuoHan Fist,,sheet
+move.huxing_quan_1,Tiger Fist,,sheet
+move.hexing_quan_1,Crane Fist,,sheet
+move.saotang_tui_1,Sweeping Leg,,sheet
+move.tiesha_zhang,Iron Palm,,sheet
+move.shihou_gong,Lion's Roar,,sheet
+move.qinggong_dash,Flash Step,,sheet
+move.zongyun_ti,Cloud Ladder,,sheet
+move.fengxue,Acupoint Thrust,,sheet
+move.wuxiang_zhi_1,Formless Finger,,sheet
+move.timed_parry,Soft Palm,,sheet
+move.yingqi_gong,Iron Shirt,,sheet
+move.qinna_shou,Seizing Hand,,sheet
+move.longzhua_shou,Dragon Claw,,sheet
+move.xianliao_shu,Buddha's Heart,,sheet
+move.yijinjing,Sinew Changing,,sheet
+# What each technique is: the box beside the choice menus.
+move.luohan_quan_1.text,"The basic Shaolin form. Plain, direct moves with nothing showy; power and speed are both middling.",少林基本拳路，招式简单直接，没有花俏动作，不论威力或速度都是中规中矩。,chan
+move.huxing_quan_1.text,"A tiger on its prey. The opening pounce closes the distance, the claws follow. It stuns well and costs a lot of stamina.",形如猛虎扑食，起手一扑便能欺近，爪势紧随其后。易使对手晕眩，也颇耗体力。,draft
+move.hexing_quan_1.text,"Spread the wings and wait, then press again for a flying kick. The wing and the beak follow quickly.",先亮翅待机，再按便是一记飞踢，随后挑翅、鹤嘴，接连而出。,draft
+move.saotang_tui_1.text,"Two low sweeps that reach an opponent on the floor. Charged, one sweep takes the legs away.",俯身连扫两腿，专攻下路，倒地的对手也躲不开。蓄力一扫，可将人扫倒。,draft
+move.tiesha_zhang.text,"All your strength in one palm: slow and heavy. With enough Qi, no hit stops it.",全身劲力聚于一掌，出手虽慢，势大力沉。真气充足时，出掌不会被打断。,draft
+move.shihou_gong.text,"A deep breath, then a roar that strikes all round you. It costs Qi.",深吸一口气，一声狮吼震荡四周，不必对准方向。须耗真气。,draft
+move.qinggong_dash.text,Gone in a blink and out of reach. It also breaks you out of a combo.,身形一闪，倏忽已远。身陷连招时，也能借它脱身。,draft
+move.zongyun_ti.text,Leap over the opponent and land behind them. Hold the button longer to jump higher.,纵身跃起，可越过对手头顶，落在其身后。按得越久，跳得越高。,draft
+move.fengxue.text,"One lunge, one finger on the point. Struck, they cannot use 外功 for a while.",抢前一步，一指点穴。中者外功被封，一时施展不出。,draft
+move.wuxiang_zhi_1.text,"Two finger strikes, the first almost too quick to see. Struck, they cannot use 轻功 for a while.",两指连发，起手极快，令人防不胜防。中者一时施展不了轻功。,draft
+move.timed_parry.text,"Read the strike and turn it aside. Timed well, the opponent is left open. It does not stop grabs.",看准来招，轻轻一拨。时机恰好便是化劲，对手必露破绽。挡不住擒拿。,draft
+move.yingqi_gong.text,"Hold to brace. Fists and feet from the front do little, and each block costs stamina. It does not stop grabs.",按住便运气护体，正面拳脚难伤，每挡一招都耗体力。挡不住擒拿。,draft
+move.qinna_shou.text,"Lock the wrist, then kick. It beats a block, but the opponent can break free.",扣住手腕，再补一脚。格挡也拦不住它，只是对手或能挣脱。,draft
+move.longzhua_shou.text,Seize them up close and claw three times. It beats a block.,欺近身前将人擒住，连抓三爪。格挡也拦不住它。,draft
+move.xianliao_shu.text,Still the mind and turn Qi into HP. A hit while you channel wastes it.,静心运功，以真气回复气血。运功时若被击中，便前功尽弃。,draft
+move.yijinjing.text,"Channel, and for a short while every hit is stronger. A hit while you channel wastes it.",运功易筋，片刻之间招招威力大增。运功时若被击中，便前功尽弃。,draft
+# Categories. The seal keeps its character (外 内 轻 点 防 擒 炼).
+category.waigong,External,外功,chan
+category.neigong,Internal,内功,chan
+category.qinggong,Lightness,轻功,chan
+category.dianxue,Pressure Points,点穴,chan
+category.fangshen,Defence,防身,chan
+category.qinna,Seizing,擒拿,chan
+category.lianqi,Qi Refining,炼气,chan
+# What each category does (not shown now: the menus show the technique's own text).
+category.waigong.does,"Combo strings, the main damage.",连招，伤害的主力。,draft
+category.neigong.does,One heavy strike or a Qi blast.,一记重击，或以气伤人。,draft
+category.qinggong.does,"Dashes, jumps, dodges.",闪避、跳跃、脱身。,draft
+category.dianxue.does,Seals and debuffs.,封招与削弱。,draft
+category.fangshen.does,Parries and guards.,格挡与护体。,draft
+category.qinna.does,Grabs and throws.,擒住再摔。,draft
+category.lianqi.does,Heals and buffs.,回复与增强。,draft
+# Knacks (窍门): the names are knacks.csv's.
+knack.wuzhao_ruyi,Moves at Will,,sheet
+knack.shanqiong_xianjing,Second Wind,,sheet
+knack.shenqing_ruyan,Light as a Swallow,,sheet
+knack.pogong_liquan,Breaking Fist,,sheet
+knack.qinwang_qibeng,Seize the King,,sheet
+knack.yangqi_shengong,Yang Qi Art,,sheet
+knack.binsi_fengsheng,Back from the Brink,,sheet
+knack.neijin_jingtian,Inner Thunder,,sheet
+knack.jiexue_qicai,Point Unsealer,,sheet
+knack.juejing_jianjin,Iron at the Edge,,sheet
+knack.qiruo_taishan,Steady as Taishan,,sheet
+knack.ruiyan_kanpo,Seeing Eye,,sheet
+# What each knack does. The English is knacks.csv's (a copy: the boot check says so when the sheet has changed since).
+knack.wuzhao_ruyi.text,"In a chain window, an attack the chain numbers don't allow chains anyway, from its first hit, for 1 ●: after a finisher (5), or to start a new chain. Not after a grab.",连招次序不合时，也可耗 1 ● 强行接上，收招之后亦可另起一套。擒拿之后不行。,draft
+knack.shanqiong_xianjing.text,"When you become exhausted with 3 ● or more, your full ● instantly turn into stamina, 5 for each.",体力耗尽时，若有 3 ● 以上，满格的真气尽数化为体力，每 ● 5 点。,draft
+knack.shenqing_ruyan.text,The quick step and 轻功 cost half the stamina.,箭步与轻功所耗体力减半。,draft
+knack.pogong_liquan.text,"Every 外功 hit, landed or blocked, drains 2% of your opponent's max stun gauge.",每一记外功，不论命中或被挡，都削去对手晕眩槽上限的 2%。,draft
+knack.qinwang_qibeng.text,Every damaging 擒拿 hit drains 30% of your opponent's Qi.,擒拿每次伤到对手，都削去其真气的 30%。,draft
+knack.yangqi_shengong.text,Winning a fight heals 10% of your max HP.,每胜一场，回复气血上限的 10%。,draft
+knack.binsi_fengsheng.text,"Once a chamber, at 0 HP: your full ● drain and heal you 5 HP each (you need at least 1 ●).",气血归零时，满格的真气尽数化为气血，每 ● 5 点，至少须有 1 ●。每房一次。,draft
+knack.neijin_jingtian.text,"With your Qi at half or more, 内功 costs no stamina.",真气过半时，内功不耗体力。,draft
+knack.jiexue_qicai.text,点穴 seals and locks on you last half as long.,你所中的点穴，时效减半。,draft
+knack.juejing_jianjin.text,"At 30% HP or less, 防身 costs 30% less stamina.",气血不足三成时，防身所耗体力减少 30%。,draft
+knack.qiruo_taishan.text,Hits during a 炼气's wind-up and channel deal 30% less damage.,施展炼气期间，所受伤害减少 30%。,draft
+knack.ruiyan_kanpo.text,"Just dodge, parry and perfect clash windows are 50% longer.",险避、化劲与完美对招的时机放宽一半。,draft
+# Level-up options, up.<technique>.<level><A or B>. The English is upgrades.csv's (a copy, as above).
+up.luohan_quan_1.1A,Hold the 1st hit to charge it: a heavy low-stance palm with high stun,第一击可蓄力：沉身一掌，势沉力重，极易使对手晕眩。,draft
+up.luohan_quan_1.1B,Hold the 4th hit to charge it: an elbow that pushes very far and gains more Qi,第四击可蓄力：一肘将对手远远顶开，聚气更多。,draft
+up.luohan_quan_1.2A,2nd and 3rd hits deal double damage,第二、第三击伤害加倍。,draft
+up.luohan_quan_1.2B,2nd and 3rd hits deal double stun,第二、第三击晕眩加倍。,draft
+up.luohan_quan_1.3A,Attack moving toward the enemy: a low kick that also hits them on the floor,向前出招：改为低踢，倒地的对手也能踢中。,draft
+up.luohan_quan_1.3B,Attack moving sideways: circle to their side unhittable and strike twice from there,向左右出招：绕到对手身侧连打两击，绕行时不会被击中。,draft
+up.luohan_quan_1.4A,A 5th hit: a heavy punch that knocks down an enemy whose poise is broken (more Qi),增加第五击：一记重拳，可将架势已破的对手击倒，聚气更多。,draft
+up.luohan_quan_1.4B,A 5th hit: a triple palm from one press with very high stun,增加第五击：按一次连出三掌，极易使对手晕眩。,draft
+up.huxing_quan_1.1A,Hold the 1st hit to charge it in the tiger pose: the same pounce leaping twice as far,第一击可蓄力：同样一扑，距离加倍。,draft
+up.huxing_quan_1.1B,Hold the 1st hit to charge it in the tiger pose: a heavy pounce with much more stun (less Qi),第一击可蓄力：一记重扑，更易使对手晕眩，聚气较少。,draft
+up.huxing_quan_1.2A,The 1st hit (not charged) is unhittable all through its wind-up,第一击不蓄力时，起手期间不会被击中。,draft
+up.huxing_quan_1.2B,The 1st hit (not charged) goes through blocks,第一击不蓄力时，无视格挡。,draft
+up.huxing_quan_1.3A,2nd hit with the stick toward the enemy: a fast double punch from one press,向前出第二击：按一次快速连打两拳。,draft
+up.huxing_quan_1.3B,2nd hit with the stick to the side: a claw sweep to the left then press again for one to the right (more Qi),向左右出第二击：左爪横扫，再按接右爪，聚气更多。,draft
+up.huxing_quan_1.4A,A 4th hit: four spinning claws from one press that can't be cut short,增加第四击：按一次旋身连抓四爪，途中不能中断。,draft
+up.huxing_quan_1.4B,A 4th hit: a crouching heavy blow with high stun that staggers,增加第四击：伏身重击，极易使对手晕眩，并造成硬直。,draft
+up.saotang_tui_1.1A,Normal kicks reach 25% further,普通扫腿的距离增加 25%。,draft
+up.saotang_tui_1.1B,Normal kicks deal double damage to an opponent lying down,普通扫腿对倒地的对手伤害加倍。,draft
+up.saotang_tui_1.2A,The charged sweep has hyper armor,蓄力扫腿时获得霸体。,draft
+up.saotang_tui_1.2B,The charged sweep's wind-up is half as long,蓄力扫腿的起手时间减半。,draft
+up.saotang_tui_1.3A,2nd kick pushes very far (50 -> 200 cm),第二腿将对手远远扫开。,draft
+up.saotang_tui_1.3B,The charged sweep drains 50 of the opponent's stun gauge,蓄力扫腿命中时，削减对手 50 点晕眩槽。,draft
+up.tiesha_zhang.1A,Drains 35 of the opponent's stun gauge on hit,命中时削减对手 35 点晕眩槽。,draft
+up.tiesha_zhang.1B,Drains 1.5 ● from the opponent on hit,命中时削减对手 1.5 ●。,draft
+up.tiesha_zhang.2A,Take 50% less damage while doing it,出掌期间所受伤害减半。,draft
+up.tiesha_zhang.2B,Costs 50% less stamina,所耗体力减半。,draft
+up.tiesha_zhang.3A,With 3 ●: heals 10 HP on hit,耗 3 ● 出掌时，命中回复 10 点气血。,draft
+up.tiesha_zhang.3B,With 3 ●: double the reach,耗 3 ● 出掌时，距离加倍。,draft
+up.shihou_gong.1A,Hit: attack down for 5 s (deals 30% less),命中后，对手攻击力下降 30%，持续 5 秒。,draft
+up.shihou_gong.1B,Hit: defense down for 5 s (takes 30% more),命中后，对手所受伤害增加 30%，持续 5 秒。,draft
+up.shihou_gong.2A,Hyper armor while roaring,吼叫期间获得霸体。,draft
+up.shihou_gong.2B,Costs only 1 ●,只耗 1 ●。,draft
+up.shihou_gong.3A,The blast can't be blocked,吼声无法格挡。,draft
+up.shihou_gong.3B,The blast reaches 50% further,吼声范围增加 50%。,draft
+up.qinggong_dash.1A,Costs less stamina (15 -> 10),所耗体力减少，由 15 降至 10。,draft
+up.qinggong_dash.1B,Dashes 30% further,距离增加 30%。,draft
+up.qinggong_dash.2A,Dash twice without stopping,可连续施展两次，中途不停。,draft
+up.qinggong_dash.2B,Just dodge gives 1 ●,险避时聚气 1 ●。,draft
+up.qinggong_dash.3A,Just dodge staggers the opponent for 1 s,险避使对手硬直 1 秒。,draft
+up.qinggong_dash.3B,Just dodge heals 5 HP,险避回复 5 点气血。,draft
+up.zongyun_ti.1A,Costs less stamina (15 -> 10),所耗体力减少，由 15 降至 10。,draft
+up.zongyun_ti.1B,Invincible 50% longer,不会被击中的时间延长 50%。,draft
+up.zongyun_ti.2A,Landing gives a 1 s attack buff,落地后 1 秒内攻击力提升。,draft
+up.zongyun_ti.2B,A well-timed jump is a just dodge (+0.5 ●),起跳时机恰好，也算险避，聚气 0.5 ●。,draft
+up.zongyun_ti.3A,Tap again in the air: double jump,空中再按一次，可二段跳。,draft
+up.zongyun_ti.3B,Tap again in the air: dive kick (1 ●),空中再按一次，耗 1 ● 凌空下踢。,draft
+up.timed_parry.1A,Costs 50% less stamina,所耗体力减半。,draft
+up.timed_parry.1B,Heavy and energy hits let 50% less damage through,挡下重击与气劲时，漏过的伤害减半。,draft
+up.timed_parry.2A,A block or parry drains 20 of the opponent's stun gauge,每次格挡或化劲，削减对手 20 点晕眩槽。,draft
+up.timed_parry.2B,A perfect parry staggers the opponent 1 s longer,化劲使对手硬直延长 1 秒。,draft
+up.timed_parry.3A,A block or parry heals 5 HP,每次格挡或化劲，回复 5 点气血。,draft
+up.timed_parry.3B,A block or parry deals 10 damage back,每次格挡或化劲，反伤对手 10 点。,draft
+up.yingqi_gong.1A,Each block costs 50% less stamina,每次格挡所耗体力减半。,draft
+up.yingqi_gong.1B,Heavy and energy hits let 50% less damage through,挡下重击与气劲时，漏过的伤害减半。,draft
+up.yingqi_gong.2A,Each block gives 0.3 ●,每次格挡聚气 0.3 ●。,draft
+up.yingqi_gong.2B,Walk while guarding,护体时可以缓步移动。,draft
+up.yingqi_gong.3A,Each block deals 2 chip damage,每次格挡反伤对手 2 点。,draft
+up.yingqi_gong.3B,Guarding at parry timing parries,来招将至时才护体，便是化劲。,draft
+up.qinna_shou.1A,Grabs from 25% further,擒拿距离增加 25%。,draft
+up.qinna_shou.1B,The throw deals 30% more damage,摔击伤害增加 30%。,draft
+up.qinna_shou.2A,A grab drains 25 stun even if they escape,擒住即削减对手 25 点晕眩槽，挣脱也算。,draft
+up.qinna_shou.2B,Invincible all through the wind-up,起手期间不会被击中。,draft
+up.qinna_shou.3A,The throw stops their grabs for 3 s,摔击命中后，对手 3 秒内不能擒拿。,draft
+up.qinna_shou.3B,A hit gives 0.5 ●,命中聚气 0.5 ●。,draft
+up.longzhua_shou.1A,Grabs from 25% further,擒拿距离增加 25%。,draft
+up.longzhua_shou.1B,Each strike deals 30% more damage,每一爪伤害增加 30%。,draft
+up.longzhua_shou.2A,A grab drains 25 stun even if they escape,擒住即削减对手 25 点晕眩槽，挣脱也算。,draft
+up.longzhua_shou.2B,A grab that holds costs no stamina,对手未能挣脱时，不耗体力。,draft
+up.longzhua_shou.3A,3rd strike: attack down for 3 s (deals 30% less),第三爪使对手攻击力下降 30%，持续 3 秒。,draft
+up.longzhua_shou.3B,3rd strike knocks them down,第三爪将对手击倒。,draft
+up.fengxue.1A,Lunges 30% further,前冲距离增加 30%。,draft
+up.fengxue.1B,Deals double damage,伤害加倍。,draft
+up.fengxue.2A,A quick step or 轻功 can cut its recovery short,收招时可用箭步或轻功脱身。,draft
+up.fengxue.2B,Can't be blocked,无法格挡。,draft
+up.fengxue.3A,The seal lasts twice as long,封穴时间加倍。,draft
+up.fengxue.3B,Also seals 内功 for 5 s,同时封住内功 5 秒。,draft
+up.wuxiang_zhi_1.1A,Both hits deal 40% more damage,两指伤害各增加 40%。,draft
+up.wuxiang_zhi_1.1B,Costs less stamina (12 -> 8),所耗体力减少，由 12 降至 8。,draft
+up.wuxiang_zhi_1.2A,First hit is invincible all through its wind-up,第一指起手期间不会被击中。,draft
+up.wuxiang_zhi_1.2B,2nd hit pushes them much further away,第二指将对手推得更远。,draft
+up.wuxiang_zhi_1.3A,2nd hit drains 5 HP,第二指吸取对手 5 点气血。,draft
+up.wuxiang_zhi_1.3B,Petrify: both hits root them for 5 s (no walking; attacks still work),定身：中者 5 秒内不能移动，仍可出招。,draft
+up.xianliao_shu.1A,Channel 20% shorter,运功时间缩短 20%。,draft
+up.xianliao_shu.1B,Heals 20% more,回复量增加 20%。,draft
+up.xianliao_shu.2A,A quick step or 轻功 can cut the channel short,运功时可用箭步或轻功中断。,draft
+up.xianliao_shu.2B,A finished heal clears your debuffs,运功完成后，解除自身所中的一切封穴与削弱。,draft
+up.xianliao_shu.3A,A finished heal gives 5 s hyper armor,运功完成后，获得霸体 5 秒。,draft
+up.xianliao_shu.3B,A finished heal gives 5 s double walking speed,运功完成后，步速加倍 5 秒。,draft
+up.yijinjing.1A,The buff adds 10% more damage,伤害再增加 10%。,draft
+up.yijinjing.1B,The buff lasts 1 s longer,时效延长 1 秒。,draft
+up.yijinjing.2A,Hyper armor while channelling,运功期间获得霸体。,draft
+up.yijinjing.2B,A finished buff staggers them if close (no damage),运功完成时，震得近处的对手硬直，不造成伤害。,draft
+up.yijinjing.3A,A finished buff gives back 50% stamina,运功完成后，回复一半体力。,draft
+up.yijinjing.3B,Usable while exhausted,体力耗尽时也能施展。,draft
+# Doors (the chambers' rooms). New Technique is chamber 1's door, which shows the technique's own name instead.
+door.learn_move,New Technique,新绝技,draft
+door.medicine,Medicine,药之房,chan
+door.strength,Strength,力之房,chan
+door.skill,Skill,技之房,chan
+door.mental,Mind,心之房,chan
+door.spirit,Spirit,气之房,chan
+door.trial,Trial,试炼之房,chan
+door.awakening,Awakening,顿悟之房,chan
+door.secret_scroll,Ancient Scroll,秘卷之房,chan
+door.elixirs,Elixirs,秘药之房,chan
+# PLACEHOLDER: Chan names the boss's door (this one is his data sheet's Master Trial).
+door.boss,Boss,最终试炼之房,draft
+door.enter,enter,进入,draft
+# What winning behind a door gives (the line while you stand at it).
+gives.learn_move,Win: learn {0}.,胜后习得{0}。,draft
+gives.medicine,"Win: more max HP, stamina or Qi, and a full heal.",胜后提升气血、体力或真气上限，并回满气血。,draft
+gives.medicine_no_qi,"Win: more max HP or stamina, and a full heal.",胜后提升气血或体力上限，并回满气血。,draft
+gives.strength,Win: an External or Internal technique levels up.,胜后，一门外功或内功升级。,draft
+gives.skill,Win: a Pressure Points or Seizing technique levels up.,胜后，一门点穴或擒拿升级。,draft
+gives.mental,Win: a Lightness or Defence technique levels up.,胜后，一门轻功或防身升级。,draft
+gives.spirit,Win: a Qi Refining technique levels up.,胜后，一门炼气升级。,draft
+gives.trial,Win: learn a new technique.,胜后习得一门新绝技。,draft
+gives.awakening,"Win: a knack, for the rest of the run.",胜后领悟一门窍门。,draft
+gives.secret_scroll,"Win: a new technique, or a level for one you choose.",胜后习得新绝技，或任选一门升级。,draft
+gives.elixirs,"Win: two of max HP, stamina and Qi, and a full heal.",胜后提升气血、体力、真气其中两项上限，并回满气血。,draft
+gives.elixirs_no_qi,"Win: more max HP and stamina, and a full heal.",胜后提升气血与体力上限，并回满气血。,draft
+gives.boss,The last fight.,最后一战。,draft
+# Titles and menus.
+word.title,Shaolin 36,少林卅六,chan
+word.new_run,New Run,开始,draft
+word.quit,Quit,退出,draft
+word.resume,Resume,继续,draft
+word.reduce_flashing,Reduce Flashing,减少闪光,draft
+word.abandon_run,Abandon Run,放弃,draft
+word.paused,Paused,暂停,draft
+word.choose_one,Choose one.,择其一,draft
+word.choose_button,Choose a button.,择一键,draft
+word.take_this,Take this one?,就选此项？,draft
+word.abandon_this,Abandon this run?,放弃此行？,draft
+word.confirm,Confirm,确定,draft
+word.back,Back,返回,draft
+word.select,Select,选择,draft
+word.choose,Choose,选择,draft
+word.fight,Fight,开战,draft
+word.continue,Continue,继续,draft
+word.on,On,开,draft
+word.off,Off,关,draft
+word.empty,Empty,空,draft
+word.now,Now,现在,draft
+word.after,After,之后,draft
+word.techniques,Techniques,绝技,chan
+word.defeat,Defeat,败,chan
+word.victory,Victory,胜,chan
+word.first_launch,Clashes and knockouts flash the whole screen. Reduce Flashing is in the pause menu (F11).,对招与击倒时，全屏会闪光。可在暂停菜单里减少，或按 F11。,draft
+word.chamber,Chamber {0},第{0}房,chan
+word.first_technique,First Technique,入门绝技,draft
+word.new_technique,New Technique,新绝技,draft
+word.you,You,自身,draft
+word.hp,HP,气血,draft
+word.stamina,Stamina,体力,draft
+word.qi,Qi,真气,draft
+word.knack,Knack,窍门,chan
+word.knacks,Knacks,窍门,chan
+word.no_levels,No levels taken.,尚未升级。,draft
+word.abandon_line,The run ends here.,此行到此为止。,draft
+word.a_or_b,Take A or B. The other is gone for this run.,甲乙择一，另一项此行不再出现。,draft
+word.option_a,A,甲,draft
+word.option_b,B,乙,draft
+word.level,Lv{0},{0}级,draft
+word.max_hp,Max HP,气血上限,draft
+word.max_stamina,Max Stamina,体力上限,draft
+word.max_qi,Max Qi,真气上限,draft
+word.and, and ,与,draft
+word.options_next,To level {0}. Its A and B come next.,升至{0}级。甲乙两项，随后择一。,draft
+word.level_up,Level Up,绝技升级,draft
+word.level_choice,Level up a technique of your choice.,任选一门绝技升级。,draft
+word.fell_in,You fell in chamber {0}.,倒在第{0}房。,draft
+word.all_fall,Every chamber falls.,诸房皆破。,draft
+# Choosing a button.
+word.learnt,You've learnt {0}.,习得{0},draft
+word.press_button,Press the button you want it on.,请按要放的键。,draft
+word.button_taken,That button holds {0}. Choose an empty one.,此键已有{0}，请另选空键。,draft
+# The fight's HUD: ranks, the training dummy, the hit counter, status words.
+rank.disciple,Disciple,弟子,chan
+rank.monk,Monk,武僧,chan
+rank.abbot,Abbot,方丈,chan
+word.dummy,Training dummy,木人桩,draft
+word.hits,{0} hits,{0} 连击,draft
+status.sealed,Sealed,封,chan
+status.inner_sealed,Inner sealed,封内,chan
+status.no_grabs,No grabs,禁擒,chan
+status.locked,Locked,封轻,draft
+status.petrified,Petrified,定身,draft
+status.attack_down,Attack down,攻降,draft
+status.defense_down,Defense down,防降,draft
+status.empowered,Empowered,增伤,draft
+status.armored,Armored,霸体,chan
+status.swift,Swift,疾行,draft
+# The event line under your gauges (what just happened). .you = it happens to you or you do it; .it = your opponent.
+say.too_firm.it,It stands too firm to move.,对手下盘稳固，擒不动。,draft
+say.too_firm.you,Its grab cannot move you.,对手擒你不动。,draft
+say.broke_free.you,You break free.,你挣脱了。,draft
+say.broke_free.it,It breaks free.,对手挣脱了。,draft
+say.slip_free.you,You slip free.,你已脱身。,draft
+say.slip_free.it,It slips free.,对手脱身。,draft
+say.grab_passes,A grab passes the parry.,格挡拦不住擒拿。,draft
+say.caught.it,Caught.,擒住了。,draft
+say.caught.you,You are caught.,你被擒住。,draft
+say.down.it,It is down.,对手倒地。,draft
+say.down.you,You are down.,你倒在地上。,draft
+say.thrown_down.it,Thrown. It is down.,对手被摔倒。,draft
+say.thrown_down.you,Thrown. You are down.,你被摔倒。,draft
+say.thrown,Thrown.,摔出。,draft
+say.wall.it,Into the wall.,对手撞墙。,draft
+say.wall.you,Against the wall.,你撞上墙。,draft
+say.wall_kneel.it,Into the wall. It kneels.,对手撞墙，跪倒在地。,draft
+say.wall_kneel.you,Against the wall. You kneel.,你撞上墙，跪倒在地。,draft
+say.wave_guarded,The guard takes the wave.,气浪被挡下。,draft
+say.wave_armor,The armor holds.,霸体未破。,draft
+say.wave.it,The wave staggers it.,气浪震住对手。,draft
+say.wave.you,The wave staggers you.,你被气浪震住。,draft
+say.parry.it,It parries. You reel.,对手化劲，你露出破绽。,draft
+say.parry.you,Perfect parry. It reels.,化劲。对手露出破绽。,draft
+say.guarded,Guarded.,挡住了。,draft
+say.blocked,Blocked.,格挡。,draft
+say.dodge.it,It dodges.,对手闪开了。,draft
+say.dodge.you,Just dodge.,险避。,draft
+say.clash_recoil,Clash. Both recoil.,对招，两人皆退。,draft
+say.clash_energy,The energies cancel.,气劲相消。,draft
+say.clash_perfect.you,Perfect clash.,完美对招。,draft
+say.clash_perfect.it,It breaks your strike.,你的招式被破。,draft
+say.clash_won,Clash won.,对招得胜。,draft
+say.clash_lost,Clash lost.,对招落败。,draft
+say.swept.it,Swept. It is down.,对手被扫倒。,draft
+say.swept.you,Swept. You are down.,你被扫倒。,draft
+say.dizzy.it,It is dizzy.,对手晕眩。,draft
+say.dizzy.you,You are dizzy.,你晕眩了。,draft
+say.stumbles,It stumbles.,对手踉跄。,draft
+say.firm,It stands firm.,对手架势未破。,draft
+say.sealed,Sealed.,穴道被封。,draft
+say.short,{0} short.,尚缺 {0}。,draft
+say.no_stamina,No stamina.,体力不足。,draft
+say.chamber_falls,Chamber {0} falls.,第{0}房已破。,draft
+say.fall.you,You fall.,你倒下了。,draft
+say.fall.it,It falls.,对手倒下。,draft
+say.step_out.you,Quick step. You are out.,箭步脱身。,draft
+say.step_out.it,It steps out.,对手箭步脱身。,draft
+say.break_out.you,{0}. You are out.,{0}，脱身。,draft
+say.break_out.it,It breaks out.,对手脱身。,draft
+say.channel_broken.you,{0} breaks. {1} lost.,{0}被打断，失去 {1}。,draft
+say.channel_broken.it,Its {0} breaks.,对手的{0}被打断。,draft
+say.with_qi,{0} with Qi. {1} spent.,运气施展{0}，耗 {1}。,draft
+say.second_wind,{0}. Your Qi becomes stamina.,{0}：真气化为体力。,draft
+say.last_stand,{0}. Your Qi becomes life.,{0}：真气化为气血。,draft
+say.knack_spent,{0}. {1} spent.,{0}，耗 {1}。,draft
+say.choose_door,Choose a door.,择一门而入。,draft
+say.flashing_less,Reduce flashing on. F11 turns it off.,已减少闪光，按 F11 恢复。,draft
+say.flashing_more,Reduce flashing off. F11 turns it on.,已恢复闪光，按 F11 减少。,draft
+say.playtest_on,Playtest text on. F9 hides it.,测试文字已开，按 F9 关闭。,draft
+say.playtest_off,Playtest text off. F9 shows it.,测试文字已关，按 F9 打开。,draft
+say.floats_on,Floating text on. F2 hides it.,飘字已开，按 F2 关闭。,draft
+say.floats_off,Floating text off. F2 shows it.,飘字已关，按 F2 打开。,draft
+# Not on any screen yet: kept for later.
+word.options,Options,设置,draft
+word.tip,Tip,心得,draft
+rating.power,Power,威力,draft
+rating.stun,Stun,晕眩,draft
+rating.speed,Speed,速度,draft
+rating.range,Range,距离,draft
+rating.qi_gain,Qi gain,聚气,draft
+# The chamber card and the choice menus no longer say these (Chan, 2026-12-22).
+word.boss,Boss,守关人,draft
+word.mini_boss,Mini Boss,试炼人,draft
+word.stronger,A Stronger Opponent,强敌,draft
+word.knows,It knows {0}.,会{0}。,draft
+word.goes_on_empty,It goes on an empty button.,须放在空键上。,draft
+word.choose_which,Choose which next.,随后选定。,draft
+word.steal,Steal the art,偷师,chan

@@ -10,7 +10,7 @@ namespace Shaolin36.Game;
 /// <summary>
 /// The run's menu screens in the brand's look (phase 8a; brand menus/): the title with the opening theme, the pause on the Ink
 /// page with the bagua, "Choose one." with its confirm step for scrolls and rewards, "Choose a button.", the chamber card before
-/// a fight, and the verdict at the end. English only (game/text/strings.csv). The practice arena keeps its developer menu (Q25).
+/// a fight, and the verdict at the end. Every line is game/text/strings.csv's (Words.cs). The practice arena keeps its developer menu (Q25).
 /// <para>
 /// Buttons on these screens: ✕ (K, Space) or Enter chooses, ○ (L) or Esc goes back where there is a back; any other button
 /// chooses too, as before. On "Choose a button." every button is the button it puts the technique on.
@@ -243,14 +243,14 @@ public partial class Arena
         v.Prompts.Add(Choose("word.select"));
     }
 
-    private string ChamberOf(int chamber) => string.Format(Words.Of("word.chamber_of", "Chamber {0} of {1}"), chamber, _run.Sheet.Fights);
-
     private void PauseView(MenuView v)
     {
         v.Screen = MenuScreen.Pause;
         v.Page = Brand.Theme.Ink;
         v.Title = Words.Of("word.paused");
-        v.Kicker = ChamberOf(_runFighting && _run.Enemy != null ? _run.Enemy.Number : _run.Chamber);
+        // The chamber you are in; never how many there are (Chan, 2026-12-22). Chamber 0 has no number to give.
+        int chamber = _runFighting && _run.Enemy != null ? _run.Enemy.Number : _run.Chamber;
+        v.Kicker = chamber > 0 ? Words.Chamber(chamber) : "";
         v.Rows.Add(new MenuRow { Text = Words.Of("word.resume") });
         v.Rows.Add(new MenuRow { Text = Words.Of("word.techniques") });
         v.Rows.Add(new MenuRow { Text = Words.Of("word.reduce_flashing"), Right = Words.Of(ReduceFlashing ? "word.on" : "word.off") });
@@ -264,25 +264,29 @@ public partial class Arena
         {
             v.NotesHeading = $"{Words.Move(browsing)} · {Words.Category(browsing.Category)}";
             var picks = you.PicksOf(browsing);
-            if (picks.Count == 0) v.Notes.Add(Words.Of("word.no_levels", "No levels taken."));
-            foreach (var p in picks) v.Notes.Add($"Lv{p.Level} {p.Option}: {Words.English(p.Text)}");
+            if (picks.Count == 0) v.Notes.Add(Words.Of("word.no_levels"));
+            foreach (var p in picks) v.Notes.Add($"{Words.Level(p.Level)} · {Words.Option(p.Option)}   {Words.OptionText(p)}");
         }
         else if (_listRow < 0)
         {
-            v.NotesHeading = Words.Of("word.you", "You");
-            v.Notes.Add($"HP {_run.Hp} / {_run.MaxHp}   ·   {Words.Of("word.stamina", "Stamina")} {_run.MaxStamina}   ·   Qi {QiText.OutOf(_run.Qi, _run.MaxQi)}");
+            v.NotesHeading = Words.Of("word.you");
+            v.Notes.Add($"{Words.Of("word.hp")} {_run.Hp} / {_run.MaxHp}   ·   {Words.Of("word.stamina")} {_run.MaxStamina}   ·   {Words.Of("word.qi")} {QiText.OutOf(_run.Qi, _run.MaxQi)}");
             if (you.Knacks.Count > 0)
-                v.Notes.Add($"{Words.Of("word.knacks", "Knacks")}: {string.Join(", ", you.Knacks.Select(Words.Knack))}");
+                v.Notes.Add(KnackList());
         }
         if (_asking)
         {
             v.Ask = Words.Of("word.abandon_this");
-            v.AskLine = Words.Of("word.abandon_line", "The run ends here.");
+            v.AskLine = Words.Of("word.abandon_line");
             v.AskBack = _askBack;
         }
         v.Prompts.Add(Back("word.resume"));
         v.Prompts.Add(Choose("word.select"));
     }
+
+    /// <summary>Your knacks on one line.</summary>
+    private string KnackList() =>
+        $"{Words.Of("word.knacks")}   {string.Join(Words.Chinese ? "、" : ", ", _run.Player.Knacks.Select(Words.Knack))}";
 
     /// <summary>Your eight buttons on the bagua (and the pause's list): each technique's seal, name and level.</summary>
     private void FillPlaces(MenuView v)
@@ -302,10 +306,10 @@ public partial class Arena
     private void StarterView(MenuView v)
     {
         v.Screen = MenuScreen.Choose;
-        v.Kicker = Words.Of("word.first_technique", "First technique");
+        v.Kicker = Words.Of("word.first_technique");
         v.Title = Words.Of("word.choose_one");
         foreach (var t in _run.Starters)
-            v.Rows.Add(new MenuRow { Text = Words.Move(t), Sub = Words.CategoryDoes(t.Category), Icon = RowIcon.Seal, Mark = Words.Seal(t.Category) });
+            v.Rows.Add(new MenuRow { Text = Words.Move(t), Sub = Words.MoveText(t), Icon = RowIcon.Seal, Mark = Words.Seal(t.Category) });
         v.Focus = _runRow;
         var picked = _run.Starters[Mathf.Clamp(_runRow, 0, _run.Starters.Count - 1)];
         v.Detail = TechniqueDetail(picked);
@@ -316,7 +320,7 @@ public partial class Arena
     private static MenuDetail TechniqueDetail(Technique t) => new()
     {
         Kicker = Words.Category(t.Category), Title = Words.Move(t), Seal = Words.Seal(t.Category),
-        Body = Words.CategoryDoes(t.Category),
+        Body = Words.MoveText(t),
     };
 
     /// <summary>The confirm step over the focused row (menus/08).</summary>
@@ -333,7 +337,7 @@ public partial class Arena
     {
         v.Screen = MenuScreen.Place;
         var t = _run.Pending!;
-        v.Kicker = Words.Of("word.new_technique", "New technique");
+        v.Kicker = Words.Of("word.new_technique");
         v.NewMark = Words.Seal(t.Category);
         v.NewName = Words.Move(t);
         v.Title = Words.Of("word.choose_button");
@@ -346,41 +350,29 @@ public partial class Arena
         v.Screen = MenuScreen.Card;
         var e = _run.Enemy!;
         v.Chamber = e.Number;
-        string tag = e.IsBoss ? Words.Of("word.boss", "Boss") : e.IsMiniboss ? Words.Of("word.mini_boss", "Mini boss")
-            : e.Tier == EnemyTier.Rare ? Words.Of("word.stronger", "A stronger opponent") : "";
-        v.Kicker = $"{ChamberOf(e.Number)} · {Words.Door(_run.Door!.Kind)}";
+        string tag = e.IsBoss ? Words.Of("word.boss") : e.IsMiniboss ? Words.Of("word.mini_boss")
+            : e.Tier == EnemyTier.Rare ? Words.Of("word.stronger") : "";
+        v.Kicker = $"{Words.Chamber(e.Number)} · {Words.Door(_run.Door!.Kind)}";
         string rank = RankOf(RunBrainStyle.Id);
         v.Title = rank.Length > 0 ? rank : RunBrainStyle.Name;
         v.Rank = tag;
         var moves = Slots.All.Where(s => e.Loadout[s] != null).Select(s => Words.Move(e.Loadout[s]!)).ToList();
-        if (moves.Count > 0) v.CardLines.Add(string.Format(Words.Of("word.knows", "It knows {0}."), AndList(moves)));
+        if (moves.Count > 0) v.CardLines.Add(Words.Fill("word.knows", AndList(moves)));
         v.CardLines.Add(DoorGives(_run.Door!));
         v.Prompts.Add(Choose("word.fight"));
     }
 
-    /// <summary>"a", "a and b", "a, b and c".</summary>
-    private static string AndList(IReadOnlyList<string> items) =>
-        items.Count <= 1 ? string.Join("", items) : string.Join(", ", items.Take(items.Count - 1)) + " and " + items[^1];
+    /// <summary>"a", "a and b", "a, b and c"; in Chinese 甲、乙与丙.</summary>
+    private static string AndList(IReadOnlyList<string> items) => items.Count <= 1 ? string.Join("", items)
+        : string.Join(Words.Chinese ? "、" : ", ", items.Take(items.Count - 1)) + Words.Of("word.and") + items[^1];
 
-    /// <summary>What winning behind a door gives, in the game's voice (English only).</summary>
-    private string DoorGives(Door d)
+    /// <summary>What winning behind a door gives, in the game's voice.</summary>
+    private string DoorGives(Door d) => d.Kind switch
     {
-        string Cat(Category c) => Words.Category(c);
-        return d.Kind switch
-        {
-            DoorKind.LearnMove => $"Win: learn {Words.Move(d.Move!)}.",
-            DoorKind.Medicine => _run.QiRoom > 0 ? "Win: more max HP, stamina or Qi, and a full heal." : "Win: more max HP or stamina, and a full heal.",
-            DoorKind.Strength => $"Win: an {Cat(Category.Waigong)} or {Cat(Category.Neigong)} technique levels up.",
-            DoorKind.Skill => $"Win: a {Cat(Category.Dianxue)} or {Cat(Category.Qinna)} technique levels up.",
-            DoorKind.Mental => $"Win: a {Cat(Category.Qinggong)} or {Cat(Category.Fangshen)} technique levels up.",
-            DoorKind.Spirit => $"Win: a {Cat(Category.Lianqi)} technique levels up.",
-            DoorKind.Trial => $"Win: learn one of {_run.Sheet.TrialChoices} new techniques.",
-            DoorKind.Awakening => $"Win: one of {_run.Sheet.AwakeningChoices} knacks, for the rest of the run.",
-            DoorKind.SecretScroll => "Win: a new technique, or a level for one you choose.",
-            DoorKind.Elixirs => _run.QiRoom > 0 ? "Win: two of max HP, stamina and Qi, and a full heal." : "Win: more max HP and stamina, and a full heal.",
-            _ => "The last fight.",
-        };
-    }
+        DoorKind.LearnMove => Words.Fill("gives.learn_move", Words.Move(d.Move!)),
+        DoorKind.Medicine or DoorKind.Elixirs when _run.QiRoom <= 0 => Words.Of($"gives.{Words.DoorKey(d.Kind)}_no_qi"),
+        _ => Words.Of("gives." + Words.DoorKey(d.Kind)),
+    };
 
     private void RewardView(MenuView v)
     {
@@ -388,7 +380,7 @@ public partial class Arena
         v.Kicker = Words.Door(_run.Door!.Kind);
         v.Title = Words.Of("word.choose_one");
         if (_run.Offers.Count > 0 && _run.Offers[0].Kind == OfferKind.Upgrade)
-            v.Line = Words.Of("word.a_or_b", "Take A or B. The other is gone for this run.");
+            v.Line = Words.Of("word.a_or_b");
         var details = new List<MenuDetail>();
         foreach (var o in _run.Offers)
         {
@@ -411,14 +403,14 @@ public partial class Arena
             {
                 // One gauge per offer (Medicine); the Elixirs' offers raise two: the row names both, the plate draws the first.
                 var parts = new List<(RowIcon icon, string name, int now, int after, string shown)>();
-                if (o.Hp > 0) parts.Add((RowIcon.HpStroke, Words.Of("word.max_hp", "Max HP"), _run.MaxHp, _run.MaxHp + o.Hp, $"{_run.MaxHp} → {_run.MaxHp + o.Hp}"));
-                if (o.Stamina > 0) parts.Add((RowIcon.StaminaStroke, Words.Of("word.max_stamina", "Max Stamina"), _run.MaxStamina, _run.MaxStamina + o.Stamina, $"{_run.MaxStamina} → {_run.MaxStamina + o.Stamina}"));
-                if (o.Qi > 0) parts.Add((RowIcon.QiBead, Words.Of("word.max_qi", "Max Qi"), _run.MaxQi, _run.MaxQi + o.Qi, $"{QiIcons.Format(_run.MaxQi)} → {QiIcons.Format(_run.MaxQi + o.Qi)}"));
+                if (o.Hp > 0) parts.Add((RowIcon.HpStroke, Words.Of("word.max_hp"), _run.MaxHp, _run.MaxHp + o.Hp, $"{_run.MaxHp} → {_run.MaxHp + o.Hp}"));
+                if (o.Stamina > 0) parts.Add((RowIcon.StaminaStroke, Words.Of("word.max_stamina"), _run.MaxStamina, _run.MaxStamina + o.Stamina, $"{_run.MaxStamina} → {_run.MaxStamina + o.Stamina}"));
+                if (o.Qi > 0) parts.Add((RowIcon.QiBead, Words.Of("word.max_qi"), _run.MaxQi, _run.MaxQi + o.Qi, $"{QiIcons.Format(_run.MaxQi)} → {QiIcons.Format(_run.MaxQi + o.Qi)}"));
                 if (parts.Count == 0) return (new MenuRow { Text = o.Kind.ToString() }, new MenuDetail());
                 var first = parts[0];
-                var row = new MenuRow { Icon = first.icon, Text = string.Join(" and ", parts.Select(p => p.name)), Right = string.Join("  ", parts.Select(p => p.shown)) };
+                var row = new MenuRow { Icon = first.icon, Text = string.Join(Words.Of("word.and"), parts.Select(p => p.name)), Right = string.Join("  ", parts.Select(p => p.shown)) };
                 var detail = new MenuDetail { Title = row.Text, Gauge = first.icon, Now = first.now, After = first.after };
-                if (parts.Count > 1) detail.Body = string.Join("\n", parts.Select(p => $"{p.name}: {p.shown}"));
+                if (parts.Count > 1) detail.Body = string.Join("\n", parts.Select(p => $"{p.name}   {p.shown}"));
                 if (parts.Count > 1) detail.Gauge = RowIcon.None;
                 return (row, detail);
             }
@@ -426,36 +418,35 @@ public partial class Arena
             {
                 var opt = o.Option!;
                 var name = Words.Move(o.Move!);
-                var text = Words.English(opt.Text);
-                return (new MenuRow { Icon = RowIcon.Letter, Mark = opt.Option.ToString(), Text = $"{name} · Lv{opt.Level}", Sub = text },
-                    new MenuDetail { Kicker = $"Lv{opt.Level} · {opt.Option}", Title = name, Seal = Words.Seal(o.Move!.Category), Body = text });
+                var text = Words.OptionText(opt);
+                return (new MenuRow { Icon = RowIcon.Letter, Mark = Words.Option(opt.Option), Text = $"{name} · {Words.Level(opt.Level)}", Sub = text },
+                    new MenuDetail { Kicker = $"{Words.Level(opt.Level)} · {Words.Option(opt.Option)}", Title = name, Seal = Words.Seal(o.Move!.Category), Body = text });
             }
             case OfferKind.PickMove:
             {
                 var t = o.Move!;
                 int next = _run.Player.LevelOf(t) + 1;
-                var sub = Words.Of("word.options_next", "Its A and B come next.");
-                return (new MenuRow { Icon = RowIcon.Seal, Mark = Words.Seal(t.Category), Text = Words.Move(t), Right = $"Lv{next}", Sub = sub },
-                    new MenuDetail { Kicker = $"{Words.Category(t.Category)} · Lv{next}", Title = Words.Move(t), Seal = Words.Seal(t.Category), Body = sub });
+                var sub = Words.Fill("word.options_next", Words.Number(next));
+                return (new MenuRow { Icon = RowIcon.Seal, Mark = Words.Seal(t.Category), Text = Words.Move(t), Right = Words.Level(next), Sub = sub },
+                    new MenuDetail { Kicker = $"{Words.Category(t.Category)} · {Words.Level(next)}", Title = Words.Move(t), Seal = Words.Seal(t.Category), Body = sub });
             }
             case OfferKind.NewMove:
             {
                 var t = o.Move!;
                 var detail = TechniqueDetail(t);
-                detail.Body += " " + Words.Of("word.goes_on_empty", "It goes on an empty button.");
-                return (new MenuRow { Icon = RowIcon.Seal, Mark = Words.Seal(t.Category), Text = Words.Move(t), Sub = Words.CategoryDoes(t.Category) }, detail);
+                return (new MenuRow { Icon = RowIcon.Seal, Mark = Words.Seal(t.Category), Text = Words.Move(t), Sub = Words.MoveText(t) }, detail);
             }
             case OfferKind.ChooseUpgrade:
             {
-                var text = Words.Of("word.level_choice", "Level up a technique of your choice.");
-                return (new MenuRow { Icon = RowIcon.Letter, Mark = "+", Text = Words.Of("word.level_up", "Level up"), Sub = Words.Of("word.choose_which", "Choose which next.") },
-                    new MenuDetail { Title = Words.Of("word.level_up", "Level up"), Body = text });
+                var text = Words.Of("word.level_choice");
+                return (new MenuRow { Icon = RowIcon.Letter, Mark = "+", Text = Words.Of("word.level_up"), Sub = Words.Of("word.choose_which") },
+                    new MenuDetail { Title = Words.Of("word.level_up"), Body = text });
             }
             case OfferKind.Knack:
             {
                 var k = o.Knack!;
                 return (new MenuRow { Text = Words.Knack(k), Sub = Words.KnackText(k) },
-                    new MenuDetail { Kicker = Words.Of("word.knack", "Knack"), Title = Words.Knack(k), Body = Words.KnackText(k) });
+                    new MenuDetail { Kicker = Words.Of("word.knack"), Title = Words.Knack(k), Body = Words.KnackText(k) });
             }
             default:
                 return (new MenuRow { Text = o.Kind.ToString() }, new MenuDetail());
@@ -467,12 +458,10 @@ public partial class Arena
         v.Screen = MenuScreen.Verdict;
         bool lost = _run.Phase == RunPhase.Defeat;
         v.Page = lost ? Brand.Theme.Ink : Brand.Theme.Paper;
-        v.Kicker = ChamberOf(_run.Chamber);
         v.Title = Words.Of(lost ? "word.defeat" : "word.victory");
-        v.Notes.Add(lost ? string.Format(Words.Of("word.fell_in", "You fell in chamber {0}."), _run.Chamber)
-            : string.Format(Words.Of("word.all_fall", "All {0} chambers fall."), _run.Sheet.Fights));
+        v.Notes.Add(lost ? Words.Fill("word.fell_in", Words.Number(_run.Chamber)) : Words.Of("word.all_fall"));
         if (_run.Player.Knacks.Count > 0)
-            v.Notes.Add($"{Words.Of("word.knacks", "Knacks")}: {string.Join(", ", _run.Player.Knacks.Select(Words.Knack))}");
+            v.Notes.Add(KnackList());
         FillPlaces(v);
         v.Prompts.Add(Choose("word.continue"));
     }

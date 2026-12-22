@@ -53,7 +53,7 @@ public partial class Arena
     private void ToggleDebugText()
     {
         _debugText = !_debugText;
-        Say(_debugText ? "Playtest text on. F9 hides it." : "Playtest text off. F9 shows it.");
+        Say(Words.Of(_debugText ? "say.playtest_on" : "say.playtest_off"));
     }
 
     /// <summary>Called from <see cref="DrawText"/> once a drawn frame: what the HUD shows.</summary>
@@ -70,20 +70,20 @@ public partial class Arena
         Fill(v.You, _duel.One, seals: true);
         Fill(v.Them, _duel.Two, seals: false);
         v.Rank = UsingDummy || RunRoaming ? "" : RankOf(RunFighting ? RunBrainStyle.Id : _brains.Styles[_opponentMode].Id);
-        v.Name = UsingDummy ? "Training dummy" : "";
+        v.Name = UsingDummy ? Words.Of("word.dummy") : "";
         foreach (var seal in v.Seals) FillSeal(seal, _duel.One);
         if (_voice.Length > 0 && Time.GetTicksMsec() > _voiceUntilMsec) _voice = "";
         v.EventLine = RunRoaming && _doorLine.Length > 0 ? _doorLine : _voice;
         _hud.Show(v);
     }
 
-    /// <summary>The opponent's rank in English (04-voice.md Terms): Disciple, Monk, Abbot.</summary>
+    /// <summary>The opponent's rank (04-voice.md Terms): 弟子, 武僧, 方丈.</summary>
     private static string RankOf(string brainId) => brainId switch
     {
-        "novice" => "Disciple",
-        "thin" => "Disciple",              // (the thin mob: his own name is Chan's to give)
-        "monk" => "Monk",
-        "master" => "Abbot",
+        "novice" => Words.Of("rank.disciple"),
+        "thin" => Words.Of("rank.disciple"),              // (the thin mob: his own name is Chan's to give)
+        "monk" => Words.Of("rank.monk"),
+        "master" => Words.Of("rank.abbot"),
         _ => "",
     };
 
@@ -104,23 +104,25 @@ public partial class Arena
         // With seals on screen, 封, 封内 and 禁擒 strike them through (Q13); the opponent has none, so it gets the words.
         if (!seals)
         {
-            Word(g, f.SealedFrames, "Sealed");
-            Word(g, f.NeigongSealedFrames, "Inner sealed");
-            Word(g, f.NoGrabFrames, "No grabs");
+            Word(g, f.SealedFrames, "sealed");
+            Word(g, f.NeigongSealedFrames, "inner_sealed");
+            Word(g, f.NoGrabFrames, "no_grabs");
         }
-        Word(g, f.CrippledFrames, "Locked");
-        Word(g, f.PetrifiedFrames, "Petrified");
-        Word(g, f.AttackDownFrames, "Attack down");
-        Word(g, f.DefenseDownFrames, "Defense down");
-        Word(g, f.IsBuffed ? f.BuffFramesLeft : 0, "Empowered");
-        Word(g, f.ArmorBuffFrames, "Armored");
-        Word(g, f.HasteFrames, "Swift");
+        Word(g, f.CrippledFrames, "locked");
+        Word(g, f.PetrifiedFrames, "petrified");
+        Word(g, f.AttackDownFrames, "attack_down");
+        Word(g, f.DefenseDownFrames, "defense_down");
+        Word(g, f.IsBuffed ? f.BuffFramesLeft : 0, "empowered");
+        Word(g, f.ArmorBuffFrames, "armored");
+        Word(g, f.HasteFrames, "swift");
     }
 
     /// <summary>A status word while <paramref name="frames"/> is above 0, with its seconds when the numbers are on (F9).</summary>
-    private void Word(HudGauges g, int frames, string word)
+    private void Word(HudGauges g, int frames, string status)
     {
-        if (frames > 0) g.Words.Add(_debugText ? $"{word} {Seconds(frames)}" : word);
+        if (frames <= 0) return;
+        var word = Words.Of("status." + status);
+        g.Words.Add(_debugText ? $"{word} {Seconds(frames)}" : word);
     }
 
     /// <summary>The category characters cut into the seals (02-interface.md).</summary>
@@ -156,44 +158,43 @@ public partial class Arena
     private static string Voice(HitEvent hit)
     {
         bool mine = hit.Attacker == Side.One;
+        // "you" when it happens to you (or you do it), "it" for the opponent.
         switch (hit.Grab)
         {
-            case GrabPhase.TooHeavy: return mine ? "It stands too firm to move." : "Its grab cannot move you.";
-            case GrabPhase.Broken: return mine ? "You break free." : "It breaks free.";
-            case GrabPhase.Released: return mine ? "It slips free." : "You slip free.";
+            case GrabPhase.TooHeavy: return Words.Told("say.too_firm", !mine);
+            case GrabPhase.Broken: return Words.Told("say.broke_free", mine);
+            case GrabPhase.Released: return Words.Told("say.slip_free", !mine);
             case GrabPhase.Caught:
                 bool throughParry = hit.DefenderTechnique != null && hit.DefenderTechnique.Category == Category.Fangshen;
-                return throughParry ? "A grab passes the parry." : mine ? "Caught." : "You are caught.";
-            case GrabPhase.Strike: return hit.KnockedDown ? mine ? "It is down." : "You are down." : "";
-            case GrabPhase.Thrown: return hit.KnockedDown ? mine ? "Thrown. It is down." : "Thrown. You are down." : "Thrown.";
+                return throughParry ? Words.Of("say.grab_passes") : Words.Told("say.caught", !mine);
+            case GrabPhase.Strike: return hit.KnockedDown ? Words.Told("say.down", !mine) : "";
+            case GrabPhase.Thrown: return hit.KnockedDown ? Words.Told("say.thrown_down", !mine) : Words.Of("say.thrown");
         }
-        if (hit.Wall)
-            return (mine ? "Into the wall." : "Against the wall.") + (hit.Knelt ? mine ? " It kneels." : " You kneel." : "");
+        if (hit.Wall) return Words.Told(hit.Knelt ? "say.wall_kneel" : "say.wall", !mine);
         if (hit.Wave)
-            return hit.Guarded ? "The guard takes the wave." : hit.HitstunFrames == 0 ? "The armor holds."
-                : mine ? "The wave staggers it." : "The wave staggers you.";
-        if (hit.Parry == ParryOutcome.PerfectParry) return mine ? "It parries. You reel." : "Perfect parry. It reels.";
-        if (hit.Guarded) return "Guarded.";
-        if (hit.JustDodged) return mine ? "It dodges." : "Just dodge.";
-        if (hit.Parry == ParryOutcome.Parried) return "Blocked.";
+            return hit.Guarded ? Words.Of("say.wave_guarded") : hit.HitstunFrames == 0 ? Words.Of("say.wave_armor") : Words.Told("say.wave", !mine);
+        if (hit.Parry == ParryOutcome.PerfectParry) return Words.Told("say.parry", !mine);
+        if (hit.Guarded) return Words.Of("say.guarded");
+        if (hit.JustDodged) return Words.Told("say.dodge", !mine);
+        if (hit.Parry == ParryOutcome.Parried) return Words.Of("say.blocked");
         switch (hit.Clash)
         {
-            case ClashOutcome.BothRecoil: return "Clash. Both recoil.";
-            case ClashOutcome.EnergyCancel: return "The energies cancel.";
-            case ClashOutcome.PerfectClash: return mine ? "Perfect clash." : "It breaks your strike.";
-            case ClashOutcome.TargetWins: return mine ? "Clash lost." : "Clash won.";
+            case ClashOutcome.BothRecoil: return Words.Of("say.clash_recoil");
+            case ClashOutcome.EnergyCancel: return Words.Of("say.clash_energy");
+            case ClashOutcome.PerfectClash: return Words.Told("say.clash_perfect", mine);
+            case ClashOutcome.TargetWins: return Words.Of(mine ? "say.clash_lost" : "say.clash_won");
         }
-        if (hit.Swept) return mine ? "Swept. It is down." : "Swept. You are down.";
-        if (hit.Dizzied) return mine ? "It is dizzy." : "You are dizzy.";
-        if (mine && hit.Stumbled) return "It stumbles.";
-        if (mine && hit.PoiseHeld) return "It stands firm.";
-        if (hit.Clash == ClashOutcome.StrikerWins) return mine ? "Clash won." : "Clash lost.";
+        if (hit.Swept) return Words.Told("say.swept", !mine);
+        if (hit.Dizzied) return Words.Told("say.dizzy", !mine);
+        if (mine && hit.Stumbled) return Words.Of("say.stumbles");
+        if (mine && hit.PoiseHeld) return Words.Of("say.firm");
+        if (hit.Clash == ClashOutcome.StrikerWins) return Words.Of(mine ? "say.clash_won" : "say.clash_lost");
         return "";
     }
 
     /// <summary>A move the player pressed but can't use, in the voice: sealed, or "0.5 ● short."</summary>
     private static string VoiceBlocked(Fighter f, Technique t) =>
-        f.IsSealedFrom(t) ? "Sealed." : f.Qi < t.QiCost ? $"{QiText.Of(t.QiCost - f.Qi)} short." : "";
+        f.IsSealedFrom(t) ? Words.Of("say.sealed") : f.Qi < t.QiCost ? Words.Fill("say.short", QiText.Of(t.QiCost - f.Qi)) : "";
 
     /// <summary>The chain counter (Q14): your chain's numbers (a Qi link marked with the bead) and the hits in a row.</summary>
     private void FillChain(Fighter f, bool show)

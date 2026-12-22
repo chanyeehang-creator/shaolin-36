@@ -145,7 +145,7 @@ public static class Brand
     /// <summary>The three voices: the novel speaking, the brush (Chinese characters only), the machine speaking.</summary>
     public enum Family { Voice, Brush, System }
 
-    /// <summary>Each family's fonts in order of preference (tokens.json type.families). The font files aren't in the game yet.</summary>
+    /// <summary>Each family's fonts in order of preference (tokens.json type.families). The game's own files (BrandTheme.cs) come before these.</summary>
     public static readonly string[] VoiceFonts = { "Source Serif 4", "Noto Serif SC", "Songti SC", "SimSun", "serif" };
     public static readonly string[] BrushFonts = { "Ma Shan Zheng", "Kaiti SC", "KaiTi", "STKaiti", "serif" };
     public static readonly string[] SystemFonts = { "Source Sans 3", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "sans-serif" };
