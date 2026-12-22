@@ -76,6 +76,62 @@ public class ChainTests
         Assert.Equal(5, d.One.StringHit);
     }
 
+    /// <summary>The kit with the sheet's option at each level of 罗汉拳 (□) and 虎形拳 (△), in order: "AAAB" = Lv4 B.</summary>
+    private static Duel FarLeveled(string luohan, string tiger)
+    {
+        var upgrades = UpgradeCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("upgrades.csv"))).Sheet!;
+        var kit = Kit();
+        foreach (var (id, picks) in new[] { ("luohan_quan_1", luohan), ("huxing_quan_1", tiger) })
+            for (int i = 0; i < picks.Length; i++) kit.AddPick(Book.Find(id)!, upgrades.At(id, i + 1)[picks[i] == 'A' ? 0 : 1]);
+        var d = new Duel(Rules, kit, new Loadout(Book), -450, 450);
+        d.FavourOne(false);
+        d.One.GainQi(100);
+        return d;
+    }
+
+    [Theory]
+    [InlineData("A", "huxing_quan_4a1", "luohan_quan_5a")]
+    [InlineData("B", "huxing_quan_4b", "luohan_quan_5b1")]
+    public void A_levels_extra_last_hit_is_chained_into_from_any_move(string last, string tigers4th, string luohans5th)
+    {
+        // Chan, 2026-12-23: 虎形拳 1 2 3 4 then 罗汉拳 5.
+        var d = FarLeveled("AAA" + last, "AAA" + last);
+        d.Step(P(Slot.Triangle), None);
+        Assert.Equal("huxing_quan_2", ChainWith(d, Slot.Triangle));
+        Assert.Equal("huxing_quan_3", ChainWith(d, Slot.Triangle));
+        Assert.Equal(tigers4th, ChainWith(d, Slot.Triangle));
+        // (the spiral's four claws play out first)
+        for (int g = 0; g < 200 && d.One.Technique!.AutoChain; g++) d.Step(None, None);
+        Assert.Equal(luohans5th, ChainWith(d, Slot.Square));
+
+        // 罗汉拳 1 2 3, 虎形拳 4, 罗汉拳 5.
+        d = FarLeveled("AAA" + last, "AAA" + last);
+        d.Step(P(Slot.Square), None);
+        Assert.Equal("luohan_quan_2", ChainWith(d, Slot.Square));
+        Assert.Equal("luohan_quan_3", ChainWith(d, Slot.Square));
+        Assert.Equal(tigers4th, ChainWith(d, Slot.Triangle));
+        for (int g = 0; g < 200 && d.One.Technique!.AutoChain; g++) d.Step(None, None);
+        Assert.Equal(luohans5th, ChainWith(d, Slot.Square));
+
+        // 罗汉拳's own charged 4th (Lv1 B) goes on to the 5th too.
+        d = FarLeveled("BAA" + last, "");
+        d.Step(P(Slot.Square), None);
+        ChainWith(d, Slot.Square);
+        ChainWith(d, Slot.Square);
+        ChainWith(d, Slot.Square);
+        for (int g = 0; g < 200 && d.One.Technique!.Id != "luohan_quan_4c"; g++) d.Step(SlotInput.Hold(Slot.Square), None);
+        Assert.Equal("luohan_quan_4c", d.One.Technique!.Id);
+        for (int g = 0; g < 200 && d.One.State != FighterState.Recovery; g++) d.Step(SlotInput.Hold(Slot.Square), None);
+        Assert.Equal(luohans5th, ChainWith(d, Slot.Square));
+
+        // Without the level there is no such hit to go into.
+        d = FarLeveled("AAA", "AAA");
+        d.Step(P(Slot.Square), None);
+        ChainWith(d, Slot.Square);
+        ChainWith(d, Slot.Square);
+        Assert.Equal("luohan_quan_3", ChainWith(d, Slot.Triangle));
+    }
+
     [Fact]
     public void A_chain_can_skip_numbers()
     {

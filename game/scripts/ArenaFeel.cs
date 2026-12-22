@@ -476,7 +476,8 @@ public partial class Arena
 
     /// <summary>
     /// Chan's room-climb music (sounds.csv music_fight, looped by its import settings): from the start of a run, on through every
-    /// chamber and fight, from the top again for a new attempt; music_boss for the boss once there is one. The title plays the
+    /// chamber and fight, from the top again for a new attempt; from chamber run.csv deep_music_from (11) its later floors' track
+    /// (music_fight_deep, Chan 2026-12-22), which plays on from floor to floor the same way; music_boss for the boss once there is one. The title plays the
     /// opening theme (music_title, Chan 2026-12-22) until New Run. The practice arena is quiet.
     /// </summary>
     private void PickMusic()
@@ -484,7 +485,8 @@ public partial class Arena
         if (_music == null) return;
         string? id = !_runMode ? null
             : TitleUp ? (_musicTracks.ContainsKey(SoundSheet.MusicTitle) ? SoundSheet.MusicTitle : null)
-            : RunFighting && _run.Enemy!.IsBoss && _musicTracks.ContainsKey(SoundSheet.MusicBoss) ? SoundSheet.MusicBoss : SoundSheet.MusicFight;
+            : RunFighting && _run.Enemy!.IsBoss && _musicTracks.ContainsKey(SoundSheet.MusicBoss) ? SoundSheet.MusicBoss
+            : _run.Sheet.MusicOf(_run.Chamber);
         bool newAttempt = _runMode && _run.Attempt != _musicAttempt;
         if (id == _musicId && !newAttempt && (_music.Playing || id == null)) return;
         _musicId = id;
@@ -673,6 +675,7 @@ public partial class Arena
         if (ShotSideOn) SideOn(me, them, right, out spot, out look);
         if (ShotFromAhead) FromAhead(me, ref spot, ref look);
         if (ShotRoundFoe is { } round) RoundFoe(round, me, them, out spot, out look);
+        if (ShotLook is { } free) (spot, look) = free;
         if (TitleUp)
         {
             TitleCamera(me, them, out spot, out look);

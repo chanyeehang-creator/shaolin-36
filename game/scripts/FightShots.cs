@@ -17,7 +17,7 @@ namespace Shaolin36.Game;
 /// camera shake, sparks) land the same every time.
 ///
 /// For scripts/frame_check.py each scene also writes, into &lt;folder&gt;/_check: the frame without the HUD (.nohud), the world
-/// alone (.world: no HUD and no placeholders), a mask (.mask: the player red, the opponent yellow, the floor green, the rest of
+/// alone (.world: no HUD and no placeholders), the room alone (.room: no fighters or labels either), a mask (.mask: the player red, the opponent yellow, the floor green, the rest of
 /// the world blue, the background and the HUD black), the frame with the signals hidden (.nosignal,
 /// <see cref="Brand.SignalGroup"/>), the frame with the placeholders hidden too (.noplaceholder,
 /// <see cref="Brand.PlaceholderGroup"/>), and a JSON note. A developer tool: its own mask colours are not brand colours.
@@ -470,7 +470,7 @@ public partial class FightShots : Node
             FilmWhen = (a, frames) =>
             {
                 var phase = a.ShotRunPhase;
-                if (phase == Shaolin36.Core.Runs.RunPhase.Roam && a.ShotRunChamber >= 1) return ++roamed > 30;
+                if (phase == Shaolin36.Core.Runs.RunPhase.Roam && a.ShotRunChamber >= 1) return ++roamed > 90;   // (the door you came by has shut)
                 if (frames % 5 != 0) return false;
                 if (a.ShotRunFighting)
                 {
@@ -725,6 +725,272 @@ public partial class FightShots : Node
         yield return InkCostProbe();
     }
 
+    /// <summary>Where the two fighters stand for the room's pictures (centimetres): the camera looks at each side of the room in turn.</summary>
+    private static readonly (string name, string what, (int x, int z) you, (int x, int z) foe)[] RoomViews =
+    {
+        ("room_far", "toward the way out (+X)", (-150, 0), (150, 0)),
+        ("room_right", "toward the right side (+Z)", (0, -150), (0, 150)),
+        ("room_near", "toward the way in (-X)", (150, 0), (-150, 0)),
+        ("room_left", "toward the left side (-Z)", (0, 150), (0, -150)),
+        ("room_corner", "into a corner, the monk near the walls", (150, 150), (400, 400)),
+    };
+
+    /// <summary>
+    /// The room from the fight camera (the environment brief, 2026-12-22), by name: the practice arena against the monk looking
+    /// each way, chamber 1's fight with its real doors, and the room's GPU cost.
+    /// </summary>
+    private static IEnumerable<Scene> RoomScenes()
+    {
+        foreach (var (name, what, you, foe) in RoomViews)
+            yield return new Scene
+            {
+                Name = name, Note = $"the fight camera {what}", Extra = true,
+                Setup = a =>
+                {
+                    a.ShotPractice("monk");
+                    a.ShotStand(you, foe);
+                },
+            };
+        // The other rooms from the same cameras: moon_far and so on (hall14: the scripture hall on the big floor, to compare).
+        foreach (var (kind, prefix, hall, big) in new[]
+                 {
+                     (ChamberRoom.RoomKind.MoonGate, "moon", "the moon-gate hall", false),
+                     (ChamberRoom.RoomKind.BuddhaHall, "buddha", "the Buddha hall", true),
+                     (ChamberRoom.RoomKind.Summit, "summit", "the summit courtyard", true),
+                     (ChamberRoom.RoomKind.ScriptureHall, "hall14", "the scripture hall on the big floor", true),
+                 })
+            foreach (var (name, what, you, foe) in RoomViews)
+                yield return new Scene
+                {
+                    Name = name.Replace("room", prefix), Note = $"{hall}: the fight camera {what}", Extra = true,
+                    Setup = a =>
+                    {
+                        a.ShotPractice("monk");
+                        a.ShotBuildRoom(kind, big);
+                        a.ShotStand(you, foe);
+                    },
+                };
+        yield return new Scene
+        {
+            Name = "buddha_close", Note = "the Buddha hall: fighting right in front of the statue", Extra = true,
+            Setup = a =>
+            {
+                a.ShotPractice("monk");
+                a.ShotBuildRoom(ChamberRoom.RoomKind.BuddhaHall, true);
+                a.ShotStand((60, -330), (0, -620));
+            },
+        };
+        foreach (var percent in new[] { 0, 15, 30, 50 })
+            yield return new Scene
+            {
+                Name = $"buddha_through_{percent}", Note = $"the camera behind the statue, the fight seen through it ({percent}% solid)", Extra = true,
+                Setup = a =>
+                {
+                    ChamberRoom.SeenThrough = percent / 100f;
+                    a.ShotPractice("monk");
+                    a.ShotBuildRoom(ChamberRoom.RoomKind.BuddhaHall, true);
+                    a.ShotStand((30, -640), (-40, -380));
+                },
+            };
+        yield return new Scene
+        {
+            Name = "buddha_through_side", Note = "the fight seen through the statue from its side", Extra = true,
+            Setup = a =>
+            {
+                ChamberRoom.SeenThrough = 0.5f;
+                a.ShotPractice("monk");
+                a.ShotBuildRoom(ChamberRoom.RoomKind.BuddhaHall, true);
+                a.ShotStand((400, -690), (560, -600));
+                a.ShotLook = (new Vector3(-5f, 3f, -9f), new Vector3(3f, 1.2f, -7.3f));
+            },
+        };
+        double veil = 0;
+        foreach (var (probe, through) in new[] { ("perf_buddha_through", 0.5f), ("perf_buddha_gone", 0f) }) yield return new Scene
+        {
+            Name = probe, Note = "the GPU cost of the fight seen through the statue, and of the same view with it gone", Extra = true,
+            Setup = a =>
+            {
+                veil = 0;
+                ChamberRoom.SeenThrough = through;
+                a.ShotPractice("monk");
+                a.ShotBuildRoom(ChamberRoom.RoomKind.BuddhaHall, true);
+                a.ShotStand((30, -640), (-40, -380));
+            },
+            FilmWhen = (a, n) =>
+            {
+                var rid = a.GetViewport().GetViewportRid();
+                if (n == 1) RenderingServer.ViewportSetMeasureRenderTime(rid, true);
+                if (n > 60) veil += RenderingServer.ViewportGetMeasuredRenderTimeGpu(rid);
+                if (n < 180) return false;
+                GD.Print($"{probe}: GPU ms a frame: {veil / 120:0.00}");
+                return true;
+            },
+        };
+        // The camera carried all the way round, past the statue and back: when it gives way, when it is solid again.
+        float before = 1;
+        int thin = 0, past = 0;
+        yield return new Scene
+        {
+            Name = "buddha_turn", Note = "the camera carried round the fight past the statue", Extra = true, MaxFrames = 1200,
+            Setup = a =>
+            {
+                before = 1;
+                thin = past = 0;
+                a.ShotPractice("monk");
+                a.ShotBuildRoom(ChamberRoom.RoomKind.BuddhaHall, true);
+                a.ShotStand((0, -150), (0, -400));
+            },
+            FilmWhen = (a, n) =>
+            {
+                float turn = Mathf.Tau * n / 480f;
+                a.ShotMove((Mathf.RoundToInt(250 * Mathf.Sin(turn)), -400 + Mathf.RoundToInt(250 * Mathf.Cos(turn))), (0, -400));
+                float solid = a.ShotSolid;
+                if (solid < 1) thin++;
+                if (a.ShotCameraAt.Z < -7.7f) past++;
+                if ((solid < 1) != (before < 1)) GD.Print($"buddha_turn: {n / 60f:0.0} s, turned {n * 360 / 480}°, camera {a.ShotCameraAt}: {(solid < 1 ? "gives way" : "solid again")}");
+                before = solid;
+                if (n < 480) return false;
+                GD.Print($"buddha_turn: see-through {thin / 60f:0.0} s of the 8 s turn; the camera was past the plinth's front {past / 60f:0.0} s");
+                return true;
+            },
+        };
+        yield return new Scene
+        {
+            Name = "room_shadow_edge", Note = "a close look at the shadows' edges: a rack's and a post's on the floor", Extra = true,
+            Setup = a =>
+            {
+                a.ShotPractice("monk");
+                a.ShotStand((-300, -300), (0, -300));
+                a.ShotLook = (new Vector3(1.6f, 1.5f, 2.2f), new Vector3(2.4f, 0f, 3.9f));
+            },
+        };
+        yield return new Scene
+        {
+            Name = "room_doors", Note = "chamber 1's fight at its start: the far wall with its doors locked", Extra = true,
+            Setup = a =>
+            {
+                a.ShotRun();
+                a.ShotRunPress(null);
+                a.ShotRunPress(Slot.Square);
+                a.ShotGoThrough(0);
+                a.ShotRunPress(Slot.Square);
+            },
+        };
+        foreach (var scene in RunRooms()) yield return scene;
+        yield return RoomCostProbe("perf_room", ChamberRoom.RoomKind.ScriptureHall);
+        yield return RoomCostProbe("perf_moon", ChamberRoom.RoomKind.MoonGate);
+        yield return RoomCostProbe("perf_hall14", ChamberRoom.RoomKind.ScriptureHall, true);
+        yield return RoomCostProbe("perf_buddha", ChamberRoom.RoomKind.BuddhaHall, true);
+        yield return RoomCostProbe("perf_summit", ChamberRoom.RoomKind.Summit, true);
+        yield return RoomCostProbe("perf_summit_nosky", ChamberRoom.RoomKind.Summit, true, sky: false);
+        yield return new Scene
+        {
+            Name = "summit_clouds", Note = "the summit courtyard, standing still for 12 seconds (run with --fixed-fps 10 --write-movie to film the clouds)",
+            Extra = true, MaxFrames = 1200,
+            Setup = a =>
+            {
+                a.ShotPractice("monk");
+                a.ShotBuildRoom(ChamberRoom.RoomKind.Summit, true);
+                a.ShotStand((-150, 0), (150, 0));
+            },
+            FilmWhen = (_, n) => n >= 720,
+        };
+    }
+
+    /// <summary>
+    /// Each chamber in its own room (step E6), by name only: a run played on at once to the first rare enemy, mini boss and boss, filmed as
+    /// the fight starts, and to the mini boss's hall after it; run_rooms goes from chamber 0 to the boss and checks every chamber's
+    /// room, floor and doors, in the fight and after it.
+    /// </summary>
+    private static IEnumerable<Scene> RunRooms()
+    {
+        var rare = new[] { Shaolin36.Core.Runs.DoorKind.SecretScroll, Shaolin36.Core.Runs.DoorKind.Elixirs };
+        foreach (var (name, note, tier, fighting) in new (string, string, Shaolin36.Core.Runs.EnemyTier?, bool)[]
+        {
+            ("run_common", "a common door's fight", Shaolin36.Core.Runs.EnemyTier.Common, true),
+            ("run_rare", "a rare door's fight", Shaolin36.Core.Runs.EnemyTier.Rare, true),
+            ("run_rare_doors", "a rare door's chamber after the fight", Shaolin36.Core.Runs.EnemyTier.Rare, false),
+            ("run_miniboss", "a mini boss's fight", Shaolin36.Core.Runs.EnemyTier.Miniboss, true),
+            ("run_miniboss_doors", "a mini boss's chamber after the fight", Shaolin36.Core.Runs.EnemyTier.Miniboss, false),
+            ("run_boss", "the boss's fight", Shaolin36.Core.Runs.EnemyTier.Boss, true),
+            ("run_rooms", "a whole run, every chamber's room checked", null, true),
+        })
+        {
+            int still = 0, checkedRooms = 0, wrongs = 0;
+            string last = "";
+            yield return new Scene
+            {
+                Name = name, Note = note, Extra = true, MaxFrames = 12000,
+                Setup = a => a.ShotRun(),
+                FilmWhen = (a, _) =>
+                {
+                    // (a door swings open for about a second before the next room is built behind the card; only the rooms looked at wait for it)
+                    still++;
+                    var phase = a.ShotRunPhase;
+                    bool roaming = phase == Shaolin36.Core.Runs.RunPhase.Roam, fight = a.ShotRunFighting && !a.ShotDuel.IsOver;
+                    bool look = tier == null || a.ShotChamber().Tier == tier;
+                    if (fight || roaming)
+                    {
+                        if (still < (look ? 8 : 2)) return false;
+                        var at = a.ShotChamber();
+                        if (tier == null)
+                        {
+                            var line = $"run_rooms: chamber {a.ShotRunChamber} {(fight ? "fight" : "after")}: {at.Tier?.ToString() ?? "nobody"}, {at.Room}, {at.Floor} cm";
+                            if (line != last)
+                            {
+                                checkedRooms++;
+                                if (at.Wrong.Length > 0) { wrongs++; GD.PushError($"{line}: {at.Wrong}"); }
+                                GD.Print(last = line);
+                            }
+                            if (at.Tier == Shaolin36.Core.Runs.EnemyTier.Boss)
+                            {
+                                GD.Print($"run_rooms: {checkedRooms} checked, {wrongs} wrong");
+                                return true;
+                            }
+                        }
+                        else if (at.Tier == tier && fight == fighting) return still > 90;
+                    }
+                    else if (still < (look && phase == Shaolin36.Core.Runs.RunPhase.Fight && !a.ShotRunFighting ? 75 : 2)) return false;
+                    still = 0;
+                    a.ShotRunOn(tier == null || tier == Shaolin36.Core.Runs.EnemyTier.Rare ? rare : System.Array.Empty<Shaolin36.Core.Runs.DoorKind>());
+                    return false;
+                },
+            };
+        }
+    }
+
+    /// <summary>The room's cost (perf_room): the GPU time of a frame, standing still, 120 frames looking each way.</summary>
+    private static Scene RoomCostProbe(string name, ChamberRoom.RoomKind kind, bool big = false, bool sky = true)
+    {
+        const int settle = 30, count = 120;
+        var sums = new double[RoomViews.Length];
+        return new Scene
+        {
+            Name = name, Note = "the room's GPU cost, standing still, looking each way", Extra = true, MaxFrames = 1200,
+            Setup = a =>
+            {
+                a.ShotPractice("monk");
+                a.ShotBuildRoom(kind, big);
+                if (!sky) a.ShotSky(false);
+            },
+            FilmWhen = (a, n) =>
+            {
+                var rid = a.GetViewport().GetViewportRid();
+                if (n == 1) RenderingServer.ViewportSetMeasureRenderTime(rid, true);
+                int view = (n - 1) / (settle + count), at = (n - 1) % (settle + count);
+                if (view >= RoomViews.Length)
+                {
+                    GD.Print($"{name}: GPU ms a frame: " + string.Join(", ", RoomViews.Select((v, i) => $"{v.name} {sums[i] / count:0.00}"))
+                             + $", average {sums.Sum() / count / sums.Length:0.00}");
+                    return true;
+                }
+                if (at == 0) a.ShotStand(RoomViews[view].you, RoomViews[view].foe);
+                if (at >= settle) sums[view] += RenderingServer.ViewportGetMeasuredRenderTimeGpu(rid);
+                return false;
+            },
+        };
+    }
+
     /// <summary>
     /// The Ink pass's cost: the fight standing still, the viewport's GPU time over 240 frames on paper, then 240 with the page
     /// held in Ink (perf_ink, by name).
@@ -832,7 +1098,7 @@ public partial class FightShots : Node
         show.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(show);
 
-        var scenes = Scenes().Concat(HudScenes()).Concat(InkScenes()).Concat(ProbeScenes()).Where(s => _only.Count == 0 ? !s.Extra : _only.Contains(s.Name)).ToList();
+        var scenes = Scenes().Concat(HudScenes()).Concat(InkScenes()).Concat(RoomScenes()).Concat(ProbeScenes()).Where(s => _only.Count == 0 ? !s.Extra : _only.Contains(s.Name)).ToList();
         foreach (var name in _only.Where(n => scenes.All(s => s.Name != n))) GD.PushWarning($"fight-shots: no scene '{name}'");
         int filmed = 0;
         foreach (var scene in scenes)
@@ -899,6 +1165,10 @@ public partial class FightShots : Node
         var flashes = HideGroup(Brand.PlaceholderGroup);
         await Frames(2);
         Save(check + ".world.png");
+        var people = HidePeople(arena);
+        await Frames(2);
+        Save(check + ".room.png");
+        people();
         flashes();
         hud.Visible = hudShown;
 
@@ -941,6 +1211,21 @@ public partial class FightShots : Node
     private async Task Frames(int n)
     {
         for (int i = 0; i < n; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+    }
+
+    /// <summary>Leaves only the room: no fighters, shadows, fighters' lines, labels or door pads. Returns how to show them again.</summary>
+    private static Action HidePeople(Arena arena)
+    {
+        var undo = new List<Action>();
+        foreach (var node in arena.FindChildren("*", nameof(GeometryInstance3D), true, false))
+        {
+            var g = (GeometryInstance3D)node;
+            if (g is not (Label3D or FootShadow or FigureLines) && !g.IsInGroup(Brand.SignalGroup) && !Within(g, arena.ShotPlayer) && !Within(g, arena.ShotOpponent)) continue;
+            uint layers = g.Layers;
+            g.Layers = 0;   // (the arena sets Visible itself every frame)
+            undo.Add(() => g.Layers = layers);
+        }
+        return () => undo.ForEach(u => u());
     }
 
     /// <summary>

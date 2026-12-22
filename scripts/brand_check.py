@@ -32,6 +32,15 @@ EXEMPT = {
     "game/scripts/FightShots.cs",
 }
 
+# Values Chan approved ahead of tokens.json (the environment brief, 2026-12-22: warm cream paper). Exactly these pass, (Paper
+# theme, Ink theme); each comes off the list once the brand folder has it.
+APPROVED = {
+    "paper": ("#fcf0d6", "#100f0d"),
+    "paper-shade": ("#efdfbd", "#1f1c19"),
+    "ink": ("#12100e", "#fcf0d6"),
+    "on-pigment": ("#fcf0d6", "#100f0d"),
+}
+
 CS_LITERALS = [
     re.compile(r"\bnew\s+(?:Godot\s*\.\s*)?Color\s*\("),    # new Color(0.3f, ...)
     re.compile(r"\bColor\s+\w+\s*=\s*new\s*\("),            # Color X = new(...)
@@ -145,6 +154,8 @@ def check_drift():
         want = (resolve(name, "paper"), resolve(name, "ink"))
         if name not in colours:
             problems.append(f"colour {name}: missing from Brand.cs")
+        elif colours[name] != want and colours[name] == APPROVED.get(name):
+            print(f"  approved exception: {name} {colours[name]}, tokens.json still has {want}")
         elif colours[name] != want:
             problems.append(f"colour {name}: Brand.cs {colours[name]}, tokens.json {want}")
     for group in ("stroke", "spacing", "radius"):
@@ -165,7 +176,7 @@ def check_drift():
         want = [s.strip().strip('"') for s in value.split(",")]
         if families.get(fam) != want:
             problems.append(f"font family {fam}: Brand.cs {families.get(fam)}, tokens.json {want}")
-    print(f"Brand drift: Brand.cs matches {path}." if not problems else f"Brand drift: {len(problems)} difference(s) from {path}.")
+    print(f"Brand drift: Brand.cs matches {path} (approved exceptions apart)." if not problems else f"Brand drift: {len(problems)} difference(s) from {path}.")
     return problems
 
 

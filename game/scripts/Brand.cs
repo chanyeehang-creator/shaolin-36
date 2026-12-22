@@ -7,6 +7,9 @@ namespace Shaolin36.Game;
 /// game draws with comes from here: never typed into a scene, a script or a shader (shaders get theirs as uniforms set from
 /// here).
 ///
+/// <para>The paper values (#fcf0d6, paper-shade #efdfbd) are Chan's of 2026-12-22, ahead of tokens.json: listed in
+/// scripts/brand_check.py's APPROVED until the brand folder has them.</para>
+///
 /// <para><b>Copied from</b> <c>D:\Shaolin 36 pose reference\shaolin-36-brand\brand\tokens.json</c> ("version": 1) on
 /// 2026-12-19. The game can't read that folder at run time, so the values are copied. <c>scripts/brand_check.py</c> compares
 /// every one of them with tokens.json whenever the folder is there, and fails on any difference: change the brand there first,
@@ -38,11 +41,11 @@ public static class Brand
     }
 
     /// <summary>The page: every background and the white of the 3D world.</summary>
-    public static readonly Token Paper = new("paper", "#f5f1e8", "#100f0d");
+    public static readonly Token Paper = new("paper", "#fcf0d6", "#100f0d");
     /// <summary>The one tint: inset fields in menus. Never in the 3D world, never as a shadow.</summary>
-    public static readonly Token PaperShade = new("paper-shade", "#e8e1d1", "#1f1c19");
+    public static readonly Token PaperShade = new("paper-shade", "#efdfbd", "#1f1c19");
     /// <summary>Line, solid black shapes and all primary text.</summary>
-    public static readonly Token Ink = new("ink", "#12100e", "#f5f1e8");
+    public static readonly Token Ink = new("ink", "#12100e", "#fcf0d6");
     /// <summary>Secondary text only. Never a fill, never in the 3D world.</summary>
     public static readonly Token InkFaded = new("ink-faded", "#55504a", "#b3ab9d");
     /// <summary>淡墨: far scenery in the 3D world only. Never on fighters, the floor or the interface, and never for text.</summary>
@@ -60,7 +63,7 @@ public static class Brand
     /// <summary>赭石: forms only (the 艮山 aura).</summary>
     public static readonly Token Ochre = new("ochre", "#70401f", "#cf9566");
     /// <summary>Text and glyphs on a cinnabar, azurite, malachite, gamboge or ochre fill ({paper} in each theme).</summary>
-    public static readonly Token OnPigment = new("on-pigment", "#f5f1e8", "#100f0d");
+    public static readonly Token OnPigment = new("on-pigment", "#fcf0d6", "#100f0d");
     /// <summary>Text and glyphs on a malachite-pale fill ({ink} in Paper, {paper} in Ink).</summary>
     public static readonly Token OnPale = new("on-pale", "#12100e", "#100f0d");
 
@@ -71,10 +74,18 @@ public static class Brand
     };
 
     /// <summary>
+    /// The three warm washes between paper and ink (Chan's environment brief, 2026-12-22): rooms only, always flat. wash-pale is
+    /// the one tone allowed inside the fight floor's border beside paper; wash-dark is for small areas. Not in tokens.json yet.
+    /// Their Ink-theme values keep their place between the neutral tokens'.
+    /// </summary>
+    public static readonly Token WashPale = new("wash-pale", "#cdbfa5", "#3f3b36"), WashMid = new("wash-mid", "#a69b87", "#655f57"),
+        WashDark = new("wash-dark", "#6b6357", "#9f988c");
+
+    /// <summary>
     /// The Ink theme's screen pass (phase 7, ink_invert.gdshader): the neutral tokens in order from paper to ink, each mapped to
     /// its Ink value with the tones between them, and the pigments, each mapped with its edges against paper and ink.
     /// </summary>
-    public static readonly Token[] InkNeutrals = { Paper, PaperShade, InkPale, InkFaded, Ink };
+    public static readonly Token[] InkNeutrals = { Paper, PaperShade, WashPale, InkPale, WashMid, WashDark, InkFaded, Ink };
     public static readonly Token[] InkPigments = { Cinnabar, Azurite, Malachite, Gamboge, MalachitePale, Ochre };
 
     /// <summary>How far a pixel may sit from the page's colours (0-1 a channel) and still be mapped as one; past it, turned over.</summary>
@@ -217,16 +228,16 @@ public static class Brand
     /// <summary>
     /// The hero's robe (Chan, 2026-12-19, plan question Q1): one flat mid grey, with no wash, gradient or shading; with
     /// <see cref="HeroPaleGrey"/> the only greys on any fighter. It lives here so it can move toward black or white as the story
-    /// goes. No other fighter and nothing in the scene uses it; scripts/frame_check.py allows exactly this value, on the hero only. A starting value, Chan's to tune.
+    /// goes. No other fighter and nothing in the scene uses it; scripts/frame_check.py allows exactly this value, on the hero only. Warmed to sit on the cream paper (Chan, 2026-12-22).
     /// </summary>
-    public static readonly Color HeroRobeGrey = Color.FromHtml("#807a72");
+    public static readonly Color HeroRobeGrey = Color.FromHtml("#807767");
 
     /// <summary>
     /// The hero's second flat grey (Chan, 2026-12-21: at most two greys on a fighter, each one value): his shaved head, the
     /// paler patches of his torn robe, and the few small shade shapes on his cloth. On the hero only, never on skin;
-    /// scripts/frame_check.py allows exactly this value there. A starting value, Chan's to tune.
+    /// scripts/frame_check.py allows exactly this value there. Warmed with it (Chan, 2026-12-22).
     /// </summary>
-    public static readonly Color HeroPaleGrey = Color.FromHtml("#c9c3b8");
+    public static readonly Color HeroPaleGrey = Color.FromHtml("#d0c5ae");
 
     /// <summary>On the hero a part in front of another gets its line from this far off it (metres), and his fingers get lines
     /// between them while a screen pixel covers less than <see cref="FingerLinesM"/> of him (further off they would close up).</summary>
@@ -282,14 +293,6 @@ public static class Brand
 
     /// <summary>A fighter's fold lines (Chan, Q5) are drawn where the surface turns this sharply, in degrees: more = fewer lines, 180 = none.</summary>
     public const float FoldCreaseDegrees = 45f;
-
-    /// <summary>
-    /// The chamber: a surface laid out darker than this (ChamberRoom's tones, 0 black to 1 white) is ink, the rest paper. At
-    /// 0.15 the racks' insides, the doorways and the iron are black and every frame, railing and beam is paper with its lines:
-    /// about 15% of a fight frame is black, and a fighter in black stands out from the racks. At 0.5 the racks and railings are
-    /// solid black too, about 23% (the brand asks for under a fifth).
-    /// </summary>
-    public const float RoomInkBelow = 0.15f;
 
     /// <summary>The foot shadow: how far the pool reaches past the feet (metres), and how it shrinks to
     /// <see cref="ShadowSmallest"/> of its size for a fighter <see cref="ShadowRiseM"/> metres up (the top of a full 纵云梯).</summary>

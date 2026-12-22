@@ -1437,9 +1437,11 @@ namespace Shaolin36.Core.Fighters
             var t = Technique!;
             Technique? into;
             if (slot == Slot)
-                into = t.AutoChain || !t.HasNext ? null : Loadout.Book.NextOf(t);
+                into = t.AutoChain ? null : t.HasNext ? Loadout.Book.NextOf(t)
+                    // (a variant that ends there, 罗汉拳's charged 4th: on to a 5th its string has by now, like from any other move)
+                    : t.Chains && !t.IsGrab ? Loadout.ChainEntry(slot, t.ChainNumber) : null;
             else
-                into = t.Chains && !t.IsGrab ? Loadout[slot]?.ChainEntryAfter(t.ChainNumber, Loadout.Book.Find) : null;
+                into = t.Chains && !t.IsGrab ? Loadout.ChainEntry(slot, t.ChainNumber) : null;
             // 虎形拳 Lv3 (Chan, 2026-12-17): a later hit may have stick variants too (its 2nd hit: toward them a double punch, to
             // the side the claw sweeps), picked by the stick as it is chained into, like a fresh press's (Directional).
             if (into != null && CanUse(into)) into = Directional(into);

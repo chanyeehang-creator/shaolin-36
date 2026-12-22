@@ -125,13 +125,14 @@ public class HuxingQuanLevelTests
         Assert.True(fa.StaminaCost + fb.StaminaCost > h2.StaminaCost);
         Assert.True(fa.AutoChain);
         Assert.Equal(("huxing_quan_f2b", "huxing_quan_3"), (fa.Next, fb.Next));
-        // Lv3 B: two light 上路 sweeps, quicker than hits 2 and 3, less damage and stun, short reach.
+        // Lv3 B: two light 上路 sweeps, quicker than hits 2 and 3, short reach; less damage and stamina, more stun (Chan, 2026-12-23).
         var (s2, s3) = (T("huxing_quan_s2"), T("huxing_quan_s3"));
         Assert.Equal((Weight.Light, HitHeight.High, 2), (s2.Weight, s2.Height, s2.ChainNumber));
         Assert.Equal((Weight.Light, HitHeight.High, 3), (s3.Weight, s3.Height, s3.ChainNumber));
         Assert.True(s2.StartupFrames < h2.StartupFrames && s3.StartupFrames < h3.StartupFrames);
         Assert.True(s2.Damage < h2.Damage && s3.Damage < h3.Damage);
-        Assert.True(Rules.StunOf(s2) < Rules.StunOf(h2) && Rules.StunOf(s3) < Rules.StunOf(h3));
+        Assert.True(s2.StaminaCost < h2.StaminaCost && s3.StaminaCost < h3.StaminaCost);
+        Assert.True(Rules.StunOf(s2) > Rules.StunOf(h2) && Rules.StunOf(s3) > Rules.StunOf(h3));
         Assert.True(s2.ReachCm < h2.ReachCm && s3.ReachCm < h3.ReachCm);
         Assert.Equal("huxing_quan_s3", s2.Next);
         // Lv4 A: four light 中路 claws, low stun, moving forward; the 4-hit 虎形拳 out-damages 罗汉拳's four.
@@ -262,9 +263,11 @@ public class HuxingQuanLevelTests
         Assert.Equal(new[] { "huxing_quan_1", "huxing_quan_s2", "huxing_quan_s3", "huxing_quan_4a1", "huxing_quan_4a2", "huxing_quan_4a3", "huxing_quan_4a4" },
             Mine(hits));
         Assert.All(hits.Where(h => h.Attacker == Side.One), h => Assert.True(h.Landed, h.Technique.Id));
+        // The second sweep comes about twice as fast after the first as hit 3 after hit 2 (17 frames; Chan, 2026-12-23).
+        Assert.Equal(9, hits.Single(h => h.Technique.Id == "huxing_quan_s3").Tick - hits.Single(h => h.Technique.Id == "huxing_quan_s2").Tick);
         // Both ways the same (not mirrored), and more Qi on each sweep.
         Assert.False(d.One.PosesMirrored);
-        Assert.Equal(150, d.One.Loadout.Effective(T("huxing_quan_s3")).Level.QiGainPct);
+        Assert.Equal(200, d.One.Loadout.Effective(T("huxing_quan_s3")).Level.QiGainPct);
     }
 
     // ---------- Lv4 ----------
@@ -305,5 +308,19 @@ public class HuxingQuanLevelTests
         Assert.True(hits.Last().Landed);
         Assert.Equal(FighterState.Stagger, d.Two.State);
         Assert.Equal(60, hits.Last().HitstunFrames);
+    }
+
+    [Fact]
+    public void Lv4B_the_crouching_blow_reaches_them_wherever_the_string_began()
+    {
+        // Chan, 2026-12-23: it missed too often. From touching to as far off as the pounce lands, after hits 2 and 3 or the sweeps.
+        foreach (var stick in new[] { MoveInput.None, MoveInput.WalkLeft })
+            for (int apart = 80; apart <= 240; apart += 10)
+            {
+                var d = Fight(Leveled("AABB"), apart);
+                var hits = Run(d, 260, Mash, stick: _ => d.One.Technique?.Id == "huxing_quan_1" ? stick : MoveInput.None,
+                    until: x => x.Hits.Any(h => h.Technique.Id == "huxing_quan_4b"));
+                Assert.True(hits.LastOrDefault()?.Technique.Id == "huxing_quan_4b" && hits.Last().Landed, $"from {apart} cm, stick {stick.Right}");
+            }
     }
 }

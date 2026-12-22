@@ -1,7 +1,7 @@
 // The Ink theme (README.md:32, 02-interface.md:49-51): the same page inverted, for pause, defeat, and the frozen frames of a
 // perfect clash or a KO. A pass over the 3D world under the HUD (the HUD draws itself in its own Ink colours on top): each
 // pixel is read as a Paper-theme colour and given its Ink-theme value from tokens.json, as Brand.cs copies them in.
-// - Paper, ink and the greys between them (paper-shade, ink-pale, ink-faded, the hero's two greys, the anti-aliased edge of an
+// - Paper, ink and the greys between them (paper-shade, the rooms' washes, ink-pale, ink-faded, the hero's two greys, the anti-aliased edge of an
 //   ink line on paper) lie on one line from paper to ink. Each tone keeps its place on that line, mapped piece by piece through
 //   the neutral tokens, so every token lands on its own Ink value and an edge between two of them stays an edge, with no fringe.
 // - A pigment, or a pigment's edge against paper or ink, becomes that pigment's Ink value over the background's Ink value.
@@ -11,7 +11,7 @@
 shader_type canvas_item;
 render_mode unshaded;
 
-const int NEUTRALS = 5;
+const int NEUTRALS = 8;
 const int PIGMENTS = 6;
 
 uniform sampler2D screen : hint_screen_texture, filter_nearest, repeat_disable;
@@ -39,6 +39,8 @@ void fragment() {
 		if (t <= neutral_at[i]) {
 			float k = (t - neutral_at[i - 1]) / max(neutral_at[i] - neutral_at[i - 1], 1e-5);
 			grey = mix(neutral_ink[i - 1], neutral_ink[i], k);
+			// (The warm tones bow a little off the straight line: measured from the line through them, they are on the page.)
+			best = min(best, distance(c, mix(neutral_paper[i - 1], neutral_paper[i], k)));
 			break;
 		}
 	}

@@ -72,22 +72,22 @@ public partial class RoomShots : Node3D
             ("2_circled_side", new(0, -1.5f), new(0, 1.5f), false),
             ("3_circled_other_side", new(0, 1.5f), new(0, -1.5f), false),
             ("4_your_back_to_the_way_in", new(-h + 0.3f, 0.5f), new(-h + 3f, 0), false),
-            ("5_your_back_to_the_railing", new(0.5f, -h + 0.3f), new(0, -h + 3f), false),
+            ("5_your_back_to_the_side", new(0.5f, -h + 0.3f), new(0, -h + 3f), false),
             ("6_corner", new(-h + 0.4f, -h + 0.4f), new(-h + 2.5f, -h + 2.5f), false),
             ("7_them_at_the_doors", new(h - 3.2f, 0.4f), new(h - 0.4f, 0), false),
             ("8_roam_to_the_doors", new(0, 0), new(99, 0), true),
             // Touching the room (Chan, 2026-12-21: what a fighter touches must stay): at the way out's door, your shoulder to
-            // a side rack, and them pressed into the far racks.
+            // the side, and them pressed into the far wall.
             ("15_you_touch_the_way_out", new(h, ChamberRoom.DoorZ(0, 2)), new(99, 0), true),
-            ("16_your_shoulder_to_the_racks", new(h - 2.5f, h), new(99, 0), true),
-            ("17_them_pressed_into_the_racks", new(h - 3f, -1.6f), new(h, -2.2f), false),
+            ("16_your_shoulder_to_the_side", new(h - 2.5f, h), new(99, 0), true),
+            ("17_them_pressed_into_the_wall", new(h - 3f, -1.6f), new(h, -2.2f), false),
         };
         foreach (var s in shots) await Shot(s.name, s.me, s.them, s.roam);
         await Overview("9_overview");
         // Close-ups of the paint: a side rack across the aisle, and the far wall's doors.
         Stand(new(-1.5f, 0), new(1.5f, 0), false);
-        await Look("13_rack_close", new Vector3(0.6f, 1.7f, h - 0.6f), new Vector3(-0.4f, 1.4f, h + 2.6f));
-        await Look("14_doors_close", new Vector3(h - 4.2f, 1.9f, -1.2f), new Vector3(h, 2.1f, 0.2f));
+        await Look("13_rack_close", new Vector3(0.9f, 1.7f, h - 1.4f), new Vector3(-0.2f, 1.4f, h + 1.6f));
+        await Look("14_doors_close", new Vector3(h - 4.2f, 1.9f, -1.2f), new Vector3(h, 2.3f, 0.2f));
         // The far wall has exactly the chamber's ways out (Chan): one (before the mini boss and the boss) and three.
         Build(_widthCm, 1);
         await Shot("8b_one_door", new(0, 0), new(99, 0), true);
@@ -163,8 +163,8 @@ public partial class RoomShots : Node3D
         _camera.Position = eye;
         _camera.LookAt(look, Vector3.Up);
         var chest = new Vector3(0, 1.2f, 0);
-        if (roam) _room.Cutaway(eye, me + chest);
-        else _room.Cutaway(eye, me + chest, them + chest);
+        if (roam) _room.Cutaway(eye, 1, me + chest);
+        else _room.Cutaway(eye, 1, me + chest, them + chest);
     }
 
     private async System.Threading.Tasks.Task Shot(string name, Vector2 me, Vector2 them, bool roam)
@@ -180,8 +180,8 @@ public partial class RoomShots : Node3D
     {
         Stand(new(-1.5f, 0), new(1.5f, 0), false);
         float h = _room.Half;
-        _room.Cutaway(new Vector3(0, -100, 0));   // nothing hidden
-        _camera.Position = new Vector3(-h - 0.2f, 6.2f, -h - 2.2f);
+        _room.Cutaway(new Vector3(0, -100, 0), 1);   // nothing hidden
+        _camera.Position = new Vector3(-h - 0.7f, 4.9f, -h - 1.5f);
         _camera.LookAt(new Vector3(h * 0.4f, 0.5f, h * 0.3f), Vector3.Up);
         await Save(name);
     }
@@ -212,7 +212,7 @@ public partial class RoomShots : Node3D
     /// <summary>A free camera at <paramref name="eye"/> looking at <paramref name="at"/>, nothing hidden.</summary>
     private async System.Threading.Tasks.Task Look(string name, Vector3 eye, Vector3 at)
     {
-        _room.Cutaway(new Vector3(0, -100, 0));
+        _room.Cutaway(new Vector3(0, -100, 0), 1);
         _camera.Position = eye;
         _camera.LookAt(at, Vector3.Up);
         await Save(name);

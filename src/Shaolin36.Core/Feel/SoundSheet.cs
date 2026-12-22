@@ -164,6 +164,9 @@ namespace Shaolin36.Core.Feel
         /// <summary>The fights' music, looped (its loop point is in the file's import settings). <see cref="MusicBoss"/>, if there is one, for the boss.</summary>
         public const string MusicFight = "music_fight", MusicBoss = "music_boss";
 
+        /// <summary>The later floors' music (Chan, 2026-12-22: 11 to 20; run.csv deep_music_from), instead of <see cref="MusicFight"/>.</summary>
+        public const string MusicFightDeep = "music_fight_deep";
+
         /// <summary>The opening theme (Chan, 2026-12-22): on the title screen, until a run starts; then <see cref="MusicFight"/>.</summary>
         public const string MusicTitle = "music_title";
 
@@ -171,7 +174,7 @@ namespace Shaolin36.Core.Feel
         public static readonly string[] Named =
         {
             HitLight, HitMedium, HitHeavy, Block, Parry, WhooshLight, WhooshMedium, WhooshHeavy, Finisher, PerfectClash, StunBreak,
-            Lianqi, LianqiBuff, LianqiHeal, JogSteps, RunSteps, QuickStepLead, QuickStepFollow, MusicFight, MusicBoss, MusicTitle,
+            Lianqi, LianqiBuff, LianqiHeal, JogSteps, RunSteps, QuickStepLead, QuickStepFollow, MusicFight, MusicFightDeep, MusicBoss, MusicTitle,
         };
 
         private readonly List<SoundFile> _all;

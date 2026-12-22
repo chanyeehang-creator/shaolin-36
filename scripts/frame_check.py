@@ -21,6 +21,10 @@ For every <scene>.png in the folder (with its _check/<scene>.nohud.png, .world.p
      count: a shape is ink at least SHAPE_PX wide each way.
   6. In the line-up scenes, the black and white on each fighter (Chan, Q3): the easy enemy mostly black, the medium mostly
      white, the boss a mix, the thin mob (a second easy enemy, 2026-12-21) a white tunic over black trousers.
+  7. The room alone (.room.png: no HUD, no fighters; the environment brief, 2026-12-22): nothing but its five flat tones, and
+     the share of paper, washes and black. 40-60% paper and 8-15% black are a guide, reported, never a failure (Chan). On the
+     floor only paper, wash-pale and line. The washes are the room's alone: none on a fighter or in the interface. (They are
+     close to the hero's greys, so each is read against its own palette.)
 Writes <folder>/frame-check.md and, for each scene, _check/<scene>.check.png marking what failed (grey in red, stray colour
 in magenta, a hero's grey off the hero in orange) over a faded copy of the frame.
 """
@@ -50,6 +54,9 @@ LINE_UP = {"easy": (0.5, 1.0, "mostly black"), "medium": (0.0, 0.5, "mostly whit
 EMBLEM_MAX = 0.02        # an enemy may carry one small flat emblem in one pigment (Chan, Q2): at most this share of the figure
 
 HERO_GREYS = {"HeroRobeGrey": "hero-robe", "HeroPaleGrey": "hero-pale"}   # Brand.cs: the only greys a fighter may carry
+
+WASHES = ["wash-pale", "wash-mid", "wash-dark"]   # Brand.cs: rooms only
+ROOM_PAPER, ROOM_BLACK = (0.40, 0.60), (0.08, 0.15)   # the brief's guide for a fight frame
 
 PIGMENTS = ["cinnabar", "azurite", "malachite", "gamboge", "malachite-pale", "ochre"]
 NEVER_ON_FIGHTERS_OR_FLOOR = ["ink-pale", "ink-faded", "paper-shade"]
@@ -250,20 +257,29 @@ def check_scene(folder, scene, tokens, greys):
                 palette[n + "@ink"] = tokens[n]["ink"]
                 pigments.append(n + "@ink")
     palette.update(greys)
+    # The washes belong to the room: a fighter or the interface is read without them, and the room without the hero's greys.
+    washes = {n: palette.pop(n) for n in WASHES if n in palette}
+    room_palette = {n: palette[n] for n in ("paper", "paper-shade", "ink", "ink-pale")} | washes   # (paper-shade: the farthest ridge)
+    whole = palette | washes
     frame = Image.open(os.path.join(folder, scene + ".png")).convert("RGB")
     total = frame.size[0] * frame.size[1]
-    a = Classified(frame, palette)
+    a = Classified(frame, whole)
     nohud = Image.open(check + ".nohud.png").convert("RGB")
     w = Classified(Image.open(check + ".world.png").convert("RGB"), palette)
     c1 = Classified(Image.open(check + ".nosignal.png").convert("RGB"), palette)
     c2 = Classified(Image.open(check + ".noplaceholder.png").convert("RGB"), palette)
+    w_room = Classified(Image.open(check + ".world.png").convert("RGB"), whole)
     player, opponent, floor, world = regions(Image.open(check + ".mask.png"))
     rows = []
 
     # 1. No grey on the fighters or the floor (the world alone: no HUD, and no placeholders, since a hit flash tints the floor).
     grey = erode(either(w.off_grey, w.token(*NEVER_ON_FIGHTERS_OR_FLOOR)))
-    robe_world = erode(w.token(*greys))
-    grey = either(grey, without(robe_world, player))      # his greys are allowed on the hero alone
+    # On the floor: paper, wash-pale and line. Nothing darker, and no tone that is none of the page's.
+    floor_grey = erode(either(w_room.off_grey, w_room.token("wash-mid", "wash-dark", *NEVER_ON_FIGHTERS_OR_FLOOR)))
+    grey = either(both(grey, either(player, opponent)), both(floor_grey, floor))
+    # His greys are allowed on the hero alone. (In the room a grey is his only if it is nearer his value than any wash.)
+    robe_world = either(both(erode(w.token(*greys)), either(player, opponent)), erode(w_room.token(*greys)))
+    grey = either(grey, without(robe_world, player))
     # The interface: wherever the HUD changes the frame (and a couple of pixels round it).
     hud = threshold(max_channel(ImageChops.difference(frame, nohud)), 8).filter(ImageFilter.MaxFilter(5))
     # (His robe's tails can swing a hair between the two pictures, which would pass for interface: not on him.)
@@ -298,6 +314,18 @@ def check_scene(folder, scene, tokens, greys):
         rows.append(("Solid black under a fifth", "passed" if ink <= BLACK_MAX * total else "failed", f"{pct(ink, total)} ink"))
     else:
         rows.append(("Solid black under a fifth", "doesn't apply", f"a menu screen ({pct(ink, total)} ink)"))
+
+    # 7. The room alone.
+    if os.path.exists(check + ".room.png") and note.get("gameplay", True):
+        r = Classified(Image.open(check + ".room.png").convert("RGB"), room_palette)
+        off = count(erode(r.off))
+        rows.append(("The room: only its flat tones", "passed" if off <= GREY_ALLOWED * total else "failed", f"{off} pixels of anything else, {pct(off, total)}"))
+        share = {n: count(r.token(*names)) / total for n, names in (("paper", ["paper"]), ("wash", WASHES), ("black", ["ink"]))}
+        dark = count(r.token("wash-dark")) / total
+        inside = lambda v, span: "in the guide" if span[0] <= v <= span[1] else "outside the guide"
+        rows.append(("The room's paper (guide 40-60%)", inside(share["paper"], ROOM_PAPER), f"{100 * share['paper']:.1f}%"))
+        rows.append(("The room's washes", "measured", f"{100 * share['wash']:.1f}%, wash-dark {100 * dark:.1f}% of the frame"))
+        rows.append(("The room's black, lines too (guide 8-15%)", inside(share["black"], ROOM_BLACK), f"{100 * share['black']:.1f}%"))
 
     # 5. The largest black shape is a fighter's (the world alone: no HUD).
     if note.get("gameplay", True) and count(player) and count(opponent):

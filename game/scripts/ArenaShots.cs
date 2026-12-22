@@ -4,6 +4,7 @@ using Godot;
 using Shaolin36.Core.Combat;
 using Shaolin36.Core.Feel;
 using Shaolin36.Core.Fighters;
+using Shaolin36.Core.Runs;
 
 namespace Shaolin36.Game;
 
@@ -63,6 +64,55 @@ public partial class Arena
         look = them with { Y = round.High * size };
         spot = look + front.Normalized().Rotated(Vector3.Up, Mathf.DegToRad(round.Degrees)) * round.Off * size;
     }
+
+    /// <summary>The room to build whatever the chamber, for its pictures (null: the chamber's own, <see cref="RoomWanted"/>).</summary>
+    internal ChamberRoom.RoomKind? ShotRoom { get; private set; }
+
+    /// <param name="big">On the mini boss's and the boss's floor (boss_arena_width).</param>
+    internal void ShotBuildRoom(ChamberRoom.RoomKind kind, bool big = false)
+    {
+        ShotRoom = kind;
+        if (big)
+        {
+            _duel.ArenaWidthCm = _rules.BossArenaWidth;
+            BuildFloor(_duel.ArenaWidthCm);   // (the chamber with it)
+            return;
+        }
+        BuildRoom(_floorWidthCm, RoomExits);
+    }
+
+    /// <summary>The run's chamber as it stands: its enemy's tier, its room, its floor (cm), and what is wrong with them ("" if nothing).</summary>
+    internal (EnemyTier? Tier, ChamberRoom.RoomKind Room, int Floor, string Wrong) ShotChamber()
+    {
+        var tier = _run.Chamber == 0 ? (EnemyTier?)null : _run.Enemy!.Tier;
+        var (room, floor) = tier switch
+        {
+            EnemyTier.Rare => (ChamberRoom.RoomKind.MoonGate, _rules.ArenaWidth),
+            EnemyTier.Miniboss => (ChamberRoom.RoomKind.BuddhaHall, _rules.BossArenaWidth),
+            EnemyTier.Boss => (ChamberRoom.RoomKind.Summit, _rules.BossArenaWidth),
+            _ => (ChamberRoom.RoomKind.ScriptureHall, _rules.ArenaWidth),
+        };
+        string wrong = _room!.Kind != room ? $"the room should be {room}"
+            : _floorWidthCm != floor || _duel.ArenaWidthCm != floor || Mathf.RoundToInt(_room.Half * 200) != floor ? $"the floor should be {floor} (duel {_duel.ArenaWidthCm}, room {_room.Half * 200:0})"
+            : _room.Exits != _run.ExitDoorCount ? $"{_room.Exits} doors, not {_run.ExitDoorCount}" : "";
+        return (tier, _room.Kind, _floorWidthCm, wrong);
+    }
+
+    internal float ShotSolid => _room!.ShotSolid;
+    internal Vector3 ShotCameraAt => _camera.GlobalPosition;
+
+    /// <summary>Moves the fighters without placing the camera anew: it follows as in play.</summary>
+    internal void ShotMove((int x, int z) you, (int x, int z) foe)
+    {
+        ShotStand(you, foe);
+        _cameraPlaced = true;
+    }
+
+    /// <summary>The summit courtyard with its sky or without (for the speed test).</summary>
+    internal void ShotSky(bool shown) => _room!.SkyShown = shown;
+
+    /// <summary>A free camera (where it is, what it looks at; metres), for a close look at the room.</summary>
+    internal (Vector3 Eye, Vector3 Look)? ShotLook { get; set; }
 
     private static void SideOn(Vector3 me, Vector3 them, Vector3 right, out Vector3 spot, out Vector3 look)
     {
@@ -127,6 +177,16 @@ public partial class Arena
         _opponentMode = at;
         NewDuel();
         ShowModel(true);
+    }
+
+    /// <summary>Stands both fighters at these spots on the floor (centimetres), facing each other; the camera goes straight there.</summary>
+    internal void ShotStand((int x, int z) you, (int x, int z) foe)
+    {
+        _duel.One.Position = Shaolin36.Core.FloorPoint.FromCm(you.x, you.z);
+        _duel.Two.Position = Shaolin36.Core.FloorPoint.FromCm(foe.x, foe.z);
+        _duel.One.Facing = _duel.Two.Position - _duel.One.Position;
+        _duel.Two.Facing = _duel.One.Position - _duel.Two.Position;
+        _cameraPlaced = false;
     }
 
     /// <summary>The plain practice floor instead of the chamber (F6).</summary>
