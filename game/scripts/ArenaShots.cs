@@ -80,6 +80,9 @@ public partial class Arena
         BuildRoom(_floorWidthCm, RoomExits);
     }
 
+    /// <summary>The summit courtyard with its sky or without (for the speed test).</summary>
+    internal void ShotSky(bool shown) => _room!.SkyShown = shown;
+
     /// <summary>A free camera (where it is, what it looks at; metres), for a close look at the room.</summary>
     internal (Vector3 Eye, Vector3 Look)? ShotLook { get; set; }
 

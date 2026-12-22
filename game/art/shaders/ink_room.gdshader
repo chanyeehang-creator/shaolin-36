@@ -38,7 +38,7 @@ uniform sampler2D statue_lines : filter_linear_mipmap, repeat_disable, hint_defa
 uniform vec2 slab = vec2(2.0, 1.8);
 
 // (GRAIN marks timber, VOID the dark beyond a door: plain tones for now.)
-const int PLAIN = 0, GRAIN = 1, FLOOR = 2, SCROLL_END = 3, BORDER = 4, WRITING = 5, VOID = 6, STATUE = 7;
+const int PLAIN = 0, GRAIN = 1, FLOOR = 2, SCROLL_END = 3, BORDER = 4, WRITING = 5, VOID = 6, STATUE = 7, BRICK = 8;
 
 varying vec3 world_pos;
 // Worked out at each corner, so a pixel only blends them: the surface's tone in the light and one step down, how it faces the
@@ -126,6 +126,12 @@ void fragment() {
 		float r = length(UV), per_pixel = fwidth(r);
 		black = 1.0 - past(r, 0.2);
 		if (per_pixel < 0.16) black = max(black, stroke(r - 0.58, per_pixel, hair_px, VIEWPORT_SIZE.y));
+	} else if (kind == BRICK) {
+		// Courses of long stones, each half a stone on from the last, their joints short broken hair lines like the floor's.
+		vec2 p = UV / vec2(0.62, 0.22), per_pixel = fwidth(UV);
+		float row = floor(p.y), seam = round(p.y), along = p.x + 0.5 * mod(row, 2.0), column = round(along);
+		black = stroke((along - column) * 0.62, per_pixel.x, hair_px, VIEWPORT_SIZE.y) * broken(p.y - row, vec2(column, row + 31.0));
+		black = max(black, stroke((p.y - seam) * 0.22, per_pixel.y, hair_px, VIEWPORT_SIZE.y) * broken(fract(p.x), vec2(floor(p.x) + 91.0, seam)));
 	} else if (kind == WRITING) {
 		black = 1.0 - past(texture(writing, UV).r, 0.5);
 	}
