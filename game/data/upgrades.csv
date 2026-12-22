@@ -57,7 +57,7 @@ huxing_quan_1,1,B,Hold the 1st hit to charge it in the tiger pose: a heavy pounc
 huxing_quan_1,2,A,The 1st hit (not charged) is unhittable all through its wind-up,invincible_startup@huxing_quan_1=1
 huxing_quan_1,2,B,The 1st hit (not charged) goes through blocks,unblockable@huxing_quan_1=1
 huxing_quan_1,3,A,2nd hit with the stick toward the enemy: a fast double punch from one press,forward@huxing_quan_2=huxing_quan_f2a qi_gain_pct@huxing_quan_f2a=50 qi_gain_pct@huxing_quan_f2b=50
-huxing_quan_1,3,B,2nd hit with the stick to the side: a claw sweep to the left then press again for one to the right (more Qi),sideways@huxing_quan_2=huxing_quan_s2 qi_gain_pct@huxing_quan_s2=150 qi_gain_pct@huxing_quan_s3=150
+huxing_quan_1,3,B,2nd hit with the stick to the side: two fast claw sweeps: to the left then press again for one to the right (less damage but more stun and Qi),sideways@huxing_quan_2=huxing_quan_s2 qi_gain_pct@huxing_quan_s2=200 qi_gain_pct@huxing_quan_s3=200
 huxing_quan_1,4,A,A 4th hit: four spinning claws from one press that can't be cut short,next@huxing_quan_3=huxing_quan_4a1 next@huxing_quan_s3=huxing_quan_4a1 qi_gain_pct@huxing_quan_4a1=50 qi_gain_pct@huxing_quan_4a2=50 qi_gain_pct@huxing_quan_4a3=50 qi_gain_pct@huxing_quan_4a4=50
 huxing_quan_1,4,B,A 4th hit: a crouching heavy blow with high stun that staggers,next@huxing_quan_3=huxing_quan_4b next@huxing_quan_s3=huxing_quan_4b stagger_frames@huxing_quan_4b=60
 # 扫堂腿 (Chan, 力之房): kicks 1 and 2 (tap) are saotang_tui_1 and _2; the charged sweep (held) is saotang_tui_c.

@@ -94,7 +94,7 @@ up.huxing_quan_1.1B,Hold the 1st hit to charge it in the tiger pose: a heavy pou
 up.huxing_quan_1.2A,The 1st hit (not charged) is unhittable all through its wind-up,第一击不蓄力时，起手期间不会被击中。,draft
 up.huxing_quan_1.2B,The 1st hit (not charged) goes through blocks,第一击不蓄力时，无视格挡。,draft
 up.huxing_quan_1.3A,2nd hit with the stick toward the enemy: a fast double punch from one press,向前出第二击：按一次快速连打两拳。,draft
-up.huxing_quan_1.3B,2nd hit with the stick to the side: a claw sweep to the left then press again for one to the right (more Qi),向左右出第二击：左爪横扫，再按接右爪，聚气更多。,draft
+up.huxing_quan_1.3B,2nd hit with the stick to the side: two fast claw sweeps: to the left then press again for one to the right (less damage but more stun and Qi),向左右出第二击：左爪横扫，再按紧接右爪。伤害较低，晕击与聚气更高。,draft
 up.huxing_quan_1.4A,A 4th hit: four spinning claws from one press that can't be cut short,增加第四击：按一次旋身连抓四爪，途中不能中断。,draft
 up.huxing_quan_1.4B,A 4th hit: a crouching heavy blow with high stun that staggers,增加第四击：伏身重击，晕击极高，并造成硬直。,draft
 up.saotang_tui_1.1A,Normal kicks reach 25% further,普通扫腿的距离增加 25%。,draft

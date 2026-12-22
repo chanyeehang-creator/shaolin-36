@@ -247,25 +247,28 @@ huxing_quan_3,虎形拳 3 虎扑,waigong,light,false,14,4,22,4,2,8,0,10,true,26,
 #           between them (qi_gain_pct 50 each). Then 虎形拳 3. Chain 2 for both.
 #   s2, s3 (Lv3 B, the stick to either side as hit 2 is pressed, the same either way): both claws sweep from his right to his
 #           left (s2, chain 2), and pressed again whatever the stick, back from his left to his right (s3, chain 3): 上路, light,
-#           short reach (110), quicker than hits 2 and 3 (8 and 10 frames, were 10 and 14), less damage (6, 7) and stun (12
-#           each), more Qi (qi_gain_pct 150). The 4th hits follow s3 as they follow hit 3.
+#           short reach (110). Chan, 2026-12-23, to feel different from hits 2 and 3: the second follows the first in 9 frames
+#           (0.15 s; was 13, hits 2 to 3 take 17: s3's wind-up 10 -> 6), less damage (5, 6; were 6, 7; hits 2 and 3: 8, 10) and
+#           stamina (4 each; were 5; 6, 8), but more stun (30 each; were 12; 20 each) and double Qi (qi_gain_pct 200, was 150).
+#           The 4th hits follow s3 as they follow hit 3.
 #   4a1-4a4 (Lv4 A, a 4th hit): a spiral, one press, four claws while turning round twice and moving on 20 cm a claw (left,
 #           right, left back hand, right), all light 中路; it can't be cut short until the fourth (auto_chain). 4 damage each:
 #           the 4-hit 虎形拳 deals 42 (罗汉拳's four: 31); low stun (5 each), medium Qi (qi_gain_pct 50 each: two hits' worth),
 #           20 stamina in all.
-#   4b (Lv4 B, a 4th hit): a crouching heavy blow, 下路, 18-frame wind-up, short reach (115): 8 damage (34 in all, a little
+#   4b (Lv4 B, a 4th hit): a crouching heavy blow, 下路, 18-frame wind-up, short reach (122), but he steps 35 cm in over the
+#           wind-up (Chan, 2026-12-23: it missed too often; hits 2 and 3 leave them up to 145 cm off, it reached 130): 8 damage (34 in all, a little
 #           more than 罗汉拳's 31), heavy stun (70) and a 1 s stagger (upgrades.csv stagger_frames 60).
 huxing_quan_1c,虎形拳 1 蓄力长扑 (charged long pounce),waigong,medium,false,30,6,17,5,2,9,0,8,true,34,120,huxing_quan_2,17,0,,,,90,60,0,,,,,,250,,,,,,,,,,,,,true,90,,,,,,,,,,1,,下路,,,,21,,16,,,,m,,huxing_quan_1,,,,,,
 huxing_quan_1h,虎形拳 1 蓄力重扑 (charged heavy pounce),waigong,heavy,false,30,6,17,5,2,10,0,10,true,34,120,huxing_quan_2,17,0,,,,90,60,0,,,,,,125,,,,,,,,,,,,,true,90,,,,,,,,,,1,,下路,,,,21,,16,,,,m,80,huxing_quan_1,,,,,,
 huxing_quan_f2a,虎形拳 2 双冲拳 1 (double punch),waigong,light,false,10,3,8,4,2,5,0,5,true,20,120,huxing_quan_f2b,1,0,,,,10,60,0,,,,,,15,,,,,,,,true,,,,,,,,,,,,,,,,2,,中路,,,,,,,,,,r,12,huxing_quan_1,,,,,,
 huxing_quan_f2b,虎形拳 2 双冲拳 2 (double punch),waigong,light,false,6,3,18,4,2,5,0,5,true,24,120,huxing_quan_3,6,0,,,,15,60,0,,,,,,10,,,,,,,,,,,,,,,,,,,,,,,,2,,中路,,,,,,,,,,r,12,huxing_quan_1,,,,,,
-huxing_quan_s2,虎形拳 2 左扫爪 (left claw sweep),waigong,light,false,8,3,16,4,2,5,0,6,true,24,110,huxing_quan_s3,6,0,,,,10,90,0,,,,,,10,,,,,,,,,,,,,,,,,,,,,,,,2,,上路,,,,,,,,,,r,12,huxing_quan_1,,,,,,
-huxing_quan_s3,虎形拳 3 右扫爪 (right claw sweep),waigong,light,false,10,3,20,4,2,5,0,7,true,24,110,,6,0,,,,30,90,0,,,,,,10,,,,,,,,,,,,,,,,,,,,,,,,3,,上路,,,,,,,,,,l,12,huxing_quan_1,,,,,,
+huxing_quan_s2,虎形拳 2 左扫爪 (left claw sweep),waigong,light,false,8,3,16,4,2,4,0,5,true,24,110,huxing_quan_s3,6,0,,,,10,90,0,,,,,,10,,,,,,,,,,,,,,,,,,,,,,,,2,,上路,,,,,,,,,,r,30,huxing_quan_1,,,,,,
+huxing_quan_s3,虎形拳 3 右扫爪 (right claw sweep),waigong,light,false,6,3,20,4,2,4,0,6,true,24,110,,6,0,,,,30,90,0,,,,,,10,,,,,,,,,,,,,,,,,,,,,,,,3,,上路,,,,,,,,,,l,30,huxing_quan_1,,,,,,
 huxing_quan_4a1,虎形拳 4 旋爪 1 (spinning claws),waigong,light,false,16,3,4,4,2,5,0,4,true,20,125,huxing_quan_4a2,1,0,,,,10,70,0,,,,,,20,,,,,,,,true,,,,,,,,,,,,,,,,4,,中路,,,,,,,,,,l,5,huxing_quan_1,,,,,,
 huxing_quan_4a2,虎形拳 4 旋爪 2 (spinning claws),waigong,light,false,8,3,4,4,2,5,0,4,true,20,125,huxing_quan_4a3,1,0,,,,10,70,0,,,,,,20,,,,,,,,true,,,,,,,,,,,,,,,,4,,中路,,,,,,,,,,r,5,huxing_quan_1,,,,,,
 huxing_quan_4a3,虎形拳 4 旋爪 3 (spinning claws),waigong,light,false,6,3,4,4,2,5,0,4,true,20,125,huxing_quan_4a4,1,0,,,,10,70,0,,,,,,20,,,,,,,,true,,,,,,,,,,,,,,,,4,,中路,,,,,,,,,,l,5,huxing_quan_1,,,,,,
 huxing_quan_4a4,虎形拳 4 旋爪 4 (spinning claws),waigong,light,false,12,4,26,4,2,5,0,4,true,26,125,,6,0,,,,60,70,0,,,,,,20,,,,,,,,,,,,,,,,,,,,,,,,4,,中路,,,,,,,,,,r,5,huxing_quan_1,,,,,,
-huxing_quan_4b,虎形拳 4 伏虎重击 (crouching heavy blow),waigong,heavy,false,18,4,26,6,2,10,0,8,true,30,115,,6,0,,,,60,70,0,,,,,,15,,,,,,,,,,,,,,,,,,,,,,,,4,,下路,,,,,,,,,,r,,huxing_quan_1,,,,,,
+huxing_quan_4b,虎形拳 4 伏虎重击 (crouching heavy blow),waigong,heavy,false,18,4,26,6,2,10,0,8,true,30,122,,6,0,,,,60,70,35,,,,,,15,,,,,,,,,,,,,,,,,,,,,,,,4,,下路,,,,,,,,,,r,,huxing_quan_1,,,,,,
 # 鹤形拳 (外功, Chan 2026-12-17; reference D:\Shaolin 36 pose reference\鹤形拳): the crane. Default moves only: its skill levels
 #           come later with 虎形拳's (Chan: mixing 虎形拳 and 鹤形拳 in a set order will make new 虎鹤双形 moves).
 #   1 亮翅 is no hit but a ready stance (ready): wings spread, one knee up, reached over an 18-frame prepare. It holds there until
