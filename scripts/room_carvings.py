@@ -5,6 +5,8 @@ as black ink lines on white, for game/art/shaders/ink_room.gdshader:
 - carving_panel.png: the panel on each book rack's plinth, a notched frame round a 如意 cloud medallion.
   (Both carvings were the old chamber's; no room uses them since the environment brief's step E2.)
 - hanging_scroll.png: the scripture hall's hanging scroll, abstract brush sweeps down the paper. They are no characters.
+- far_view.png: the mountains past the moon gate, as three masks (far_view.gdshader): red the farthest ridge, green the nearer
+  ones, blue the lines. Across: 1.35 radians either way; up: slopes -0.45 to 0.225 (0 is the eye's own height).
 
 Run: python scripts/room_carvings.py   (writes into game/art/room/; then import: Godot --headless --path game --import)
 """
@@ -167,11 +169,69 @@ def hanging_scroll(path):
     im.resize((W, H), Image.LANCZOS).save(path)
 
 
+def ridge(rng, W, base, every, high, low):
+    """A ridge line across the picture: steep peaks about `every` pixels apart between the rows `high` and `low`, each flank broken
+    by shoulders."""
+    knots, x, up = [(-every, rng.uniform(high, low))], -every / 2, True
+    while x < W + every:
+        reach = rng.uniform(0.0, 0.55) if up else rng.uniform(0.6, 1.0)
+        knots.append((x, high + (low - high) * reach))
+        x += every * rng.uniform(0.32, 0.68)
+        up = not up
+    pts = []
+    for (x0, y0), (x1, y1) in zip(knots, knots[1:]):
+        for t, lean in ((0.0, 0.0), (0.3, rng.uniform(-0.16, 0.04)), (0.62, rng.uniform(-0.04, 0.16))):
+            pts.append((x0 + (x1 - x0) * t, y0 + (y1 - y0) * min(1, max(0, t + lean))))
+    return pts + [knots[-1], (W + every, base), (-every, base)]
+
+
+def far_view(path):
+    W, H = 2048, 512
+    rng = random.Random(8)
+    y = lambda slope: (0.225 - slope) / 0.675 * H   # a slope up from the eye, as a row
+    far, near, line = (Image.new("L", (W * S, H * S), 0) for _ in range(3))
+    df, dn, dl = (ImageDraw.Draw(m) for m in (far, near, line))
+    big = lambda pts: [(px * S, py * S) for px, py in pts]
+
+    def mist(cx, slope, wide, ink):
+        """A bank of cloud: a scalloped top, paper from there down; a few of its lobes carry a hair line."""
+        x = cx - wide / 2
+        top = y(slope)
+        while x < cx + wide / 2:
+            r = rng.uniform(15, 34)
+            edge = abs(x + r - cx) / (wide / 2)                    # lower toward its ends
+            cy = top + 40 * edge * edge + rng.uniform(-5, 5)
+            for d in (df, dn, dl):
+                d.ellipse([(x - 4) * S, (cy - r) * S, (x + 2 * r + 4) * S, (cy + r) * S], fill=0)
+                d.rectangle([(x - 4) * S, cy * S, (x + 2 * r + 4) * S, H * S], fill=0)
+            if ink and rng.random() < 0.7:
+                dl.arc([(x - 4) * S, (cy - r) * S, (x + 2 * r + 4) * S, (cy + r) * S], 190, rng.uniform(290, 345), fill=255, width=int(2.2 * S))
+            x += r * rng.uniform(1.3, 1.7)
+
+    # the sun: a paper disc in a hair line, standing in the gate as the fight's camera looks at it from the middle of the floor
+    sx, sy, sr = 912, y(0.0), 38
+    dl.ellipse([(sx - sr) * S, (sy - sr) * S, (sx + sr) * S, (sy + sr) * S], outline=255, width=int(2.2 * S))
+    farthest = big(ridge(random.Random(12), W, H, 135, y(0.012), y(-0.075)))
+    df.polygon(farthest, fill=255)
+    dl.polygon(farthest, fill=0)   # (it hides the sun's line behind it)
+    for x in range(0, W + 200, 260):
+        mist(x + rng.uniform(-60, 60), -0.088 + rng.uniform(-0.008, 0.008), 250, False)
+    dn.polygon(big(ridge(random.Random(21), W, H, 165, y(-0.03), y(-0.15))), fill=255)
+    for x in range(0, W + 200, 230):
+        mist(x + rng.uniform(-50, 50), -0.165 + rng.uniform(-0.012, 0.012), 330, True)
+    # a last low spur here and there, standing out of the cloud, and the cloud before it
+    dn.polygon(big(ridge(random.Random(5), W, H, 420, y(-0.2), y(-0.36))), fill=255)
+    for x in range(0, W + 200, 210):
+        mist(x + rng.uniform(-50, 50), -0.27 + rng.uniform(-0.015, 0.015), 300, True)
+    Image.merge("RGB", (far, near, line)).resize((W, H), Image.LANCZOS).save(path)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     board(os.path.join(OUT, "carving_board.png"))
     panel(os.path.join(OUT, "carving_panel.png"))
     hanging_scroll(os.path.join(OUT, "hanging_scroll.png"))
+    far_view(os.path.join(OUT, "far_view.png"))
     print("written:", os.path.abspath(OUT))
 
 

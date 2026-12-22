@@ -751,6 +751,19 @@ public partial class FightShots : Node
                     a.ShotStand(you, foe);
                 },
             };
+        // The other rooms from the same cameras: moon_far and so on.
+        foreach (var (kind, prefix, hall) in new[] { (ChamberRoom.RoomKind.MoonGate, "moon", "the moon-gate hall") })
+            foreach (var (name, what, you, foe) in RoomViews)
+                yield return new Scene
+                {
+                    Name = name.Replace("room", prefix), Note = $"{hall}: the fight camera {what}", Extra = true,
+                    Setup = a =>
+                    {
+                        a.ShotPractice("monk");
+                        a.ShotBuildRoom(kind);
+                        a.ShotStand(you, foe);
+                    },
+                };
         yield return new Scene
         {
             Name = "room_shadow_edge", Note = "a close look at the shadows' edges: a rack's and a post's on the floor", Extra = true,
@@ -773,18 +786,23 @@ public partial class FightShots : Node
                 a.ShotRunPress(Slot.Square);
             },
         };
-        yield return RoomCostProbe();
+        yield return RoomCostProbe("perf_room", ChamberRoom.RoomKind.ScriptureHall);
+        yield return RoomCostProbe("perf_moon", ChamberRoom.RoomKind.MoonGate);
     }
 
     /// <summary>The room's cost (perf_room): the GPU time of a frame, standing still, 120 frames looking each way.</summary>
-    private static Scene RoomCostProbe()
+    private static Scene RoomCostProbe(string name, ChamberRoom.RoomKind kind)
     {
         const int settle = 30, count = 120;
         var sums = new double[RoomViews.Length];
         return new Scene
         {
-            Name = "perf_room", Note = "the room's GPU cost, standing still, looking each way", Extra = true, MaxFrames = 1200,
-            Setup = a => a.ShotPractice("monk"),
+            Name = name, Note = "the room's GPU cost, standing still, looking each way", Extra = true, MaxFrames = 1200,
+            Setup = a =>
+            {
+                a.ShotPractice("monk");
+                a.ShotBuildRoom(kind);
+            },
             FilmWhen = (a, n) =>
             {
                 var rid = a.GetViewport().GetViewportRid();
@@ -792,7 +810,7 @@ public partial class FightShots : Node
                 int view = (n - 1) / (settle + count), at = (n - 1) % (settle + count);
                 if (view >= RoomViews.Length)
                 {
-                    GD.Print("perf_room: GPU ms a frame: " + string.Join(", ", RoomViews.Select((v, i) => $"{v.name} {sums[i] / count:0.00}"))
+                    GD.Print($"{name}: GPU ms a frame: " + string.Join(", ", RoomViews.Select((v, i) => $"{v.name} {sums[i] / count:0.00}"))
                              + $", average {sums.Sum() / count / sums.Length:0.00}");
                     return true;
                 }

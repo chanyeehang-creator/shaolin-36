@@ -16,15 +16,18 @@ public partial class ChamberRoom
     private const float ScrollRadius = 0.08f;
     private const float HangWidth = 0.95f, HangHeight = 2.5f, HangMiddle = 2.7f;
 
-    private void ScriptureHall(Wall far, Wall near, Wall left, Wall right, List<float> ways)
+    private void Racks(Wall wall, string name)
     {
-        foreach (var (wall, name) in new[] { (left, "Left"), (right, "Right") })
-            for (int i = 0; i < RackBays; i++)
-            {
-                // (their middles spread with the floor, so the gaps grow on the big one)
-                float middle = (i - (RackBays - 1) / 2f) * 2 * (_half + 0.5f) / RackBays;
-                ScrollRack(wall, middle, $"{name}Rack{i}");
-            }
+        for (int i = 0; i < RackBays; i++)
+        {
+            // (their middles spread with the floor, so the gaps grow on the big one)
+            float middle = (i - (RackBays - 1) / 2f) * 2 * (_half + 0.5f) / RackBays;
+            ScrollRack(wall, middle, $"{name}Rack{i}");
+        }
+    }
+
+    private void HangingScrolls(Wall far, Wall near, List<float> ways)
+    {
         // Beside the doors, half way to the corner post; in the middle where there is none.
         HangingScroll(far, ways.Count == 0 ? 0 : -(ways.Max() + DoorWidth / 2 + LintelPast + _half) / 2, "FarScroll", true);
         HangingScroll(near, (DoorWidth / 2 + LintelPast + _half) / 2, "NearScroll", false);

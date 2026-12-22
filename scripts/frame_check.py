@@ -259,7 +259,7 @@ def check_scene(folder, scene, tokens, greys):
     palette.update(greys)
     # The washes belong to the room: a fighter or the interface is read without them, and the room without the hero's greys.
     washes = {n: palette.pop(n) for n in WASHES if n in palette}
-    room_palette = {n: palette[n] for n in ("paper", "ink", "ink-pale")} | washes
+    room_palette = {n: palette[n] for n in ("paper", "paper-shade", "ink", "ink-pale")} | washes   # (paper-shade: the farthest ridge)
     whole = palette | washes
     frame = Image.open(os.path.join(folder, scene + ".png")).convert("RGB")
     total = frame.size[0] * frame.size[1]

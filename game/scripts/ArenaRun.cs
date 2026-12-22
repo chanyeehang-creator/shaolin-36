@@ -285,7 +285,7 @@ public partial class Arena
                 };
                 marks.AddToGroup(Brand.SignalGroup);
                 door.AddChild(marks);
-                if (room) OnPlaque(marks, door, i, 0.14f, 0.42f);
+                if (room) OnPlaque(marks, door, i, 0.15f, 0.42f);
             }
             var label = new Label3D
             {
@@ -302,7 +302,7 @@ public partial class Arena
             };
             label.AddToGroup(Brand.SignalGroup);
             door.AddChild(label);
-            if (room) OnPlaque(label, door, i, strokes > 0 ? -0.06f : 0, 0.27f);
+            if (room) OnPlaque(label, door, i, strokes > 0 ? -0.03f : 0.02f, 0.27f);
             // The □ button: shows over the door while you stand at it.
             var prompt = new Label3D
             {

@@ -64,6 +64,15 @@ public partial class Arena
         spot = look + front.Normalized().Rotated(Vector3.Up, Mathf.DegToRad(round.Degrees)) * round.Off * size;
     }
 
+    /// <summary>The room to build, for its pictures (until step E6 gives each chamber its own); the chamber is built again in it.</summary>
+    internal ChamberRoom.RoomKind ShotRoom { get; private set; }
+
+    internal void ShotBuildRoom(ChamberRoom.RoomKind kind)
+    {
+        ShotRoom = kind;
+        BuildRoom(_floorWidthCm, RoomExits);
+    }
+
     /// <summary>A free camera (where it is, what it looks at; metres), for a close look at the room.</summary>
     internal (Vector3 Eye, Vector3 Look)? ShotLook { get; set; }
 

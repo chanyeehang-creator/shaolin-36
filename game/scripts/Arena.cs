@@ -515,7 +515,7 @@ public partial class Arena : Node3D
     private void BuildRoom(int widthCm, int exits)
     {
         _room?.QueueFree();
-        _room = new ChamberRoom(widthCm, exits, _inkOn);
+        _room = new ChamberRoom(widthCm, exits, _inkOn, ShotRoom);
         AddChild(_room);
         ShowRoom(_roomOn);
     }
