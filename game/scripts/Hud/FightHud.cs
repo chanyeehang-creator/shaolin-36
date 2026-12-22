@@ -291,12 +291,37 @@ public partial class FightHud : Control
         if (_view.ShowThem)
         {
             Cluster(_view.Them, _them, W - m, -1, px);
-            float y = Brand.GaugeHpY - HpBandHalf - Brand.Space2.Px;
-            if (_view.Rank.Length > 0) Text(_view.Rank.ToUpperInvariant(), Brand.SysLabel, W - m, y, HorizontalAlignment.Right, C(Brand.Ink));
-            if (_view.Name.Length > 0) Text(_view.Name, Brand.TextName, W - m, y - Brand.SysLabel.SizePx - Brand.Space2.Px, HorizontalAlignment.Right, C(Brand.Ink));
+            NamePlate(W - m);
         }
         if (_view.ShowSeals) Rack(m);
         if (_view.ShowChain) Chain(W - m);
+    }
+
+    // A Chinese character's square above and below its baseline, as parts of the type size (both Noto fonts).
+    private const float EmAbove = 0.88f, EmBelow = 0.12f;
+
+    /// <summary>
+    /// The opponent's name over their rank, ending at <paramref name="right"/>, on one paper band like the gauges' (Chan,
+    /// 2026-12-22: the summit's black pine stood behind the name and hid it). Built up from the health band by the type's real
+    /// size: on a small screen the type holds its floor while the layout shrinks.
+    /// </summary>
+    private void NamePlate(float right)
+    {
+        string rank = _view.Rank.ToUpperInvariant(), name = _view.Name;
+        if (rank.Length == 0 && name.Length == 0) return;
+        float Size(Brand.TypeStyle style) => BrandTheme.Size(style, _s) / _s;
+        float Wide(string text, Brand.TypeStyle style) =>
+            text.Length == 0 ? 0 : BrandTheme.Font(style).GetStringSize(text, HorizontalAlignment.Left, -1, BrandTheme.Size(style, _s)).X / _s;
+        float pad = Brand.Space1.Px, side = Brand.StrokeLead + Brand.Space1.Px;   // the side: level with the health band's end
+        float bottom = Brand.GaugeHpY - HpBandHalf - Brand.Space2.Px;
+        float rankSize = rank.Length > 0 ? Size(Brand.SysLabel) : 0, nameSize = name.Length > 0 ? Size(Brand.TextName) : 0;
+        float gap = rankSize > 0 && nameSize > 0 ? Brand.Space1.Px : 0;
+        float wide = Mathf.Max(Wide(rank, Brand.SysLabel), Wide(name, Brand.TextName)) + 2 * side;
+        float high = rankSize + gap + nameSize + 2 * pad;
+        DrawStyleBox(_band, new Rect2(P(right + side - wide, bottom - high), new Vector2(wide, high) * _s));
+        float foot = bottom - pad;
+        if (rankSize > 0) Text(rank, Brand.SysLabel, right, foot - EmBelow * rankSize, HorizontalAlignment.Right, C(Brand.Ink));
+        if (nameSize > 0) Text(name, Brand.TextName, right, foot - rankSize - gap - EmBelow * nameSize, HorizontalAlignment.Right, C(Brand.Ink));
     }
 
     /// <summary>One fighter's cluster, its track starting at <paramref name="x0"/> and running <paramref name="dir"/> (+1 right, -1 left).</summary>
