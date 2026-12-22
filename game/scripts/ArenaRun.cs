@@ -96,6 +96,7 @@ public partial class Arena
             || command == Command.RoomToggle || command == Command.InkToggle || command == Command.HitboxToggle || command == Command.StateColours
             || command == Command.DebugText || command == Command.ReduceFlashing) return false;
 
+        if (TitleUp) return TitleInput(e, command, slot);
         if (_runFighting || RunRoaming)
         {
             if (_runFighting && _duel.IsOver)
@@ -104,26 +105,11 @@ public partial class Arena
                 if (press && _overFrames >= KoPause) FinishRunFight();
                 return true;
             }
+            if (_menuOpen) return PauseInput(e, command, slot);
             if (command == Command.Menu)
             {
-                _menuOpen = !_menuOpen;
-                _pending = 0;
+                OpenPause();
                 RefreshMenu();
-                return true;
-            }
-            if (_menuOpen)
-            {
-                // Paused: Enter gives the run up and starts over.
-                if (command == Command.Restart)
-                {
-                    _menuOpen = false;
-                    _runFighting = false;
-                    _run.Restart();
-                    _runRow = 0;
-                    _runNote = "You gave the run up. A new run:";
-                    RefreshDoors();
-                    RefreshMenu();
-                }
                 return true;
             }
             // At a door, □ goes through it instead of doing its move (Chan: the pad has no other button for it).
@@ -142,12 +128,7 @@ public partial class Arena
             return command == Command.Restart || command == Command.DummyToggle;
         }
 
-        int rows = RunRows();
-        if (command == Command.MenuUp && rows > 0) _runRow = (_runRow + rows - 1) % rows;
-        else if (command == Command.MenuDown && rows > 0) _runRow = (_runRow + 1) % rows;
-        else if (slot != null || command == Command.Restart || (command == Command.Menu && e is InputEventJoypadButton)) Confirm(slot);
-        RefreshMenu();
-        return true;
+        return ScreenInput(e, command, slot);
     }
 
     /// <summary>How many rows the current run screen lets you pick from.</summary>
@@ -167,21 +148,21 @@ public partial class Arena
             case RunPhase.ChooseStarter:
                 var starter = _run.Starters[_runRow];
                 _run.ChooseStarter(_runRow);
-                _runNote = $"You read the scroll of {starter.Name}.";
+                _runNote = $"You've learnt {Words.Move(starter)}.";
                 break;
             case RunPhase.PlaceMove:
                 if (slot == null)
                 {
-                    _runNote = "[color=#ffd11a]Press the button you want it on.[/color]";
+                    _runNote = "Press the button you want it on.";
                     return;
                 }
                 var move = _run.Pending!;
                 if (!_run.Place(slot.Value))
                 {
-                    _runNote = $"[color=#ff6666]{Slots.Label(slot.Value)} already has {_run.Player[slot.Value]!.Name}: a move is never replaced. Pick an empty button.[/color]";
+                    _runNote = $"That button holds {Words.Move(_run.Player[slot.Value]!)}. A technique stays on its button: choose an empty one.";
                     return;
                 }
-                _runNote = $"{move.Name} is on {Slots.Label(slot.Value)}.";
+                _runNote = $"{Words.Move(move)} is on its button.";
                 break;
             case RunPhase.Fight:
                 StartRunFight();
@@ -194,9 +175,8 @@ public partial class Arena
                 break;
             case RunPhase.Victory:
             case RunPhase.Defeat:
-                _run.Restart();
-                _runNote = "A new run:";
-                break;
+                GoToTitle();
+                return;
         }
         _runRow = 0;
         if (_run.Phase == RunPhase.Roam) StartRoam();
@@ -212,9 +192,7 @@ public partial class Arena
         _atDoor = -1;
         NewDuel();
         RefreshDoors();
-        _event.Text = (_runNote.Length > 0 ? _runNote + "\n" : "") + (_run.Chamber == 0
-            ? "Chamber 0: no enemy here. Walk to the door you want (turn the camera with the right stick or Z / C); when its □ shows, press □ to go through."
-            : $"Chamber {_run.Chamber} cleared. Walk to the door you want (turn the camera with the right stick or Z / C); when its □ shows, press □ to go through.");
+        _event.Text = (_runNote.Length > 0 ? _runNote + "\n" : "") + "Walk to a door (turn the camera with the right stick or Z / C). At its □, press □ to go through.";
         _doorLine = "";
         Say(_run.Chamber == 0 ? "Choose a door." : $"Chamber {_run.Chamber} falls.");
         RefreshMenu();
@@ -276,11 +254,32 @@ public partial class Arena
             }
             // The way in: a pad on the floor, in the door's pigment (paper for a door with none) inside an ink line.
             door.AddChild(Pad(DoorPigment(d)?.Paper ?? Brand.Paper.Paper));
+            // Its rarity as short strokes over its name (02-interface.md: common one in ink, uncommon two in malachite, rare
+            // three in azurite, the boss four in gamboge; Q20: none on chamber 1's new-technique doors), the name in ink.
+            int strokes = RarityStrokes(d);
+            if (strokes > 0)
+            {
+                var marks = new Label3D
+                {
+                    Text = string.Join(" ", Enumerable.Repeat("━", strokes)),
+                    Position = new Vector3(0, 3.5f, 0),
+                    Modulate = color,
+                    OutlineModulate = Brand.Paper.Paper,
+                    OutlineSize = 10,
+                    FontSize = 96,
+                    Font = _font,
+                    PixelSize = 0.006f,
+                    Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+                    NoDepthTest = true,
+                };
+                marks.AddToGroup(Brand.SignalGroup);
+                door.AddChild(marks);
+            }
             var label = new Label3D
             {
-                Text = $"{DoorRarityName(d)}\n{DoorName(d)}",
+                Text = DoorName(d),
                 Position = new Vector3(0, 3.1f, 0),
-                Modulate = color,
+                Modulate = Brand.Ink.Paper,
                 OutlineModulate = Brand.Paper.Paper,
                 OutlineSize = 10,
                 FontSize = 56,
@@ -346,8 +345,8 @@ public partial class Arena
         _doorLine = "";
         if (at < 0) return;
         var d = _run.Doors[at];
-        _doorLine = $"{DoorRarityName(d)} door: {DoorName(d)}. {DoorWhat(d)}";
-        _event.Text = $"[color=#{DoorColor(d).ToHtml(false)}][b]{DoorRarityName(d)} door: {DoorName(d)}[/b][/color] to chamber {_run.Chamber + 1} of {_run.Sheet.Fights}. {DoorWhat(d)}\n[b]Press □ ({Controls.LabelOf(Slot.Square)}) to go through.[/b]";
+        _doorLine = $"{DoorName(d)}. {DoorWhat(d)}";
+        _event.Text = $"{DoorName(d)}: chamber {_run.Chamber + 1} of {_run.Sheet.Fights}. {DoorWhat(d)}\n□ ({Controls.LabelOf(Slot.Square)}) goes through.";
     }
 
     /// <summary>Roaming starts facing the doors, with the camera behind you.</summary>
@@ -416,6 +415,15 @@ public partial class Arena
     /// <summary>A door's colour for its name and posts: its pigment, or ink.</summary>
     private static Color DoorColor(Door d) => (DoorPigment(d) ?? Brand.Ink).Paper;
 
+    /// <summary>How many rarity strokes a door shows: 1 common to 4 the boss; none on chamber 1's new-technique doors (Q20).</summary>
+    private static int RarityStrokes(Door d) => d.Kind == DoorKind.LearnMove ? 0 : d.Rarity switch
+    {
+        Rarity.Common => 1,
+        Rarity.Uncommon => 2,
+        Rarity.Rare => 3,
+        _ => 4,
+    };
+
     private static string DoorRarityName(Door d) => d.Kind == DoorKind.LearnMove ? "New move" : d.Rarity switch
     {
         Rarity.Common => "Common",
@@ -424,40 +432,10 @@ public partial class Arena
         _ => "Boss",
     };
 
-    private string DoorName(Door d) => d.Kind switch
-    {
-        DoorKind.LearnMove => $"{CategoryName(d.Category!.Value)} · {d.Move!.Name}",
-        DoorKind.Medicine => "药之房 Medicine",
-        DoorKind.Strength => "力之房 Strength",
-        DoorKind.Skill => "技之房 Skill",
-        DoorKind.Mental => "心之房 Mental",
-        DoorKind.Spirit => "气之房 Spirit",
-        DoorKind.Trial => "试炼之房 Trial · mini boss",
-        DoorKind.Awakening => "顿悟之房 Awakening",
-        DoorKind.SecretScroll => "秘卷之房 Secret Scroll",
-        DoorKind.Elixirs => "秘药之房 Elixirs",
-        _ => "the Boss",
-    };
+    private string DoorName(Door d) => d.Kind == DoorKind.LearnMove ? Words.Move(d.Move!) : Words.Door(d.Kind);
 
-    /// <summary>What winning behind a door gives.</summary>
-    private string DoorWhat(Door d) => d.Kind switch
-    {
-        DoorKind.LearnMove => $"Win: learn {d.Move!.Name}.",
-        DoorKind.Medicine => _run.QiRoom > 0
-            ? $"Win: max HP +{_run.Sheet.HpUp}, stamina +{_run.Sheet.StaminaUp} or Qi +{QiText.Of(_run.QiRoom)} (choose one), and heal fully."
-            : $"Win: max HP +{_run.Sheet.HpUp} or stamina +{_run.Sheet.StaminaUp} (choose one), and heal fully. Your Qi is at its most.",
-        DoorKind.Strength => "Win: level up one of your 外功 or 内功 moves (picked at random): take option A or B.",
-        DoorKind.Skill => "Win: level up one of your 点穴 or 擒拿 moves (picked at random): take option A or B.",
-        DoorKind.Mental => "Win: level up one of your 轻功 or 防身 moves (picked at random): take option A or B.",
-        DoorKind.Spirit => "Win: level up one of your 炼气 moves (picked at random): take option A or B.",
-        DoorKind.Trial => $"A mini boss. Win: learn one of {_run.Sheet.TrialChoices} new moves.",
-        DoorKind.Awakening => $"Win: take one of {_run.Sheet.AwakeningChoices} 窍门, a passive knack for the rest of this run.",
-        DoorKind.SecretScroll => "A stronger opponent. Win: learn a new move, or level up a move of your choice.",
-        DoorKind.Elixirs => _run.QiRoom > 0
-            ? "A stronger opponent. Win: raise two of max HP, stamina and Qi, and heal fully."
-            : "A stronger opponent. Win: raise max HP and stamina, and heal fully. Your Qi is at its most.",
-        _ => $"The last fight: {_run.Sheet.BossHp} HP.",
-    };
+    /// <summary>What winning behind a door gives (the chamber card's line).</summary>
+    private string DoorWhat(Door d) => DoorGives(d);
 
     // ------------------------------------------------------------ fights
 
@@ -468,7 +446,7 @@ public partial class Arena
         _pending = 0;
         NewDuel();
         var e = _run.Enemy!;
-        _event.Text = $"[b]Chamber {e.Number} of {_run.Sheet.Fights}{(e.IsBoss ? " · BOSS" : e.IsMiniboss ? " · MINI BOSS" : "")}[/b] against {RunBrainStyle.Name}. Fight!";
+        _event.Text = $"{ChamberOf(e.Number)}.";
         RefreshMenu();
     }
 
@@ -480,7 +458,7 @@ public partial class Arena
         _runFighting = false;
         _runRow = 0;
         _runNote = won && _run.Phase != RunPhase.Victory
-            ? $"You won chamber {chamber}! {(_run.LastHeal == 0 ? "No heal: " : _run.Door!.HealsFully ? $"Healed fully (+{_run.LastHeal} HP): " : $"阳气神功 healed you (+{_run.LastHeal} HP): ")}HP {_run.Hp}/{_run.MaxHp}. Your {_run.Qi} Qi carries over."
+            ? $"Chamber {chamber} falls. {(_run.LastHeal == 0 ? "" : $"+{_run.LastHeal} HP. ")}HP {_run.Hp} / {_run.MaxHp}."
             : "";
         if (_run.Phase == RunPhase.Roam) StartRoam();
         else RefreshMenu();
@@ -520,72 +498,10 @@ public partial class Arena
 
     private void RefreshRunScreen()
     {
-        bool show = RunScreenUp || _menuOpen;
-        _menu.Visible = show;
-        _menuBack.Visible = show;
-        if (!show) return;
-
-        var sb = new System.Text.StringBuilder();
-        if (_runFighting || RunRoaming)
-        {
-            sb.Append("[font_size=26][b]Paused[/b][/font_size]\n\n");
-            AppendPlayer(sb);
-            sb.Append("\nTab, Esc or Start goes back.   [color=#ff6666]Enter: give this run up and start over.[/color]");
-            sb.Append($"\nF11: reduce flashing ({(ReduceFlashing ? "on" : "off")}).");
-            _menu.Text = sb.ToString();
-            return;
-        }
-
-        sb.Append($"[font_size=26][b]Demo run[/b][/font_size]   attempt {_run.Attempt}   ·   chamber {_run.Chamber} of {_run.Sheet.Fights}\n");
-        if (_runNote.Length > 0) sb.Append(_runNote).Append('\n');
-        sb.Append('\n');
-        switch (_run.Phase)
-        {
-            case RunPhase.ChooseStarter:
-                sb.Append("[b]Two 外功 scrolls lie before you. Read one[/b] (↑/↓, then any button or Enter):\n");
-                for (int i = 0; i < _run.Starters.Count; i++) Row(sb, i, $"外功 · {_run.Starters[i].Name}");
-                break;
-            case RunPhase.PlaceMove:
-                sb.Append($"[b]Press the button to put [color=#7dffb0]{_run.Pending!.Name}[/color] on.[/b] It stays there for the whole run.\n");
-                foreach (var s in Slots.All)
-                {
-                    var t = _run.Player[s];
-                    sb.Append($"   {Slots.Label(s),-3} {(t == null ? "[color=#7dffb0]empty[/color]" : $"[color=#888888]{t.Name} (taken)[/color]")}   [color=#aaaaaa]{Controls.LabelOf(s)}[/color]\n");
-                }
-                break;
-            case RunPhase.Fight:
-                var e = _run.Enemy!;
-                var tag = e.IsBoss ? " · [color=#ff6666]BOSS[/color]" : e.IsMiniboss ? " · [color=#7dffb0]MINI BOSS[/color]"
-                    : e.Tier == EnemyTier.Rare ? " · [color=#5aa6ff]a stronger opponent[/color]" : "";
-                sb.Append($"[b]Chamber {e.Number}{tag}[/b] ({DoorName(_run.Door!)}) against {RunBrainStyle.Name}\n");
-                sb.Append($"   HP {e.Stats.MaxHp}   ·   stun {e.Stats.MaxStun}   ·   Qi {QiText.OutOf(e.Stats.Qi, e.Stats.MaxQi)}\n");
-                sb.Append("   Its moves: ").Append(string.Join(", ", Slots.All.Where(s => e.Loadout[s] != null).Select(s => e.Loadout[s]!.Name)))
-                  .Append(" (and walking and quick step)\n   ").Append(DoorWhat(_run.Door!)).Append("\n\n");
-                AppendPlayer(sb);
-                sb.Append("\n[b]Press any button (or Enter) to fight.[/b]");
-                break;
-            case RunPhase.Reward:
-                sb.Append($"[b]{DoorName(_run.Door!)}: choose a reward[/b] (↑/↓, then any button or Enter):\n");
-                if (_run.Offers.Count > 0 && _run.Offers[0].Kind == OfferKind.Upgrade)
-                    sb.Append($"   [color=#aaaaaa]{_run.Offers[0].Move!.Name} Lv{_run.Offers[0].Option!.Level}: take A or B. The other is gone for this run.[/color]\n");
-                for (int i = 0; i < _run.Offers.Count; i++) Row(sb, i, OfferText(_run.Offers[i]));
-                sb.Append('\n');
-                AppendPlayer(sb);
-                break;
-            case RunPhase.Victory:
-                sb.Append($"[font_size=30][color=#7dffb0][b]Run complete![/b][/color][/font_size]  You cleared all {_run.Sheet.Fights} chambers.\n\n");
-                AppendPlayer(sb);
-                sb.Append("\nPress any button (or Enter) to start a new run.");
-                break;
-            case RunPhase.Defeat:
-                sb.Append($"[font_size=30][color=#ff6666][b]Defeated in chamber {_run.Chamber}.[/b][/color][/font_size]  The run is over.\n\n");
-                AppendPlayer(sb);
-                sb.Append("\nPress any button (or Enter) to start again from scratch.");
-                break;
-        }
-        sb.Append("\n\n[color=#aaaaaa]F4: practice arena[/color]");
-        _menu.Text = sb.ToString();
-        if (_runNote.Length > 0) _event.Text = _runNote;
+        _menu.Visible = false;
+        _menuBack.Visible = false;
+        ShowRunPage();
+        if (_runNote.Length > 0 && !RunScreenUp) _event.Text = _runNote;
     }
 
     private void Row(System.Text.StringBuilder sb, int i, string text) =>

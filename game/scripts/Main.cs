@@ -221,7 +221,14 @@ public partial class Main : Node3D
                     GD.Print($"Music ({f.Id}): {ogg.GetLength():0.0} s, " + (ogg.Loop ? $"loops back to {ogg.LoopOffset:0.000} s" : "NOT looping"));
             }
             GD.Print($"Sounds: {soundFiles} of {sounds.Sheet.All.Count} files load");
-            bool passed = fought && model != null && faced && enemies && soundsLoad;
+            // The menus' words (game/text/strings.csv, phase 8a): every technique that goes on a button, every knack, door and
+            // category has its English name.
+            foreach (var t in result.Techniques.Where(t => System.Array.IndexOf(Arena.ButtonMoves, t.Id) >= 0)) Words.Move(t);
+            foreach (var k in knacks.Sheet!.All) Words.Knack(k);
+            foreach (var kind in (Shaolin36.Core.Runs.DoorKind[])System.Enum.GetValues(typeof(Shaolin36.Core.Runs.DoorKind))) Words.Door(kind);
+            foreach (var c in (Shaolin36.Core.Data.Category[])System.Enum.GetValues(typeof(Shaolin36.Core.Data.Category))) Words.Category(c);
+            GD.Print($"Words: {Words.Count} in strings.csv" + (Words.Missing.Count == 0 ? ", none missing" : $", MISSING: {string.Join(", ", Words.Missing)}"));
+            bool passed = fought && model != null && faced && enemies && soundsLoad && Words.Count > 0 && Words.Missing.Count == 0;
             GD.Print(passed ? "SMOKE OK" : "SMOKE FAIL");
             GetTree().Quit(passed ? 0 : 1);
             return;

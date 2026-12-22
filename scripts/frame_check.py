@@ -239,7 +239,16 @@ def check_scene(folder, scene, tokens, greys):
     theme = note.get("theme", "paper")
     if theme == "ink":   # the hero's greys, turned over with the page
         greys = {name: ink_grey(value, tokens) for name, value in greys.items()}
-    palette = {n: v[theme] for n, v in tokens.items() if n not in ("on-pigment", "on-pale")}
+    # The title (phase 8a): the hero and the world as on paper, over the Ink page, whose words and pigments are the Ink
+    # theme's; both themes' pigments count as pigment.
+    page = "paper" if theme == "title" else theme
+    palette = {n: v[page] for n, v in tokens.items() if n not in ("on-pigment", "on-pale")}
+    pigments = list(PIGMENTS)
+    if theme == "title":
+        for n in PIGMENTS:
+            if n in tokens and tokens[n]["ink"] != tokens[n]["paper"]:
+                palette[n + "@ink"] = tokens[n]["ink"]
+                pigments.append(n + "@ink")
     palette.update(greys)
     frame = Image.open(os.path.join(folder, scene + ".png")).convert("RGB")
     total = frame.size[0] * frame.size[1]
@@ -311,7 +320,7 @@ def check_scene(folder, scene, tokens, greys):
     n_off = count(stray_off)
     rows.append(("Colour only from tokens.json", "passed" if n_off <= STRAY_ALLOWED else "failed",
                  f"{n_off} pixels of colour that is no token (placeholders hidden)"))
-    stray_pig = c2.token(*PIGMENTS)
+    stray_pig = c2.token(*pigments)
     if note.get("emblem"):
         emblem = both(c2.token(note["emblem"]), opponent)
         small = count(emblem) <= EMBLEM_MAX * count(opponent)
@@ -321,14 +330,14 @@ def check_scene(folder, scene, tokens, greys):
     n_stray = count(stray_pig)
     rows.append(("Pigment only on signals", "passed" if n_stray <= STRAY_ALLOWED else "failed",
                  f"{n_stray} pixels of token pigment with the signals and placeholders hidden"))
-    colour_a = either(a.token(*PIGMENTS), a.off_colour)
-    colour_c1 = either(c1.token(*PIGMENTS), c1.off_colour)
-    colour_c2 = either(c2.token(*PIGMENTS), c2.off_colour)
+    colour_a = either(a.token(*pigments), a.off_colour)
+    colour_c1 = either(c1.token(*pigments), c1.off_colour)
+    colour_c2 = either(c2.token(*pigments), c2.off_colour)
     n_placeholder = count(erode(without(colour_c1, colour_c2)))
     rows.append(("Placeholders (sparks, hit flashes)", "known placeholder" if n_placeholder else "none in frame",
                  f"{n_placeholder} pixels of colour (Chan's Q10: kept until the ink marks)"))
     n_signal = count(without(colour_a, colour_c1))
-    pig_total = count(a.token(*PIGMENTS))
+    pig_total = count(a.token(*pigments))
     if note.get("gameplay", True):
         rows.append(("Pigment under 5% of the frame", "passed" if pig_total <= PIGMENT_MAX * total else "failed",
                      f"{pct(pig_total, total)} token pigment, {n_signal} pixels of it on signals"))
