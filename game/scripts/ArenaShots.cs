@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using Godot;
 using Shaolin36.Core.Combat;
@@ -199,6 +200,15 @@ public partial class Arena
     /// <summary>The kind of the first reward on offer (none: null), and whether it raises two gauges.</summary>
     internal Shaolin36.Core.Runs.OfferKind? ShotOffer => _run.Phase == Shaolin36.Core.Runs.RunPhase.Reward && _run.Offers.Count > 0 ? _run.Offers[0].Kind : null;
     internal bool ShotOfferIsPair => ShotOffer == Shaolin36.Core.Runs.OfferKind.Stats && (_run.Offers[0].Hp > 0 ? 1 : 0) + (_run.Offers[0].Stamina > 0 ? 1 : 0) + (_run.Offers[0].Qi > 0 ? 1 : 0) > 1;
+
+    /// <summary>The chamber card at its fullest: chamber <paramref name="number"/> with the longest tip.</summary>
+    internal void ShotCard(int number)
+    {
+        var v = new MenuView { Screen = MenuScreen.Card, Glyphs = GlyphSet.Keyboard, Title = Words.Chamber(number) };
+        v.Line = Tips.All.Select(t => t.Text).OrderByDescending(t => t.Length).First();
+        v.Prompts.Add(Choose("word.fight"));
+        _page.Show(v);
+    }
 
     /// <summary>One step on through the run, winning every fight at once: the next door (one of <paramref name="want"/> if there is
     /// one), the first reward, a technique on the first empty button.</summary>

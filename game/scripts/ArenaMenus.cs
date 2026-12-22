@@ -338,26 +338,24 @@ public partial class Arena
         FillPlaces(v);
     }
 
+    /// <summary>The chamber card before a fight: the chamber's name, one tip, the seal and 开战 (Chan, 2026-12-22).</summary>
     private void CardView(MenuView v)
     {
         v.Screen = MenuScreen.Card;
-        var e = _run.Enemy!;
-        v.Chamber = e.Number;
-        string tag = e.IsBoss ? Words.Of("word.boss") : e.IsMiniboss ? Words.Of("word.mini_boss")
-            : e.Tier == EnemyTier.Rare ? Words.Of("word.stronger") : "";
-        v.Kicker = $"{Words.Chamber(e.Number)} · {Words.Door(_run.Door!.Kind)}";
-        string rank = RankOf(RunBrainStyle.Id);
-        v.Title = rank.Length > 0 ? rank : RunBrainStyle.Name;
-        v.Rank = tag;
-        var moves = Slots.All.Where(s => e.Loadout[s] != null).Select(s => Words.Move(e.Loadout[s]!)).ToList();
-        if (moves.Count > 0) v.CardLines.Add(Words.Fill("word.knows", AndList(moves)));
-        v.CardLines.Add(DoorGives(_run.Door!));
+        v.Title = Words.Chamber(_run.Enemy!.Number);
+        // One tip a card, the same one however often the card is drawn again.
+        if (_tipFor != _run.Enemy)
+        {
+            _tipFor = _run.Enemy;
+            _tip = _tips.Next();
+        }
+        v.Line = _tip;
         v.Prompts.Add(Choose("word.fight"));
     }
 
-    /// <summary>"a", "a and b", "a, b and c"; in Chinese 甲、乙与丙.</summary>
-    private static string AndList(IReadOnlyList<string> items) => items.Count <= 1 ? string.Join("", items)
-        : string.Join(Words.Chinese ? "、" : ", ", items.Take(items.Count - 1)) + Words.Of("word.and") + items[^1];
+    private readonly Tips _tips = new(System.Environment.TickCount);
+    private EnemyPlan? _tipFor;
+    private string _tip = "";
 
     /// <summary>What winning behind a door gives, in the game's voice.</summary>
     private string DoorGives(Door d) => d.Kind switch

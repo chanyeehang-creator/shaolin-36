@@ -143,29 +143,24 @@ public partial class MenuPage : Control
         Bagua(1260, 540, placing: true);
     }
 
-    /// <summary>The ChamberCard specimen at the screen's middle: vertical title, kicker, name, rank, lines, numeral and seal.</summary>
+    /// <summary>
+    /// The chamber card, measured off Chan's picture (reference/ui/chamber-card-zh.png): the chamber's name in the brush face down
+    /// the plate, a rule, one tip under 心得, and the seal.
+    /// </summary>
     private void DrawCard()
     {
-        const float w = 1100, h = 440, x = (Brand.DesignWidth - w) / 2, y = (Brand.DesignHeight - h) / 2;
-        Plate(x, y, w, h);
-        Vertical("第" + Words.Numeral(_view.Chamber) + "房", Brand.DisplayChamber, x + 66, y + 52, 0.12f);
-        float ix = x + 150;
-        Kicker(_view.Kicker, ix, y + 64);
-        Text(_view.Title, Brand.DisplayChamber, ix, y + 138, C(Brand.Ink));
-        DrawLine(P(ix, y + 166), P(ix + 200, y + 166), C(Brand.Ink), Hair, true);
-        float ly = y + 206;
-        if (_view.Rank.Length > 0)
+        const float top = 330, bottom = 772, middle = (top + bottom) / 2;
+        Plate(360, 270, 1222, 562);
+        // Three characters fill the column; four and five (第十一房, 第二十一房) shrink to it.
+        float scale = Mathf.Min(1f, 3f / Mathf.Max(1, _view.Title.Length) * 1.06f);
+        VerticalIn(_view.Title, Brand.CardTitle, 486, middle, scale);
+        DrawLine(P(609, top), P(609, bottom), C(Brand.Ink), Line, true);
+        if (_view.Line.Length > 0)
         {
-            Text(_view.Rank, Brand.TextName, ix, ly, C(Brand.Ink));
-            ly += 44;
+            Text(Words.Of("word.tip"), Brand.ChoiceKicker, 667, 515, C(Brand.InkFaded));
+            Paragraph(_view.Line, Brand.CardTip, 667, 601, 860, C(Brand.Ink), 2);
         }
-        foreach (var line in _view.CardLines)
-            ly = Paragraph(line, Brand.TextBody, ix, ly, 620, C(Brand.Ink), 2) + Brand.TextBody.SizePx * Brand.TextBody.LineHeight + 4;
-        // The numeral, the plate's one large black shape, and the seal over its lower left.
-        var numeral = Words.Numeral(_view.Chamber);
-        Text(numeral, Brand.BrushNumeral, x + w - 40, y + 260, C(Brand.Ink), HorizontalAlignment.Right, fontScale: 1.4f);
-        float numW = Width(numeral, Brand.BrushNumeral, 1.4f);
-        Stamp(x + w - 40 - numW - 10, y + h - 112, 56);
+        Stamp(1496 - 40, 750 - 40, 80);
     }
 
     private void DrawVerdict()
@@ -677,17 +672,16 @@ public partial class MenuPage : Control
         DrawString(font, new Vector2(left, Px(baseline)), text, HorizontalAlignment.Left, -1, fs, colour);
     }
 
-    /// <summary>Text down a column (the vertical Chinese titles), its first character's top at <paramref name="top"/>.</summary>
-    private void Vertical(string text, Brand.TypeStyle style, float x, float top, float spacingEm, int weight = 0)
+    /// <summary>Text down a column centred on (<paramref name="x"/>, <paramref name="middle"/>), one character under another.</summary>
+    private void VerticalIn(string text, Brand.TypeStyle style, float x, float middle, float scale)
     {
-        var font = weight > 0 ? BrandTheme.Font(style, weight) : BrandTheme.Font(style);
-        int fs = BrandTheme.Size(style, _s);
-        float step = fs * (1 + spacingEm);
-        float y = Px(top) + font.GetAscent(fs) * 0.9f;
-        foreach (var ch in text)
+        var font = BrandTheme.Font(style);
+        int fs = Mathf.RoundToInt(style.SizePx * scale * _s);
+        float step = fs * style.LineHeight, first = Px(middle) - step * (text.Length - 1) / 2;
+        for (int i = 0; i < text.Length; i++)
         {
-            DrawString(font, new Vector2(P(x, 0).X - fs / 2f, y), ch.ToString(), HorizontalAlignment.Center, fs, fs, C(Brand.Ink));
-            y += step;
+            float baseline = first + i * step + fs * 0.36f;
+            DrawString(font, new Vector2(P(x, 0).X - fs, baseline), text[i].ToString(), HorizontalAlignment.Center, 2 * fs, fs, C(Brand.Ink));
         }
     }
 

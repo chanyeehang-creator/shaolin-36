@@ -15,7 +15,7 @@ public enum MenuScreen
     Choose,
     /// <summary>"Choose a button." (menus/04): the new technique's seal, the bagua's empty places.</summary>
     Place,
-    /// <summary>The chamber card before a fight (the ChamberCard specimen).</summary>
+    /// <summary>The chamber card before a fight: 第二房 down the plate, a tip (the view's Line) and the seal.</summary>
     Card,
     /// <summary>The end of a run: defeat on the Ink page, victory on paper.</summary>
     Verdict,
@@ -104,11 +104,6 @@ public sealed class MenuView
 
     /// <summary>The technique being put on a button (Place): its seal's character and its name.</summary>
     public string NewMark = "", NewName = "";
-
-    /// <summary>The chamber card: its number, the name and rank under it, and its lines.</summary>
-    public int Chamber;
-    public string Rank = "";
-    public readonly List<string> CardLines = new();
 
     public MenuView()
     {

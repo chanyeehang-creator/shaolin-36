@@ -358,6 +358,16 @@ public partial class FightShots : Node
                 },
             };
         }
+        yield return new Scene
+        {
+            Name = "run_card_long", Note = "the chamber card at its fullest: 第十一房 and the longest tip", Gameplay = false, Extra = true,
+            Setup = a =>
+            {
+                a.ShotRun();
+                a.ShotCard(11);
+            },
+            FilmWhen = (_, frames) => frames >= 10,
+        };
         // Chamber 1 won and its new technique put on △: roaming chamber 1, its doors with their rarity strokes.
         int roamed = 0;
         yield return new Scene
