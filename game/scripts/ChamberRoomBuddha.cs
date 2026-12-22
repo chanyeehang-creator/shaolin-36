@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 
 namespace Shaolin36.Game;
@@ -16,6 +17,8 @@ public partial class ChamberRoom
     private const int HighWindows = 4;
     private const float WindowBottom = 3f, WindowTop = 5f, PierWidth = 0.5f, RailHeight = 0.3f;
 
+    private readonly List<MeshInstance3D> _altar = new();   // the statue on its plinth: seen through as one (SeeThrough)
+
     private void BuddhaAltar(Wall w)
     {
         const float face = -0.05f;
@@ -27,11 +30,11 @@ public partial class ChamberRoom
         Slab(0, 0.24f, 0.12f, Timber);
         Slab(0.24f, PlinthHeight - 0.2f, 0, Stone);
         Slab(PlinthHeight - 0.2f, PlinthHeight, 0.12f, Stone);
-        Place(plinth, "Plinth", true, true);
+        _altar.Add(Place(plinth, "Plinth", true, false));
 
         var statue = new Piece(this);
         statue.Model(StatueMesh(), new Transform3D(w.Turn.Scaled(Vector3.One * StatueHeight), w.At(0, PlinthHeight, middle)), Black, Ink.Statue);
-        Place(statue, "Buddha", true, true);
+        _altar.Add(Place(statue, "Buddha", true, false));
 
         // The altar table: a plain top on four legs, a rail under it; a black bowl of incense on it.
         var table = new Piece(this);

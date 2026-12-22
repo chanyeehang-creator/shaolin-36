@@ -780,6 +780,80 @@ public partial class FightShots : Node
                 a.ShotStand((60, -330), (0, -620));
             },
         };
+        foreach (var percent in new[] { 0, 15, 30, 50 })
+            yield return new Scene
+            {
+                Name = $"buddha_through_{percent}", Note = $"the camera behind the statue, the fight seen through it ({percent}% solid)", Extra = true,
+                Setup = a =>
+                {
+                    ChamberRoom.SeenThrough = percent / 100f;
+                    a.ShotPractice("monk");
+                    a.ShotBuildRoom(ChamberRoom.RoomKind.BuddhaHall, true);
+                    a.ShotStand((30, -640), (-40, -380));
+                },
+            };
+        yield return new Scene
+        {
+            Name = "buddha_through_side", Note = "the fight seen through the statue from its side", Extra = true,
+            Setup = a =>
+            {
+                ChamberRoom.SeenThrough = 0.5f;
+                a.ShotPractice("monk");
+                a.ShotBuildRoom(ChamberRoom.RoomKind.BuddhaHall, true);
+                a.ShotStand((400, -690), (560, -600));
+                a.ShotLook = (new Vector3(-5f, 3f, -9f), new Vector3(3f, 1.2f, -7.3f));
+            },
+        };
+        double veil = 0;
+        foreach (var (probe, through) in new[] { ("perf_buddha_through", 0.5f), ("perf_buddha_gone", 0f) }) yield return new Scene
+        {
+            Name = probe, Note = "the GPU cost of the fight seen through the statue, and of the same view with it gone", Extra = true,
+            Setup = a =>
+            {
+                veil = 0;
+                ChamberRoom.SeenThrough = through;
+                a.ShotPractice("monk");
+                a.ShotBuildRoom(ChamberRoom.RoomKind.BuddhaHall, true);
+                a.ShotStand((30, -640), (-40, -380));
+            },
+            FilmWhen = (a, n) =>
+            {
+                var rid = a.GetViewport().GetViewportRid();
+                if (n == 1) RenderingServer.ViewportSetMeasureRenderTime(rid, true);
+                if (n > 60) veil += RenderingServer.ViewportGetMeasuredRenderTimeGpu(rid);
+                if (n < 180) return false;
+                GD.Print($"{probe}: GPU ms a frame: {veil / 120:0.00}");
+                return true;
+            },
+        };
+        // The camera carried all the way round, past the statue and back: when it gives way, when it is solid again.
+        float before = 1;
+        int thin = 0, past = 0;
+        yield return new Scene
+        {
+            Name = "buddha_turn", Note = "the camera carried round the fight past the statue", Extra = true, MaxFrames = 1200,
+            Setup = a =>
+            {
+                before = 1;
+                thin = past = 0;
+                a.ShotPractice("monk");
+                a.ShotBuildRoom(ChamberRoom.RoomKind.BuddhaHall, true);
+                a.ShotStand((0, -150), (0, -400));
+            },
+            FilmWhen = (a, n) =>
+            {
+                float turn = Mathf.Tau * n / 480f;
+                a.ShotMove((Mathf.RoundToInt(250 * Mathf.Sin(turn)), -400 + Mathf.RoundToInt(250 * Mathf.Cos(turn))), (0, -400));
+                float solid = a.ShotSolid;
+                if (solid < 1) thin++;
+                if (a.ShotCameraAt.Z < -7.7f) past++;
+                if ((solid < 1) != (before < 1)) GD.Print($"buddha_turn: {n / 60f:0.0} s, turned {n * 360 / 480}°, camera {a.ShotCameraAt}: {(solid < 1 ? "gives way" : "solid again")}");
+                before = solid;
+                if (n < 480) return false;
+                GD.Print($"buddha_turn: see-through {thin / 60f:0.0} s of the 8 s turn; the camera was past the plinth's front {past / 60f:0.0} s");
+                return true;
+            },
+        };
         yield return new Scene
         {
             Name = "room_shadow_edge", Note = "a close look at the shadows' edges: a rack's and a post's on the floor", Extra = true,
@@ -802,6 +876,7 @@ public partial class FightShots : Node
                 a.ShotRunPress(Slot.Square);
             },
         };
+        foreach (var scene in RunRooms()) yield return scene;
         yield return RoomCostProbe("perf_room", ChamberRoom.RoomKind.ScriptureHall);
         yield return RoomCostProbe("perf_moon", ChamberRoom.RoomKind.MoonGate);
         yield return RoomCostProbe("perf_hall14", ChamberRoom.RoomKind.ScriptureHall, true);
@@ -820,6 +895,68 @@ public partial class FightShots : Node
             },
             FilmWhen = (_, n) => n >= 720,
         };
+    }
+
+    /// <summary>
+    /// Each chamber in its own room (step E6), by name only: a run played on at once to the first rare enemy, mini boss and boss, filmed as
+    /// the fight starts, and to the mini boss's hall after it; run_rooms goes from chamber 0 to the boss and checks every chamber's
+    /// room, floor and doors, in the fight and after it.
+    /// </summary>
+    private static IEnumerable<Scene> RunRooms()
+    {
+        var rare = new[] { Shaolin36.Core.Runs.DoorKind.SecretScroll, Shaolin36.Core.Runs.DoorKind.Elixirs };
+        foreach (var (name, note, tier, fighting) in new (string, string, Shaolin36.Core.Runs.EnemyTier?, bool)[]
+        {
+            ("run_common", "a common door's fight", Shaolin36.Core.Runs.EnemyTier.Common, true),
+            ("run_rare", "a rare door's fight", Shaolin36.Core.Runs.EnemyTier.Rare, true),
+            ("run_rare_doors", "a rare door's chamber after the fight", Shaolin36.Core.Runs.EnemyTier.Rare, false),
+            ("run_miniboss", "a mini boss's fight", Shaolin36.Core.Runs.EnemyTier.Miniboss, true),
+            ("run_miniboss_doors", "a mini boss's chamber after the fight", Shaolin36.Core.Runs.EnemyTier.Miniboss, false),
+            ("run_boss", "the boss's fight", Shaolin36.Core.Runs.EnemyTier.Boss, true),
+            ("run_rooms", "a whole run, every chamber's room checked", null, true),
+        })
+        {
+            int still = 0, checkedRooms = 0, wrongs = 0;
+            string last = "";
+            yield return new Scene
+            {
+                Name = name, Note = note, Extra = true, MaxFrames = 12000,
+                Setup = a => a.ShotRun(),
+                FilmWhen = (a, _) =>
+                {
+                    // (a door swings open for about a second before the next room is built behind the card; only the rooms looked at wait for it)
+                    still++;
+                    var phase = a.ShotRunPhase;
+                    bool roaming = phase == Shaolin36.Core.Runs.RunPhase.Roam, fight = a.ShotRunFighting && !a.ShotDuel.IsOver;
+                    bool look = tier == null || a.ShotChamber().Tier == tier;
+                    if (fight || roaming)
+                    {
+                        if (still < (look ? 8 : 2)) return false;
+                        var at = a.ShotChamber();
+                        if (tier == null)
+                        {
+                            var line = $"run_rooms: chamber {a.ShotRunChamber} {(fight ? "fight" : "after")}: {at.Tier?.ToString() ?? "nobody"}, {at.Room}, {at.Floor} cm";
+                            if (line != last)
+                            {
+                                checkedRooms++;
+                                if (at.Wrong.Length > 0) { wrongs++; GD.PushError($"{line}: {at.Wrong}"); }
+                                GD.Print(last = line);
+                            }
+                            if (at.Tier == Shaolin36.Core.Runs.EnemyTier.Boss)
+                            {
+                                GD.Print($"run_rooms: {checkedRooms} checked, {wrongs} wrong");
+                                return true;
+                            }
+                        }
+                        else if (at.Tier == tier && fight == fighting) return still > 90;
+                    }
+                    else if (still < (look && phase == Shaolin36.Core.Runs.RunPhase.Fight && !a.ShotRunFighting ? 75 : 2)) return false;
+                    still = 0;
+                    a.ShotRunOn(tier == null || tier == Shaolin36.Core.Runs.EnemyTier.Rare ? rare : System.Array.Empty<Shaolin36.Core.Runs.DoorKind>());
+                    return false;
+                },
+            };
+        }
     }
 
     /// <summary>The room's cost (perf_room): the GPU time of a frame, standing still, 120 frames looking each way.</summary>

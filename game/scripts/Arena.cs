@@ -257,7 +257,7 @@ public partial class Arena : Node3D
         // Chan's stun gauge (Dec 2026): the practice opponent (and the dummy) is an enemy too: no stamina, a stun gauge (rules stun_max).
         if (!RunFighting && !RunRoaming) _duel.Two.UseStunGauge(StunRules.FromRules(_rules));
         // A cleared chamber keeps the floor its fight was on (a mini boss's is bigger); chamber 0 has a normal one.
-        if (RunRoaming) _duel.ArenaWidthCm = _run.Chamber > 0 && _floorWidthCm > 0 ? _floorWidthCm : _rules.ArenaWidth;
+        if (_runMode) _duel.ArenaWidthCm = RunFloorCm;
         if (IsInsideTree()) BuildFloor(_duel.ArenaWidthCm);
         _healSeenTick[0] = _healSeenTick[1] = -1;
         PickOpponentModel();
@@ -480,22 +480,26 @@ public partial class Arena : Node3D
     }
 
     /// <summary>Each frame: whatever of the chamber stands between the camera and the fighters is hidden.</summary>
-    private void RoomCutaway()
+    private void RoomCutaway(float delta)
     {
         if (_room == null || !_roomOn || _camera == null) return;
         SyncRoomExits();
         var chest = new Vector3(0, 1.2f, 0);
-        _room.Cutaway(_camera.GlobalPosition, _player.GlobalPosition + chest, _opponent.GlobalPosition + chest);
+        _room.Cutaway(_camera.GlobalPosition, delta, _player.GlobalPosition + chest, _opponent.GlobalPosition + chest);
     }
 
     /// <summary>
     /// The square floor (<paramref name="widthCm"/> each way: arena_width, or boss_arena_width for a mini boss or the boss): paper
     /// with a hair line every metre out from the middle and a heavier one round its edge (ink_floor.gdshader), so movement reads
-    /// at a glance. Rebuilt only when the width changes.
+    /// at a glance. Rebuilt only when the width changes; the chamber round it, when that or its kind does.
     /// </summary>
     private void BuildFloor(int widthCm)
     {
-        if (_floor != null && widthCm == _floorWidthCm) return;
+        if (_floor != null && widthCm == _floorWidthCm)
+        {
+            if (_room!.Kind != RoomWanted) BuildRoom(widthCm, RoomExits);
+            return;
+        }
         _floor?.QueueFree();
         _floor = new Node3D { Name = "Floor" };
         AddChild(_floor);
@@ -512,22 +516,43 @@ public partial class Arena : Node3D
     /// <summary>How many ways out the chamber shows: the run's (Run.ExitDoorCount); none in the practice arena.</summary>
     private int RoomExits => _runMode ? _run.ExitDoorCount : 0;
 
+    /// <summary>Whose chamber you are in, or about to fight in (its card is up): null in the practice arena, on the title and in chamber 0.</summary>
+    private EnemyPlan? ChamberEnemy => _runMode && !TitleUp && _run.Chamber > 0 ? _run.Enemy : null;
+
+    /// <summary>The run's floor here: a mini boss's and the boss's are bigger, after the fight too.</summary>
+    private int RunFloorCm => ChamberEnemy is { FightsOnBigFloor: true } ? _rules.BossArenaWidth : _rules.ArenaWidth;
+
+    /// <summary>
+    /// The room by the chamber's enemy (Chan's environment brief, 2026-12-22): the scripture hall for the common and uncommon,
+    /// chamber 0 and the practice arena; the moon-gate hall behind the rare doors; the Buddha hall for a mini boss; the summit
+    /// courtyard for the boss.
+    /// </summary>
+    private ChamberRoom.RoomKind RoomWanted => ShotRoom ?? ChamberEnemy?.Tier switch
+    {
+        EnemyTier.Rare => ChamberRoom.RoomKind.MoonGate,
+        EnemyTier.Miniboss => ChamberRoom.RoomKind.BuddhaHall,
+        EnemyTier.Boss => ChamberRoom.RoomKind.Summit,
+        _ => ChamberRoom.RoomKind.ScriptureHall,
+    };
+
     private void BuildRoom(int widthCm, int exits)
     {
         _room?.QueueFree();
-        _room = new ChamberRoom(widthCm, exits, _inkOn, ShotRoom);
+        _room = new ChamberRoom(widthCm, exits, _inkOn, RoomWanted);
         AddChild(_room);
         ShowRoom(_roomOn);
     }
 
     /// <summary>
-    /// Rebuilds the chamber when the number of ways out changes (a new chamber), once no door is swinging open, so the far
-    /// wall always has exactly the doors that can be gone through (Chan).
+    /// Rebuilds the chamber when it should be another (a new chamber's room, floor or number of ways out), once no door is
+    /// swinging open, so the far wall always has exactly the doors that can be gone through (Chan). The next chamber is built
+    /// behind its card, which covers the screen: the change isn't seen, and the fight starts without a wait.
     /// </summary>
     private void SyncRoomExits()
     {
-        if (_room == null || _room.Exits == RoomExits || _room.Busy) return;
-        BuildRoom(_floorWidthCm, RoomExits);
+        if (_room == null || _room.Busy) return;
+        if (_runMode) BuildFloor(RunFloorCm);
+        if (_room.Exits != RoomExits) BuildRoom(_floorWidthCm, RoomExits);
         if (RunRoaming) _room.UnlockExits();
     }
 
@@ -1712,7 +1737,7 @@ public partial class Arena : Node3D
         UpdatePage();
         TitleStage();
         UpdateFeel((float)delta);
-        RoomCutaway();
+        RoomCutaway((float)delta);
         // The camera is placed for this frame: the fighters' lines follow.
         _playerLines.Pieces = _modelOn;
         _opponentLines.Pieces = _modelOn && _opponentModel != null;

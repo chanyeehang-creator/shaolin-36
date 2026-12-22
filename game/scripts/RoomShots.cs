@@ -163,8 +163,8 @@ public partial class RoomShots : Node3D
         _camera.Position = eye;
         _camera.LookAt(look, Vector3.Up);
         var chest = new Vector3(0, 1.2f, 0);
-        if (roam) _room.Cutaway(eye, me + chest);
-        else _room.Cutaway(eye, me + chest, them + chest);
+        if (roam) _room.Cutaway(eye, 1, me + chest);
+        else _room.Cutaway(eye, 1, me + chest, them + chest);
     }
 
     private async System.Threading.Tasks.Task Shot(string name, Vector2 me, Vector2 them, bool roam)
@@ -180,7 +180,7 @@ public partial class RoomShots : Node3D
     {
         Stand(new(-1.5f, 0), new(1.5f, 0), false);
         float h = _room.Half;
-        _room.Cutaway(new Vector3(0, -100, 0));   // nothing hidden
+        _room.Cutaway(new Vector3(0, -100, 0), 1);   // nothing hidden
         _camera.Position = new Vector3(-h - 0.7f, 4.9f, -h - 1.5f);
         _camera.LookAt(new Vector3(h * 0.4f, 0.5f, h * 0.3f), Vector3.Up);
         await Save(name);
@@ -212,7 +212,7 @@ public partial class RoomShots : Node3D
     /// <summary>A free camera at <paramref name="eye"/> looking at <paramref name="at"/>, nothing hidden.</summary>
     private async System.Threading.Tasks.Task Look(string name, Vector3 eye, Vector3 at)
     {
-        _room.Cutaway(new Vector3(0, -100, 0));
+        _room.Cutaway(new Vector3(0, -100, 0), 1);
         _camera.Position = eye;
         _camera.LookAt(at, Vector3.Up);
         await Save(name);

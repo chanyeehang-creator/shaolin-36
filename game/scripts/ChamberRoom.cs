@@ -176,6 +176,9 @@ public partial class ChamberRoom : Node3D
         Inked = inked;
     }
 
+    /// <summary>Which of the brief's rooms this is.</summary>
+    public RoomKind Kind => _kind;
+
     /// <summary>The fight floor's half width this room was built for, in metres.</summary>
     public float Half => _half;
 
@@ -187,6 +190,7 @@ public partial class ChamberRoom : Node3D
         {
             _inked = value;
             foreach (var m in _meshes) m.MaterialOverride = value ? _ink : _blocks;
+            foreach (var big in _bigThings) PaintBig(big);
             _lines.Visible = value;
         }
     }
@@ -289,8 +293,9 @@ public partial class ChamberRoom : Node3D
     /// <see cref="CutawayMargin"/> for the fighter's width, which, with the camera over the floor, used to catch the chest of a
     /// fighter pressed against a door or a rack and hide it.
     /// </summary>
-    public void Cutaway(Vector3 camera, params Vector3[] targets)
+    public void Cutaway(Vector3 camera, float delta, params Vector3[] targets)
     {
+        SeeThroughStep(camera, targets, delta);
         foreach (var (node, box, sides) in _blockers)
         {
             bool hide = false, outside = sides.Count == 0;
@@ -596,6 +601,7 @@ public partial class ChamberRoom : Node3D
         DrawLines();
         LockAll();
         CastShadows();
+        if (HasBuddha) SeeThrough(_altar.ToArray());   // (after the shadows: its paint is a copy of the finished room's)
     }
 
     /// <summary>What the three halls have and the open courtyard has not: side walls, posts, beams, and what stands against the walls.</summary>
