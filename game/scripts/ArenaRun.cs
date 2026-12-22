@@ -208,6 +208,17 @@ public partial class Arena
         return Duel.Start(_rules, _run.Player, dummy, _run.PlayerStats, FighterStats.Enemy(DummyHp, DummyHp, _run.Sheet.EnemyStun, 0, 0));
     }
 
+    /// <summary>
+    /// Nothing you do in a cleared chamber changes the run (Chan, 2026-12-22): Qi a move spends there comes straight back, so
+    /// practice costs none. The rules are untouched: this is the arena giving it back after the tick.
+    /// </summary>
+    private void KeepRunQi()
+    {
+        int off = _run.Qi - _duel.One.Qi;
+        if (off > 0) _duel.One.GainQi(off);
+        else if (off < 0) _duel.One.LoseQi(-off);
+    }
+
     private void GoThrough(int door)
     {
         var d = _run.Doors[door];

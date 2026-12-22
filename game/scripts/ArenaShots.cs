@@ -210,6 +210,29 @@ public partial class Arena
         _page.Show(v);
     }
 
+    /// <summary>
+    /// What is wrong with the gauges on the frame just drawn ("" when nothing is): with no page over the screen they are up, and
+    /// your HP and Qi are the run's (in a fight, the fight's), whole, from the first frame (Chan, 2026-12-22).
+    /// </summary>
+    internal string ShotGaugeFault(bool fightJustBegan)
+    {
+        if (RunScreenUp || _menuOpen) return _hud.Drawn.shown ? "the gauges are up behind a page" : "";
+        var d = _hud.Drawn;
+        var you = _duel.One;
+        int hp = _runFighting ? you.Hp : _run.Hp, qi = _runFighting ? you.Qi : _run.Qi;
+        if (!d.shown) return "no gauges";
+        if (d.hp != hp) return $"HP drawn {d.hp:0.0}, true {hp}";
+        if (d.qi != qi) return $"Qi drawn {d.qi}, true {qi}";
+        if (d.foe != _runFighting) return "the opponent's gauges are " + (d.foe ? "up with nobody there" : "missing");
+        if (_runFighting && d.foeHp != _duel.Two.Hp) return $"the opponent's HP drawn {d.foeHp:0.0}, true {_duel.Two.Hp}";
+        if (fightJustBegan && d.stamina != you.Stamina) return $"stamina drawn {d.stamina:0.0}, true {you.Stamina}";
+        if (fightJustBegan && _runFighting && d.foeStun != _duel.Two.StunGauge) return $"stun drawn {d.foeStun:0.0}, true {_duel.Two.StunGauge}";
+        return "";
+    }
+
+    internal int ShotDuelNumber => _duelNumber;
+    internal (int hp, int qi) ShotRunStats => (_run.Hp, _run.Qi);
+
     /// <summary>One step on through the run, winning every fight at once: the next door (one of <paramref name="want"/> if there is
     /// one), the first reward, a technique on the first empty button.</summary>
     internal void ShotRunOn(params Shaolin36.Core.Runs.DoorKind[] want)

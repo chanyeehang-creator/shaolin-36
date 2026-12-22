@@ -241,6 +241,7 @@ public partial class Arena : Node3D
     private void NewDuel()
     {
         _hudView.Fight++;
+        _textDue = true;   // the HUD is right on the very next frame, physics step or not
         _voice = "";
         InkFlashReset();
         _lean[0] = _lean[1] = 0;
@@ -910,6 +911,7 @@ public partial class Arena : Node3D
 
     private void RefreshMenu()
     {
+        _textDue = true;   // a page that opens or closes takes the HUD with it on the same frame
         if (_runMode)
         {
             RefreshRunScreen();
@@ -1118,7 +1120,11 @@ public partial class Arena : Node3D
             StunThisTick(Side.Two);
         }
 
-        if (RunRoaming) UpdateDoorHint();
+        if (RunRoaming)
+        {
+            KeepRunQi();
+            UpdateDoorHint();
+        }
         if (_duel.IsOver && _runMode)
         {
             _event.Text += _duel.Two.IsDown
@@ -1237,7 +1243,7 @@ public partial class Arena : Node3D
         var f = side == Side.One ? _duel.One : _duel.Two;
         if (!f.Empowered || f.Technique == before || f.MoveFrame != 0) return;
         var t = f.Technique!;
-        if (side == Side.One) Say(Words.Fill("say.with_qi", Words.Move(t), QiText.Of(t.EmpowerQi)));
+        if (side == Side.One && !RunRoaming) Say(Words.Fill("say.with_qi", Words.Move(t), QiText.Of(t.EmpowerQi)));
         _event.Text = $"[color=#ffd640][b]Qi {t.Name}![/b][/color] {(side == Side.One ? "You spent" : "Your opponent spent")} {QiText.Of(t.EmpowerQi)}: " +
                       $"{t.EmpowerDamagePct}% damage{(t.EmpowerArmor ? ", and hits won't stop it until it lands (hyper armor)" : "")}.";
         if (_floatingText)
@@ -1257,7 +1263,7 @@ public partial class Arena : Node3D
         if (f.SecondWindThisTick > 0)
         {
             _event.Text += $"\n[color=#ffd640][b]山穷仙境![/b][/color] Your full Qi icons became {f.SecondWindThisTick} stamina: you're not exhausted.";
-            if (side == Side.One) Say(Words.Fill("say.second_wind", KnackName(KnackIds.ShanqiongXianjing)));
+            if (side == Side.One && !RunRoaming) Say(Words.Fill("say.second_wind", KnackName(KnackIds.ShanqiongXianjing)));
             if (_floatingText) Float(side, $"山穷仙境 +{f.SecondWindThisTick} stamina", StaminaColor);
         }
         if (f.LastStandThisTick > 0)
@@ -1275,7 +1281,7 @@ public partial class Arena : Node3D
         if (f.ChainVersion == chainBefore || f.Chain.Count == 0 || !f.Chain[f.Chain.Count - 1].QiChain) return;
         int cost = f.Loadout.KnackOf(KnackIds.WuzhaoRuyi)?.Value("qi_cost") ?? 0;
         _event.Text = $"[color=#ffd640][b]Qi chain![/b][/color] 无招如意 spent {QiText.Of(cost)} to chain {f.Technique!.Name} from its first hit.";
-        Say(Words.Fill("say.knack_spent", KnackName(KnackIds.WuzhaoRuyi), QiText.Of(cost)));
+        if (!RunRoaming) Say(Words.Fill("say.knack_spent", KnackName(KnackIds.WuzhaoRuyi), QiText.Of(cost)));
         if (_floatingText) Float(Side.One, $"Qi chain! {QiText.Spent(cost)}", QiColor);
     }
 

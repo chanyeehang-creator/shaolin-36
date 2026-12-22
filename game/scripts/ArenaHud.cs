@@ -68,6 +68,14 @@ public partial class Arena
         v.Numbers = _debugText;
         v.Glyphs = ShotGlyphs ?? _glyphs;
         Fill(v.You, _duel.One, seals: true);
+        // A cleared chamber (and chamber 0) shows the run's own HP and Qi; stamina is live (Chan, 2026-12-22).
+        if (RunRoaming)
+        {
+            v.You.Hp = _run.Hp;
+            v.You.MaxHp = _run.MaxHp;
+            v.You.Qi = _run.Qi;
+            v.You.MaxQi = _run.MaxQi;
+        }
         Fill(v.Them, _duel.Two, seals: false);
         v.Rank = UsingDummy || RunRoaming ? "" : RankOf(RunFighting ? RunBrainStyle.Id : _brains.Styles[_opponentMode].Id);
         v.Name = UsingDummy ? Words.Of("word.dummy") : "";

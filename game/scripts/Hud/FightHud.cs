@@ -138,16 +138,13 @@ public partial class FightHud : Control
         _s = _screen.Y / Brand.DesignHeight;
         if (_s != _boxesFor || Gauges.Name != _boxesLook || Page != _boxesTheme) MakeBoxes();
         float dt = (float)delta;
-        if (_view.Fight != _fight)
+        // A new fight, a cleared chamber, or a page over the screen: the gauges stand at their true values, complete, with nothing
+        // drawing in (Chan, 2026-12-22). A stroke only moves when its value does, in front of you.
+        if (_view.Fight != _fight || !_view.Shown)
         {
             _fight = _view.Fight;
-            foreach (var sh in new[] { _you, _them })
-            {
-                sh.Hp = sh.Stamina = sh.Stun = 0;
-                sh.LastHp = -1;
-                sh.DryAge = Brand.DryEndSeconds;
-                sh.FullBeads = int.MaxValue;   // no pops for the Qi carried in
-            }
+            Settle(_you, _view.You);
+            Settle(_them, _view.Them);
         }
         Follow(_you, _view.You, dt);
         Follow(_them, _view.Them, dt);
@@ -161,7 +158,22 @@ public partial class FightHud : Control
         }
     }
 
-    /// <summary>The strokes draw in (a rise takes StrokeDrawFrames), a loss cuts at once and leaves the dry end; beads pop as they fill.</summary>
+    /// <summary>What is shown is what is: no stroke on its way, no dry end, no bead popping.</summary>
+    private static void Settle(Shown sh, HudGauges g)
+    {
+        sh.Hp = sh.LastHp = g.Hp;
+        sh.Stamina = g.Stamina;
+        sh.Stun = StunShown(g);
+        sh.DryAge = Brand.DryEndSeconds;
+        sh.FullBeads = g.Qi / QiIcons.Tenths;
+        Array.Fill(sh.Pops, PopSeconds);
+    }
+
+    /// <summary>The gauges as they are drawn now (the shot tool's gauge check).</summary>
+    internal (bool shown, float hp, int qi, float stamina, bool foe, float foeHp, float foeStun) Drawn =>
+        (_view.Shown, _you.Hp, _view.You.Qi, _you.Stamina, _view.ShowThem, _them.Hp, _them.Stun);
+
+    /// <summary>A gain is drawn in (a rise takes StrokeDrawFrames), a loss cuts at once and leaves the dry end; beads pop as they fill.</summary>
     private static void Follow(Shown sh, HudGauges g, float dt)
     {
         float rate = dt * Engine.PhysicsTicksPerSecond / Brand.StrokeDrawFrames;

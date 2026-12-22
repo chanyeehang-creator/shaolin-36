@@ -70,6 +70,91 @@ public partial class FightShots : Node
         _size = size;
     }
 
+    /// <summary>
+    /// The gauges through three chambers (Chan, 2026-12-22: they stay up and are never wrong): fight, take damage, gain Qi, win,
+    /// practise in the cleared chamber, door, card, next fight. Every frame drawn is checked against the true values; a wrong one
+    /// is printed as an error. The picture is the third fight's first moment. By name only.
+    /// </summary>
+    private static Scene GaugeFlow()
+    {
+        int step = 0, wait = 0, duel = -1, checkedFrames = 0, faults = 0;
+        Arena? on = null;
+        void Check()
+        {
+            if (on == null) return;
+            if (!IsInstanceValid(on) || on.IsQueuedForDeletion())
+            {
+                on = null;
+                RenderingServer.FramePostDraw -= Check;
+                return;
+            }
+            bool began = on.ShotDuelNumber != duel;
+            duel = on.ShotDuelNumber;
+            checkedFrames++;
+            var fault = on.ShotGaugeFault(began);
+            if (fault.Length > 0 && faults++ < 10) GD.PushError($"gauge_flow: frame {checkedFrames} (step {step}{(began ? ", a new duel's first" : "")}): {fault}");
+        }
+        return new Scene
+        {
+            Name = "gauge_flow", Note = "the gauges, checked on every frame through three chambers", Extra = true, MaxFrames = 3000,
+            Setup = a =>
+            {
+                a.ShotRun();
+                on = a;
+                RenderingServer.FramePostDraw += Check;
+            },
+            FilmWhen = (a, _) =>
+            {
+                if (wait > 0)
+                {
+                    wait--;
+                    return false;
+                }
+                // (each fight: hurt, a little Qi, won; each cleared chamber: Qi spent and HP changed in practice, then the door)
+                if (!a.ShotRunFighting)
+                {
+                    if (a.ShotRunPhase == Shaolin36.Core.Runs.RunPhase.Roam && step % 4 != 3)
+                    {
+                        step += 3 - step % 4;
+                        a.ShotDuel.One.LoseQi(10);
+                        a.ShotDuel.One.TakeHit(5, 0);
+                        wait = 30;
+                        return false;
+                    }
+                    a.ShotRunOn(Shaolin36.Core.Runs.DoorKind.Strength);
+                    wait = 12;
+                    if (a.ShotRunFighting)
+                    {
+                        step = (step / 4 + 1) * 4;
+                        wait = 40;
+                    }
+                    return false;
+                }
+                switch (step % 4)
+                {
+                    case 0 when a.ShotRunChamber >= 3:
+                        GD.Print($"gauge_flow: {checkedFrames} frames checked, {faults} wrong; the run at {a.ShotRunStats.hp} HP, {a.ShotRunStats.qi / 10f:0.#} Qi");
+                        return true;
+                    case 0:
+                        a.ShotDuel.One.TakeHit(17, 0);
+                        a.ShotDuel.One.GainQi(23);
+                        wait = 40;
+                        break;
+                    case 1:
+                        a.ShotRunOn();   // the winning blow
+                        wait = 40;
+                        break;
+                    default:
+                        a.ShotRunOn();   // out of the fight
+                        wait = 12;
+                        return false;
+                }
+                step++;
+                return false;
+            },
+        };
+    }
+
     private static IEnumerable<Scene> Scenes()
     {
         // The practice arena against the monk (武僧, the medium enemy model): both standing at the fight's start.
@@ -368,6 +453,7 @@ public partial class FightShots : Node
             },
             FilmWhen = (_, frames) => frames >= 10,
         };
+        yield return GaugeFlow();
         // Chamber 1 won and its new technique put on △: roaming chamber 1, its doors with their rarity strokes.
         int roamed = 0;
         yield return new Scene
