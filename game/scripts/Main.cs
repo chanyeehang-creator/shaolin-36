@@ -29,8 +29,13 @@ public partial class Main : Node3D
     private const string FacePath = "res://data/face.csv";
     private const string SoundsPath = "res://data/sounds.csv";
 
+    /// <summary>The game's name on its window (Chan, 2026-12-22). project.godot keeps the English name: the saved settings' folder
+    /// is named after it.</summary>
+    private const string WindowTitle = "少林卅六";
+
     public override void _Ready()
     {
+        GetWindow().Title = WindowTitle;
         bool smoke = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--smoke") >= 0;
 
         var result = TechniqueCsv.Parse(FileAccess.GetFileAsString(TechniquesPath) ?? string.Empty);

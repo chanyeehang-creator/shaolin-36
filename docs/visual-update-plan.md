@@ -365,7 +365,7 @@ PR #47.
 - **One page for every run screen** (`game/scripts/Menus/`): `MenuPage` draws a `MenuView` at 1920 x 1080, scaled to the
   screen's height and centred across it, in the tokens' paper or Ink values, and redraws only when it gets a new view or the
   screen changes size. `ArenaMenus.cs` builds the views from the run and takes the input. The run core is unchanged.
-  - **Title** (`menus/01`, `TitleLockup`): the lockup at the top left (Shaolin 36, a hair rule, 少林卅六房 down a column, the
+  - **Title** (`menus/01`, `TitleLockup`): the lockup at the top left (Shaolin 36, a hair rule, 少林卅六 down a column, the
     卅六 seal), New Run and Quit on the right, the hero in the standing stance between them on the Ink page (the room and the
     opponent hidden, the camera in front of him). It comes up at launch, and after a defeat, a victory or Abandon Run. On the
     first launch only, one line under it: clashes and knockouts flash the screen, and where Reduce Flashing lives (Q37; saved

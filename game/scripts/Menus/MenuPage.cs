@@ -182,10 +182,10 @@ public partial class MenuPage : Control
         float baseline = top + Brand.DisplayTitle.SizePx * 0.8f;
         Text(name, Brand.DisplayTitle, x, baseline, C(Brand.Ink));
         float rx = x + Width(name, Brand.DisplayTitle) + 28;
-        DrawLine(P(rx, top), P(rx, top + 172), C(Brand.Ink), Hair, true);
+        DrawLine(P(rx, top), P(rx, top + 164), C(Brand.Ink), Hair, true);
         float cx = rx + 28;
-        Vertical("少林卅六房", Brand.TextName, cx, top, 0.14f, weight: 900);
-        Stamp(cx - 4, top + 5 * Brand.TextName.SizePx * 1.14f + 14, 40);
+        Vertical("少林卅六", Brand.TextName, cx, top, 0.14f, weight: 900);
+        Stamp(cx - 4, top + 4 * Brand.TextName.SizePx * 1.14f + 14, 40);
     }
 
     /// <summary>One cinnabar seal, 卅六 down it in the brush face, turned 3 degrees (the specimens' stamp).</summary>
