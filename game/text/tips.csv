@@ -1,0 +1,10 @@
+# The chamber card's tips (心得), Chan's to edit: one a card, in a random order, none again until every one has been shown.
+# id: any short name, each different. en: the English, kept for later. zh: what the card shows, two lines at most (about 28 characters).
+# by: chan (Chan's own words) or draft. A tip must be true of the game's rules. A new line here is in the game at the next start.
+id,en,zh,by
+floor_hits,Low attacks can hit an opponent on the floor.,下路攻击可以打中倒地的对手。,chan
+side_step,Quick step sideways as the opponent strikes and the blow goes wide.,对手出招时向左右箭步，可以让他打空。,draft
+hard_qi,Hard Qigong does not stop grabs or attacks from behind.,硬气功挡不住擒拿，也挡不住背后的攻击。,chan
+walls,Being driven into a wall costs a lot of stamina.,被打到墙边会大损体力。,chan
+healing_doors,The Medicine and Elixirs doors refill your HP.,药之房和秘药之房能回满气血。,chan
+qi_carries,Your Qi goes with you to the next chamber.,真气会带到下一房。,chan

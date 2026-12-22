@@ -116,7 +116,7 @@ The development machine is a laptop with **Intel UHD 620 integrated graphics** (
 ## The brand
 
 Chan decides the brand; Claude drafts and keeps it consistent with the art bible:
-- the name in both scripts (少林三十六 / Shaolin 36), a logo or wordmark, the key art of the hero, the palette and the type;
+- the name in both scripts (少林卅六 / Shaolin 36), a logo or wordmark, the key art of the hero, the palette and the type;
 - the human story: the Stefan3D video's point that players look for the person behind a game. Chan's own story of making Shaolin 36 is part of the brand. Sharing progress early (devlogs, clips) is how people find it; when and where is Chan's call.
 
 ## References to draw directions from (mood only, never traced)

@@ -1,4 +1,4 @@
-# Shaolin 36
+# 少林卅六 · Shaolin 36
 
 A third-person 3D roguelike of 36 one-on-one duels. Every win teaches the monk a new technique (偷师).
 

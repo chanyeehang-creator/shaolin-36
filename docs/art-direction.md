@@ -127,7 +127,7 @@ Baseline: measure today's stick-figure duel on this laptop before the model land
 - **The robe colour mechanic** (bright white or dark black): later. A white robe meets the grab's white flash; a black robe meets the darkest ink.
 - **The tattoo's layout:** which trigram is which button, and the arrangement (先天 or 后天). Chan's picture uses gamepad names (△ R2 ○ R1 X L1 □ L2, clockwise from the top); the game is PC first, with a keyboard and a gamepad.
 - **The spider-thread story:** Chan is writing it. The classic version is 芥川龙之介's 《蜘蛛之糸》 (1918), built on a Buddhist parable, so it suits a Buddhist setting; the original text is public domain. Write our own telling rather than quote a translation.
-- **Brand:** the name in both scripts (少林三十六 / Shaolin 36), a logo, and key art of 智诛. Later.
+- **Brand:** the name in both scripts (少林卅六 / Shaolin 36), a logo, and key art of 智诛. Later.
 
 ## Rulings (date, Chan's words)
 

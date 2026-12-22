@@ -91,7 +91,7 @@ public partial class MenuPage : Control
     {
         Lockup(120, 96);
         Rows(1412, 430, 78, Brand.TextHeading, 0);
-        if (_view.Line.Length > 0) Paragraph(_view.Line, Brand.TextBody, 120, 980, 900, C(Brand.InkFaded), 2);
+        if (_view.Line.Length > 0) Paragraph(_view.Line, Brand.TextBody, 120, 980, 1200, C(Brand.InkFaded), 2);
     }
 
     private void DrawPause()
@@ -106,7 +106,7 @@ public partial class MenuPage : Control
             Kicker(_view.NotesHeading, 152, y);
             y += 30;
         }
-        foreach (var note in _view.Notes) y = Paragraph(note, Brand.TextBody, 152, y + Brand.TextBody.SizePx, 400, C(Brand.Ink), 3) + 6;
+        foreach (var note in _view.Notes) y = Paragraph(note, Brand.TextBody, 152, y + SizeOf(Brand.TextBody) / _s, 400, C(Brand.Ink), 3) + 6;
         Bagua(1010, 540, placing: false);
         TechniqueList(1520, 252, 336, 73);
         // Abandoning: the confirm step on a plate over the bagua.
@@ -117,15 +117,20 @@ public partial class MenuPage : Control
         }
     }
 
+    // The choice menus, measured off Chan's picture (reference/ui/choice-menu-zh.png).
+    private const float RowsTop = 330, RowPitch = 133, BoxX = 1080, BoxY = 330, BoxW = 742, BoxH = 418;
+
+    /// <summary>
+    /// "择其一": the rows are a mark and a name, the box beside them the focused one's description alone (Chan, 2026-12-22).
+    /// </summary>
     private void DrawChoose()
     {
-        Kicker(_view.Kicker, 120, 96);
-        Text(_view.Title, Brand.DisplayChamber, 120, 236, C(Brand.Ink));
-        if (_view.Line.Length > 0) Paragraph(_view.Line, Brand.TextBody, 120, 286, 860, C(Brand.Ink), 2);
-        ListRows(120, 330, 860, 141);
-        Plate(1080, 330, 720, 422);
-        if (_view.Ask.Length > 0) AskStep(1080, 330, 720, 422);
-        else if (_view.Detail != null) DetailIn(1128, 330, 624);
+        Text(_view.Kicker, Brand.ChoiceKicker, 120, 115, C(Brand.InkFaded));
+        Text(_view.Title, Brand.ChoiceTitle, 120, 247, C(Brand.Ink));
+        ListRows(120, RowsTop, 860, RowPitch);
+        Plate(BoxX, BoxY, BoxW, BoxH);
+        if (_view.Ask.Length > 0) AskStep(BoxX, BoxY, BoxW, BoxH);
+        else if (_view.Detail != null) DetailIn(BoxX + 57, BoxY, BoxW - 2 * 51);
     }
 
     private void DrawPlace()
@@ -138,29 +143,24 @@ public partial class MenuPage : Control
         Bagua(1260, 540, placing: true);
     }
 
-    /// <summary>The ChamberCard specimen at the screen's middle: vertical title, kicker, name, rank, lines, numeral and seal.</summary>
+    /// <summary>
+    /// The chamber card, measured off Chan's picture (reference/ui/chamber-card-zh.png): the chamber's name in the brush face down
+    /// the plate, a rule, one tip under 心得, and the seal.
+    /// </summary>
     private void DrawCard()
     {
-        const float w = 1100, h = 440, x = (Brand.DesignWidth - w) / 2, y = (Brand.DesignHeight - h) / 2;
-        Plate(x, y, w, h);
-        Vertical("第" + Words.Numeral(_view.Chamber) + "房", Brand.DisplayChamber, x + 66, y + 52, 0.12f);
-        float ix = x + 150;
-        Kicker(_view.Kicker, ix, y + 64);
-        Text(_view.Title, Brand.DisplayChamber, ix, y + 138, C(Brand.Ink));
-        DrawLine(P(ix, y + 166), P(ix + 200, y + 166), C(Brand.Ink), Hair, true);
-        float ly = y + 206;
-        if (_view.Rank.Length > 0)
+        const float top = 330, bottom = 772, middle = (top + bottom) / 2;
+        Plate(360, 270, 1222, 562);
+        // Three characters fill the column; four and five (第十一房, 第二十一房) shrink to it.
+        float scale = Mathf.Min(1f, 3f / Mathf.Max(1, _view.Title.Length) * 1.06f);
+        VerticalIn(_view.Title, Brand.CardTitle, 486, middle, scale);
+        DrawLine(P(609, top), P(609, bottom), C(Brand.Ink), Line, true);
+        if (_view.Line.Length > 0)
         {
-            Text(_view.Rank, Brand.TextName, ix, ly, C(Brand.Ink));
-            ly += 44;
+            Text(Words.Of("word.tip"), Brand.ChoiceKicker, 667, 515, C(Brand.InkFaded));
+            Paragraph(_view.Line, Brand.CardTip, 667, 601, 860, C(Brand.Ink), 2);
         }
-        foreach (var line in _view.CardLines)
-            ly = Paragraph(line, Brand.TextBody, ix, ly, 620, C(Brand.Ink), 2) + Brand.TextBody.SizePx * Brand.TextBody.LineHeight + 4;
-        // The numeral, the plate's one large black shape, and the seal over its lower left.
-        var numeral = Words.Numeral(_view.Chamber);
-        Text(numeral, Brand.BrushNumeral, x + w - 40, y + 260, C(Brand.Ink), HorizontalAlignment.Right, fontScale: 1.4f);
-        float numW = Width(numeral, Brand.BrushNumeral, 1.4f);
-        Stamp(x + w - 40 - numW - 10, y + h - 112, 56);
+        Stamp(1496 - 40, 750 - 40, 80);
     }
 
     private void DrawVerdict()
@@ -169,23 +169,19 @@ public partial class MenuPage : Control
         Text(_view.Title, Brand.DisplayTitle, 120, 280, C(Brand.Ink));
         Stamp(120 + Width(_view.Title, Brand.DisplayTitle) + 24, 214, 56);
         float y = 340;
-        foreach (var note in _view.Notes) y = Paragraph(note, Brand.TextBody, 120, y + Brand.TextBody.SizePx, 760, C(Brand.Ink), 3) + 10;
+        foreach (var note in _view.Notes) y = Paragraph(note, Brand.TextBody, 120, y + SizeOf(Brand.TextBody) / _s, 760, C(Brand.Ink), 3) + 10;
         TechniqueList(1100, 252, 600, 73);
     }
 
     // ------------------------------------------------------------------ parts
 
-    /// <summary>The TitleLockup: "Shaolin 36", a hair rule, the Chinese title down a column and one seal.</summary>
+    /// <summary>The game's name in the screen's language and one seal beside it (one language a screen: Chan, 2026-12-22).</summary>
     private void Lockup(float x, float top)
     {
-        const string name = "Shaolin 36";
+        string name = Words.Of("word.title");
         float baseline = top + Brand.DisplayTitle.SizePx * 0.8f;
         Text(name, Brand.DisplayTitle, x, baseline, C(Brand.Ink));
-        float rx = x + Width(name, Brand.DisplayTitle) + 28;
-        DrawLine(P(rx, top), P(rx, top + 172), C(Brand.Ink), Hair, true);
-        float cx = rx + 28;
-        Vertical("少林卅六房", Brand.TextName, cx, top, 0.14f, weight: 900);
-        Stamp(cx - 4, top + 5 * Brand.TextName.SizePx * 1.14f + 14, 40);
+        Stamp(x + Width(name, Brand.DisplayTitle) + 28, top + 12, 72);
     }
 
     /// <summary>One cinnabar seal, 卅六 down it in the brush face, turned 3 degrees (the specimens' stamp).</summary>
@@ -249,15 +245,8 @@ public partial class MenuPage : Control
                 DrawCircle(P(x + 27, y + h / 2), Px(7), Sig(Brand.Cinnabar));
             }
             DrawLine(P(x, y), P(x + w, y), C(Brand.Ink), Hair, true);
-            Icon(row, x + 95, y + h / 2);
-            float tx = x + 158, right = x + w - 28;
-            float rightW = row.Right.Length > 0 ? Width(row.Right, Brand.SysData) + 24 : 0;
-            bool sub = row.Sub.Length > 0;
-            float baseline = sub ? y + 56 : y + h / 2 + Brand.TextHeading.SizePx * 0.35f;
-            Text(row.Text, Brand.TextHeading, tx, baseline, C(Brand.Ink));
-            if (sub) Paragraph(row.Sub, Brand.TextBody, tx, baseline + 34, right - tx - rightW, C(Brand.Ink), 2);
-            if (row.Right.Length > 0)
-                Text(row.Right, Brand.SysData, right, y + h / 2 + Brand.SysData.SizePx * 0.35f, C(Brand.Ink), HorizontalAlignment.Right);
+            Icon(row, x + 94, y + h / 2);
+            Text(row.Text, Brand.ChoiceName, x + 155, Centred(row.Text, Brand.ChoiceName, y + h / 2), C(Brand.Ink));
         }
         DrawLine(P(x, top + _view.Rows.Count * h), P(x + w, top + _view.Rows.Count * h), C(Brand.Ink), Hair, true);
     }
@@ -278,11 +267,11 @@ public partial class MenuPage : Control
                 Bead(cx, cy, 16, true);
                 break;
             case RowIcon.Seal:
-                SealBox(row.Mark, cx - 28, cy - 28, 56, cut: true);
+                SealBox(row.Mark, cx - 32, cy - 32, 64, cut: true);
                 break;
             case RowIcon.Letter:
-                DrawArc(P(cx, cy), Px(22), 0, Mathf.Tau, 40, C(Brand.Ink), Line, true);
-                Text(row.Mark, Brand.TextName, cx, cy + Brand.TextName.SizePx * 0.35f, C(Brand.Ink), HorizontalAlignment.Center);
+                DrawArc(P(cx, cy), Px(30), 0, Mathf.Tau, 48, C(Brand.Ink), Line, true);
+                Text(row.Mark, Brand.TextHeading, cx, Centred(row.Mark, Brand.TextHeading, cy), C(Brand.Ink), HorizontalAlignment.Center);
                 break;
         }
     }
@@ -294,35 +283,27 @@ public partial class MenuPage : Control
         DrawArc(P(cx, cy), Px(r), 0, Mathf.Tau, 40, C(Brand.Ink), Line, true);
     }
 
-    /// <summary>The plate's words for the focused row: kicker, seal and title, then a stat's strokes or the row's text.</summary>
+    /// <summary>The box's one content: the focused row's description, or its gauges now and after.</summary>
     private void DetailIn(float x, float top, float w)
     {
         var d = _view.Detail!;
-        float y = top + 64;
-        if (d.Kicker.Length > 0)
+        if (d.Gauges.Count == 0)
         {
-            Kicker(d.Kicker, x, y);
-            y += 26;
-        }
-        float tx = x;
-        if (d.Seal.Length > 0)
-        {
-            SealBox(d.Seal, x, y + 4, 48, cut: true);
-            tx += 64;
-        }
-        Text(d.Title, Brand.TextHeading, tx, y + 40, C(Brand.Ink));
-        y += 64;
-        if (d.Gauge != RowIcon.None)
-        {
-            int most = Mathf.Max(1, Mathf.Max(d.Now, d.After));
-            float len = 480;
-            Kicker(Words.Of("word.now"), x, y + 26);
-            GaugeStroke(d.Gauge, x, y + 64, len * d.Now / most, d.Now);
-            Kicker(Words.Of("word.after"), x, y + 126);
-            GaugeStroke(d.Gauge, x, y + 164, len * d.After / most, d.After);
+            if (d.Body.Length > 0) Paragraph(d.Body, Brand.ChoiceBody, x, top + 100, w, C(Brand.Ink), 5);
             return;
         }
-        if (d.Body.Length > 0) Paragraph(d.Body, Brand.TextBody, x, y + 28, w, C(Brand.Ink), 8);
+        float each = (BoxH - 48) / d.Gauges.Count, labels = 84;
+        for (int i = 0; i < d.Gauges.Count; i++)
+        {
+            var (gauge, now, after) = d.Gauges[i];
+            float len = w - labels - 10, most = Mathf.Max(1, Mathf.Max(now, after));
+            float mid = top + 24 + each * (i + 0.5f), gap = each * 0.24f;
+            foreach (var (word, value, y) in new[] { ("word.now", now, mid - gap), ("word.after", after, mid + gap) })
+            {
+                Text(Words.Of(word), Brand.ChoiceKicker, x, Centred(Words.Of(word), Brand.ChoiceKicker, y), C(Brand.InkFaded));
+                GaugeStroke(gauge, x + labels, y, len * value / most, value);
+            }
+        }
     }
 
     /// <summary>A stat drawn as the HUD draws it: HP a cinnabar brush stroke, stamina a malachite one, Qi a row of beads.</summary>
@@ -344,11 +325,12 @@ public partial class MenuPage : Control
     private void AskStep(float x, float y, float w, float h)
     {
         float mid = x + w / 2;
-        Text(_view.Ask, Brand.TextHeading, mid, y + 140, C(Brand.Ink), HorizontalAlignment.Center);
-        if (_view.AskLine.Length > 0) Paragraph(_view.AskLine, Brand.TextBody, x + 60, y + 200, w - 120, C(Brand.Ink), 2, HorizontalAlignment.Center);
-        float bw = 230, bh = 64, gap = 20, by = y + 252;
-        Button(Words.Of("word.confirm"), mid - gap / 2 - bw, by, bw, bh, filled: true, focused: !_view.AskBack, Slot.Cross);
-        Button(Words.Of("word.back"), mid + gap / 2, by, bw * 0.72f, bh, filled: false, focused: _view.AskBack, Slot.Circle);
+        bool big = _view.Screen == MenuScreen.Choose;   // (the pause keeps its own type)
+        Text(_view.Ask, big ? Brand.ChoiceName : Brand.TextHeading, mid, y + (big ? 128 : 140), C(Brand.Ink), HorizontalAlignment.Center);
+        if (_view.AskLine.Length > 0) Paragraph(_view.AskLine, big ? Brand.ChoiceBody : Brand.TextBody, x + 40, y + (big ? 196 : 200), w - 80, C(Brand.Ink), big ? 1 : 2, HorizontalAlignment.Center);
+        float bw = 230, bh = 64, gap = 20, by = y + 252, left = mid - (bw + gap + bw * 0.72f) / 2;   // the pair in the middle
+        Button(Words.Of("word.confirm"), left, by, bw, bh, filled: true, focused: !_view.AskBack, Slot.Cross);
+        Button(Words.Of("word.back"), left + bw + gap, by, bw * 0.72f, bh, filled: false, focused: _view.AskBack, Slot.Circle);
     }
 
     /// <summary>A button (menus/08): Confirm cut in ink, Back framed; the dot when focused; its glyph after the word.</summary>
@@ -372,6 +354,10 @@ public partial class MenuPage : Control
     /// <summary>The pause's (and the verdict's) list of your eight buttons: glyph, technique, its level; EMPTY where none.</summary>
     private void TechniqueList(float x, float top, float w, float h)
     {
+        // The words start clear of the widest key (Shift, whose box grows on a small screen).
+        float tx = x + 90;
+        if (_view.Glyphs == GlyphSet.Keyboard)
+            foreach (var place in _view.Places) tx = Mathf.Max(tx, x + 30 + KeyBoxSize(Controls.KeyName(place.Slot)).X / _s + 16);
         for (int i = 0; i < _view.Places.Length; i++)
         {
             var place = _view.Places[i];
@@ -383,12 +369,12 @@ public partial class MenuPage : Control
             }
             DrawLine(P(x, y), P(x + w, y), C(Brand.Ink), Hair, true);
             Glyph(place.Slot, x + 30, y + h / 2);
-            if (place.Empty) Kicker(Words.Of("word.empty"), x + 90, y + h / 2 + 6);
+            if (place.Empty) Kicker(Words.Of("word.empty"), tx, Centred(Words.Of("word.empty"), Brand.SysLabel, y + h / 2));
             else
             {
-                Text(place.Name, Brand.TextName, x + 90, y + h / 2 + Brand.TextName.SizePx * 0.35f, C(Brand.Ink), weight: 700);
+                Text(place.Name, Brand.TextName, tx, y + h / 2 + Brand.TextName.SizePx * 0.35f, C(Brand.Ink), weight: 700);
                 if (place.Level > 0)
-                    Text($"LV{place.Level}", Brand.SysLabel, x + w - 16, y + h / 2 + 6, C(Brand.InkFaded), HorizontalAlignment.Right);
+                    Text(Words.Level(place.Level).ToUpperInvariant(), Brand.SysLabel, x + w - 16, y + h / 2 + 6, C(Brand.InkFaded), HorizontalAlignment.Right);
             }
         }
         DrawLine(P(x, top + _view.Places.Length * h), P(x + w, top + _view.Places.Length * h), C(Brand.Ink), Hair, true);
@@ -525,19 +511,28 @@ public partial class MenuPage : Control
         GlyphMark(slot, x, cy, C(Brand.Ink), C(Brand.Paper), ring);
     }
 
-    /// <summary>A key's name in a box (radius-seal), left edge at <paramref name="x"/>.</summary>
-    private float KeyBox(string key, float x, float cy)
+    /// <summary>A key's box in pixels, as it is really drawn.</summary>
+    private Vector2 KeyBoxSize(string key, bool big = false)
     {
-        var font = BrandTheme.Font(Brand.SysCaption);
-        int fs = BrandTheme.Size(Brand.SysCaption, _s);
-        float w = Mathf.Max(Px(Brand.KeyBoxWidth), font.GetStringSize(key, HorizontalAlignment.Left, -1, fs).X + Px(2 * Brand.Space2.Px));
-        float h = Mathf.Max(Px(Brand.KeyBoxHeight), font.GetHeight(fs) + Px(Brand.Space1.Px));
-        var rect = new Rect2(new Vector2(P(x, 0).X, Px(cy) - h / 2), new Vector2(w, h));
+        var style = big ? Brand.ChoiceKey : Brand.SysCaption;
+        var font = BrandTheme.Font(style);
+        int fs = SizeOf(style);
+        return new Vector2(Mathf.Max(Px(Brand.KeyBoxWidth), font.GetStringSize(key, HorizontalAlignment.Left, -1, fs).X + Px(2 * Brand.Space2.Px)),
+            Mathf.Max(Px(Brand.KeyBoxHeight), font.GetHeight(fs) + Px(Brand.Space1.Px)));
+    }
+
+    /// <summary>A key's name in a box (radius-seal), left edge at <paramref name="x"/>.</summary>
+    private void KeyBox(string key, float x, float cy, bool big = false)
+    {
+        var style = big ? Brand.ChoiceKey : Brand.SysCaption;
+        var font = BrandTheme.Font(style);
+        int fs = SizeOf(style);
+        var size = KeyBoxSize(key, big);
+        var rect = new Rect2(new Vector2(P(x, 0).X, Px(cy) - size.Y / 2), size);
         DrawRect(rect, C(Brand.Paper));
         DrawRect(rect, C(Brand.Ink), false, Line);
         DrawString(font, new Vector2(rect.Position.X, rect.GetCenter().Y + (font.GetAscent(fs) - font.GetDescent(fs)) / 2), key,
             HorizontalAlignment.Center, rect.Size.X, fs, C(Brand.Ink));
-        return w / _s;
     }
 
     /// <summary>The pad's □ △ ○ ✕ in a ring, in <paramref name="ink"/> on <paramref name="field"/>.</summary>
@@ -568,29 +563,28 @@ public partial class MenuPage : Control
         }
     }
 
-    /// <summary>The prompts at the bottom right (menus/01, 07): glyph and word, right to left.</summary>
+    /// <summary>The prompts at the bottom right (menus/01, 07): glyph and word, right to left, each clear of the next.</summary>
     private void DrawPrompts()
     {
-        float right = Brand.DesignWidth - Brand.Space6.Px, cy = 1004;
+        bool big = _view.Screen is MenuScreen.Choose or MenuScreen.Card;
+        var style = big ? Brand.ChoicePrompt : Brand.SysLabel;
+        float right = big ? 1852 : Brand.DesignWidth - Brand.Space6.Px, cy = 1004;
         for (int i = _view.Prompts.Count - 1; i >= 0; i--)
         {
             var p = _view.Prompts[i];
             var word = p.Text.ToUpperInvariant();
-            float tw = Width(word, Brand.SysLabel);
-            Text(word, Brand.SysLabel, right, cy + 6, C(Brand.Ink), HorizontalAlignment.Right);
-            right -= tw + 12;
+            Text(word, style, right, Centred(word, style, cy), C(Brand.Ink), HorizontalAlignment.Right);
+            right -= Width(word, style) + 12;
             if (_view.Glyphs == GlyphSet.Keyboard)
             {
-                var font = BrandTheme.Font(Brand.SysCaption);
-                float kw = Mathf.Max(Brand.KeyBoxWidth, font.GetStringSize(p.Key, HorizontalAlignment.Left, -1, (int)Brand.SysCaption.SizePx).X + 2 * Brand.Space2.Px);
-                right -= kw;
-                KeyBox(p.Key, right, cy);
+                right -= KeyBoxSize(p.Key, big).X / _s;
+                KeyBox(p.Key, right, cy, big);
             }
             else
             {
-                float r = Brand.GlyphRadius * 1.6f;
-                right -= 2 * r;
-                GlyphMark(p.Pad, right, cy, C(Brand.Ink), C(Brand.Paper), 1.6f);
+                const float ring = 1.6f;
+                right -= 2 * Brand.GlyphRadius * ring;
+                GlyphMark(p.Pad, right, cy, C(Brand.Ink), C(Brand.Paper), ring);
             }
             right -= 40;
         }
@@ -647,11 +641,23 @@ public partial class MenuPage : Control
     private void Kicker(string text, float x, float baseline) =>
         Text(text.ToUpperInvariant(), Brand.SysLabel, x, baseline, C(Brand.InkFaded));
 
-    private float Width(string text, Brand.TypeStyle style, float fontScale = 1f)
-    {
-        var font = BrandTheme.Font(style);
-        return font.GetStringSize(text, HorizontalAlignment.Left, -1, Mathf.RoundToInt(style.SizePx * fontScale)).X;
-    }
+    /// <summary>
+    /// <paramref name="text"/>'s width in design units as it is really drawn: on a small screen the type holds its floor while the
+    /// layout shrinks, so it takes more of the layout there (what follows a word must make room for that).
+    /// </summary>
+    private float Width(string text, Brand.TypeStyle style, float fontScale = 1f) =>
+        BrandTheme.Font(style).GetStringSize(text, HorizontalAlignment.Left, -1, SizeOf(style, fontScale)).X / _s;
+
+    /// <summary>The size in pixels <paramref name="style"/> is drawn at.</summary>
+    private int SizeOf(Brand.TypeStyle style, float fontScale = 1f) =>
+        Mathf.Max(BrandTheme.Size(style, _s), Mathf.RoundToInt(style.SizePx * fontScale * _s));
+
+    /// <summary>The distance between two lines of <paramref name="style"/>, in design units, from the size it is really drawn at.</summary>
+    private float LineOf(Brand.TypeStyle style) => SizeOf(style) * style.LineHeight / _s;
+
+    /// <summary>The baseline that puts <paramref name="text"/>'s middle on <paramref name="cy"/>.</summary>
+    private float Centred(string text, Brand.TypeStyle style, float cy) =>
+        cy + SizeOf(style) * (text.Length > 0 && text[0] >= 0x2E80 ? 0.38f : 0.35f) / _s;   // a character's middle, a capital's middle
 
     /// <summary>One line of <paramref name="style"/>, its baseline at <paramref name="baseline"/>, from (or ending at, or centred on) x.</summary>
     private void Text(string text, Brand.TypeStyle style, float x, float baseline, Color colour,
@@ -659,7 +665,7 @@ public partial class MenuPage : Control
     {
         if (text.Length == 0) return;
         var font = weight > 0 ? BrandTheme.Font(style, weight) : BrandTheme.Font(style);
-        int fs = Mathf.Max(BrandTheme.Size(style, _s), Mathf.RoundToInt(style.SizePx * fontScale * _s));
+        int fs = SizeOf(style, fontScale);
         float w = font.GetStringSize(text, HorizontalAlignment.Left, -1, fs).X;
         float left = align switch
         {
@@ -670,17 +676,37 @@ public partial class MenuPage : Control
         DrawString(font, new Vector2(left, Px(baseline)), text, HorizontalAlignment.Left, -1, fs, colour);
     }
 
-    /// <summary>Text down a column (the vertical Chinese titles), its first character's top at <paramref name="top"/>.</summary>
-    private void Vertical(string text, Brand.TypeStyle style, float x, float top, float spacingEm, int weight = 0)
+    /// <summary>Text down a column centred on (<paramref name="x"/>, <paramref name="middle"/>), one character under another.</summary>
+    private void VerticalIn(string text, Brand.TypeStyle style, float x, float middle, float scale)
     {
-        var font = weight > 0 ? BrandTheme.Font(style, weight) : BrandTheme.Font(style);
-        int fs = BrandTheme.Size(style, _s);
-        float step = fs * (1 + spacingEm);
-        float y = Px(top) + font.GetAscent(fs) * 0.9f;
-        foreach (var ch in text)
+        var font = BrandTheme.Font(style);
+        int fs = Mathf.RoundToInt(style.SizePx * scale * _s);
+        float step = fs * style.LineHeight, first = Px(middle) - step * (text.Length - 1) / 2;
+        for (int i = 0; i < text.Length; i++)
         {
-            DrawString(font, new Vector2(P(x, 0).X - fs / 2f, y), ch.ToString(), HorizontalAlignment.Center, fs, fs, C(Brand.Ink));
-            y += step;
+            float baseline = first + i * step + fs * 0.36f;
+            DrawString(font, new Vector2(P(x, 0).X - fs, baseline), text[i].ToString(), HorizontalAlignment.Center, 2 * fs, fs, C(Brand.Ink));
+        }
+    }
+
+    /// <summary>
+    /// What a line may break between: each Chinese character, each run of Latin letters or figures with the space after it. A
+    /// closing mark (，。、) never starts a line and an opening one never ends it; what Words.Whole joined stays together.
+    /// </summary>
+    private static IEnumerable<string> Pieces(string text)
+    {
+        const string closing = "，。、：；？！）」』》…·%", opening = "（「『《";
+        int start = 0;
+        for (int i = 1; i <= text.Length; i++)
+        {
+            if (i < text.Length)
+            {
+                char before = text[i - 1], now = text[i];
+                if (closing.Contains(now) || opening.Contains(before) || now == ' ' || now == Words.Join || before == Words.Join) continue;
+                if (before != ' ' && before < 0x2E80 && now < 0x2E80) continue;   // inside a word or a number
+            }
+            yield return text.Substring(start, i - start);
+            start = i;
         }
     }
 
@@ -693,27 +719,27 @@ public partial class MenuPage : Control
     {
         var font = BrandTheme.Font(style);
         int fs = BrandTheme.Size(style, _s);
-        float max = Px(width), lineH = style.SizePx * style.LineHeight;
+        float max = Px(width), lineH = LineOf(style);
         var lines = new List<string>();
         foreach (var para in text.Split('\n'))
         {
             var line = "";
-            foreach (var word in para.Split(' '))
+            foreach (var joined in Pieces(para))
             {
-                var tryLine = line.Length == 0 ? word : line + " " + word;
-                if (line.Length > 0 && font.GetStringSize(tryLine, HorizontalAlignment.Left, -1, fs).X > max)
+                var piece = joined.Replace(Words.Join.ToString(), "");
+                if (line.Length > 0 && font.GetStringSize((line + piece).TrimEnd(), HorizontalAlignment.Left, -1, fs).X > max)
                 {
-                    lines.Add(line);
-                    line = word;
+                    lines.Add(line.TrimEnd());
+                    line = piece.TrimStart();
                 }
-                else line = tryLine;
+                else line += piece;
             }
-            lines.Add(line);
+            lines.Add(line.TrimEnd());
         }
         if (lines.Count > maxLines)
         {
             lines.RemoveRange(maxLines, lines.Count - maxLines);
-            lines[maxLines - 1] = lines[maxLines - 1].TrimEnd('.', ',', ' ') + " …";
+            lines[maxLines - 1] = lines[maxLines - 1].TrimEnd('.', ',', ' ', '，', '。') + "…";
         }
         float b = firstBaseline;
         for (int i = 0; i < lines.Count; i++)
