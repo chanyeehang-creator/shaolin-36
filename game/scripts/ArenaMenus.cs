@@ -270,7 +270,8 @@ public partial class Arena
         else if (_listRow < 0)
         {
             v.NotesHeading = Words.Of("word.you");
-            v.Notes.Add($"{Words.Of("word.hp")} {_run.Hp} / {_run.MaxHp}   ·   {Words.Of("word.stamina")} {_run.MaxStamina}   ·   {Words.Of("word.qi")} {QiText.OutOf(_run.Qi, _run.MaxQi)}");
+            string Stat(string word, string value) => Words.Whole($"{Words.Of(word)} {value}");
+            v.Notes.Add(string.Join("   ·   ", Stat("word.hp", $"{_run.Hp} / {_run.MaxHp}"), Stat("word.stamina", $"{_run.MaxStamina}"), Stat("word.qi", QiText.OutOf(_run.Qi, _run.MaxQi))));
             if (you.Knacks.Count > 0)
                 v.Notes.Add(KnackList());
         }
@@ -286,7 +287,7 @@ public partial class Arena
 
     /// <summary>Your knacks on one line.</summary>
     private string KnackList() =>
-        $"{Words.Of("word.knacks")}   {string.Join(Words.Chinese ? "、" : ", ", _run.Player.Knacks.Select(Words.Knack))}";
+        $"{Words.Of("word.knacks")}   {string.Join(Words.Chinese ? "、" : ", ", _run.Player.Knacks.Select(k => Words.Whole(Words.Knack(k))))}";
 
     /// <summary>Your eight buttons on the bagua (and the pause's list): each technique's seal, name and level.</summary>
     private void FillPlaces(MenuView v)

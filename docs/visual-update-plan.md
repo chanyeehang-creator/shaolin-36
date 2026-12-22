@@ -360,6 +360,20 @@ checks that fail on the room (the largest black shape, the black share) keep fai
   only "a fighter has the largest black shape", to the room's racks; the defeat screen fails two colour checks for the old
   menu text and panel (phase 8). Tests, brand check and smoke pass.
 
+**Chan's UI changes (2026-12-22): Chinese, the choice menus, the card, the gauges.** On `claude/ui-chinese`, cut from
+`claude/visual-8a-menus`. These follow `ui-changes.md` in the 2026-12-22 brand update and replace what this plan says below about
+English screens, the chamber card and the "Choose one" rows.
+
+- **Words:** every screen is Chinese. `game/text/strings.csv` holds each line's English, its Chinese and whose Chinese it is
+  (`chan`, `draft`, or `sheet` for a data sheet's name). `scripts/words_report.py` lists the drafts beside the screens' pictures
+  (`docs/visual-update/ui-2026-12-22/report.html`). F9's text and the practice arena's menu stay English.
+- **Fonts:** Noto Serif SC, Noto Sans SC and Ma Shan Zheng are in `game/art/fonts` with their OFL files (Git LFS), cut down to
+  the weights in use. The boot check lists any character a font lacks.
+- **Choice menus and chamber card** follow Chan's pictures, with their own bigger type (Brand.cs, Look settings). The card shows
+  one tip from `game/text/tips.csv`. No screen says how many chambers there are.
+- **Gauges** never empty and refill between fights. The `gauge_flow` scene of the shot tool checks them on every drawn frame.
+- **Small windows:** spacing is measured from the size the type is really drawn at.
+
 **Phase 8a (2026-12-22): the menus, and the title with the opening theme.** On `claude/visual-8a-menus`, cut from `main` after
 PR #47.
 - **One page for every run screen** (`game/scripts/Menus/`): `MenuPage` draws a `MenuView` at 1920 x 1080, scaled to the

@@ -105,6 +105,12 @@ public static class Words
     /// <summary>A line about what happened: "<paramref name="key"/>.you" or ".it" (the opponent).</summary>
     public static string Told(string key, bool you, params object[] with) => Fill(key + (you ? ".you" : ".it"), with);
 
+    /// <summary>Between two characters a line must not break at (a word joiner; the page leaves it out when it draws).</summary>
+    public const char Join = '\u2060';
+
+    /// <summary><paramref name="text"/> kept on one line: a name, or a label with its number.</summary>
+    public static string Whole(string text) => string.Join(Join, text.ToCharArray());
+
     /// <summary>A number in a line: characters in Chinese (第三房), figures in English.</summary>
     public static string Number(int n) => Chinese ? Numeral(n) : n.ToString();
 

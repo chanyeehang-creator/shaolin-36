@@ -91,7 +91,7 @@ public partial class MenuPage : Control
     {
         Lockup(120, 96);
         Rows(1412, 430, 78, Brand.TextHeading, 0);
-        if (_view.Line.Length > 0) Paragraph(_view.Line, Brand.TextBody, 120, 980, 900, C(Brand.InkFaded), 2);
+        if (_view.Line.Length > 0) Paragraph(_view.Line, Brand.TextBody, 120, 980, 1200, C(Brand.InkFaded), 2);
     }
 
     private void DrawPause()
@@ -106,7 +106,7 @@ public partial class MenuPage : Control
             Kicker(_view.NotesHeading, 152, y);
             y += 30;
         }
-        foreach (var note in _view.Notes) y = Paragraph(note, Brand.TextBody, 152, y + Brand.TextBody.SizePx, 400, C(Brand.Ink), 3) + 6;
+        foreach (var note in _view.Notes) y = Paragraph(note, Brand.TextBody, 152, y + SizeOf(Brand.TextBody) / _s, 400, C(Brand.Ink), 3) + 6;
         Bagua(1010, 540, placing: false);
         TechniqueList(1520, 252, 336, 73);
         // Abandoning: the confirm step on a plate over the bagua.
@@ -169,7 +169,7 @@ public partial class MenuPage : Control
         Text(_view.Title, Brand.DisplayTitle, 120, 280, C(Brand.Ink));
         Stamp(120 + Width(_view.Title, Brand.DisplayTitle) + 24, 214, 56);
         float y = 340;
-        foreach (var note in _view.Notes) y = Paragraph(note, Brand.TextBody, 120, y + Brand.TextBody.SizePx, 760, C(Brand.Ink), 3) + 10;
+        foreach (var note in _view.Notes) y = Paragraph(note, Brand.TextBody, 120, y + SizeOf(Brand.TextBody) / _s, 760, C(Brand.Ink), 3) + 10;
         TechniqueList(1100, 252, 600, 73);
     }
 
@@ -328,9 +328,9 @@ public partial class MenuPage : Control
         bool big = _view.Screen == MenuScreen.Choose;   // (the pause keeps its own type)
         Text(_view.Ask, big ? Brand.ChoiceName : Brand.TextHeading, mid, y + (big ? 128 : 140), C(Brand.Ink), HorizontalAlignment.Center);
         if (_view.AskLine.Length > 0) Paragraph(_view.AskLine, big ? Brand.ChoiceBody : Brand.TextBody, x + 40, y + (big ? 196 : 200), w - 80, C(Brand.Ink), big ? 1 : 2, HorizontalAlignment.Center);
-        float bw = 230, bh = 64, gap = 20, by = y + 252;
-        Button(Words.Of("word.confirm"), mid - gap / 2 - bw, by, bw, bh, filled: true, focused: !_view.AskBack, Slot.Cross);
-        Button(Words.Of("word.back"), mid + gap / 2, by, bw * 0.72f, bh, filled: false, focused: _view.AskBack, Slot.Circle);
+        float bw = 230, bh = 64, gap = 20, by = y + 252, left = mid - (bw + gap + bw * 0.72f) / 2;   // the pair in the middle
+        Button(Words.Of("word.confirm"), left, by, bw, bh, filled: true, focused: !_view.AskBack, Slot.Cross);
+        Button(Words.Of("word.back"), left + bw + gap, by, bw * 0.72f, bh, filled: false, focused: _view.AskBack, Slot.Circle);
     }
 
     /// <summary>A button (menus/08): Confirm cut in ink, Back framed; the dot when focused; its glyph after the word.</summary>
@@ -354,6 +354,10 @@ public partial class MenuPage : Control
     /// <summary>The pause's (and the verdict's) list of your eight buttons: glyph, technique, its level; EMPTY where none.</summary>
     private void TechniqueList(float x, float top, float w, float h)
     {
+        // The words start clear of the widest key (Shift, whose box grows on a small screen).
+        float tx = x + 90;
+        if (_view.Glyphs == GlyphSet.Keyboard)
+            foreach (var place in _view.Places) tx = Mathf.Max(tx, x + 30 + KeyBoxSize(Controls.KeyName(place.Slot)).X / _s + 16);
         for (int i = 0; i < _view.Places.Length; i++)
         {
             var place = _view.Places[i];
@@ -365,10 +369,10 @@ public partial class MenuPage : Control
             }
             DrawLine(P(x, y), P(x + w, y), C(Brand.Ink), Hair, true);
             Glyph(place.Slot, x + 30, y + h / 2);
-            if (place.Empty) Kicker(Words.Of("word.empty"), x + 90, y + h / 2 + 6);
+            if (place.Empty) Kicker(Words.Of("word.empty"), tx, Centred(Words.Of("word.empty"), Brand.SysLabel, y + h / 2));
             else
             {
-                Text(place.Name, Brand.TextName, x + 90, y + h / 2 + Brand.TextName.SizePx * 0.35f, C(Brand.Ink), weight: 700);
+                Text(place.Name, Brand.TextName, tx, y + h / 2 + Brand.TextName.SizePx * 0.35f, C(Brand.Ink), weight: 700);
                 if (place.Level > 0)
                     Text(Words.Level(place.Level).ToUpperInvariant(), Brand.SysLabel, x + w - 16, y + h / 2 + 6, C(Brand.InkFaded), HorizontalAlignment.Right);
             }
@@ -687,7 +691,7 @@ public partial class MenuPage : Control
 
     /// <summary>
     /// What a line may break between: each Chinese character, each run of Latin letters or figures with the space after it. A
-    /// closing mark (，。、) never starts a line and an opening one never ends it.
+    /// closing mark (，。、) never starts a line and an opening one never ends it; what Words.Whole joined stays together.
     /// </summary>
     private static IEnumerable<string> Pieces(string text)
     {
@@ -698,7 +702,7 @@ public partial class MenuPage : Control
             if (i < text.Length)
             {
                 char before = text[i - 1], now = text[i];
-                if (closing.Contains(now) || opening.Contains(before) || now == ' ') continue;
+                if (closing.Contains(now) || opening.Contains(before) || now == ' ' || now == Words.Join || before == Words.Join) continue;
                 if (before != ' ' && before < 0x2E80 && now < 0x2E80) continue;   // inside a word or a number
             }
             yield return text.Substring(start, i - start);
@@ -720,8 +724,9 @@ public partial class MenuPage : Control
         foreach (var para in text.Split('\n'))
         {
             var line = "";
-            foreach (var piece in Pieces(para))
+            foreach (var joined in Pieces(para))
             {
+                var piece = joined.Replace(Words.Join.ToString(), "");
                 if (line.Length > 0 && font.GetStringSize((line + piece).TrimEnd(), HorizontalAlignment.Left, -1, fs).X > max)
                 {
                     lines.Add(line.TrimEnd());
