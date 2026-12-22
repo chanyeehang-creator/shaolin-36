@@ -94,6 +94,7 @@ public sealed class RoomShadow
             Cross(ax, ay, bx, by, py, ref lo, ref hi);
             Cross(bx, by, cx, cy, py, ref lo, ref hi);
             Cross(cx, cy, ax, ay, py, ref lo, ref hi);
+            if (hi < lo) continue;   // (a sliver the row's middle line only touches)
             int x0 = Math.Max(0, (int)Math.Ceiling(lo - 0.5f)), x1 = Math.Min(Size.X - 1, (int)Math.Floor(hi - 0.5f));
             float d = a.Z + (x0 + 0.5f - ax) * alongX + (py - ay) * alongY;
             int row = (y - from) * Size.X;

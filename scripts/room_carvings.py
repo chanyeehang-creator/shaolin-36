@@ -3,11 +3,14 @@ as black ink lines on white, for game/art/shaders/ink_room.gdshader:
 
 - carving_board.png: the white board over each prison door, framed, a 卷云 cloud scroll at either end.
 - carving_panel.png: the panel on each book rack's plinth, a notched frame round a 如意 cloud medallion.
+  (Both carvings were the old chamber's; no room uses them since the environment brief's step E2.)
+- hanging_scroll.png: the scripture hall's hanging scroll, abstract brush sweeps down the paper. They are no characters.
 
 Run: python scripts/room_carvings.py   (writes into game/art/room/; then import: Godot --headless --path game --import)
 """
 import math
 import os
+import random
 import sys
 
 from PIL import Image, ImageDraw
@@ -129,10 +132,46 @@ def panel(path):
     im.resize((W, H), Image.LANCZOS).save(path)
 
 
+def brush(d, rng, pts, wide, dry=0.0):
+    """One brush stroke along bezier `pts`: it lands heavy, thins as it goes and ends in a flick; `dry` splits its tail."""
+    path = bezier(*pts, n=160)
+    for i, (x, y) in enumerate(path):
+        t = i / (len(path) - 1)
+        press = (0.75 + 0.35 * math.sin(math.pi * min(1, t * 2.2))) * (1 - t ** 3) + 0.06
+        r = wide / 2 * press * (1 + rng.uniform(-0.04, 0.04))
+        d.ellipse([(x - r) * S, (y - r) * S, (x + r) * S, (y + r) * S], fill=0)
+    # dry streaks: the hairs parting toward the end, paper showing between them
+    for k in range(int(dry * 5)):
+        off, start = rng.uniform(-0.32, 0.32) * wide, rng.uniform(0.35, 0.6)
+        line = [(x + off * 0.7, y + off * 0.7) for i, (x, y) in enumerate(path) if i / len(path) > start]
+        d.line([(x * S, y * S) for x, y in line], fill=255, width=max(1, int(wide * 0.07 * S)))
+
+
+def hanging_scroll(path):
+    W, H = 384, 1024
+    rng = random.Random(36)
+    im = Image.new("L", (W * S, H * S), 255)
+    d = ImageDraw.Draw(im)
+    # sweeps of a full brush one under another, all leaning the same way and none crossing, so nothing reads as a character
+    for pts, wide, dry in (
+        ([(286, 60), (300, 110), (250, 168), (176, 190)], 62, 0.0),
+        ([(120, 168), (96, 200), (90, 236), (104, 262)], 30, 0.0),
+        ([(318, 236), (262, 330), (170, 392), (52, 420)], 74, 1.0),
+        ([(302, 372), (322, 410), (314, 446), (284, 470)], 34, 0.0),
+        ([(226, 446), (190, 540), (132, 610), (62, 652)], 46, 0.8),
+        ([(312, 560), (290, 650), (226, 742), (112, 796)], 84, 1.0),
+        ([(296, 772), (290, 830), (258, 880), (204, 918)], 38, 0.6),
+        ([(122, 872), (112, 898), (110, 922), (120, 944)], 28, 0.0),
+    ):
+        brush(d, rng, pts, wide, dry)
+    im.resize((W, H), Image.LANCZOS).save(path)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     board(os.path.join(OUT, "carving_board.png"))
     panel(os.path.join(OUT, "carving_panel.png"))
+    hanging_scroll(os.path.join(OUT, "hanging_scroll.png"))
     print("written:", os.path.abspath(OUT))
 
 

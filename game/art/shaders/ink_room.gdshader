@@ -5,7 +5,7 @@
 //
 // What each vertex carries (ChamberRoom.Piece):
 // - COLOR.r: its tone, 1 paper, 0.75 wash-pale, 0.5 wash-mid, 0.25 wash-dark, 0 ink; COLOR.g: a seed, different for each piece.
-// - UV: the pattern's own coordinates, in metres (grain, floor) or 0..1 across a face (carvings, books, lanterns).
+// - UV: the pattern's own coordinates, in metres (grain) or 0..1 across a face (writing).
 // - UV2.x: the part's number for the line pass (written as roughness, see ink_lines.gdshader); UV2.y: the pattern kind.
 shader_type spatial;
 render_mode specular_disabled, ambient_light_disabled, shadows_disabled;
@@ -28,14 +28,15 @@ uniform vec3 sun_travel;
 const float TURNED_AWAY = 0.05;
 // Off the surface before looking up its shadow (metres), so a face never shades itself.
 const float LIFT = 0.03;
-uniform sampler2D board_carving : filter_linear_mipmap, repeat_disable;
-uniform sampler2D panel_carving : filter_linear_mipmap, repeat_disable;
+// A hanging scroll's strokes (scripts/room_carvings.py), and the border band's two edges (metres from the room's middle).
+uniform sampler2D writing : filter_linear_mipmap, repeat_disable;
+uniform vec2 border;
 
-// The floor's stone slabs (metres: along the far wall, across it), laid in staggered rows as in the sketches.
-uniform vec2 slab = vec2(1.35, 0.9);
+// The floor's stone slabs (metres: along the far wall, across it), laid in staggered rows.
+uniform vec2 slab = vec2(2.0, 1.8);
 
-// (GRAIN marks timber, VOID the dark beyond a door, GLOW a window's paper, BOOK a spine: plain tones for now.)
-const int PLAIN = 0, GRAIN = 1, FLOOR = 2, SCROLL_END = 3, BOARD = 4, PANEL = 5, LANTERN = 6, VOID = 7, GLOW = 8, BOOK = 9;
+// (GRAIN marks timber, VOID the dark beyond a door: plain tones for now.)
+const int PLAIN = 0, GRAIN = 1, FLOOR = 2, SCROLL_END = 3, BORDER = 4, WRITING = 5, VOID = 6;
 
 varying vec3 world_pos;
 // Worked out at each corner, so a pixel only blends them: the surface's tone in the light and one step down, how it faces the
@@ -87,6 +88,14 @@ float in_shadow(vec2 p, float far, float soft) {
 	return clamp((dark - 0.5) / soft + 0.5, 0.0, 1.0);
 }
 
+// One joint between two slabs, from corner to corner: a stretch of it that starts at one of the corners (so the slabs can be
+// read), as long as that joint's number says; a few have none.
+// t: 0..1 along the joint; which: the joint's own number.
+float broken(float t, vec2 which) {
+	vec2 r = fract(sin(vec2(dot(which, vec2(12.9898, 78.233)), dot(which, vec2(39.346, 11.135)))) * 43758.5453);
+	return r.y < 0.1 ? 0.0 : step(r.x < 0.5 ? t : 1.0 - t, 0.45 + 0.5 * r.y);
+}
+
 void fragment() {
 	int kind = int(UV2.y + 0.5);
 	float black = 0.0;
@@ -97,26 +106,26 @@ void fragment() {
 		shade = max(shade, in_shadow(shadow_at.xy, shadow_at.z, clamp(0.6 * max(moved.x, moved.y), 0.05, 1.0)));
 
 	if (kind == FLOOR) {
-		// One quiet pattern: stone slabs in staggered rows, hair lines at the joints.
+		// One quiet pattern: large stone slabs in staggered rows, short broken hair lines at the joints.
 		vec2 p = world_pos.zx / slab;   // along the far wall, then across
-		float row = floor(p.y);
-		float along = p.x + 0.5 * mod(row, 2.0);
-		float joint_along = (along - round(along)) * slab.x;   // metres from the nearest joint
-		float joint_across = (p.y - round(p.y)) * slab.y;
+		float row = floor(p.y), seam = round(p.y);
+		float along = p.x + 0.5 * mod(row, 2.0), column = round(along);
 		vec2 per_pixel = fwidth(world_pos.zx);
-		black = max(black, stroke(joint_along, per_pixel.x, hair_px, VIEWPORT_SIZE.y));
-		black = max(black, stroke(joint_across, per_pixel.y, hair_px, VIEWPORT_SIZE.y));
+		black = stroke((along - column) * slab.x, per_pixel.x, hair_px, VIEWPORT_SIZE.y) * broken(p.y - row, vec2(column, row));
+		black = max(black, stroke((p.y - seam) * slab.y, per_pixel.y, hair_px, VIEWPORT_SIZE.y) * broken(fract(p.x * 2.0), vec2(floor(p.x * 2.0) + 57.0, seam)));
+	} else if (kind == BORDER) {
+		// The band's two ink lines, along its edges.
+		vec2 d = abs(world_pos.xz);
+		float out_from_middle = max(d.x, d.y), per_pixel = d.x > d.y ? fwidth(world_pos.x) : fwidth(world_pos.z);
+		black = max(stroke(out_from_middle - border.x, per_pixel, 2.0 * line_px, VIEWPORT_SIZE.y),
+				stroke(out_from_middle - border.y, per_pixel, 2.0 * line_px, VIEWPORT_SIZE.y));
 	} else if (kind == SCROLL_END) {
-		// A rolled scroll seen end on: the rod's dark end in the middle.
-		black = max(black, 1.0 - past(length(UV), 0.24));
-	} else if (kind == BOARD || kind == PANEL) {
-		float carved = kind == BOARD ? texture(board_carving, UV).r : texture(panel_carving, UV).r;
-		black = max(black, 1.0 - past(carved, 0.5));
-	} else if (kind == LANTERN) {
-		// Paper panels, a dark frame at each corner and round the top and bottom, a hair line round the middle.
-		float corner = 1.0 - past(abs(fract(UV.x + 0.5) - 0.5), 0.06);
-		float band = max(1.0 - past(UV.y, 0.09), past(UV.y, 0.91));
-		black = max(black, max(max(corner, band), stroke(UV.y - 0.5, fwidth(UV.y), hair_px, VIEWPORT_SIZE.y)));
+		// A rolled scroll seen end on: its dark middle, and a turn of the paper round it while there is room to see one.
+		float r = length(UV), per_pixel = fwidth(r);
+		black = 1.0 - past(r, 0.2);
+		if (per_pixel < 0.16) black = max(black, stroke(r - 0.58, per_pixel, hair_px, VIEWPORT_SIZE.y));
+	} else if (kind == WRITING) {
+		black = 1.0 - past(texture(writing, UV).r, 0.5);
 	}
 
 	vec3 colour = mix(lit, shaded, shade);

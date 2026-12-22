@@ -341,7 +341,7 @@ public partial class FightShots : Node
             FilmWhen = (a, frames) =>
             {
                 var phase = a.ShotRunPhase;
-                if (phase == Shaolin36.Core.Runs.RunPhase.Roam && a.ShotRunChamber >= 1) return ++roamed > 30;
+                if (phase == Shaolin36.Core.Runs.RunPhase.Roam && a.ShotRunChamber >= 1) return ++roamed > 90;   // (the door you came by has shut)
                 if (frames % 5 != 0) return false;
                 if (a.ShotRunFighting)
                 {
@@ -624,7 +624,7 @@ public partial class FightShots : Node
             };
         yield return new Scene
         {
-            Name = "room_shadow_edge", Note = "a close look at the shadows' edges: the railing's and a post's on the floor", Extra = true,
+            Name = "room_shadow_edge", Note = "a close look at the shadows' edges: a rack's and a post's on the floor", Extra = true,
             Setup = a =>
             {
                 a.ShotPractice("monk");
@@ -888,14 +888,14 @@ public partial class FightShots : Node
         for (int i = 0; i < n; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
     }
 
-    /// <summary>Leaves only the room: no fighters, shadows, fighters' lines or labels. Returns how to show them again.</summary>
+    /// <summary>Leaves only the room: no fighters, shadows, fighters' lines, labels or door pads. Returns how to show them again.</summary>
     private static Action HidePeople(Arena arena)
     {
         var undo = new List<Action>();
         foreach (var node in arena.FindChildren("*", nameof(GeometryInstance3D), true, false))
         {
             var g = (GeometryInstance3D)node;
-            if (g is not (Label3D or FootShadow or FigureLines) && !Within(g, arena.ShotPlayer) && !Within(g, arena.ShotOpponent)) continue;
+            if (g is not (Label3D or FootShadow or FigureLines) && !g.IsInGroup(Brand.SignalGroup) && !Within(g, arena.ShotPlayer) && !Within(g, arena.ShotOpponent)) continue;
             uint layers = g.Layers;
             g.Layers = 0;   // (the arena sets Visible itself every frame)
             undo.Add(() => g.Layers = layers);

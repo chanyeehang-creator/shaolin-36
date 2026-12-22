@@ -274,6 +274,7 @@ public partial class Arena
                 };
                 marks.AddToGroup(Brand.SignalGroup);
                 door.AddChild(marks);
+                if (room) OnPlaque(marks, door, i, 0.14f, 0.42f);
             }
             var label = new Label3D
             {
@@ -290,6 +291,7 @@ public partial class Arena
             };
             label.AddToGroup(Brand.SignalGroup);
             door.AddChild(label);
+            if (room) OnPlaque(label, door, i, strokes > 0 ? -0.06f : 0, 0.27f);
             // The □ button: shows over the door while you stand at it.
             var prompt = new Label3D
             {
@@ -310,6 +312,21 @@ public partial class Arena
             AddChild(door);
             _doorNodes.Add(door);
         }
+    }
+
+    /// <summary>
+    /// Lays a door's label flat on the plaque over its way out (ChamberRoom.Plaque), <paramref name="up"/> metres from the face's
+    /// middle: letters <paramref name="tall"/> metres high, smaller where the words would run past the plaque.
+    /// </summary>
+    private void OnPlaque(Label3D label, Node3D door, int way, float up, float tall)
+    {
+        var words = label.Font.GetStringSize(label.Text, fontSize: label.FontSize);
+        label.PixelSize = Mathf.Min(tall / label.FontSize, 0.94f * ChamberRoom.PlaqueFace.X / Mathf.Max(1, words.X));
+        label.Billboard = BaseMaterial3D.BillboardModeEnum.Disabled;
+        label.NoDepthTest = false;
+        label.DoubleSided = false;
+        label.OutlineSize = 0;
+        label.Transform = door.Transform.AffineInverse() * _room!.Plaque(way, _run.Doors.Count) * new Transform3D(Basis.Identity, new Vector3(0, up, 0));
     }
 
     // A door's pad on the floor: how wide each way, and just above the floor (under a fighter's shadow), metres.
