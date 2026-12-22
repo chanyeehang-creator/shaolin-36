@@ -17,7 +17,8 @@ namespace Shaolin36.Game;
 ///   2.6 m apart, centred); the near wall (-X) has the one you came in by (Chan: it stays). Each has a dark lintel (wash-dark: Chan, 2026-12-22) and a
 ///   plaque over it (<see cref="Plaque"/>: the arena letters it).
 /// - The side walls (±Z), and beams with black ends overhead (above the camera).
-/// What stands in the room is its own file: the scripture hall is ChamberRoomScripture.cs, the moon-gate hall ChamberRoomMoonGate.cs.
+/// What stands in the room is its own file: the scripture hall is ChamberRoomScripture.cs, the moon-gate hall ChamberRoomMoonGate.cs,
+/// the Buddha hall ChamberRoomBuddha.cs.
 ///
 /// The paint (the environment brief, 2026-12-22; it replaced phase 1's paper-or-ink threshold): every surface has one of five
 /// flat tones (<see cref="Paper"/> to <see cref="Black"/>), and ink_room.gdshader takes it one step darker, with a hard edge,
@@ -32,10 +33,11 @@ namespace Shaolin36.Game;
 public partial class ChamberRoom : Node3D
 {
     /// <summary>The rooms of the environment brief.</summary>
-    public enum RoomKind { ScriptureHall, MoonGate }
+    public enum RoomKind { ScriptureHall, MoonGate, BuddhaHall }
 
     private readonly RoomKind _kind;
     private bool HasGate => _kind == RoomKind.MoonGate;
+    private bool HasBuddha => _kind == RoomKind.BuddhaHall;
 
     /// <summary>Space between the doors' middles along the far wall, metres.</summary>
     public const float DoorGap = 2.6f;
@@ -70,18 +72,19 @@ public partial class ChamberRoom : Node3D
     /// <summary>
     /// The room's one sun: the way its light goes, high from one side (the turn InkPage.Sun has, a little lower for longer
     /// shadows). The far wall and the left side are lit, the near wall and the right side in shade. In the moon-gate hall it
-    /// stands lower, so what comes through the gate reaches the middle of the floor.
+    /// stands lower, so what comes through the gate reaches the middle of the floor; in the Buddha hall between the two, for its high windows.
     /// </summary>
-    private static readonly Vector3 HighSun = new Vector3(0.36f, -0.7f, -0.62f).Normalized(), GateSun = new Vector3(0.2f, -0.5f, -0.84f).Normalized();
-    private Vector3 SunTravel => HasGate ? GateSun : HighSun;
-    /// <summary>One dot of the shadow picture (metres). The gate's low sun draws each dot out longer on the floor, so it gets finer ones.</summary>
-    private float ShadowDotM => HasGate ? 0.006f : 0.01f;
+    private static readonly Vector3 HighSun = new Vector3(0.36f, -0.7f, -0.62f).Normalized(), GateSun = new Vector3(0.2f, -0.5f, -0.84f).Normalized(),
+        WindowSun = new Vector3(0.3f, -0.55f, -0.78f).Normalized();
+    private Vector3 SunTravel => HasGate ? GateSun : HasBuddha ? WindowSun : HighSun;
+    /// <summary>One dot of the shadow picture (metres). The gate's low sun draws each dot out longer on the floor, so it gets finer ones; so does the Buddha hall.</summary>
+    private float ShadowDotM => HasGate ? 0.006f : HasBuddha ? 0.007f : 0.01f;
     /// <summary>How high things still cast: the beams overhead don't (they would shade
     /// the whole floor).</summary>
     private const float CastsBelow = BeamBottom, PostShadowM = 24f;
 
     /// <summary>The paint's patterns (ink_room.gdshader's kinds, carried in UV2.y).</summary>
-    private enum Ink { Plain = 0, Grain = 1, Floor = 2, ScrollEnd = 3, Border = 4, Writing = 5, Void = 6 }
+    private enum Ink { Plain = 0, Grain = 1, Floor = 2, ScrollEnd = 3, Border = 4, Writing = 5, Void = 6, Statue = 7 }
 
     // Part numbers for the line pass (0..99 here, 1..100 in the shaders): a line is drawn where two parts meet. Surfaces that
     // run on across pieces share one, so the plaster, the floor and the ceiling boards have no seams.
@@ -156,11 +159,12 @@ public partial class ChamberRoom : Node3D
         _exits = new Door[System.Math.Clamp(exits, 0, 3)];
         _half = floorWidthCm / 200f;
         _doorWallX = _half + DoorWallOut;
-        _sideWallZ = _half + SideWallOut;
+        _sideWallZ = _half + (HasBuddha ? HallSideOut : SideWallOut);
         _roomShader ??= GD.Load<Shader>("res://art/shaders/ink_room.gdshader");
         _lineShader ??= GD.Load<Shader>("res://art/shaders/ink_lines.gdshader");
         _ink = new ShaderMaterial { Shader = _roomShader };
         _ink.SetShaderParameter("writing", GD.Load<Texture2D>("res://art/room/hanging_scroll.png"));
+        if (HasBuddha) _ink.SetShaderParameter("statue_lines", GD.Load<Texture2D>("res://art/room/buddha_lines.png"));
         _ink.SetShaderParameter("border", new Vector2(_half - BorderWidth, _half));
         _ink.SetShaderParameter("wash_pale", Brand.WashPale.Paper);
         _ink.SetShaderParameter("wash_mid", Brand.WashMid.Paper);
@@ -371,6 +375,23 @@ public partial class ChamberRoom : Node3D
             Triangle(i, k, l, n);
         }
 
+        /// <summary>A model's own triangles, with the UV it came with, all in one tone.</summary>
+        public void Model(Mesh mesh, Transform3D at, float tone, Ink kind)
+        {
+            int part = _room.NextPart();
+            float seed = _room.NextSeed();
+            for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+            {
+                var arrays = mesh.SurfaceGetArrays(s);
+                var corners = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                var normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
+                var uv = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+                int first = _v.Count;
+                for (int i = 0; i < corners.Length; i++) Vertex(at, corners[i], normals[i], uv[i], tone, seed, part, kind);
+                foreach (int i in arrays[(int)Mesh.ArrayType.Index].AsInt32Array()) _i.Add(first + i);
+            }
+        }
+
         /// <summary>
         /// A box. Writing paints only the front (local +Z, facing into the room); the other faces are plain.
         /// <paramref name="frontOnly"/>: only that face (a wall slab, whose other faces are never seen).
@@ -563,6 +584,7 @@ public partial class ChamberRoom : Node3D
         var left = new Wall(new Vector3(0, 0, _sideWallZ), Vector3.Left, Vector3.Forward);
         var right = new Wall(new Vector3(0, 0, -_sideWallZ), Vector3.Right, Vector3.Back);
         if (HasGate) GateWall(left);
+        else if (HasBuddha) WindowWall(left);
         else PlainWall(left, "Left", _doorWallX, new List<float>());
         PlainWall(right, "Right", _doorWallX, new List<float>());
 
@@ -570,8 +592,9 @@ public partial class ChamberRoom : Node3D
         foreach (float x in new[] { -corner, corner })
             foreach (float z in new[] { -corner, corner }) Post(new Vector3(x, 0, z), $"Post{(x < 0 ? "Near" : "Far")}{(z < 0 ? "Right" : "Left")}");
         Ceiling(corner);
-        Racks(right, "Right");
-        if (!HasGate) Racks(left, "Left");
+        if (HasBuddha) BuddhaAltar(right);
+        else Racks(right, "Right");
+        if (_kind == RoomKind.ScriptureHall) Racks(left, "Left");
         HangingScrolls(far, near, ways);
         DrawLines();
         LockAll();

@@ -67,9 +67,16 @@ public partial class Arena
     /// <summary>The room to build, for its pictures (until step E6 gives each chamber its own); the chamber is built again in it.</summary>
     internal ChamberRoom.RoomKind ShotRoom { get; private set; }
 
-    internal void ShotBuildRoom(ChamberRoom.RoomKind kind)
+    /// <param name="big">On the mini boss's and the boss's floor (boss_arena_width).</param>
+    internal void ShotBuildRoom(ChamberRoom.RoomKind kind, bool big = false)
     {
         ShotRoom = kind;
+        if (big)
+        {
+            _duel.ArenaWidthCm = _rules.BossArenaWidth;
+            BuildFloor(_duel.ArenaWidthCm);   // (the chamber with it)
+            return;
+        }
         BuildRoom(_floorWidthCm, RoomExits);
     }
 

@@ -31,12 +31,14 @@ const float LIFT = 0.03;
 // A hanging scroll's strokes (scripts/room_carvings.py), and the border band's two edges (metres from the room's middle).
 uniform sampler2D writing : filter_linear_mipmap, repeat_disable;
 uniform vec2 border;
+// The Buddha's paper lines (scripts/buddha_lines.py).
+uniform sampler2D statue_lines : filter_linear_mipmap, repeat_disable, hint_default_black;
 
 // The floor's stone slabs (metres: along the far wall, across it), laid in staggered rows.
 uniform vec2 slab = vec2(2.0, 1.8);
 
 // (GRAIN marks timber, VOID the dark beyond a door: plain tones for now.)
-const int PLAIN = 0, GRAIN = 1, FLOOR = 2, SCROLL_END = 3, BORDER = 4, WRITING = 5, VOID = 6;
+const int PLAIN = 0, GRAIN = 1, FLOOR = 2, SCROLL_END = 3, BORDER = 4, WRITING = 5, VOID = 6, STATUE = 7;
 
 varying vec3 world_pos;
 // Worked out at each corner, so a pixel only blends them: the surface's tone in the light and one step down, how it faces the
@@ -130,6 +132,7 @@ void fragment() {
 
 	vec3 colour = mix(lit, shaded, shade);
 	colour = mix(colour, ink, black);
+	if (kind == STATUE) colour = mix(colour, paper, past(texture(statue_lines, UV).r, 0.5));
 	ALBEDO = colour;
 	EMISSION = colour;
 	SPECULAR = 0.0;

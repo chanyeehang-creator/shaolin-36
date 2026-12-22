@@ -751,8 +751,13 @@ public partial class FightShots : Node
                     a.ShotStand(you, foe);
                 },
             };
-        // The other rooms from the same cameras: moon_far and so on.
-        foreach (var (kind, prefix, hall) in new[] { (ChamberRoom.RoomKind.MoonGate, "moon", "the moon-gate hall") })
+        // The other rooms from the same cameras: moon_far and so on (hall14: the scripture hall on the big floor, to compare).
+        foreach (var (kind, prefix, hall, big) in new[]
+                 {
+                     (ChamberRoom.RoomKind.MoonGate, "moon", "the moon-gate hall", false),
+                     (ChamberRoom.RoomKind.BuddhaHall, "buddha", "the Buddha hall", true),
+                     (ChamberRoom.RoomKind.ScriptureHall, "hall14", "the scripture hall on the big floor", true),
+                 })
             foreach (var (name, what, you, foe) in RoomViews)
                 yield return new Scene
                 {
@@ -760,10 +765,20 @@ public partial class FightShots : Node
                     Setup = a =>
                     {
                         a.ShotPractice("monk");
-                        a.ShotBuildRoom(kind);
+                        a.ShotBuildRoom(kind, big);
                         a.ShotStand(you, foe);
                     },
                 };
+        yield return new Scene
+        {
+            Name = "buddha_close", Note = "the Buddha hall: fighting right in front of the statue", Extra = true,
+            Setup = a =>
+            {
+                a.ShotPractice("monk");
+                a.ShotBuildRoom(ChamberRoom.RoomKind.BuddhaHall, true);
+                a.ShotStand((60, -330), (0, -620));
+            },
+        };
         yield return new Scene
         {
             Name = "room_shadow_edge", Note = "a close look at the shadows' edges: a rack's and a post's on the floor", Extra = true,
@@ -788,10 +803,12 @@ public partial class FightShots : Node
         };
         yield return RoomCostProbe("perf_room", ChamberRoom.RoomKind.ScriptureHall);
         yield return RoomCostProbe("perf_moon", ChamberRoom.RoomKind.MoonGate);
+        yield return RoomCostProbe("perf_hall14", ChamberRoom.RoomKind.ScriptureHall, true);
+        yield return RoomCostProbe("perf_buddha", ChamberRoom.RoomKind.BuddhaHall, true);
     }
 
     /// <summary>The room's cost (perf_room): the GPU time of a frame, standing still, 120 frames looking each way.</summary>
-    private static Scene RoomCostProbe(string name, ChamberRoom.RoomKind kind)
+    private static Scene RoomCostProbe(string name, ChamberRoom.RoomKind kind, bool big = false)
     {
         const int settle = 30, count = 120;
         var sums = new double[RoomViews.Length];
@@ -801,7 +818,7 @@ public partial class FightShots : Node
             Setup = a =>
             {
                 a.ShotPractice("monk");
-                a.ShotBuildRoom(kind);
+                a.ShotBuildRoom(kind, big);
             },
             FilmWhen = (a, n) =>
             {
