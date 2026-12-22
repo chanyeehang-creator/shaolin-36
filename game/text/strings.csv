@@ -1,0 +1,115 @@
+# The words the menus show (docs/visual-update-plan.md, phase 8a). One language per screen (brand guides/04-voice.md): an English
+# screen shows only the en column. A zh column can be added later; until then Chinese is not offered.
+# Edit freely: the game reads this file when it starts (game/scripts/Menus/Words.cs). Lines starting with # are notes.
+# DRAFT for Chan's approval (Q21, 2026-12-22): every English name below. Change any of them here.
+# key = move.<id> for the technique on a button (techniques.csv id), knack.<id> (knacks.csv), door.<kind>, category.<name>,
+#       word.<name> for the screens' own words.
+key,en
+# Techniques: the moves that go on a button (in the style of LuoHan Fist and Iron Palm, as the brand names them).
+move.luohan_quan_1,LuoHan Fist
+move.huxing_quan_1,Tiger Fist
+move.hexing_quan_1,Crane Fist
+move.saotang_tui_1,Sweeping Leg
+move.tiesha_zhang,Iron Palm
+move.shihou_gong,Lion's Roar
+move.qinggong_dash,Flash Step
+move.zongyun_ti,Cloud Ladder
+move.fengxue,Acupoint Thrust
+move.wuxiang_zhi_1,Formless Finger
+move.timed_parry,Soft Palm
+move.yingqi_gong,Iron Shirt
+move.qinna_shou,Seizing Hand
+move.longzhua_shou,Dragon Claw
+move.xianliao_shu,Buddha's Heart
+move.yijinjing,Sinew Changing
+# Categories: the seal keeps its character (外 内 轻 点 防 擒 炼) in both languages; these are the words for them.
+category.waigong,External
+category.neigong,Internal
+category.qinggong,Lightness
+category.dianxue,Pressure Points
+category.fangshen,Defence
+category.qinna,Seizing
+category.lianqi,Qi Refining
+# What each category does (brand guides/02-interface.md, Skill seals).
+category.waigong.does,"Combo strings, the main damage."
+category.neigong.does,One heavy strike or a Qi blast.
+category.qinggong.does,"Dashes, jumps, dodges."
+category.dianxue.does,Seals and debuffs.
+category.fangshen.does,Parries and guards.
+category.qinna.does,Grabs and throws.
+category.lianqi.does,Heals and buffs.
+# Knacks (窍门): passive gifts from the Awakening door. Their rules text is knacks.csv's, with its Chinese words in English.
+knack.wuzhao_ruyi,Moves at Will
+knack.shanqiong_xianjing,Second Wind
+knack.shenqing_ruyan,Light as a Swallow
+knack.pogong_liquan,Breaking Fist
+knack.qinwang_qibeng,Seize the King
+knack.yangqi_shengong,Yang Qi Art
+knack.binsi_fengsheng,Back from the Brink
+knack.neijin_jingtian,Inner Thunder
+knack.jiexue_qicai,Point Unsealer
+knack.juejing_jianjin,Iron at the Edge
+knack.qiruo_taishan,Steady as Taishan
+knack.ruiyan_kanpo,Seeing Eye
+# Doors (the chamber's rooms).
+door.learn_move,New Technique
+door.medicine,Medicine
+door.strength,Strength
+door.skill,Skill
+door.mental,Mind
+door.spirit,Spirit
+door.trial,Trial
+door.awakening,Awakening
+door.secret_scroll,Ancient Scroll
+door.elixirs,Elixirs
+door.boss,Boss
+# The screens' own words (brand guides/04-voice.md: short, plain, no exclamation marks).
+word.new_run,New Run
+word.quit,Quit
+word.resume,Resume
+word.techniques,Techniques
+word.reduce_flashing,Reduce Flashing
+word.abandon_run,Abandon Run
+word.paused,Paused
+word.choose_one,Choose one.
+word.choose_button,Choose a button.
+word.take_this,Take this one?
+word.abandon_this,Abandon this run?
+word.confirm,Confirm
+word.back,Back
+word.select,Select
+word.choose,Choose
+word.fight,Fight
+word.continue,Continue
+word.on,On
+word.off,Off
+word.empty,Empty
+word.now,Now
+word.after,After
+word.defeat,Defeat
+word.victory,Victory
+word.first_launch,Clashes and knockouts flash the whole screen. Reduce Flashing is in the pause menu (F11).
+word.chamber_of,Chamber {0} of {1}
+word.first_technique,First Technique
+word.new_technique,New Technique
+word.you,You
+word.stamina,Stamina
+word.knack,Knack
+word.knacks,Knacks
+word.no_levels,No levels taken.
+word.abandon_line,The run ends here.
+word.boss,Boss
+word.mini_boss,Mini Boss
+word.stronger,A Stronger Opponent
+word.knows,It knows {0}.
+word.a_or_b,Take A or B. The other is gone for this run.
+word.max_hp,Max HP
+word.max_stamina,Max Stamina
+word.max_qi,Max Qi
+word.options_next,Its A and B come next.
+word.goes_on_empty,It goes on an empty button.
+word.level_up,Level Up
+word.level_choice,Level up a technique of your choice.
+word.choose_which,Choose which next.
+word.fell_in,You fell in chamber {0}.
+word.all_fall,All {0} chambers fall.

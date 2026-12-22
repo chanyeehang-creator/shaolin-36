@@ -94,6 +94,9 @@ public partial class Arena : Node3D
         ("炼气", new[] { "xianliao_shu", "yijinjing" }),
     };
 
+    /// <summary>Every technique that goes on a button (the move sets'), for the smoke check of their English names.</summary>
+    public static string[] ButtonMoves => MoveSets.SelectMany(m => m.moves).ToArray();
+
     /// <summary>Menu rows above the technique list: one per move set, then the opponent-moves row.</summary>
     private static int SetRows => MoveSets.Length + 1;
 
@@ -445,6 +448,7 @@ public partial class Arena : Node3D
         _menu.AddThemeColorOverride("default_color", Brand.Ink.Ink);
         _menu.AddThemeConstantOverride("outline_size", 0);
         foreach (var c in new Control[] { _status, _event, _pad, _help, _legend, _chainLabel, _menuBack, _menu }) hud.AddChild(c);
+        BuildMenuPage(layer, hud);
 
         _event.Text = _runMode ? "Demo run: choose your first move. (F4 switches to the practice arena.)" : "Walk any way with W/A/S/D or the left stick: the camera stays behind you, locked on to your opponent. Fight with your slot buttons. Tab / Start pauses: switch each category between its two moves (your opponent copies you), or pick the opponent. T / Select makes it stand still.";
         RefreshMenu();
@@ -911,6 +915,7 @@ public partial class Arena : Node3D
             RefreshRunScreen();
             return;
         }
+        if (_page.Screen != MenuScreen.None || !_playtest.Visible) ShowRunPage();   // the practice arena: no run page
         _menu.Visible = _menuOpen;
         _menuBack.Visible = _menuOpen;
         if (!_menuOpen) return;
@@ -1696,6 +1701,7 @@ public partial class Arena : Node3D
             DrawText();
         }
         UpdatePage();
+        TitleStage();
         UpdateFeel((float)delta);
         RoomCutaway();
         // The camera is placed for this frame: the fighters' lines follow.

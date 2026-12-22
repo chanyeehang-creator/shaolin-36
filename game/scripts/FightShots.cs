@@ -231,6 +231,129 @@ public partial class FightShots : Node
             Name = "run_choose", Note = "the demo run's first screen: choose a scroll", Gameplay = false,
             Setup = a => a.ShotRun(), FilmWhen = (_, frames) => frames >= 10,
         };
+        // The menus (phase 8a): the title, the confirm step, choosing a button, the chamber card, the run's pause, a reward.
+        yield return new Scene
+        {
+            Name = "title", Note = "the title as the game first opens: the hero on the Ink page, New Run and Quit", Gameplay = false,
+            Setup = a => a.ShotTitle(firstLaunch: true), FilmWhen = (_, frames) => frames >= 20,
+        };
+        yield return new Scene
+        {
+            Name = "run_confirm", Note = "the first scroll's confirm step", Gameplay = false,
+            Setup = a =>
+            {
+                a.ShotRun();
+                a.ShotRunRow(1, ask: true);
+            },
+            FilmWhen = (_, frames) => frames >= 10,
+        };
+        yield return new Scene
+        {
+            Name = "run_place", Note = "the first technique: choose a button", Gameplay = false,
+            Setup = a =>
+            {
+                a.ShotRun();
+                a.ShotRunPress(null);
+            },
+            FilmWhen = (_, frames) => frames >= 10,
+        };
+        yield return new Scene
+        {
+            Name = "run_card", Note = "the chamber card before chamber 1's fight", Gameplay = false,
+            Setup = a =>
+            {
+                a.ShotRun();
+                a.ShotRunPress(null);
+                a.ShotRunPress(Slot.Square);
+                a.ShotGoThrough(0);
+            },
+            FilmWhen = (_, frames) => frames >= 20,
+        };
+        yield return new Scene
+        {
+            Name = "run_pause", Note = "the run's pause in chamber 1's fight, browsing your buttons", Gameplay = false,
+            Setup = a =>
+            {
+                a.ShotRun();
+                a.ShotRunPress(null);
+                a.ShotRunPress(Slot.Square);
+                a.ShotGoThrough(0);
+                a.ShotRunPress(Slot.Square);
+            },
+            BeforeFilm = a => a.ShotRunPause(1, list: 0),
+        };
+        yield return new Scene
+        {
+            Name = "run_abandon", Note = "the run's pause: abandoning, its confirm step", Gameplay = false, Extra = true,
+            Setup = a =>
+            {
+                a.ShotRun();
+                a.ShotRunPress(null);
+                a.ShotRunPress(Slot.Square);
+                a.ShotGoThrough(0);
+                a.ShotRunPress(Slot.Square);
+            },
+            BeforeFilm = a => a.ShotRunPause(3, ask: true),
+        };
+        // Chamber 1 won (its new technique onto △), then the next door's fight won: its reward.
+        int since = 0;
+        yield return new Scene
+        {
+            Name = "run_reward", Note = "the reward after chamber 2's fight", Gameplay = false, MaxFrames = 600,
+            Setup = a =>
+            {
+                since = 0;
+                a.ShotRun();
+                a.ShotRunPress(null);
+                a.ShotRunPress(Slot.Square);
+                a.ShotGoThrough(0);
+            },
+            FilmWhen = (a, frames) =>
+            {
+                var phase = a.ShotRunPhase;
+                if (phase == Shaolin36.Core.Runs.RunPhase.Reward && a.ShotRunChamber >= 2) return ++since > 10;
+                if (frames % 5 != 0) return false;
+                if (a.ShotRunFighting)
+                {
+                    if (!a.ShotDuel.IsOver) a.ShotDuel.Two.TakeHit(a.ShotDuel.Two.Hp, 0);
+                    else if (phase == Shaolin36.Core.Runs.RunPhase.Fight) a.ShotFinishRunFight();
+                }
+                else if (phase == Shaolin36.Core.Runs.RunPhase.Reward) a.ShotRunPress(null);
+                else if (phase == Shaolin36.Core.Runs.RunPhase.PlaceMove) a.ShotRunPress(Slot.Triangle);
+                else if (phase == Shaolin36.Core.Runs.RunPhase.Roam) a.ShotGoThrough(0);
+                else if (phase == Shaolin36.Core.Runs.RunPhase.Fight) a.ShotRunPress(Slot.Square);
+                return false;
+            },
+        };
+        // Chamber 1 won and its new technique put on △: roaming chamber 1, its doors with their rarity strokes.
+        int roamed = 0;
+        yield return new Scene
+        {
+            Name = "run_doors", Note = "roaming chamber 1 after its fight: the doors' rarity strokes", Extra = true, MaxFrames = 600,
+            Setup = a =>
+            {
+                roamed = 0;
+                a.ShotRun();
+                a.ShotRunPress(null);
+                a.ShotRunPress(Slot.Square);
+                a.ShotGoThrough(0);
+            },
+            FilmWhen = (a, frames) =>
+            {
+                var phase = a.ShotRunPhase;
+                if (phase == Shaolin36.Core.Runs.RunPhase.Roam && a.ShotRunChamber >= 1) return ++roamed > 30;
+                if (frames % 5 != 0) return false;
+                if (a.ShotRunFighting)
+                {
+                    if (!a.ShotDuel.IsOver) a.ShotDuel.Two.TakeHit(a.ShotDuel.Two.Hp, 0);
+                    else if (phase == Shaolin36.Core.Runs.RunPhase.Fight) a.ShotFinishRunFight();
+                }
+                else if (phase == Shaolin36.Core.Runs.RunPhase.Reward) a.ShotRunPress(null);
+                else if (phase == Shaolin36.Core.Runs.RunPhase.PlaceMove) a.ShotRunPress(Slot.Triangle);
+                else if (phase == Shaolin36.Core.Runs.RunPhase.Fight) a.ShotRunPress(Slot.Square);
+                return false;
+            },
+        };
         // Chamber 0 after the first scroll is read and put on □: roaming, with its doors.
         yield return new Scene
         {
@@ -625,7 +748,7 @@ public partial class FightShots : Node
         Engine.TimeScale = 0;
         scene.BeforeFilm?.Invoke(arena);
         await Frames(3);
-        string theme = arena.ShotPage == Brand.Theme.Ink ? "ink" : "paper";
+        string theme = arena.ShotTitleUp ? "title" : arena.ShotPage == Brand.Theme.Ink ? "ink" : "paper";
         string main = System.IO.Path.Combine(_folder, scene.Name + ".png");
         string check = System.IO.Path.Combine(_folder, "_check", scene.Name);
         Save(main);
@@ -660,7 +783,7 @@ public partial class FightShots : Node
 
         var note = new Godot.Collections.Dictionary
         {
-            ["scene"] = scene.Name, ["note"] = scene.Note, ["gameplay"] = scene.Gameplay, ["theme"] = theme, ["emblem"] = arena.ShotEmblem, ["measure_lines"] = scene.MeasureLines, ["lineup"] = scene.LineUp,
+            ["scene"] = scene.Name, ["note"] = scene.Note, ["gameplay"] = scene.Gameplay, ["theme"] = theme, ["emblem"] = arena.ShotEmblem, ["measure_lines"] = scene.MeasureLines, ["lineup"] = scene.LineUp, ["music"] = arena.ShotMusic,
             ["tick"] = arena.ShotDuel.Tick, ["width"] = _size.X, ["height"] = _size.Y,
         };
         System.IO.File.WriteAllText(check + ".json", Json.Stringify(note, "  "));

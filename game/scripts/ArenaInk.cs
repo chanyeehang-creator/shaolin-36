@@ -35,7 +35,7 @@ public partial class Arena
 
     /// <summary>The theme the page is in this frame.</summary>
     private Brand.Theme PageTheme =>
-        ShotInkHeld || _menuOpen || (RunScreenUp && _run.Phase == Shaolin36.Core.Runs.RunPhase.Defeat) || InkFlashing ? Brand.Theme.Ink : Brand.Theme.Paper;
+        ShotInkHeld || (_menuOpen && !TitleUp) || (RunScreenUp && _run.Phase == Shaolin36.Core.Runs.RunPhase.Defeat) || InkFlashing ? Brand.Theme.Ink : Brand.Theme.Paper;
 
     private bool InkFlashing => (_inkClash && _clock.IsFrozen) || _inkKoFrames > 0;
 

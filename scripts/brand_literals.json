@@ -1,7 +1,7 @@
 {
  "game/scripts/Arena.cs": 204,
  "game/scripts/ArenaFeel.cs": 13,
- "game/scripts/ArenaRun.cs": 17,
+ "game/scripts/ArenaRun.cs": 3,
  "game/scripts/ChamberRoom.cs": 1,
  "game/scripts/Mannequin.cs": 1
 }

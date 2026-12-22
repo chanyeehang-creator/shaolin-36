@@ -135,7 +135,39 @@ public partial class Arena
     internal void ShotNoShadows() => _playerShadow.Mesh = _opponentShadow.Mesh = null;
 
     /// <summary>The demo run's first screen (choosing a scroll), the 3D models on.</summary>
-    internal void ShotRun() => ShowModel(true);
+    internal void ShotRun()
+    {
+        ShowModel(true);
+        if (_onTitle) LeaveTitle();
+        RefreshMenu();
+    }
+
+    /// <summary>The title, as the game opens (the 3D models on).</summary>
+    internal void ShotTitle(bool firstLaunch)
+    {
+        ShowModel(true);
+        _titleSeen = !firstLaunch;
+        RefreshMenu();
+    }
+
+    /// <summary>A run screen's focused row, and the confirm step up (Back focused if <paramref name="back"/>).</summary>
+    internal void ShotRunRow(int row, bool ask = false, bool back = false)
+    {
+        _runRow = row;
+        _asking = ask;
+        _askBack = back;
+        RefreshMenu();
+    }
+
+    /// <summary>The run's pause: open, a row focused, browsing a button (or -1), the abandon step up.</summary>
+    internal void ShotRunPause(int row, int list = -1, bool ask = false)
+    {
+        OpenPause();
+        _pauseRow = row;
+        _listRow = list;
+        _asking = ask;
+        RefreshMenu();
+    }
 
     /// <summary>A button (or null: Enter) on the run's current screen, as a press would.</summary>
     internal void ShotRunPress(Slot? slot)
@@ -147,6 +179,12 @@ public partial class Arena
     /// <summary>The page's theme this frame (phase 7): Ink while paused, defeated, or in a clash's or KO's flash.</summary>
     internal Brand.Theme ShotPage => PageTheme;
 
+    /// <summary>The title is up: the hero as on paper over the Ink page (the frame check's "title" theme).</summary>
+    internal bool ShotTitleUp => TitleUp;
+
+    /// <summary>The music playing (its sounds.csv id; empty when none), for the shot's note.</summary>
+    internal string ShotMusic => _musicId ?? "";
+
     /// <summary>Drawn frames since the last Ink flash began.</summary>
     internal long ShotInkAge => _physicsFrame - _inkFlashFrame;
 
@@ -157,6 +195,12 @@ public partial class Arena
     internal void ShotFinishRunFight() => FinishRunFight();
 
     internal Shaolin36.Core.Runs.RunPhase ShotRunPhase => _run.Phase;
+
+    /// <summary>The run's chamber (0 before the first fight).</summary>
+    internal int ShotRunChamber => _run.Chamber;
+
+    /// <summary>A run duel is on (from the fight press until its knockout is acknowledged).</summary>
+    internal bool ShotRunFighting => _runFighting;
 
     /// <summary>Roaming in a run: walk through door <paramref name="door"/> (as □ at it would).</summary>
     internal void ShotGoThrough(int door) => GoThrough(door);

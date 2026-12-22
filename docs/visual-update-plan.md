@@ -81,6 +81,16 @@ and the sheets for it (with tests and the data check), and only for it.
   wanted.
 - Q24: I draft them for approval. Q25, Q26: as suggested.
 
+**The inverted page (2026-12-21).** Q37 and Q38 as suggested: Chan merged phase 7 with them (PR #46). Q37: F11, a fourth row on
+the pause menu, and one line on the title's first launch. Q38: keep the KO's 20 inverted frames, and look at it in play.
+
+**The opening theme (Chan, 2026-12-22).** "this is the game start music for the new game opening scene, player start game at the
+start game menu will hear this music first, upon game start or resume, they change back to gameplay and resume the usual game
+bgm loop". So the title screen comes forward from 8b into 8a: its content was settled by Q23 (New Run and Quit, the standing
+stance). The theme (`game/audio/music/opening_theme.ogg`, `music_title` in `sounds.csv`) loops on the title; New Run starts the
+fight loop from its start; Resume on the pause menu keeps the fight loop going. The game has no save, so the title has no
+Continue (Q23).
+
 **The hero's look goes back up in detail (Chan, 2026-12-21).** Phase 4's hero "went too far. Keep what improved and bring back the
 detail that was lost." The target is the two figures in `reference/world-look-frames.png`, frames C and D. Where these differ from
 `guides/01-world.md`, from Q1 or from Q3, these win:
@@ -349,6 +359,50 @@ checks that fail on the room (the largest black shape, the black share) keep fai
   was 18); the inverted fight shots pass every colour and grey check against the Ink palette and, like every fight shot, fail
   only "a fighter has the largest black shape", to the room's racks; the defeat screen fails two colour checks for the old
   menu text and panel (phase 8). Tests, brand check and smoke pass.
+
+**Phase 8a (2026-12-22): the menus, and the title with the opening theme.** On `claude/visual-8a-menus`, cut from `main` after
+PR #47.
+- **One page for every run screen** (`game/scripts/Menus/`): `MenuPage` draws a `MenuView` at 1920 x 1080, scaled to the
+  screen's height and centred across it, in the tokens' paper or Ink values, and redraws only when it gets a new view or the
+  screen changes size. `ArenaMenus.cs` builds the views from the run and takes the input. The run core is unchanged.
+  - **Title** (`menus/01`, `TitleLockup`): the lockup at the top left (Shaolin 36, a hair rule, 少林卅六房 down a column, the
+    卅六 seal), New Run and Quit on the right, the hero in the standing stance between them on the Ink page (the room and the
+    opponent hidden, the camera in front of him). It comes up at launch, and after a defeat, a victory or Abandon Run. On the
+    first launch only, one line under it: clashes and knockouts flash the screen, and where Reduce Flashing lives (Q37; saved
+    as `title_seen` in `user://settings.cfg`).
+  - **First technique and rewards** (`menus/07`, `08`): rows with their seal or icon, the chosen one on paper-shade with the
+    cinnabar dot, a plate on the right describing it (stat offers show their stroke or beads NOW and AFTER), then the confirm
+    step in the same plate: "Take this one?", Confirm and Back.
+  - **Choose a button** (`menus/04` to `06` without the scroll's art): the technique's seal and name, then the bagua with its
+    eight dashed places, each with its key; a filled place shows its seal.
+  - **The chamber card** (`ChamberCard`) before each fight: 第N房 down the left, the chamber and door as the kicker, the
+    opponent's rank (Disciple, Monk, Abbot), the tier tag for a mini boss or boss, what it knows and what winning gives, the
+    chamber's brush numeral and the seal.
+  - **Pause** (`menus/09`) on the Ink page: Resume, Techniques, Reduce Flashing (Q37) and Abandon Run, with the bagua and your
+    eight buttons. Techniques moves a cursor down the list and shows the chosen technique's levels under the rows. Abandon Run
+    asks first, on a plate over the bagua. The practice arena keeps its old loadout menu (Q25).
+  - **Defeat** on the Ink page and **victory** on paper: the word with the seal, one line, and your eight buttons.
+  - **Doors** while roaming: their rarity in strokes above the name (Q20: common 1 ink, uncommon 2 malachite, rare 3 azurite,
+    boss 4 gamboge; new-technique doors none), in the signal group.
+- **Words:** `game/text/strings.csv` (key, en), read by `Words.cs`, with English names for every technique on a button,
+  category, knack and door, and the screens' words. **A draft for Chan (Q21, Q24).** Godot is told to leave it as it is
+  (`importer="keep"`), so no translation files are made from it. The smoke check looks up every name and fails on a missing one.
+  The run's event lines are in English too.
+- **Controls:** up and down move the rows; any button but ○ (or Enter) chooses; ○ (or Esc on the keyboard) goes back; Start or
+  Esc opens and closes the pause. Enter no longer gives the run up: Abandon Run on the pause menu does, after asking.
+- **Music:** `music_title` (Chan's opening theme, looped from the top, -10 dB like the fight loop, a guess) on the title, then
+  `music_fight` (and `music_boss`) as before. The shot tool now writes the music playing into each shot's note: `music_title`
+  on the title, `music_fight` on the screens after New Run.
+- **The frame check:** the page's pigment marks (focus dots, seals, gauge strokes and beads) are in the signal group, like the
+  HUD; the title is checked as its own theme (`title`: the world as on paper, the page's pigments the Ink theme's).
+- **Pictures:** `docs/visual-update/phase-8a/`: the standard set, now with the menu screens (`title`, `run_confirm`,
+  `run_place`, `run_card`, `run_pause`, `run_reward`, `run_defeat`), plus `run_abandon` and `run_doors` filmed by name, and
+  `menus_overview.png` with all ten. Frame check on all 34: every menu screen passes; the 15 failures are phase 7's (the room's
+  racks as the largest black shape on 11 fight shots, the practice loadout in `pause`, and 92 grey pixels in `windup_grab`).
+  Tests (1518), brand check and smoke pass.
+- **Not filmed:** the victory screen (it needs all 20 chambers won); the confirm of Abandon Run (the ask is filmed).
+- **Still to come in 8b:** the technique scroll's art and ratings (Q22), the command list, the run's opening, and a
+  description for each technique (the choose rows show the category's line for now, so the three starters read the same).
 
 **Brand folder:** `D:\Shaolin 36 pose reference\shaolin-36-brand\brand` (the folder that holds `NOTES.md`). It is read-only.
 Everything in it was read: `NOTES.md`, `README.md`, `guides/01-world.md` to `05-forms.md`, `tokens.json`, the 11 renders in
@@ -761,6 +815,9 @@ menu itself is restyled in phase 8).
 `stun_break` also freezes, and the guideline doesn't say whether it inverts (Q15).
 
 ### Phase 8a: menus whose content exists
+
+**Built 2026-12-22 on `claude/visual-8a-menus`, with the title brought forward from 8b (the opening theme); see "Phase 8a"
+under Phase notes.**
 
 Screens: the chamber card before a fight (from the `ChamberCard` specimen; today the run's "Fight" screen), rewards (choose and
 confirm, `menus/07`, `08`), door labels while roaming (rarity marks), defeat and victory, and the pause menu (`menus/09`) with

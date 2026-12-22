@@ -33,7 +33,7 @@ public class SoundSheetTests
         Assert.All(sheet.All, f => Assert.True(File.Exists(Path.Combine(audio, f.File)), $"{f.Id}: {f.File} is missing"));
         Assert.Empty(sheet.Check(Book.All, RealFeel()));
         foreach (var id in new[] { SoundSheet.HitLight, SoundSheet.HitMedium, SoundSheet.HitHeavy, SoundSheet.Block, SoundSheet.Parry,
-                     SoundSheet.WhooshLight, SoundSheet.WhooshMedium, SoundSheet.WhooshHeavy, SoundSheet.MusicFight, "zongyun_ti", "qinggong_dash" })
+                     SoundSheet.WhooshLight, SoundSheet.WhooshMedium, SoundSheet.WhooshHeavy, SoundSheet.MusicFight, SoundSheet.MusicTitle, "zongyun_ti", "qinggong_dash" })
             Assert.True(sheet.Has(id), id);
         Assert.Equal(2, sheet.Of(SoundSheet.WhooshMedium).Count); // punch whoosh 1 and 3
         Assert.Equal(2, sheet.Of(SoundSheet.WhooshHeavy).Count);  // punch whoosh 4 and 5
@@ -50,6 +50,7 @@ public class SoundSheetTests
         Assert.All(sheet.All.Where(f => !f.Id.StartsWith("music_") && !asRecorded.Contains(f.Id)), f => Assert.Equal(2, f.PitchSemitones));
         Assert.All(asRecorded, id => Assert.Equal(0, sheet.Of(id).Single().PitchSemitones));
         Assert.Equal(0, sheet.Of(SoundSheet.MusicFight).Single().PitchSemitones);
+        Assert.Equal(0, sheet.Of(SoundSheet.MusicTitle).Single().PitchSemitones);   // the opening theme (Chan, 2026-12-22)
         Assert.Equal(1.0, SoundFile.SpeedOf(0), 6);
         Assert.Equal(2.0, SoundFile.SpeedOf(12), 6);   // an octave up: twice as fast
         Assert.InRange(SoundFile.SpeedOf(2), 1.12, 1.123);

@@ -476,12 +476,14 @@ public partial class Arena
 
     /// <summary>
     /// Chan's room-climb music (sounds.csv music_fight, looped by its import settings): from the start of a run, on through every
-    /// chamber and fight, from the top again for a new attempt; music_boss for the boss once there is one. The practice arena is quiet.
+    /// chamber and fight, from the top again for a new attempt; music_boss for the boss once there is one. The title plays the
+    /// opening theme (music_title, Chan 2026-12-22) until New Run. The practice arena is quiet.
     /// </summary>
     private void PickMusic()
     {
         if (_music == null) return;
         string? id = !_runMode ? null
+            : TitleUp ? (_musicTracks.ContainsKey(SoundSheet.MusicTitle) ? SoundSheet.MusicTitle : null)
             : RunFighting && _run.Enemy!.IsBoss && _musicTracks.ContainsKey(SoundSheet.MusicBoss) ? SoundSheet.MusicBoss : SoundSheet.MusicFight;
         bool newAttempt = _runMode && _run.Attempt != _musicAttempt;
         if (id == _musicId && !newAttempt && (_music.Playing || id == null)) return;
@@ -671,6 +673,11 @@ public partial class Arena
         if (ShotSideOn) SideOn(me, them, right, out spot, out look);
         if (ShotFromAhead) FromAhead(me, ref spot, ref look);
         if (ShotRoundFoe is { } round) RoundFoe(round, me, them, out spot, out look);
+        if (TitleUp)
+        {
+            TitleCamera(me, them, out spot, out look);
+            k = 1;
+        }
         _cameraBase = _cameraBase.Lerp(spot, k);
         _cameraLook = _cameraLook.Lerp(look, k);
         _cameraPlaced = true;
