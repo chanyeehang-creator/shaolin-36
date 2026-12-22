@@ -20,12 +20,11 @@ namespace Shaolin36.Game;
 ///   with an aisle behind (standing lamps, the incense table) and book racks along the wall, clerestory windows above.
 /// - Beams, bracket sets and lanterns overhead (all above the camera).
 ///
-/// The ink paint (the brand, 2026-12-19, phase 1 of docs/visual-update-plan.md; it replaced the grey washes of 12-10): the
-/// tones below were read off the sketches, and ink_room.gdshader turns each into paper or ink by one threshold
-/// (Brand.RoomInkBelow): ink inside the racks, beyond the doors and on the iron, paper everywhere else. No shade side, no
-/// shadows and no window light. It also draws the slabs' hair-line joints, the carved boards and panels and the lantern
-/// frames; ink_lines.gdshader draws the black line on every edge. F7 (Inked) shows the grey blocks it was laid out with, to
-/// compare.
+/// The paint (the environment brief, 2026-12-22; it replaced phase 1's paper-or-ink threshold): every surface has one of five
+/// flat tones (<see cref="Paper"/> to <see cref="Black"/>), and ink_room.gdshader takes it one step darker, with a hard edge,
+/// where the face turns from the room's one sun or something casts a shadow on it (RoomShadow: drawn once, when the room is
+/// built). It also draws the slabs' hair-line joints, the carved boards and panels and the lantern frames; ink_lines.gdshader
+/// draws the black line on every edge. F7 (Inked) shows the grey blocks it was laid out with, to compare.
 ///
 /// The prison doors (Chan): wooden bars, locked during a fight, unlocked when the opponent is beaten; going through one, its
 /// right leaf is pushed open outward. Pieces between the camera and the fighters (a wall, a rack, a pillar) are hidden, so
@@ -36,7 +35,7 @@ public partial class ChamberRoom : Node3D
     /// <summary>Space between the doors' middles along the far wall, metres.</summary>
     public const float DoorGap = 2.6f;
 
-    /// <summary>The sun's turn, degrees (InkPage.Sun): it lights only the stick figures and the grey blocks (F7).</summary>
+    /// <summary>The sun's turn, degrees (InkPage.Sun): it lights only the stick figures and the grey blocks (F7); the painted room has its own (SunTravel).</summary>
     public static readonly Vector3 SunDegrees = new(-50, -30, 0);
 
     private const float DoorWidth = 1.8f, DoorHeight = 2.7f;
@@ -50,11 +49,22 @@ public partial class ChamberRoom : Node3D
     // The clerestory windows over the side racks: bottom, top, the inset in their bay, the lattice's cell.
     private const float WindowBottom = 4.5f, WindowTop = 6.3f, WindowInset = 0.35f, LatticeCell = 0.3f;
 
-    // Tones read off the sketches (0 ink black .. 1 paper white): the ink paint makes each paper or ink (Brand.RoomInkBelow),
-    // and the grey blocks (F7) show them as they are.
-    private const float Paper = 0.96f, Plaster = 0.95f, Stone = 0.93f, StoneBase = 0.94f, Pale = 0.85f, Boards = 0.92f,
-        PanelGrey = 0.62f, Dark = 0.2f, Darker = 0.1f, Iron = 0.14f, Black = 0.02f;
-    private static readonly float[] BookTones = { 0.96f, 0.94f, 0.92f, 0.9f, 0.88f, 0.84f, 0.8f, 0.74f, 0.66f, 0.45f, 0.3f };
+    // The five tones (the environment brief; ink_room.gdshader reads them back as steps): paper, wash-pale, wash-mid, wash-dark,
+    // ink. The grey blocks (F7) show them as greys.
+    private const float Paper = 1f, WashPale = 0.75f, WashMid = 0.5f, WashDark = 0.25f, Black = 0f;
+    // What each thing is laid in. Posts, door timber and rack frames are wash-pale (Chan, 2026-12-22): wash-mid in shade.
+    private const float Plaster = Paper, Stone = Paper, StoneBase = Black, Timber = WashPale, Beam = WashMid, Boards = WashPale,
+        Panel = Paper, RackBack = WashDark, Beyond = WashDark, Iron = Black;
+    private static readonly float[] BookTones = { Paper, Paper, Paper, Paper, Paper, Paper, Paper, WashPale, WashPale, WashPale, WashMid };
+
+    /// <summary>
+    /// The room's one sun: the way its light goes, high from one side (the turn InkPage.Sun has, a little lower for longer
+    /// shadows). The far wall and the left side are lit, the near wall and the right side in shade.
+    /// </summary>
+    private static readonly Vector3 SunTravel = new Vector3(0.36f, -0.7f, -0.62f).Normalized();
+    /// <summary>One dot of the shadow picture (metres), and how high things still cast: the brackets, beams and lanterns overhead
+    /// don't (they would shade the whole floor).</summary>
+    private const float ShadowDotM = 0.01f, CastsBelow = 0.3f + PillarHeight, PostShadowM = 24f;
 
     /// <summary>The paint's patterns (ink_room.gdshader's kinds, carried in UV2.y).</summary>
     private enum Ink { Plain = 0, Grain = 1, Floor = 2, ScrollEnd = 3, Board = 4, Panel = 5, Lantern = 6, Void = 7, Glow = 8, Book = 9 }
@@ -85,6 +95,8 @@ public partial class ChamberRoom : Node3D
     // F7: the grey blocks the chamber was laid out with (the same tones, plain light, no lines).
     private readonly StandardMaterial3D _blocks = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.9f };
     private readonly List<MeshInstance3D> _meshes = new();
+    private readonly List<(MeshInstance3D mesh, Piece piece)> _casting = new();   // what casts (RoomShadow)
+    private readonly List<Vector3> _posts = new();   // where each post stands
     private MeshInstance3D _lines = null!;
     private bool _inked = true;
 
@@ -136,7 +148,9 @@ public partial class ChamberRoom : Node3D
         _ink = new ShaderMaterial { Shader = _roomShader };
         _ink.SetShaderParameter("board_carving", GD.Load<Texture2D>("res://art/room/carving_board.png"));
         _ink.SetShaderParameter("panel_carving", GD.Load<Texture2D>("res://art/room/carving_panel.png"));
-        _ink.SetShaderParameter("ink_below", Brand.RoomInkBelow);
+        _ink.SetShaderParameter("wash_pale", Brand.WashPale.Paper);
+        _ink.SetShaderParameter("wash_mid", Brand.WashMid.Paper);
+        _ink.SetShaderParameter("wash_dark", Brand.WashDark.Paper);
         InkPage.Set(_ink);
         _inked = inked;
         Build();
@@ -422,7 +436,20 @@ public partial class ChamberRoom : Node3D
             }
         }
 
-        public MeshInstance3D Make(string name, bool shadows)
+        /// <summary>Adds the piece's triangles (three corners each, moved by <paramref name="at"/>) that start under <paramref name="below"/>.</summary>
+        public void Triangles(Transform3D at, float below, List<Vector3> corners)
+        {
+            for (int i = 0; i < _i.Count; i += 3)
+            {
+                Vector3 a = at * _v[_i[i]], b = at * _v[_i[i + 1]], c = at * _v[_i[i + 2]];
+                if (Mathf.Min(a.Y, Mathf.Min(b.Y, c.Y)) >= below - 0.001f) continue;
+                corners.Add(a);
+                corners.Add(b);
+                corners.Add(c);
+            }
+        }
+
+        public MeshInstance3D Make(string name)
         {
             var mesh = new ArrayMesh();
             if (_v.Count > 0)
@@ -441,7 +468,7 @@ public partial class ChamberRoom : Node3D
             {
                 Name = name,
                 Mesh = mesh,
-                CastShadow = shadows ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,   // (RoomShadow draws them, once)
             };
         }
     }
@@ -458,9 +485,10 @@ public partial class ChamberRoom : Node3D
     /// <summary>A finished piece, painted with the room's ink (or the blocks, F7).</summary>
     private MeshInstance3D Made(Piece p, string name, bool shadows)
     {
-        var mi = p.Make(name, shadows);
+        var mi = p.Make(name);
         mi.MaterialOverride = _inked ? _ink : _blocks;
         _meshes.Add(mi);
+        if (shadows) _casting.Add((mi, p));
         return mi;
     }
 
@@ -501,6 +529,40 @@ public partial class ChamberRoom : Node3D
         Aisles();
         DrawLines();
         LockAll();
+        CastShadows();
+    }
+
+    /// <summary>The last shadow picture and the room it is of: the same room again (the next chamber) needs no new one.</summary>
+    private static (float half, int exits, RoomShadow picture)? _shadow;
+
+    /// <summary>Draws the shadow picture, once: every casting piece as it stands now (the doors shut).</summary>
+    private void CastShadows()
+    {
+        if (_shadow is not { } last || last.half != _half || last.exits != _exits.Length)
+        {
+            var corners = new List<Vector3>();
+            foreach (var (mesh, piece) in _casting)
+            {
+                var at = Transform3D.Identity;
+                for (Node3D n = mesh; n != this; n = n.GetParent<Node3D>()) at = n.Transform * at;
+                piece.Triangles(at, CastsBelow, corners);
+            }
+            // A post's shadow runs on across the room to the wall, as in the reference pictures: cut off at the post's top, it
+            // ended in a round stump in the middle of the floor.
+            foreach (var foot in _posts)
+            {
+                var post = new Piece(this);
+                post.Cylinder(foot + new Vector3(0, PostShadowM / 2, 0), PillarRadius, PostShadowM, Paper, sides: 16, part: 0, caps: false);
+                post.Triangles(Transform3D.Identity, float.MaxValue, corners);
+            }
+            float x = _doorWallX + RackDepth + 1.25f, z = _sideWallZ + 1.2f;   // the floor's own edges (Build)
+            ulong from = Time.GetTicksUsec();
+            last = (_half, _exits.Length, new RoomShadow(corners, SunTravel, ShadowDotM, new Aabb(new Vector3(-x, 0, -z), new Vector3(2 * x, WallHeight, 2 * z))));
+            GD.Print($"room shadow: {corners.Count / 3} triangles, {last.picture.Size.X} x {last.picture.Size.Y}, {(Time.GetTicksUsec() - from) / 1000} ms");
+            _shadow = last;
+        }
+        _casting.Clear();
+        last.picture.Set(_ink);
     }
 
     /// <summary>The line pass (a screen-wide quad, drawn first among the see-through).</summary>
@@ -565,7 +627,7 @@ public partial class ChamberRoom : Node3D
                 lo = Mathf.Max(lo, dr);
             }
             if (lo < b) WallSlab(p, w, lo, b, 0, WallHeight, wallIn);
-            p.Box(w.At((a + b) / 2, 5.0f, wallIn + 0.09f), new Vector3(b - a, 0.38f, 0.18f), Pale, Ink.Grain, w.Turn, part: TieBeamPart);
+            p.Box(w.At((a + b) / 2, 5.0f, wallIn + 0.09f), new Vector3(b - a, 0.38f, 0.18f), Beam, Ink.Grain, w.Turn, part: TieBeamPart);
             Place(p, $"{name}Wall{a:0.0}", false, true);
         }
     }
@@ -599,16 +661,16 @@ public partial class ChamberRoom : Node3D
             float mid = (a + b) / 2, depth = -RackDepth / 2;
             int frame = NextPart();
             // ends, cornice, plinth and its carved panel, the back
-            p.Box(w.At(a + 0.035f, RackHeight / 2, depth), new Vector3(0.07f, RackHeight, RackDepth), Dark, turn: turn, part: frame);
-            p.Box(w.At(b - 0.035f, RackHeight / 2, depth), new Vector3(0.07f, RackHeight, RackDepth), Dark, turn: turn, part: frame);
-            p.Box(w.At(mid, RackHeight - 0.05f, depth + 0.02f), new Vector3(each + 0.03f, 0.1f, RackDepth + 0.04f), Dark, turn: turn);
-            p.Box(w.At(mid, 0.2f, depth), new Vector3(each - 0.14f, 0.4f, RackDepth), Dark, turn: turn);
-            p.Box(w.At(mid, 0.21f, 0.01f), new Vector3(each - 0.3f, 0.27f, 0.02f), PanelGrey, Ink.Panel, turn);
-            p.Box(w.At(mid, RackHeight / 2, -RackDepth + 0.02f), new Vector3(each - 0.14f, RackHeight - 0.2f, 0.04f), Darker, turn: turn);
+            p.Box(w.At(a + 0.035f, RackHeight / 2, depth), new Vector3(0.07f, RackHeight, RackDepth), Timber, turn: turn, part: frame);
+            p.Box(w.At(b - 0.035f, RackHeight / 2, depth), new Vector3(0.07f, RackHeight, RackDepth), Timber, turn: turn, part: frame);
+            p.Box(w.At(mid, RackHeight - 0.05f, depth + 0.02f), new Vector3(each + 0.03f, 0.1f, RackDepth + 0.04f), Timber, turn: turn);
+            p.Box(w.At(mid, 0.2f, depth), new Vector3(each - 0.14f, 0.4f, RackDepth), Timber, turn: turn);
+            p.Box(w.At(mid, 0.21f, 0.01f), new Vector3(each - 0.3f, 0.27f, 0.02f), Panel, Ink.Panel, turn);
+            p.Box(w.At(mid, RackHeight / 2, -RackDepth + 0.02f), new Vector3(each - 0.14f, RackHeight - 0.2f, 0.04f), RackBack, turn: turn);
             for (int s = 0; s < 5; s++)
             {
                 float y = 0.42f + s * 0.5f;
-                p.Box(w.At(mid, y, depth), new Vector3(each - 0.14f, 0.04f, RackDepth - 0.04f), Dark, turn: turn, part: frame);
+                p.Box(w.At(mid, y, depth), new Vector3(each - 0.14f, 0.04f, RackDepth - 0.04f), Timber, turn: turn, part: frame);
                 float x = a + 0.08f, sit = y + 0.02f;
                 int n = 0;
                 while (x < b - 0.12f)
@@ -682,18 +744,19 @@ public partial class ChamberRoom : Node3D
         var p = new Piece(this);
         p.Cylinder(at + new Vector3(0, 0.12f, 0), BaseRadius, 0.24f, StoneBase, sides: 20);
         p.Cylinder(at + new Vector3(0, 0.27f, 0), BaseRadius - 0.05f, 0.06f, StoneBase, sides: 20);
-        p.Cylinder(at + new Vector3(0, 0.3f + PillarHeight / 2, 0), PillarRadius, PillarHeight, Pale, Ink.Grain, sides: 16);
+        p.Cylinder(at + new Vector3(0, 0.3f + PillarHeight / 2, 0), PillarRadius, PillarHeight, Timber, Ink.Grain, sides: 16);
         // 斗拱: the big block, crossed arms with small blocks at their ends, longer arms above, small blocks again
         float y = 0.3f + PillarHeight;
-        p.Box(at + new Vector3(0, y + 0.12f, 0), new Vector3(0.62f, 0.24f, 0.62f), Dark);
-        p.Box(at + new Vector3(0, y + 0.33f, 0), new Vector3(1.3f, 0.18f, 0.28f), Dark);
-        p.Box(at + new Vector3(0, y + 0.33f, 0), new Vector3(0.28f, 0.18f, 1.3f), Dark);
+        p.Box(at + new Vector3(0, y + 0.12f, 0), new Vector3(0.62f, 0.24f, 0.62f), Beam);
+        p.Box(at + new Vector3(0, y + 0.33f, 0), new Vector3(1.3f, 0.18f, 0.28f), Beam);
+        p.Box(at + new Vector3(0, y + 0.33f, 0), new Vector3(0.28f, 0.18f, 1.3f), Beam);
         foreach (var (dx, dz) in new[] { (0.55f, 0f), (-0.55f, 0f), (0f, 0.55f), (0f, -0.55f) })
-            p.Box(at + new Vector3(dx, y + 0.49f, dz), new Vector3(0.24f, 0.14f, 0.24f), Dark);
-        p.Box(at + new Vector3(0, y + 0.63f, 0), new Vector3(1.9f, 0.16f, 0.3f), Dark);
-        p.Box(at + new Vector3(0, y + 0.63f, 0), new Vector3(0.3f, 0.16f, 1.9f), Dark);
+            p.Box(at + new Vector3(dx, y + 0.49f, dz), new Vector3(0.24f, 0.14f, 0.24f), Beam);
+        p.Box(at + new Vector3(0, y + 0.63f, 0), new Vector3(1.9f, 0.16f, 0.3f), Beam);
+        p.Box(at + new Vector3(0, y + 0.63f, 0), new Vector3(0.3f, 0.16f, 1.9f), Beam);
         foreach (var (dx, dz) in new[] { (0.85f, 0f), (-0.85f, 0f), (0f, 0.85f), (0f, -0.85f) })
-            p.Box(at + new Vector3(dx, y + 0.78f, dz), new Vector3(0.24f, 0.14f, 0.24f), Dark);
+            p.Box(at + new Vector3(dx, y + 0.78f, dz), new Vector3(0.24f, 0.14f, 0.24f), Beam);
+        _posts.Add(at);
         Place(p, name, true, true, null, new Aabb(at - new Vector3(BaseRadius, 0, BaseRadius), new Vector3(2 * BaseRadius, y, 2 * BaseRadius)));
     }
 
@@ -707,18 +770,18 @@ public partial class ChamberRoom : Node3D
         AddChild(root);
         var frame = new Piece(this);
         float half = DoorWidth / 2;
-        frame.Box(new Vector3(-half - 0.08f, (DoorHeight + 0.15f) / 2, -0.1f), new Vector3(0.18f, DoorHeight + 0.15f, 0.3f), Pale, Ink.Grain);
-        frame.Box(new Vector3(half + 0.08f, (DoorHeight + 0.15f) / 2, -0.1f), new Vector3(0.18f, DoorHeight + 0.15f, 0.3f), Pale, Ink.Grain);
-        frame.Box(new Vector3(0, DoorHeight + 0.15f, -0.1f), new Vector3(DoorWidth + 0.4f, 0.22f, 0.32f), Pale, Ink.Grain);
+        frame.Box(new Vector3(-half - 0.08f, (DoorHeight + 0.15f) / 2, -0.1f), new Vector3(0.18f, DoorHeight + 0.15f, 0.3f), Timber, Ink.Grain);
+        frame.Box(new Vector3(half + 0.08f, (DoorHeight + 0.15f) / 2, -0.1f), new Vector3(0.18f, DoorHeight + 0.15f, 0.3f), Timber, Ink.Grain);
+        frame.Box(new Vector3(0, DoorHeight + 0.15f, -0.1f), new Vector3(DoorWidth + 0.4f, 0.22f, 0.32f), Timber, Ink.Grain);
         frame.Box(new Vector3(0, DoorHeight + 0.55f, -0.14f), new Vector3(DoorWidth + 0.5f, 0.56f, 0.05f), Paper, Ink.Board);
-        frame.Box(new Vector3(0, 0.04f, -0.1f), new Vector3(DoorWidth + 0.3f, 0.08f, 0.3f), Pale);
+        frame.Box(new Vector3(0, 0.04f, -0.1f), new Vector3(DoorWidth + 0.3f, 0.08f, 0.3f), Timber);
         // the dark corridor beyond the bars
         int dark = NextPart();
-        frame.Box(new Vector3(0, DoorHeight / 2, -1.2f), new Vector3(DoorWidth, DoorHeight, 0.05f), Black, Ink.Void, part: dark);
-        frame.Box(new Vector3(-half, DoorHeight / 2, -0.7f), new Vector3(0.05f, DoorHeight, 1.0f), Black, Ink.Void, part: dark);
-        frame.Box(new Vector3(half, DoorHeight / 2, -0.7f), new Vector3(0.05f, DoorHeight, 1.0f), Black, Ink.Void, part: dark);
-        frame.Box(new Vector3(0, DoorHeight, -0.7f), new Vector3(DoorWidth, 0.05f, 1.0f), Black, Ink.Void, part: dark);
-        frame.Box(new Vector3(0, 0.002f, -0.7f), new Vector3(DoorWidth, 0.004f, 1.0f), Black, Ink.Void, part: dark);
+        frame.Box(new Vector3(0, DoorHeight / 2, -1.2f), new Vector3(DoorWidth, DoorHeight, 0.05f), Beyond, Ink.Void, part: dark);
+        frame.Box(new Vector3(-half, DoorHeight / 2, -0.7f), new Vector3(0.05f, DoorHeight, 1.0f), Beyond, Ink.Void, part: dark);
+        frame.Box(new Vector3(half, DoorHeight / 2, -0.7f), new Vector3(0.05f, DoorHeight, 1.0f), Beyond, Ink.Void, part: dark);
+        frame.Box(new Vector3(0, DoorHeight, -0.7f), new Vector3(DoorWidth, 0.05f, 1.0f), Beyond, Ink.Void, part: dark);
+        frame.Box(new Vector3(0, 0.002f, -0.7f), new Vector3(DoorWidth, 0.004f, 1.0f), Beyond, Ink.Void, part: dark);
         var frameMesh = Made(frame, name + "Frame", true);
         root.AddChild(frameMesh);
         AddBlocker(root, root.Transform * frameMesh.GetAabb());
@@ -745,14 +808,14 @@ public partial class ChamberRoom : Node3D
         for (int i = 0; i < 4; i++)
         {
             float x = toward * (0.1f + i * (width - 0.16f) / 3);
-            p.Cylinder(new Vector3(x, 0.05f + h / 2, 0), 0.055f, h, Pale, Ink.Grain, sides: 10);
+            p.Cylinder(new Vector3(x, 0.05f + h / 2, 0), 0.055f, h, Timber, Ink.Grain, sides: 10);
         }
-        p.Box(new Vector3(toward * width / 2, 0.1f, 0), new Vector3(width, 0.12f, 0.14f), Pale, Ink.Grain);
-        p.Box(new Vector3(toward * width / 2, h, 0), new Vector3(width, 0.12f, 0.14f), Pale, Ink.Grain);
+        p.Box(new Vector3(toward * width / 2, 0.1f, 0), new Vector3(width, 0.12f, 0.14f), Timber, Ink.Grain);
+        p.Box(new Vector3(toward * width / 2, h, 0), new Vector3(width, 0.12f, 0.14f), Timber, Ink.Grain);
         // paired round cross bars near the top and the bottom (the sketches)
         var across = new Basis(Vector3.Back, Mathf.Pi / 2);
         foreach (float y in new[] { 0.38f, 0.62f, h - 0.62f, h - 0.38f })
-            p.Cylinder(new Vector3(toward * width / 2, y, 0.1f), 0.06f, width + 0.08f, Pale, Ink.Grain, across, 10);
+            p.Cylinder(new Vector3(toward * width / 2, y, 0.1f), 0.06f, width + 0.08f, Timber, Ink.Grain, across, 10);
         var bars = Made(p, name + "Bars", true);
         pivot.AddChild(bars);
         return pivot;
@@ -775,14 +838,14 @@ public partial class ChamberRoom : Node3D
             float a = pillars[i] + PillarRadius, b = pillars[i + 1] - PillarRadius;
             // (the railing runs along the floor's edge, in front of the pillars)
             float mid = (a + b) / 2, len = b - a;
-            rail.Box(w.At(mid, 0.86f, 0), new Vector3(len, 0.1f, 0.13f), Dark, turn: w.Turn);
-            rail.Box(w.At(mid, 0.45f, 0), new Vector3(len, 0.06f, 0.07f), Dark, turn: w.Turn);
-            rail.Box(w.At(mid, 0.06f, 0), new Vector3(len, 0.12f, 0.14f), Dark, turn: w.Turn);
+            rail.Box(w.At(mid, 0.86f, 0), new Vector3(len, 0.1f, 0.13f), Timber, turn: w.Turn);
+            rail.Box(w.At(mid, 0.45f, 0), new Vector3(len, 0.06f, 0.07f), Timber, turn: w.Turn);
+            rail.Box(w.At(mid, 0.06f, 0), new Vector3(len, 0.12f, 0.14f), Timber, turn: w.Turn);
             int posts = Mathf.Max(1, Mathf.RoundToInt(len / 1.1f));
             for (int k = 0; k <= posts; k++)
             {
-                rail.Box(w.At(a + k * len / posts, 0.5f, 0), new Vector3(0.1f, 1.0f, 0.1f), Dark, turn: w.Turn);
-                rail.Box(w.At(a + k * len / posts, 1.03f, 0), new Vector3(0.14f, 0.07f, 0.14f), Dark, turn: w.Turn);
+                rail.Box(w.At(a + k * len / posts, 0.5f, 0), new Vector3(0.1f, 1.0f, 0.1f), Timber, turn: w.Turn);
+                rail.Box(w.At(a + k * len / posts, 1.03f, 0), new Vector3(0.14f, 0.07f, 0.14f), Timber, turn: w.Turn);
             }
         }
         Place(rail, name + "Railing", true, false);
@@ -799,28 +862,28 @@ public partial class ChamberRoom : Node3D
             float a = -roomX + bay * _windowBay, b = a + _windowBay;
             var p = new Piece(this);
             p.Box(w.At((a + b) / 2, WallHeight / 2, wallIn - 0.1f), new Vector3(b - a, WallHeight, 0.2f), Plaster, Ink.Plain, w.Turn, PlasterPart);
-            p.Box(w.At((a + b) / 2, WindowBottom - 0.3f, wallIn + 0.08f), new Vector3(b - a, 0.3f, 0.16f), Pale, Ink.Grain, w.Turn, part: SillBeamPart);
-            p.Box(w.At((a + b) / 2, WindowTop + 0.3f, wallIn + 0.08f), new Vector3(b - a, 0.3f, 0.16f), Pale, Ink.Grain, w.Turn, part: HeadBeamPart);
+            p.Box(w.At((a + b) / 2, WindowBottom - 0.3f, wallIn + 0.08f), new Vector3(b - a, 0.3f, 0.16f), Beam, Ink.Grain, w.Turn, part: SillBeamPart);
+            p.Box(w.At((a + b) / 2, WindowTop + 0.3f, wallIn + 0.08f), new Vector3(b - a, 0.3f, 0.16f), Beam, Ink.Grain, w.Turn, part: HeadBeamPart);
             float wa = a + WindowInset, wb = b - WindowInset, mid = (wa + wb) / 2, ww = wb - wa, wh = WindowTop - WindowBottom;
             float wy = (WindowBottom + WindowTop) / 2;
             p.Box(w.At(mid, wy, wallIn + 0.01f), new Vector3(ww, wh, 0.02f), Paper, Ink.Glow, w.Turn);
             int frame = NextPart();
-            p.Box(w.At(wa - 0.04f, wy, wallIn + 0.05f), new Vector3(0.08f, wh + 0.16f, 0.1f), Dark, turn: w.Turn, part: frame);
-            p.Box(w.At(wb + 0.04f, wy, wallIn + 0.05f), new Vector3(0.08f, wh + 0.16f, 0.1f), Dark, turn: w.Turn, part: frame);
-            p.Box(w.At(mid, WindowBottom - 0.04f, wallIn + 0.05f), new Vector3(ww, 0.08f, 0.1f), Dark, turn: w.Turn, part: frame);
-            p.Box(w.At(mid, WindowTop + 0.04f, wallIn + 0.05f), new Vector3(ww, 0.08f, 0.1f), Dark, turn: w.Turn, part: frame);
+            p.Box(w.At(wa - 0.04f, wy, wallIn + 0.05f), new Vector3(0.08f, wh + 0.16f, 0.1f), Timber, turn: w.Turn, part: frame);
+            p.Box(w.At(wb + 0.04f, wy, wallIn + 0.05f), new Vector3(0.08f, wh + 0.16f, 0.1f), Timber, turn: w.Turn, part: frame);
+            p.Box(w.At(mid, WindowBottom - 0.04f, wallIn + 0.05f), new Vector3(ww, 0.08f, 0.1f), Timber, turn: w.Turn, part: frame);
+            p.Box(w.At(mid, WindowTop + 0.04f, wallIn + 0.05f), new Vector3(ww, 0.08f, 0.1f), Timber, turn: w.Turn, part: frame);
             int lattice = NextPart();
             int cols = Mathf.Max(2, Mathf.RoundToInt(ww / LatticeCell)), rows = Mathf.Max(2, Mathf.RoundToInt(wh / LatticeCell));
             for (int k = 1; k < cols; k++)
-                p.Box(w.At(wa + k * ww / cols, wy, wallIn + 0.03f), new Vector3(0.035f, wh, 0.04f), Dark, turn: w.Turn, part: lattice);
+                p.Box(w.At(wa + k * ww / cols, wy, wallIn + 0.03f), new Vector3(0.035f, wh, 0.04f), Timber, turn: w.Turn, part: lattice);
             for (int k = 1; k < rows; k++)
-                p.Box(w.At(mid, WindowBottom + k * wh / rows, wallIn + 0.03f), new Vector3(ww, 0.035f, 0.04f), Dark, turn: w.Turn, part: lattice);
+                p.Box(w.At(mid, WindowBottom + k * wh / rows, wallIn + 0.03f), new Vector3(ww, 0.035f, 0.04f), Timber, turn: w.Turn, part: lattice);
             Place(p, $"{name}Wall{a:0.0}", false, true);
         }
     }
 
     /// <summary>
-    /// Pale beams over the pillar rows and across the hall, white ceiling boards striped by dark rafters, and hanging lanterns
+    /// Timber beams over the pillar rows and across the hall, white ceiling boards striped by dark rafters, and hanging lanterns
     /// (paper panels in a dark six-sided frame, a cap and a tassel): all above the camera.
     /// </summary>
     private void Ceiling(float roomX, float roomZ)
@@ -829,15 +892,15 @@ public partial class ChamberRoom : Node3D
         float beamY = 0.3f + PillarHeight + 1.12f;
         float line = _half + PillarOut;
         foreach (float z in new[] { -line, line })
-            p.Box(new Vector3(0, beamY, z), new Vector3(2 * roomX, 0.45f, 0.36f), Pale, Ink.Grain);
+            p.Box(new Vector3(0, beamY, z), new Vector3(2 * roomX, 0.45f, 0.36f), Beam, Ink.Grain);
         foreach (float x in new[] { -line, line })
-            p.Box(new Vector3(x, beamY, 0), new Vector3(0.36f, 0.45f, 2 * roomZ), Pale, Ink.Grain);
+            p.Box(new Vector3(x, beamY, 0), new Vector3(0.36f, 0.45f, 2 * roomZ), Beam, Ink.Grain);
         for (float x = -line + 2.6f; x < line - 1f; x += 2.6f)
-            p.Box(new Vector3(x, beamY + 0.5f, 0), new Vector3(0.4f, 0.5f, 2 * roomZ), Pale, Ink.Grain);
+            p.Box(new Vector3(x, beamY + 0.5f, 0), new Vector3(0.4f, 0.5f, 2 * roomZ), Beam, Ink.Grain);
         p.Box(new Vector3(0, WallHeight + 0.05f, 0), new Vector3(2 * roomX + 0.4f, 0.1f, 2 * roomZ + 0.4f), Boards, part: CeilingPart);
         int rafters = NextPart();
         for (float z = -roomZ; z <= roomZ; z += 0.34f)
-            p.Box(new Vector3(0, WallHeight - 0.08f, z), new Vector3(2 * roomX, 0.12f, 0.13f), Dark, part: rafters);
+            p.Box(new Vector3(0, WallHeight - 0.08f, z), new Vector3(2 * roomX, 0.12f, 0.13f), Beam, part: rafters);
         // Lanterns: four over the floor and two over each aisle, hanging well above the camera.
         var spots = new List<Vector3> { new(-2.6f, 0, -2.6f), new(2.6f, 0, -2.6f), new(-2.6f, 0, 2.6f), new(2.6f, 0, 2.6f) };
         float aisle = _half + 0.3f + AisleWidth / 2;
@@ -847,10 +910,10 @@ public partial class ChamberRoom : Node3D
             const float bottom = 5.4f;
             p.Box(s + new Vector3(0, (bottom + 0.95f + beamY) / 2, 0), new Vector3(0.025f, beamY - bottom - 0.95f, 0.025f), Iron);
             p.Cylinder(s + new Vector3(0, bottom + 0.36f, 0), 0.26f, 0.62f, Paper, Ink.Lantern, sides: 6);
-            p.Cylinder(s + new Vector3(0, bottom + 0.76f, 0), 0.34f, 0.18f, Dark, sides: 6, topRadius: 0.06f);
-            p.Cylinder(s + new Vector3(0, bottom + 0.9f, 0), 0.04f, 0.1f, Dark, sides: 6);
-            p.Cylinder(s + new Vector3(0, bottom + 0.03f, 0), 0.3f, 0.06f, Dark, sides: 6);
-            p.Cylinder(s + new Vector3(0, bottom - 0.18f, 0), 0.07f, 0.36f, Dark, sides: 6, topRadius: 0.025f);
+            p.Cylinder(s + new Vector3(0, bottom + 0.76f, 0), 0.34f, 0.18f, Beam, sides: 6, topRadius: 0.06f);
+            p.Cylinder(s + new Vector3(0, bottom + 0.9f, 0), 0.04f, 0.1f, Beam, sides: 6);
+            p.Cylinder(s + new Vector3(0, bottom + 0.03f, 0), 0.3f, 0.06f, Beam, sides: 6);
+            p.Cylinder(s + new Vector3(0, bottom - 0.18f, 0), 0.07f, 0.36f, Beam, sides: 6, topRadius: 0.025f);
         }
         Place(p, "Ceiling", false, false);
     }
@@ -871,25 +934,25 @@ public partial class ChamberRoom : Node3D
                 for (int k = 0; k < 3; k++)
                 {
                     float a = k * Mathf.Tau / 3;
-                    lamp.Box(at + new Vector3(0.14f * Mathf.Cos(a), 0.03f, 0.14f * Mathf.Sin(a)), new Vector3(0.3f, 0.05f, 0.05f), Dark,
+                    lamp.Box(at + new Vector3(0.14f * Mathf.Cos(a), 0.03f, 0.14f * Mathf.Sin(a)), new Vector3(0.3f, 0.05f, 0.05f), Timber,
                         turn: new Basis(Vector3.Up, -a));
                 }
-                lamp.Cylinder(at + new Vector3(0, 0.1f, 0), 0.09f, 0.14f, Dark, sides: 6, topRadius: 0.04f);
-                lamp.Cylinder(at + new Vector3(0, 0.85f, 0), 0.025f, 1.5f, Dark, sides: 8);
-                lamp.Cylinder(at + new Vector3(0, 1.6f, 0), 0.2f, 0.04f, Dark, sides: 4);
+                lamp.Cylinder(at + new Vector3(0, 0.1f, 0), 0.09f, 0.14f, Timber, sides: 6, topRadius: 0.04f);
+                lamp.Cylinder(at + new Vector3(0, 0.85f, 0), 0.025f, 1.5f, Timber, sides: 8);
+                lamp.Cylinder(at + new Vector3(0, 1.6f, 0), 0.2f, 0.04f, Timber, sides: 4);
                 lamp.Cylinder(at + new Vector3(0, 1.8f, 0), 0.16f, 0.36f, Paper, Ink.Lantern, sides: 4);
-                lamp.Cylinder(at + new Vector3(0, 2.05f, 0), 0.24f, 0.14f, Dark, sides: 4, topRadius: 0.03f);
-                lamp.Cylinder(at + new Vector3(0, 2.15f, 0), 0.025f, 0.08f, Dark, sides: 6);
+                lamp.Cylinder(at + new Vector3(0, 2.05f, 0), 0.24f, 0.14f, Timber, sides: 4, topRadius: 0.03f);
+                lamp.Cylinder(at + new Vector3(0, 2.15f, 0), 0.025f, 0.08f, Timber, sides: 6);
                 Place(lamp, $"Lamp{n++}", true, true);
             }
         var p = new Piece(this);
         // The incense table in the near left aisle, the bronze burner on it.
         var table = new Vector3(-_half + 1.2f, 0, -(_half + 0.3f + AisleWidth / 2 + 0.1f));
-        p.Box(table + new Vector3(0, 0.62f, 0), new Vector3(1.6f, 0.08f, 0.6f), Dark);
-        p.Box(table + new Vector3(0, 0.53f, 0.27f), new Vector3(1.44f, 0.1f, 0.03f), Dark);
-        p.Box(table + new Vector3(0, 0.53f, -0.27f), new Vector3(1.44f, 0.1f, 0.03f), Dark);
+        p.Box(table + new Vector3(0, 0.62f, 0), new Vector3(1.6f, 0.08f, 0.6f), Timber);
+        p.Box(table + new Vector3(0, 0.53f, 0.27f), new Vector3(1.44f, 0.1f, 0.03f), Timber);
+        p.Box(table + new Vector3(0, 0.53f, -0.27f), new Vector3(1.44f, 0.1f, 0.03f), Timber);
         foreach (var (dx, dz) in new[] { (-0.72f, -0.24f), (0.72f, -0.24f), (-0.72f, 0.24f), (0.72f, 0.24f) })
-            p.Box(table + new Vector3(dx, 0.3f, dz), new Vector3(0.08f, 0.6f, 0.08f), Dark);
+            p.Box(table + new Vector3(dx, 0.3f, dz), new Vector3(0.08f, 0.6f, 0.08f), Timber);
         for (int k = 0; k < 3; k++)
         {
             float a = k * Mathf.Tau / 3 + 0.5f;

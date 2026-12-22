@@ -17,7 +17,7 @@ namespace Shaolin36.Game;
 /// camera shake, sparks) land the same every time.
 ///
 /// For scripts/frame_check.py each scene also writes, into &lt;folder&gt;/_check: the frame without the HUD (.nohud), the world
-/// alone (.world: no HUD and no placeholders), a mask (.mask: the player red, the opponent yellow, the floor green, the rest of
+/// alone (.world: no HUD and no placeholders), the room alone (.room: no fighters or labels either), a mask (.mask: the player red, the opponent yellow, the floor green, the rest of
 /// the world blue, the background and the HUD black), the frame with the signals hidden (.nosignal,
 /// <see cref="Brand.SignalGroup"/>), the frame with the placeholders hidden too (.noplaceholder,
 /// <see cref="Brand.PlaceholderGroup"/>), and a JSON note. A developer tool: its own mask colours are not brand colours.
@@ -596,6 +596,84 @@ public partial class FightShots : Node
         yield return InkCostProbe();
     }
 
+    /// <summary>Where the two fighters stand for the room's pictures (centimetres): the camera looks at each side of the room in turn.</summary>
+    private static readonly (string name, string what, (int x, int z) you, (int x, int z) foe)[] RoomViews =
+    {
+        ("room_far", "toward the way out (+X)", (-150, 0), (150, 0)),
+        ("room_right", "toward the right side (+Z)", (0, -150), (0, 150)),
+        ("room_near", "toward the way in (-X)", (150, 0), (-150, 0)),
+        ("room_left", "toward the left side (-Z)", (0, 150), (0, -150)),
+        ("room_corner", "into a corner, the monk near the walls", (150, 150), (400, 400)),
+    };
+
+    /// <summary>
+    /// The room from the fight camera (the environment brief, 2026-12-22), by name: the practice arena against the monk looking
+    /// each way, chamber 1's fight with its real doors, and the room's GPU cost.
+    /// </summary>
+    private static IEnumerable<Scene> RoomScenes()
+    {
+        foreach (var (name, what, you, foe) in RoomViews)
+            yield return new Scene
+            {
+                Name = name, Note = $"the fight camera {what}", Extra = true,
+                Setup = a =>
+                {
+                    a.ShotPractice("monk");
+                    a.ShotStand(you, foe);
+                },
+            };
+        yield return new Scene
+        {
+            Name = "room_shadow_edge", Note = "a close look at the shadows' edges: the railing's and a post's on the floor", Extra = true,
+            Setup = a =>
+            {
+                a.ShotPractice("monk");
+                a.ShotStand((-300, -300), (0, -300));
+                a.ShotLook = (new Vector3(1.6f, 1.5f, 2.2f), new Vector3(2.4f, 0f, 3.9f));
+            },
+        };
+        yield return new Scene
+        {
+            Name = "room_doors", Note = "chamber 1's fight at its start: the far wall with its doors locked", Extra = true,
+            Setup = a =>
+            {
+                a.ShotRun();
+                a.ShotRunPress(null);
+                a.ShotRunPress(Slot.Square);
+                a.ShotGoThrough(0);
+                a.ShotRunPress(Slot.Square);
+            },
+        };
+        yield return RoomCostProbe();
+    }
+
+    /// <summary>The room's cost (perf_room): the GPU time of a frame, standing still, 120 frames looking each way.</summary>
+    private static Scene RoomCostProbe()
+    {
+        const int settle = 30, count = 120;
+        var sums = new double[RoomViews.Length];
+        return new Scene
+        {
+            Name = "perf_room", Note = "the room's GPU cost, standing still, looking each way", Extra = true, MaxFrames = 1200,
+            Setup = a => a.ShotPractice("monk"),
+            FilmWhen = (a, n) =>
+            {
+                var rid = a.GetViewport().GetViewportRid();
+                if (n == 1) RenderingServer.ViewportSetMeasureRenderTime(rid, true);
+                int view = (n - 1) / (settle + count), at = (n - 1) % (settle + count);
+                if (view >= RoomViews.Length)
+                {
+                    GD.Print("perf_room: GPU ms a frame: " + string.Join(", ", RoomViews.Select((v, i) => $"{v.name} {sums[i] / count:0.00}"))
+                             + $", average {sums.Sum() / count / sums.Length:0.00}");
+                    return true;
+                }
+                if (at == 0) a.ShotStand(RoomViews[view].you, RoomViews[view].foe);
+                if (at >= settle) sums[view] += RenderingServer.ViewportGetMeasuredRenderTimeGpu(rid);
+                return false;
+            },
+        };
+    }
+
     /// <summary>
     /// The Ink pass's cost: the fight standing still, the viewport's GPU time over 240 frames on paper, then 240 with the page
     /// held in Ink (perf_ink, by name).
@@ -703,7 +781,7 @@ public partial class FightShots : Node
         show.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(show);
 
-        var scenes = Scenes().Concat(HudScenes()).Concat(InkScenes()).Concat(ProbeScenes()).Where(s => _only.Count == 0 ? !s.Extra : _only.Contains(s.Name)).ToList();
+        var scenes = Scenes().Concat(HudScenes()).Concat(InkScenes()).Concat(RoomScenes()).Concat(ProbeScenes()).Where(s => _only.Count == 0 ? !s.Extra : _only.Contains(s.Name)).ToList();
         foreach (var name in _only.Where(n => scenes.All(s => s.Name != n))) GD.PushWarning($"fight-shots: no scene '{name}'");
         int filmed = 0;
         foreach (var scene in scenes)
@@ -762,6 +840,10 @@ public partial class FightShots : Node
         var flashes = HideGroup(Brand.PlaceholderGroup);
         await Frames(2);
         Save(check + ".world.png");
+        var people = HidePeople(arena);
+        await Frames(2);
+        Save(check + ".room.png");
+        people();
         flashes();
         hud.Visible = hudShown;
 
@@ -804,6 +886,21 @@ public partial class FightShots : Node
     private async Task Frames(int n)
     {
         for (int i = 0; i < n; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+    }
+
+    /// <summary>Leaves only the room: no fighters, shadows, fighters' lines or labels. Returns how to show them again.</summary>
+    private static Action HidePeople(Arena arena)
+    {
+        var undo = new List<Action>();
+        foreach (var node in arena.FindChildren("*", nameof(GeometryInstance3D), true, false))
+        {
+            var g = (GeometryInstance3D)node;
+            if (g is not (Label3D or FootShadow or FigureLines) && !Within(g, arena.ShotPlayer) && !Within(g, arena.ShotOpponent)) continue;
+            uint layers = g.Layers;
+            g.Layers = 0;   // (the arena sets Visible itself every frame)
+            undo.Add(() => g.Layers = layers);
+        }
+        return () => undo.ForEach(u => u());
     }
 
     /// <summary>

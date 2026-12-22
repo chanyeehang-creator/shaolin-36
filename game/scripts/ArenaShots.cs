@@ -63,6 +63,9 @@ public partial class Arena
         spot = look + front.Normalized().Rotated(Vector3.Up, Mathf.DegToRad(round.Degrees)) * round.Off * size;
     }
 
+    /// <summary>A free camera (where it is, what it looks at; metres), for a close look at the room.</summary>
+    internal (Vector3 Eye, Vector3 Look)? ShotLook { get; set; }
+
     private static void SideOn(Vector3 me, Vector3 them, Vector3 right, out Vector3 spot, out Vector3 look)
     {
         look = (me + them) / 2 + Vector3.Up * 0.95f;
@@ -126,6 +129,16 @@ public partial class Arena
         _opponentMode = at;
         NewDuel();
         ShowModel(true);
+    }
+
+    /// <summary>Stands both fighters at these spots on the floor (centimetres), facing each other; the camera goes straight there.</summary>
+    internal void ShotStand((int x, int z) you, (int x, int z) foe)
+    {
+        _duel.One.Position = Shaolin36.Core.FloorPoint.FromCm(you.x, you.z);
+        _duel.Two.Position = Shaolin36.Core.FloorPoint.FromCm(foe.x, foe.z);
+        _duel.One.Facing = _duel.Two.Position - _duel.One.Position;
+        _duel.Two.Facing = _duel.One.Position - _duel.Two.Position;
+        _cameraPlaced = false;
     }
 
     /// <summary>The plain practice floor instead of the chamber (F6).</summary>
