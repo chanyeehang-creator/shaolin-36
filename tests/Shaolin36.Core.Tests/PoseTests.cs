@@ -391,6 +391,8 @@ public class PoseTests
             // 虎形拳's levels (Chan 2026-12-17): the charged pounces are hit 1's own keys (the back leg flies up), and the double
             // punch starts on the left leg with the right knee raised.
             "huxing_quan_1c.strike", "huxing_quan_1h.strike", "huxing_quan_f2a.windup@50",
+            // Chan's right claw sweep (2026-12-23): the right foot lifts as he winds up.
+            "huxing_quan_s3.windup@50", "huxing_quan_s3.windup@100",
             "wuxiang_zhi_2.windup@100", "wuxiang_zhi_2.strike", "wuxiang_zhi_2.recovery@30", // 无相劫指 2's knee raise
             "qinna_shou.throw", "qinna_shou.throw@22", "qinna_shou.throw@50", // 小擒拿手's kick
             // ...and its held fighter down on one knee: the front thigh level (so the back knee can rest on the floor), the front foot standing.
