@@ -28,24 +28,22 @@ public enum RowIcon { None, HpStroke, StaminaStroke, QiBead, Seal, Letter }
 public sealed class MenuRow
 {
     public string Text = "";
-    /// <summary>A second line under the text (text-body, at most two lines in the row; the plate shows it all).</summary>
-    public string Sub = "";
-    /// <summary>Right-aligned data ("100 → 120", "On").</summary>
+    /// <summary>A small value beside the text (pause: 开, 关). The choice menus' rows are a mark and a name alone.</summary>
     public string Right = "";
     public RowIcon Icon;
     /// <summary>The seal's character or the option's letter.</summary>
     public string Mark = "";
 }
 
-/// <summary>The plate beside a list (menus/07): what the focused row gives.</summary>
+/// <summary>
+/// The box beside a choice menu's rows: the focused one's description, or the gauges it raises, now and after. Nothing the row
+/// already says (Chan, 2026-12-22).
+/// </summary>
 public sealed class MenuDetail
 {
-    public string Kicker = "", Title = "", Body = "";
-    /// <summary>A seal before the title (a technique's category character), or none.</summary>
-    public string Seal = "";
-    /// <summary>A stat's NOW and AFTER strokes (menus/07): the gauge drawn, both values and the longest either reaches.</summary>
-    public RowIcon Gauge;
-    public int Now, After;
+    public string Body = "";
+    /// <summary>The gauges this raises (the Elixirs raise two): which, its maximum now, and after.</summary>
+    public readonly List<(RowIcon gauge, int now, int after)> Gauges = new();
 }
 
 /// <summary>A button prompt at the bottom right: the pad's glyph or the key's name, and what it does.</summary>

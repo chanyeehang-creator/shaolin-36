@@ -128,6 +128,9 @@ public static class Words
 
     public static string Knack(Knack k) => Chinese ? k.Name : Of("knack." + k.Id);
 
+    /// <summary>A knack's mark in the choice menus: 窍 on a seal.</summary>
+    public const string KnackSeal = "窍";
+
     /// <summary>What a knack does.</summary>
     public static string KnackText(Knack k) => Of($"knack.{k.Id}.text");
 

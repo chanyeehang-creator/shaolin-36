@@ -197,6 +197,23 @@ public static class Brand
 
     // ================================================================ Look settings (not from tokens.json)
 
+    // The choice menus' and the chamber card's type, measured off Chan's pictures (ui-changes.md 2026-12-22, reference/ui): bigger
+    // than tokens.json's, on those two screens only. Same families and weights.
+    private static TypeStyle Sized(TypeStyle of, string name, float px, float lineHeight) =>
+        new(name, of.Family, px, lineHeight, of.Weight, of.LetterSpacingEm);
+
+    /// <summary>The small line over a choice menu's title, 心得 on the card, and those two screens' prompts.</summary>
+    public static readonly TypeStyle ChoiceKicker = Sized(SysLabel, "choice-kicker", 24, 1.2f);
+    public static readonly TypeStyle ChoiceTitle = Sized(DisplayChamber, "choice-title", 72, 1.05f);
+    public static readonly TypeStyle ChoiceName = Sized(TextHeading, "choice-name", 44, 1.2f);
+    public static readonly TypeStyle ChoiceBody = Sized(TextBody, "choice-body", 36, 1.7f);
+    public static readonly TypeStyle ChoicePrompt = Sized(SysLabel, "choice-prompt", 26, 1.2f);
+    /// <summary>A key's name in those prompts.</summary>
+    public static readonly TypeStyle ChoiceKey = Sized(SysCaption, "choice-key", 20, 1.35f);
+    /// <summary>The chamber card's title down its column, and its tip.</summary>
+    public static readonly TypeStyle CardTitle = Sized(BrushNumeral, "card-title", 130, 1.04f);
+    public static readonly TypeStyle CardTip = Sized(TextName, "card-tip", 42, 1.55f);
+
     /// <summary>
     /// The hero's robe (Chan, 2026-12-19, plan question Q1): one flat mid grey, with no wash, gradient or shading; with
     /// <see cref="HeroPaleGrey"/> the only greys on any fighter. It lives here so it can move toward black or white as the story

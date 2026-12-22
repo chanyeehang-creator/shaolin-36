@@ -309,19 +309,12 @@ public partial class Arena
         v.Kicker = Words.Of("word.first_technique");
         v.Title = Words.Of("word.choose_one");
         foreach (var t in _run.Starters)
-            v.Rows.Add(new MenuRow { Text = Words.Move(t), Sub = Words.MoveText(t), Icon = RowIcon.Seal, Mark = Words.Seal(t.Category) });
+            v.Rows.Add(new MenuRow { Text = Words.Move(t), Icon = RowIcon.Seal, Mark = Words.Seal(t.Category) });
         v.Focus = _runRow;
-        var picked = _run.Starters[Mathf.Clamp(_runRow, 0, _run.Starters.Count - 1)];
-        v.Detail = TechniqueDetail(picked);
+        v.Detail = new MenuDetail { Body = Words.MoveText(_run.Starters[Mathf.Clamp(_runRow, 0, _run.Starters.Count - 1)]) };
         Ask(v);
         v.Prompts.Add(Choose("word.choose"));
     }
-
-    private static MenuDetail TechniqueDetail(Technique t) => new()
-    {
-        Kicker = Words.Category(t.Category), Title = Words.Move(t), Seal = Words.Seal(t.Category),
-        Body = Words.MoveText(t),
-    };
 
     /// <summary>The confirm step over the focused row (menus/08).</summary>
     private void Ask(MenuView v)
@@ -329,7 +322,7 @@ public partial class Arena
         if (!_asking || v.Focus < 0 || v.Focus >= v.Rows.Count) return;
         var row = v.Rows[v.Focus];
         v.Ask = Words.Of("word.take_this");
-        v.AskLine = row.Right.Length > 0 ? $"{row.Text} {row.Right}" : row.Text;
+        v.AskLine = row.Text;
         v.AskBack = _askBack;
     }
 
@@ -379,8 +372,9 @@ public partial class Arena
         v.Screen = MenuScreen.Choose;
         v.Kicker = Words.Door(_run.Door!.Kind);
         v.Title = Words.Of("word.choose_one");
+        // The rows name the technique alone, so the level is up here.
         if (_run.Offers.Count > 0 && _run.Offers[0].Kind == OfferKind.Upgrade)
-            v.Line = Words.Of("word.a_or_b");
+            v.Kicker += " · " + Words.Level(_run.Offers[0].Option!.Level);
         var details = new List<MenuDetail>();
         foreach (var o in _run.Offers)
         {
@@ -394,60 +388,39 @@ public partial class Arena
         v.Prompts.Add(Choose("word.choose"));
     }
 
-    /// <summary>A reward as a row and the plate beside it (menus/07).</summary>
+    /// <summary>A reward as a row (its mark and name) and the box beside it (its description, or its gauges now and after).</summary>
     private (MenuRow row, MenuDetail detail) OfferRow(Offer o)
     {
+        MenuRow Seal(Technique t) => new() { Icon = RowIcon.Seal, Mark = Words.Seal(t.Category), Text = Words.Move(t) };
         switch (o.Kind)
         {
             case OfferKind.Stats:
             {
-                // One gauge per offer (Medicine); the Elixirs' offers raise two: the row names both, the plate draws the first.
-                var parts = new List<(RowIcon icon, string name, int now, int after, string shown)>();
-                if (o.Hp > 0) parts.Add((RowIcon.HpStroke, Words.Of("word.max_hp"), _run.MaxHp, _run.MaxHp + o.Hp, $"{_run.MaxHp} → {_run.MaxHp + o.Hp}"));
-                if (o.Stamina > 0) parts.Add((RowIcon.StaminaStroke, Words.Of("word.max_stamina"), _run.MaxStamina, _run.MaxStamina + o.Stamina, $"{_run.MaxStamina} → {_run.MaxStamina + o.Stamina}"));
-                if (o.Qi > 0) parts.Add((RowIcon.QiBead, Words.Of("word.max_qi"), _run.MaxQi, _run.MaxQi + o.Qi, $"{QiIcons.Format(_run.MaxQi)} → {QiIcons.Format(_run.MaxQi + o.Qi)}"));
-                if (parts.Count == 0) return (new MenuRow { Text = o.Kind.ToString() }, new MenuDetail());
-                var first = parts[0];
-                var row = new MenuRow { Icon = first.icon, Text = string.Join(Words.Of("word.and"), parts.Select(p => p.name)), Right = string.Join("  ", parts.Select(p => p.shown)) };
-                var detail = new MenuDetail { Title = row.Text, Gauge = first.icon, Now = first.now, After = first.after };
-                if (parts.Count > 1) detail.Body = string.Join("\n", parts.Select(p => $"{p.name}   {p.shown}"));
-                if (parts.Count > 1) detail.Gauge = RowIcon.None;
-                return (row, detail);
+                // One gauge per offer (Medicine); the Elixirs' offers raise two: the row names both and wears the first one's mark.
+                var detail = new MenuDetail();
+                var names = new List<string>();
+                void Raise(RowIcon gauge, string word, int now, int by)
+                {
+                    if (by <= 0) return;
+                    names.Add(Words.Of(word));
+                    detail.Gauges.Add((gauge, now, now + by));
+                }
+                Raise(RowIcon.HpStroke, "word.max_hp", _run.MaxHp, o.Hp);
+                Raise(RowIcon.StaminaStroke, "word.max_stamina", _run.MaxStamina, o.Stamina);
+                Raise(RowIcon.QiBead, "word.max_qi", _run.MaxQi, o.Qi);
+                return (new MenuRow { Icon = detail.Gauges.Count > 0 ? detail.Gauges[0].gauge : RowIcon.None, Text = string.Join(Words.Of("word.and"), names) }, detail);
             }
             case OfferKind.Upgrade:
-            {
-                var opt = o.Option!;
-                var name = Words.Move(o.Move!);
-                var text = Words.OptionText(opt);
-                return (new MenuRow { Icon = RowIcon.Letter, Mark = Words.Option(opt.Option), Text = $"{name} · {Words.Level(opt.Level)}", Sub = text },
-                    new MenuDetail { Kicker = $"{Words.Level(opt.Level)} · {Words.Option(opt.Option)}", Title = name, Seal = Words.Seal(o.Move!.Category), Body = text });
-            }
+                return (new MenuRow { Icon = RowIcon.Letter, Mark = Words.Option(o.Option!.Option), Text = Words.Move(o.Move!) },
+                    new MenuDetail { Body = Words.OptionText(o.Option) });
             case OfferKind.PickMove:
-            {
-                var t = o.Move!;
-                int next = _run.Player.LevelOf(t) + 1;
-                var sub = Words.Fill("word.options_next", Words.Number(next));
-                return (new MenuRow { Icon = RowIcon.Seal, Mark = Words.Seal(t.Category), Text = Words.Move(t), Right = Words.Level(next), Sub = sub },
-                    new MenuDetail { Kicker = $"{Words.Category(t.Category)} · {Words.Level(next)}", Title = Words.Move(t), Seal = Words.Seal(t.Category), Body = sub });
-            }
+                return (Seal(o.Move!), new MenuDetail { Body = Words.Fill("word.options_next", Words.Number(_run.Player.LevelOf(o.Move!) + 1)) });
             case OfferKind.NewMove:
-            {
-                var t = o.Move!;
-                var detail = TechniqueDetail(t);
-                return (new MenuRow { Icon = RowIcon.Seal, Mark = Words.Seal(t.Category), Text = Words.Move(t), Sub = Words.MoveText(t) }, detail);
-            }
+                return (Seal(o.Move!), new MenuDetail { Body = Words.MoveText(o.Move!) });
             case OfferKind.ChooseUpgrade:
-            {
-                var text = Words.Of("word.level_choice");
-                return (new MenuRow { Icon = RowIcon.Letter, Mark = "+", Text = Words.Of("word.level_up"), Sub = Words.Of("word.choose_which") },
-                    new MenuDetail { Title = Words.Of("word.level_up"), Body = text });
-            }
+                return (new MenuRow { Icon = RowIcon.Letter, Mark = "升", Text = Words.Of("word.level_up") }, new MenuDetail { Body = Words.Of("word.level_choice") });
             case OfferKind.Knack:
-            {
-                var k = o.Knack!;
-                return (new MenuRow { Text = Words.Knack(k), Sub = Words.KnackText(k) },
-                    new MenuDetail { Kicker = Words.Of("word.knack"), Title = Words.Knack(k), Body = Words.KnackText(k) });
-            }
+                return (new MenuRow { Icon = RowIcon.Seal, Mark = Words.KnackSeal, Text = Words.Knack(o.Knack!) }, new MenuDetail { Body = Words.KnackText(o.Knack!) });
             default:
                 return (new MenuRow { Text = o.Kind.ToString() }, new MenuDetail());
         }
