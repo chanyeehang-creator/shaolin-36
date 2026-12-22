@@ -148,18 +148,18 @@ public partial class Arena
             case RunPhase.ChooseStarter:
                 var starter = _run.Starters[_runRow];
                 _run.ChooseStarter(_runRow);
-                _runNote = $"You've learnt {Words.Move(starter)}.";
+                _runNote = Words.Fill("word.learnt", Words.Move(starter));
                 break;
             case RunPhase.PlaceMove:
                 if (slot == null)
                 {
-                    _runNote = "Press the button you want it on.";
+                    _runNote = Words.Of("word.press_button");
                     return;
                 }
                 var move = _run.Pending!;
                 if (!_run.Place(slot.Value))
                 {
-                    _runNote = $"That button holds {Words.Move(_run.Player[slot.Value]!)}. A technique stays on its button: choose an empty one.";
+                    _runNote = Words.Fill("word.button_taken", Words.Move(_run.Player[slot.Value]!));
                     return;
                 }
                 _runNote = $"{Words.Move(move)} is on its button.";
@@ -171,7 +171,7 @@ public partial class Arena
                 var offer = _run.Offers[_runRow];
                 var said = OfferText(offer);
                 _run.Choose(_runRow);
-                _runNote = $"You took: {said}.";
+                _runNote = offer.Kind == OfferKind.NewMove ? Words.Fill("word.learnt", Words.Move(offer.Move!)) : $"You took: {said}.";
                 break;
             case RunPhase.Victory:
             case RunPhase.Defeat:
@@ -194,7 +194,7 @@ public partial class Arena
         RefreshDoors();
         _event.Text = (_runNote.Length > 0 ? _runNote + "\n" : "") + "Walk to a door (turn the camera with the right stick or Z / C). At its □, press □ to go through.";
         _doorLine = "";
-        Say(_run.Chamber == 0 ? "Choose a door." : $"Chamber {_run.Chamber} falls.");
+        Say(_run.Chamber == 0 ? Words.Of("say.choose_door") : Words.Fill("say.chamber_falls", Words.Number(_run.Chamber)));
         RefreshMenu();
     }
 
@@ -206,6 +206,17 @@ public partial class Arena
     {
         var dummy = new Loadout(_book);
         return Duel.Start(_rules, _run.Player, dummy, _run.PlayerStats, FighterStats.Enemy(DummyHp, DummyHp, _run.Sheet.EnemyStun, 0, 0));
+    }
+
+    /// <summary>
+    /// Nothing you do in a cleared chamber changes the run (Chan, 2026-12-22): Qi a move spends there comes straight back, so
+    /// practice costs none. The rules are untouched: this is the arena giving it back after the tick.
+    /// </summary>
+    private void KeepRunQi()
+    {
+        int off = _run.Qi - _duel.One.Qi;
+        if (off > 0) _duel.One.GainQi(off);
+        else if (off < 0) _duel.One.LoseQi(-off);
     }
 
     private void GoThrough(int door)
@@ -283,7 +294,7 @@ public partial class Arena
                 OutlineModulate = Brand.Paper.Paper,
                 OutlineSize = 10,
                 FontSize = 56,
-                Font = _font,
+                Font = BrandTheme.Font(Brand.TextName),
                 PixelSize = 0.006f,
                 Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
                 NoDepthTest = true,
@@ -293,13 +304,13 @@ public partial class Arena
             // The □ button: shows over the door while you stand at it.
             var prompt = new Label3D
             {
-                Text = "□  enter",
+                Text = "□  " + Words.Of("door.enter"),
                 Position = new Vector3(-0.6f, 1.6f, 0),
                 Modulate = Brand.Ink.Paper,
                 OutlineModulate = Brand.Paper.Paper,
                 OutlineSize = 14,
                 FontSize = 96,
-                Font = _font,
+                Font = BrandTheme.Font(Brand.TextName),
                 PixelSize = 0.006f,
                 Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
                 NoDepthTest = true,
@@ -345,7 +356,7 @@ public partial class Arena
         _doorLine = "";
         if (at < 0) return;
         var d = _run.Doors[at];
-        _doorLine = $"{DoorName(d)}. {DoorWhat(d)}";
+        _doorLine = $"{DoorName(d)}{(Words.Chinese ? "：" : ". ")}{DoorWhat(d)}";
         _event.Text = $"{DoorName(d)}: chamber {_run.Chamber + 1} of {_run.Sheet.Fights}. {DoorWhat(d)}\n□ ({Controls.LabelOf(Slot.Square)}) goes through.";
     }
 
@@ -446,7 +457,7 @@ public partial class Arena
         _pending = 0;
         NewDuel();
         var e = _run.Enemy!;
-        _event.Text = $"{ChamberOf(e.Number)}.";
+        _event.Text = $"Chamber {e.Number}.";
         RefreshMenu();
     }
 

@@ -145,7 +145,7 @@ public static class Brand
     /// <summary>The three voices: the novel speaking, the brush (Chinese characters only), the machine speaking.</summary>
     public enum Family { Voice, Brush, System }
 
-    /// <summary>Each family's fonts in order of preference (tokens.json type.families). The font files aren't in the game yet.</summary>
+    /// <summary>Each family's fonts in order of preference (tokens.json type.families). The game's own files (BrandTheme.cs) come before these.</summary>
     public static readonly string[] VoiceFonts = { "Source Serif 4", "Noto Serif SC", "Songti SC", "SimSun", "serif" };
     public static readonly string[] BrushFonts = { "Ma Shan Zheng", "Kaiti SC", "KaiTi", "STKaiti", "serif" };
     public static readonly string[] SystemFonts = { "Source Sans 3", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "sans-serif" };
@@ -196,6 +196,23 @@ public static class Brand
     };
 
     // ================================================================ Look settings (not from tokens.json)
+
+    // The choice menus' and the chamber card's type, measured off Chan's pictures (ui-changes.md 2026-12-22, reference/ui): bigger
+    // than tokens.json's, on those two screens only. Same families and weights.
+    private static TypeStyle Sized(TypeStyle of, string name, float px, float lineHeight) =>
+        new(name, of.Family, px, lineHeight, of.Weight, of.LetterSpacingEm);
+
+    /// <summary>The small line over a choice menu's title, 心得 on the card, and those two screens' prompts.</summary>
+    public static readonly TypeStyle ChoiceKicker = Sized(SysLabel, "choice-kicker", 24, 1.2f);
+    public static readonly TypeStyle ChoiceTitle = Sized(DisplayChamber, "choice-title", 72, 1.05f);
+    public static readonly TypeStyle ChoiceName = Sized(TextHeading, "choice-name", 44, 1.2f);
+    public static readonly TypeStyle ChoiceBody = Sized(TextBody, "choice-body", 36, 1.7f);
+    public static readonly TypeStyle ChoicePrompt = Sized(SysLabel, "choice-prompt", 26, 1.2f);
+    /// <summary>A key's name in those prompts.</summary>
+    public static readonly TypeStyle ChoiceKey = Sized(SysCaption, "choice-key", 20, 1.35f);
+    /// <summary>The chamber card's title down its column, and its tip.</summary>
+    public static readonly TypeStyle CardTitle = Sized(BrushNumeral, "card-title", 130, 1.04f);
+    public static readonly TypeStyle CardTip = Sized(TextName, "card-tip", 42, 1.55f);
 
     /// <summary>
     /// The hero's robe (Chan, 2026-12-19, plan question Q1): one flat mid grey, with no wash, gradient or shading; with

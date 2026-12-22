@@ -241,6 +241,7 @@ public partial class Arena : Node3D
     private void NewDuel()
     {
         _hudView.Fight++;
+        _textDue = true;   // the HUD is right on the very next frame, physics step or not
         _voice = "";
         InkFlashReset();
         _lean[0] = _lean[1] = 0;
@@ -745,7 +746,7 @@ public partial class Arena : Node3D
         {
             _floatingText = !_floatingText;
             if (!_floatingText) ClearFloats();
-            Say(_floatingText ? "Floating text on. F2 hides it." : "Floating text off. F2 shows it.");
+            Say(Words.Of(_floatingText ? "say.floats_on" : "say.floats_off"));
             return;
         }
         if (command == Command.DebugText)
@@ -910,6 +911,7 @@ public partial class Arena : Node3D
 
     private void RefreshMenu()
     {
+        _textDue = true;   // a page that opens or closes takes the HUD with it on the same frame
         if (_runMode)
         {
             RefreshRunScreen();
@@ -1034,7 +1036,7 @@ public partial class Arena : Node3D
         _pending = 0;
         if (_duel.One.IsExhausted && PressedUnaffordable(input))
         {
-            Say("No stamina.");
+            Say(Words.Of("say.no_stamina"));
             if (_floatingText) Float(Side.One, "No stamina!", ExhaustedColor);
         }
         if (_duel.One.CanAct) PressedBlocked(input);
@@ -1118,19 +1120,23 @@ public partial class Arena : Node3D
             StunThisTick(Side.Two);
         }
 
-        if (RunRoaming) UpdateDoorHint();
+        if (RunRoaming)
+        {
+            KeepRunQi();
+            UpdateDoorHint();
+        }
         if (_duel.IsOver && _runMode)
         {
             _event.Text += _duel.Two.IsDown
                 ? $"\n[font_size=28][b]You clear chamber {_run.Chamber}![/b][/font_size]  Press any button to go on."
                 : "\n[font_size=28][b]You were defeated.[/b][/font_size]  Press any button.";
-            Say(_duel.Two.IsDown ? $"Chamber {_run.Chamber} falls." : "You fall.");
+            Say(_duel.Two.IsDown ? Words.Fill("say.chamber_falls", Words.Number(_run.Chamber)) : Words.Of("say.fall.you"));
         }
         else if (_duel.IsOver)
         {
             var winner = _duel.Two.IsDown ? "You win" : "Your opponent wins";
             _event.Text += $"\n[font_size=28][b]{winner}![/b][/font_size]  Press Enter, or Start on the pad, to fight again.";
-            Say(_duel.Two.IsDown ? "It falls." : "You fall.");
+            Say(Words.Told("say.fall", _duel.One.IsDown));
         }
     }
 
@@ -1143,7 +1149,7 @@ public partial class Arena : Node3D
             _event.Text = side == Side.One
                 ? $"[color=#ccffff][b]Escaped![/b][/color] You quick-stepped out of the combo ({f.QuickStepStamina} stamina). No just dodge from an escape."
                 : "[color=#ccffff][b]Your opponent stepped out[/b][/color] of your combo.";
-            Say(side == Side.One ? "Quick step. You are out." : "It steps out.");
+            Say(Words.Told("say.step_out", side == Side.One));
             if (_floatingText) Float(side, "Escape!", InvincibleColor);
             return;
         }
@@ -1151,7 +1157,7 @@ public partial class Arena : Node3D
         _event.Text = side == Side.One
             ? $"[color=#ccffff][b]Escaped![/b][/color] You broke out of the combo with {f.Technique!.Name} ({f.Technique.StaminaCost} stamina). No just dodge from an escape."
             : $"[color=#ccffff][b]Your opponent escaped[/b][/color] your combo with {f.Technique!.Name}.";
-        Say(side == Side.One ? $"{f.Technique!.Name}. You are out." : "It breaks out.");
+        Say(Words.Told("say.break_out", side == Side.One, Words.Move(f.Technique!)));
         if (_floatingText) Float(side, "Escape!", InvincibleColor);
     }
 
@@ -1214,7 +1220,7 @@ public partial class Arena : Node3D
             _event.Text += you
                 ? $"\n[color=#ff6666][b]{before.Name} broken![/b][/color] The hit stopped it; the {QiText.Of(before.QiCost)} is gone."
                 : $"\n[color=#7dffb0][b]You broke its {before.Name}![/b][/color] Nothing from it, and its {QiText.Of(before.QiCost)} is gone.";
-            Say(you ? $"{before.Name} breaks. {QiText.Of(before.QiCost)} lost." : $"Its {before.Name} breaks.");
+            Say(Words.Told("say.channel_broken", you, Words.Move(before), QiText.Of(before.QiCost)));
             if (_floatingText) Float(side, before.IsHeal ? "Heal broken!" : "易筋经 broken!", DamageOnYouColor);
             return;
         }
@@ -1237,7 +1243,7 @@ public partial class Arena : Node3D
         var f = side == Side.One ? _duel.One : _duel.Two;
         if (!f.Empowered || f.Technique == before || f.MoveFrame != 0) return;
         var t = f.Technique!;
-        if (side == Side.One) Say($"{t.Name} with Qi. {QiText.Of(t.EmpowerQi)} spent.");
+        if (side == Side.One && !RunRoaming) Say(Words.Fill("say.with_qi", Words.Move(t), QiText.Of(t.EmpowerQi)));
         _event.Text = $"[color=#ffd640][b]Qi {t.Name}![/b][/color] {(side == Side.One ? "You spent" : "Your opponent spent")} {QiText.Of(t.EmpowerQi)}: " +
                       $"{t.EmpowerDamagePct}% damage{(t.EmpowerArmor ? ", and hits won't stop it until it lands (hyper armor)" : "")}.";
         if (_floatingText)
@@ -1247,6 +1253,9 @@ public partial class Arena : Node3D
         }
     }
 
+    /// <summary>One of your knacks' names.</summary>
+    private string KnackName(string id) => _duel.One.Loadout.KnackOf(id) is { } k ? Words.Knack(k) : "";
+
     /// <summary>Say so when a 窍门 kicks in: 山穷仙境 turning Qi into stamina, 濒死逢生 standing you back up.</summary>
     private void KnacksThisTick(Side side)
     {
@@ -1254,13 +1263,13 @@ public partial class Arena : Node3D
         if (f.SecondWindThisTick > 0)
         {
             _event.Text += $"\n[color=#ffd640][b]山穷仙境![/b][/color] Your full Qi icons became {f.SecondWindThisTick} stamina: you're not exhausted.";
-            if (side == Side.One) Say("山穷仙境. Your Qi becomes stamina.");
+            if (side == Side.One && !RunRoaming) Say(Words.Fill("say.second_wind", KnackName(KnackIds.ShanqiongXianjing)));
             if (_floatingText) Float(side, $"山穷仙境 +{f.SecondWindThisTick} stamina", StaminaColor);
         }
         if (f.LastStandThisTick > 0)
         {
             _event.Text = $"[color=#ffd640][b]濒死逢生![/b][/color] Knocked out, but your full Qi icons turned into {f.LastStandThisTick} HP (once a chamber).";
-            if (side == Side.One) Say("濒死逢生. Your Qi becomes life.");
+            if (side == Side.One) Say(Words.Fill("say.last_stand", KnackName(KnackIds.BinsiFengsheng)));
             if (_floatingText) Float(side, $"濒死逢生 +{f.LastStandThisTick} HP", HealColor);
         }
     }
@@ -1272,7 +1281,7 @@ public partial class Arena : Node3D
         if (f.ChainVersion == chainBefore || f.Chain.Count == 0 || !f.Chain[f.Chain.Count - 1].QiChain) return;
         int cost = f.Loadout.KnackOf(KnackIds.WuzhaoRuyi)?.Value("qi_cost") ?? 0;
         _event.Text = $"[color=#ffd640][b]Qi chain![/b][/color] 无招如意 spent {QiText.Of(cost)} to chain {f.Technique!.Name} from its first hit.";
-        Say($"无招如意. {QiText.Of(cost)} spent.");
+        if (!RunRoaming) Say(Words.Fill("say.knack_spent", KnackName(KnackIds.WuzhaoRuyi), QiText.Of(cost)));
         if (_floatingText) Float(Side.One, $"Qi chain! {QiText.Spent(cost)}", QiColor);
     }
 
@@ -1292,7 +1301,7 @@ public partial class Arena : Node3D
         if (f.StunBrokeThisTick)
         {
             if (_floatingText) Float(side, "DIZZY!", StunDizzyColor);
-            Say(you ? "You are dizzy." : "It is dizzy.");
+            Say(Words.Told("say.dizzy", you));
             _event.Text += you
                 ? "\n[color=#ff4d4d][b]Stun broken: you're dizzy![/b][/color]"
                 : $"\n[color=#ff4d4d][b]Stun broken: your opponent is dizzy for {Seconds(f.DizzyFramesLeft)}![/b][/color] It can't act or " +

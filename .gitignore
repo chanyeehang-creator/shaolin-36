@@ -36,4 +36,4 @@ __pycache__/
 art-source/
 
 # The visual update's check renders (scripts/fight-shots.bat): made again on every run, only the pictures and reports are kept
-docs/visual-update/*/_check/
+docs/visual-update/**/_check/

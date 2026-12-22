@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using Godot;
 using Shaolin36.Core.Combat;
@@ -195,6 +196,71 @@ public partial class Arena
     internal void ShotFinishRunFight() => FinishRunFight();
 
     internal Shaolin36.Core.Runs.RunPhase ShotRunPhase => _run.Phase;
+
+    /// <summary>The kind of the first reward on offer (none: null), and whether it raises two gauges.</summary>
+    internal Shaolin36.Core.Runs.OfferKind? ShotOffer => _run.Phase == Shaolin36.Core.Runs.RunPhase.Reward && _run.Offers.Count > 0 ? _run.Offers[0].Kind : null;
+    internal bool ShotOfferIsPair => ShotOffer == Shaolin36.Core.Runs.OfferKind.Stats && (_run.Offers[0].Hp > 0 ? 1 : 0) + (_run.Offers[0].Stamina > 0 ? 1 : 0) + (_run.Offers[0].Qi > 0 ? 1 : 0) > 1;
+
+    /// <summary>The chamber card at its fullest: chamber <paramref name="number"/> with the longest tip.</summary>
+    internal void ShotCard(int number)
+    {
+        var v = new MenuView { Screen = MenuScreen.Card, Glyphs = GlyphSet.Keyboard, Title = Words.Chamber(number) };
+        v.Line = Tips.All.Select(t => t.Text).OrderByDescending(t => t.Length).First();
+        v.Prompts.Add(Choose("word.fight"));
+        _page.Show(v);
+    }
+
+    /// <summary>
+    /// What is wrong with the gauges on the frame just drawn ("" when nothing is): with no page over the screen they are up, and
+    /// your HP and Qi are the run's (in a fight, the fight's), whole, from the first frame (Chan, 2026-12-22).
+    /// </summary>
+    internal string ShotGaugeFault(bool fightJustBegan)
+    {
+        if (RunScreenUp || _menuOpen) return _hud.Drawn.shown ? "the gauges are up behind a page" : "";
+        var d = _hud.Drawn;
+        var you = _duel.One;
+        int hp = _runFighting ? you.Hp : _run.Hp, qi = _runFighting ? you.Qi : _run.Qi;
+        if (!d.shown) return "no gauges";
+        if (d.hp != hp) return $"HP drawn {d.hp:0.0}, true {hp}";
+        if (d.qi != qi) return $"Qi drawn {d.qi}, true {qi}";
+        if (d.foe != _runFighting) return "the opponent's gauges are " + (d.foe ? "up with nobody there" : "missing");
+        if (_runFighting && d.foeHp != _duel.Two.Hp) return $"the opponent's HP drawn {d.foeHp:0.0}, true {_duel.Two.Hp}";
+        if (fightJustBegan && d.stamina != you.Stamina) return $"stamina drawn {d.stamina:0.0}, true {you.Stamina}";
+        if (fightJustBegan && _runFighting && d.foeStun != _duel.Two.StunGauge) return $"stun drawn {d.foeStun:0.0}, true {_duel.Two.StunGauge}";
+        return "";
+    }
+
+    internal int ShotDuelNumber => _duelNumber;
+    internal (int hp, int qi) ShotRunStats => (_run.Hp, _run.Qi);
+
+    /// <summary>One step on through the run, winning every fight at once: the next door (one of <paramref name="want"/> if there is
+    /// one), the first reward, a technique on the first empty button.</summary>
+    internal void ShotRunOn(params Shaolin36.Core.Runs.DoorKind[] want)
+    {
+        if (_onTitle) LeaveTitle();   // the last run is over: another, on the next seed
+        if (_runFighting)
+        {
+            if (!_duel.IsOver) _duel.Two.TakeHit(_duel.Two.Hp, 0);
+            else FinishRunFight();
+            return;
+        }
+        switch (_run.Phase)
+        {
+            case Shaolin36.Core.Runs.RunPhase.PlaceMove:
+                foreach (var s in Slots.All)
+                    if (_run.Player.IsEmpty(s)) { ShotRunPress(s); return; }
+                break;
+            case Shaolin36.Core.Runs.RunPhase.Roam:
+                int door = 0;
+                for (int i = 0; i < _run.Doors.Count; i++)
+                    if (Array.IndexOf(want, _run.Doors[i].Kind) >= 0) door = i;
+                GoThrough(door);
+                break;
+            default:
+                ShotRunPress(Slot.Square);
+                break;
+        }
+    }
 
     /// <summary>The run's chamber (0 before the first fight).</summary>
     internal int ShotRunChamber => _run.Chamber;

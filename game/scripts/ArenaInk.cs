@@ -136,9 +136,7 @@ public partial class Arena
         if (ReduceFlashing) InkFlashReset();
         SaveReduceFlashing(ReduceFlashing);
         if (_menuOpen) RefreshMenu();   // the pause screen shows the switch
-        Say(ReduceFlashing
-            ? "Reduce flashing on: clashes and knockouts no longer invert the screen. F11 turns it off."
-            : "Reduce flashing off. F11 turns it on.");
+        Say(Words.Of(ReduceFlashing ? "say.flashing_less" : "say.flashing_more"));
     }
 
     private static bool LoadReduceFlashing()
