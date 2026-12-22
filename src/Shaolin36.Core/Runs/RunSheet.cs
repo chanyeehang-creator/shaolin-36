@@ -17,7 +17,7 @@ namespace Shaolin36.Core.Runs
         /// <summary>Every whole-number key the sheet must have, in sheet order.</summary>
         public static readonly string[] NumberKeys =
         {
-            "fights", "miniboss_room", "player_hp", "player_stamina", "player_qi",
+            "fights", "miniboss_room", "deep_music_from", "player_hp", "player_stamina", "player_qi",
             "hp_up", "stamina_up", "qi_up",
             "rarity_common", "rarity_uncommon", "rarity_rare", "three_doors_pct",
             "moves_before_miniboss", "trial_choices", "awakening_choices",
@@ -65,6 +65,10 @@ namespace Shaolin36.Core.Runs
         public int Fights => N("fights");
         /// <summary>This chamber is always a 试炼之房 mini boss, behind the one door out of the chamber before it.</summary>
         public int MinibossRoom => N("miniboss_room");
+        /// <summary>From this chamber to the last, the later floors' music plays (Chan: 11).</summary>
+        public int DeepMusicFrom => N("deep_music_from");
+        /// <summary>The music (sounds.csv id) of a chamber's floor: the same id from floor to floor, so it plays on.</summary>
+        public string MusicOf(int chamber) => chamber >= DeepMusicFrom ? Feel.SoundSheet.MusicFightDeep : Feel.SoundSheet.MusicFight;
         public int PlayerHp => N("player_hp");
         public int PlayerStamina => N("player_stamina");
         /// <summary>The starting max Qi. The run starts with the rules' qi_start (0), so Qi is built in fights.</summary>

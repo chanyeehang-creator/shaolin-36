@@ -17,6 +17,7 @@
 #          quick_step_lead / quick_step_follow = a quick step's two feet: the leading foot's part of the recording as it lands,
 #            the other's as it lands (the frames the step keys in poses.csv put each foot down: 3 and 7 of 14 now)
 #          music_fight = the room climb's music, from the start of a run, looped, every fight (music_boss later, for the boss)
+#          music_fight_deep = the same from chamber run.csv deep_music_from (11) up to the last (Chan, 2026-12-22)
 #          music_title = the opening theme (Chan, 2026-12-22): the title screen's music, looped, until a run starts
 # file   = under game/audio/ (Chan's originals are named in each note).
 # start  = ms into the file it starts: the silence before the sound is skipped, so a hit is heard on the frame it lands.
@@ -53,6 +54,7 @@ lianqi_buff,sfx/yijinjing_buff.mp3,0,0,6,0,,,易经筋 buff sfx.mp3 (recorded qu
 lianqi_heal,sfx/foxin_heal.mp3,4,0,3,0,,,佛心法 heal sfx.mp3 (peak -5 dB)
 shihou_gong,sfx/qi_attack.mp3,17,128,0,0,,,qi attack sfx.mp3: 狮吼功's release (its peak 0.13 s in lands on the first active frame)
 music_fight,music/floor_battle_loop.ogg,0,0,-10,0,,,floor_battle_loop.ogg: the intro once then loops 3:00 back to 0:29.30 (import settings: loop offset 29.299688)
+music_fight_deep,music/advance_floor_battle_loop.ogg,0,0,-10,0,,,advance_floor_battle_loop.ogg (Chan, 2026-12-22): from the top once then loops 3:36 back to 0:06 (import settings: loop offset 6.0; its last 6 s already hold the restarted opening)
 music_title,music/opening_theme.ogg,0,0,-10,0,,,Shaolin 36 Opening theme.ogg (Chan, 2026-12-22): loops from the top
 jog_steps,sfx/jog.mp3,0,25,0,0,,40;450;910;1270;1760;2170;2595;2950,jogging sfx.mp3: 8 footfalls (about 0.42 s apart; the jog lands a foot every 0.42 s)
 run_steps,sfx/sprint.mp3,0,25,0,0,,30;275;540;825;1095;1355;1620;1880;2150;2395;2655;2900,sprinting sfx.mp3: 12 footfalls (about 0.26 s apart; the run lands a foot every 0.27 s)
