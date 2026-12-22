@@ -23,7 +23,7 @@ move.xianliao_shu,Buddha's Heart,,sheet
 move.yijinjing,Sinew Changing,,sheet
 # What each technique is: the box beside the choice menus.
 move.luohan_quan_1.text,"The basic Shaolin form. Plain, direct moves with nothing showy; power and speed are both middling.",少林基本拳路，招式简单直接，没有花俏动作，不论威力或速度都是中规中矩。,chan
-move.huxing_quan_1.text,"A tiger on its prey. The opening pounce closes the distance, the claws follow. It stuns well and costs a lot of stamina.",形如猛虎扑食，起手一扑便能欺近，爪势紧随其后。易使对手晕眩，也颇耗体力。,draft
+move.huxing_quan_1.text,"A tiger on its prey. The opening pounce closes the distance, the claws follow. It stuns well and costs a lot of stamina.",形如猛虎扑食，起手一扑便能欺近，爪势紧随其后。晕击高，也颇耗体力。,draft
 move.hexing_quan_1.text,"Spread the wings and wait, then press again for a flying kick. The wing and the beak follow quickly.",先亮翅待机，再按便是一记飞踢，随后挑翅、鹤嘴，接连而出。,draft
 move.saotang_tui_1.text,"Two low sweeps that reach an opponent on the floor. Charged, one sweep takes the legs away.",俯身连扫两腿，专攻下路，倒地的对手也躲不开。蓄力一扫，可将人扫倒。,draft
 move.tiesha_zhang.text,"All your strength in one palm: slow and heavy. With enough Qi, no hit stops it.",全身劲力聚于一掌，出手虽慢，势大力沉。真气充足时，出掌不会被打断。,draft
@@ -71,7 +71,7 @@ knack.ruiyan_kanpo,Seeing Eye,,sheet
 knack.wuzhao_ruyi.text,"In a chain window, an attack the chain numbers don't allow chains anyway, from its first hit, for 1 ●: after a finisher (5), or to start a new chain. Not after a grab.",连招次序不合时，也可耗 1 ● 强行接上，收招之后亦可另起一套。擒拿之后不行。,draft
 knack.shanqiong_xianjing.text,"When you become exhausted with 3 ● or more, your full ● instantly turn into stamina, 5 for each.",体力耗尽时，若有 3 ● 以上，满格的真气尽数化为体力，每 ● 5 点。,draft
 knack.shenqing_ruyan.text,The quick step and 轻功 cost half the stamina.,箭步与轻功所耗体力减半。,draft
-knack.pogong_liquan.text,"Every 外功 hit, landed or blocked, drains 2% of your opponent's max stun gauge.",每一记外功，不论命中或被挡，都削去对手晕眩槽上限的 2%。,draft
+knack.pogong_liquan.text,"Every 外功 hit, landed or blocked, drains 2% of your opponent's max stun gauge.",每一记外功，不论命中或被挡，都削去对手晕击槽上限的 2%。,draft
 knack.qinwang_qibeng.text,Every damaging 擒拿 hit drains 30% of your opponent's Qi.,擒拿每次伤到对手，都削去其真气的 30%。,draft
 knack.yangqi_shengong.text,Winning a fight heals 10% of your max HP.,每胜一场，回复气血上限的 10%。,draft
 knack.binsi_fengsheng.text,"Once a chamber, at 0 HP: your full ● drain and heal you 5 HP each (you need at least 1 ●).",气血归零时，满格的真气尽数化为气血，每 ● 5 点，至少须有 1 ●。每房一次。,draft
@@ -81,29 +81,29 @@ knack.juejing_jianjin.text,"At 30% HP or less, 防身 costs 30% less stamina.",�
 knack.qiruo_taishan.text,Hits during a 炼气's wind-up and channel deal 30% less damage.,施展炼气期间，所受伤害减少 30%。,draft
 knack.ruiyan_kanpo.text,"Just dodge, parry and perfect clash windows are 50% longer.",险避、化劲与完美对招的时机放宽一半。,draft
 # Level-up options, up.<technique>.<level><A or B>. The English is upgrades.csv's (a copy, as above).
-up.luohan_quan_1.1A,Hold the 1st hit to charge it: a heavy low-stance palm with high stun,第一击可蓄力：沉身一掌，势沉力重，极易使对手晕眩。,draft
+up.luohan_quan_1.1A,Hold the 1st hit to charge it: a heavy low-stance palm with high stun,第一击可蓄力：沉身一掌，势沉力重，晕击极高。,draft
 up.luohan_quan_1.1B,Hold the 4th hit to charge it: an elbow that pushes very far and gains more Qi,第四击可蓄力：一肘将对手远远顶开，聚气更多。,draft
 up.luohan_quan_1.2A,2nd and 3rd hits deal double damage,第二、第三击伤害加倍。,draft
-up.luohan_quan_1.2B,2nd and 3rd hits deal double stun,第二、第三击晕眩加倍。,draft
+up.luohan_quan_1.2B,2nd and 3rd hits deal double stun,第二、第三击的晕击加倍。,draft
 up.luohan_quan_1.3A,Attack moving toward the enemy: a low kick that also hits them on the floor,向前出招：改为低踢，倒地的对手也能踢中。,draft
 up.luohan_quan_1.3B,Attack moving sideways: circle to their side unhittable and strike twice from there,向左右出招：绕到对手身侧连打两击，绕行时不会被击中。,draft
 up.luohan_quan_1.4A,A 5th hit: a heavy punch that knocks down an enemy whose poise is broken (more Qi),增加第五击：一记重拳，可将架势已破的对手击倒，聚气更多。,draft
-up.luohan_quan_1.4B,A 5th hit: a triple palm from one press with very high stun,增加第五击：按一次连出三掌，极易使对手晕眩。,draft
+up.luohan_quan_1.4B,A 5th hit: a triple palm from one press with very high stun,增加第五击：按一次连出三掌，晕击极高。,draft
 up.huxing_quan_1.1A,Hold the 1st hit to charge it in the tiger pose: the same pounce leaping twice as far,第一击可蓄力：同样一扑，距离加倍。,draft
-up.huxing_quan_1.1B,Hold the 1st hit to charge it in the tiger pose: a heavy pounce with much more stun (less Qi),第一击可蓄力：一记重扑，更易使对手晕眩，聚气较少。,draft
+up.huxing_quan_1.1B,Hold the 1st hit to charge it in the tiger pose: a heavy pounce with much more stun (less Qi),第一击可蓄力：一记重扑，晕击更高，聚气较少。,draft
 up.huxing_quan_1.2A,The 1st hit (not charged) is unhittable all through its wind-up,第一击不蓄力时，起手期间不会被击中。,draft
 up.huxing_quan_1.2B,The 1st hit (not charged) goes through blocks,第一击不蓄力时，无视格挡。,draft
 up.huxing_quan_1.3A,2nd hit with the stick toward the enemy: a fast double punch from one press,向前出第二击：按一次快速连打两拳。,draft
 up.huxing_quan_1.3B,2nd hit with the stick to the side: a claw sweep to the left then press again for one to the right (more Qi),向左右出第二击：左爪横扫，再按接右爪，聚气更多。,draft
 up.huxing_quan_1.4A,A 4th hit: four spinning claws from one press that can't be cut short,增加第四击：按一次旋身连抓四爪，途中不能中断。,draft
-up.huxing_quan_1.4B,A 4th hit: a crouching heavy blow with high stun that staggers,增加第四击：伏身重击，极易使对手晕眩，并造成硬直。,draft
+up.huxing_quan_1.4B,A 4th hit: a crouching heavy blow with high stun that staggers,增加第四击：伏身重击，晕击极高，并造成硬直。,draft
 up.saotang_tui_1.1A,Normal kicks reach 25% further,普通扫腿的距离增加 25%。,draft
 up.saotang_tui_1.1B,Normal kicks deal double damage to an opponent lying down,普通扫腿对倒地的对手伤害加倍。,draft
 up.saotang_tui_1.2A,The charged sweep has hyper armor,蓄力扫腿时获得霸体。,draft
 up.saotang_tui_1.2B,The charged sweep's wind-up is half as long,蓄力扫腿的起手时间减半。,draft
 up.saotang_tui_1.3A,2nd kick pushes very far (50 -> 200 cm),第二腿将对手远远扫开。,draft
-up.saotang_tui_1.3B,The charged sweep drains 50 of the opponent's stun gauge,蓄力扫腿命中时，削减对手 50 点晕眩槽。,draft
-up.tiesha_zhang.1A,Drains 35 of the opponent's stun gauge on hit,命中时削减对手 35 点晕眩槽。,draft
+up.saotang_tui_1.3B,The charged sweep drains 50 of the opponent's stun gauge,蓄力扫腿命中时，削减对手 50 点晕击槽。,draft
+up.tiesha_zhang.1A,Drains 35 of the opponent's stun gauge on hit,命中时削减对手 35 点晕击槽。,draft
 up.tiesha_zhang.1B,Drains 1.5 ● from the opponent on hit,命中时削减对手 1.5 ●。,draft
 up.tiesha_zhang.2A,Take 50% less damage while doing it,出掌期间所受伤害减半。,draft
 up.tiesha_zhang.2B,Costs 50% less stamina,所耗体力减半。,draft
@@ -129,7 +129,7 @@ up.zongyun_ti.3A,Tap again in the air: double jump,空中再按一次，可二�
 up.zongyun_ti.3B,Tap again in the air: dive kick (1 ●),空中再按一次，耗 1 ● 凌空下踢。,draft
 up.timed_parry.1A,Costs 50% less stamina,所耗体力减半。,draft
 up.timed_parry.1B,Heavy and energy hits let 50% less damage through,挡下重击与气劲时，漏过的伤害减半。,draft
-up.timed_parry.2A,A block or parry drains 20 of the opponent's stun gauge,每次格挡或化劲，削减对手 20 点晕眩槽。,draft
+up.timed_parry.2A,A block or parry drains 20 of the opponent's stun gauge,每次格挡或化劲，削减对手 20 点晕击槽。,draft
 up.timed_parry.2B,A perfect parry staggers the opponent 1 s longer,化劲使对手硬直延长 1 秒。,draft
 up.timed_parry.3A,A block or parry heals 5 HP,每次格挡或化劲，回复 5 点气血。,draft
 up.timed_parry.3B,A block or parry deals 10 damage back,每次格挡或化劲，反伤对手 10 点。,draft
@@ -141,13 +141,13 @@ up.yingqi_gong.3A,Each block deals 2 chip damage,每次格挡反伤对手 2 点�
 up.yingqi_gong.3B,Guarding at parry timing parries,来招将至时才护体，便是化劲。,draft
 up.qinna_shou.1A,Grabs from 25% further,擒拿距离增加 25%。,draft
 up.qinna_shou.1B,The throw deals 30% more damage,摔击伤害增加 30%。,draft
-up.qinna_shou.2A,A grab drains 25 stun even if they escape,擒住即削减对手 25 点晕眩槽，挣脱也算。,draft
+up.qinna_shou.2A,A grab drains 25 stun even if they escape,擒住即削减对手 25 点晕击槽，挣脱也算。,draft
 up.qinna_shou.2B,Invincible all through the wind-up,起手期间不会被击中。,draft
 up.qinna_shou.3A,The throw stops their grabs for 3 s,摔击命中后，对手 3 秒内不能擒拿。,draft
 up.qinna_shou.3B,A hit gives 0.5 ●,命中聚气 0.5 ●。,draft
 up.longzhua_shou.1A,Grabs from 25% further,擒拿距离增加 25%。,draft
 up.longzhua_shou.1B,Each strike deals 30% more damage,每一爪伤害增加 30%。,draft
-up.longzhua_shou.2A,A grab drains 25 stun even if they escape,擒住即削减对手 25 点晕眩槽，挣脱也算。,draft
+up.longzhua_shou.2A,A grab drains 25 stun even if they escape,擒住即削减对手 25 点晕击槽，挣脱也算。,draft
 up.longzhua_shou.2B,A grab that holds costs no stamina,对手未能挣脱时，不耗体力。,draft
 up.longzhua_shou.3A,3rd strike: attack down for 3 s (deals 30% less),第三爪使对手攻击力下降 30%，持续 3 秒。,draft
 up.longzhua_shou.3B,3rd strike knocks them down,第三爪将对手击倒。,draft
@@ -186,8 +186,8 @@ door.trial,Trial,试炼之房,chan
 door.awakening,Awakening,顿悟之房,chan
 door.secret_scroll,Ancient Scroll,秘卷之房,chan
 door.elixirs,Elixirs,秘药之房,chan
-# PLACEHOLDER: Chan names the boss's door (this one is his data sheet's Master Trial).
-door.boss,Boss,最终试炼之房,draft
+# The boss's door, named by Chan (2026-12-22).
+door.boss,Boss,悟道之房,chan
 door.enter,enter,进入,draft
 # What winning behind a door gives (the line while you stand at it).
 gives.learn_move,Win: learn {0}.,胜后习得{0}。,draft
@@ -311,8 +311,8 @@ say.clash_won,Clash won.,对招得胜。,draft
 say.clash_lost,Clash lost.,对招落败。,draft
 say.swept.it,Swept. It is down.,对手被扫倒。,draft
 say.swept.you,Swept. You are down.,你被扫倒。,draft
-say.dizzy.it,It is dizzy.,对手晕眩。,draft
-say.dizzy.you,You are dizzy.,你晕眩了。,draft
+say.dizzy.it,It is dizzy.,对手陷入晕眩状态。,draft
+say.dizzy.you,You are dizzy.,你陷入晕眩状态。,draft
 say.stumbles,It stumbles.,对手踉跄。,draft
 say.firm,It stands firm.,对手架势未破。,draft
 say.sealed,Sealed.,穴道被封。,draft
@@ -342,7 +342,7 @@ say.floats_off,Floating text off. F2 shows it.,飘字已关，按 F2 打开。,d
 word.options,Options,设置,draft
 word.tip,Tip,心得,draft
 rating.power,Power,威力,draft
-rating.stun,Stun,晕眩,draft
+rating.stun,Stun,晕击,chan
 rating.speed,Speed,速度,draft
 rating.range,Range,距离,draft
 rating.qi_gain,Qi gain,聚气,draft
