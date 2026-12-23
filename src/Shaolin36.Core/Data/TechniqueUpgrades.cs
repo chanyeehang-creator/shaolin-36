@@ -288,7 +288,10 @@ namespace Shaolin36.Core.Data
                 circleInCm: t.CircleInCm,
                 ready: t.Ready,
                 hopCm: t.HopCm,
-                hopFrom: t.HopFromFrame);
+                hopFrom: t.HopFromFrame,
+                mixOf: t.MixOf,
+                qiGainPct: t.QiGainPct,
+                dodgeCancelFrom: t.DodgeCancelFromPct);
             copy.Level = level;
             return copy;
         }

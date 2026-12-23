@@ -301,7 +301,8 @@ public class ChainTests
         foreach (var id in new[] { "qinggong_dash", "zongyun_ti", "xianliao_shu", "yijinjing" })
             Assert.False(Book.Find(id)!.DodgeCancel, id);
         foreach (var t in Book.All.Where(t => t.Category is Category.Waigong or Category.Dianxue or Category.Qinna or Category.Fangshen))
-            Assert.True(t.DodgeCancel, t.Id);
+            // (虎鹤双形, Chan 2026-12-23: only late in its last hit's recovery, its weakness.)
+            Assert.True(t.DodgeCancel == (t.Id is not ("huhe_shuangxing_1" or "huhe_shuangxing_2")), t.Id);
         // A dash's recovery: no quick step out of it.
         Assert.False(CancelsAt(Slot.Cross, Book.Find("qinggong_dash")!.RecoveryFrames - 1));
     }
@@ -437,6 +438,8 @@ public class ChainTests
             ["huxing_quan_4b"] = 4,
             // 鹤形拳 (Chan): the ready stance has none; the count starts at the kick it unleashes.
             ["hexing_quan_2"] = 1, ["hexing_quan_3"] = 2, ["hexing_quan_4"] = 3,
+            // 虎鹤双形 (Chan, 2026-12-23): the finisher the two share, all three hits of its one press 5.
+            ["huhe_shuangxing_1"] = 5, ["huhe_shuangxing_2"] = 5, ["huhe_shuangxing_3"] = 5,
             ["saotang_tui_1"] = 1, ["saotang_tui_2"] = 2, ["saotang_tui_c"] = 1,
             ["tiesha_zhang"] = 5, ["shihou_gong"] = 5, ["fengxue"] = 1, ["wuxiang_zhi_1"] = 2, ["wuxiang_zhi_2"] = 3,
             ["qinna_shou"] = 4, ["longzhua_shou"] = 2,

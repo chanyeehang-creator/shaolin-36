@@ -980,6 +980,10 @@ public partial class Arena : Node3D
             var where = on.Count == 0 ? "not on a button" : "on " + string.Join(", ", on);
             var line = $"{t.Name}  ·  {t.Category}  ·  {where}  ·  levels: {LevelsText(t)}";
             Row(i + SetRows == _menuRow, line);
+            // Its command list, while it is highlighted and on a button (the run's pause draws the same).
+            if (i + SetRows == _menuRow && on.Count > 0)
+                foreach (var command in CommandList.Of(_playerLoadout, Slots.All.First(s => _playerLoadout[s] == t)))
+                    sb.Append($"         {command.Text(Controls.KeyName)}\n");
         }
         var what = UsingDummy ? "never moves or attacks, only gets up" : "walks in, attacks, parries, steps aside";
         var dummyLine = $"Opponent: {OpponentName} ({what}){(_opponentActive || UsingDummy ? "" : ", standing still")}  (any button or ←/→ to change and restart; Select or T: stand still)";

@@ -132,6 +132,9 @@ public static class Words
     /// <summary>What a technique is (the box beside a choice).</summary>
     public static string MoveText(Technique t) => Of($"move.{t.Id}.text");
 
+    /// <summary>What a command's hit does beyond striking (the command list's note).</summary>
+    public static string Effect(CommandEffect e) => Of("effect." + e.ToString().ToLowerInvariant());
+
     public static string Knack(Knack k) => Chinese ? k.Name : Of("knack." + k.Id);
 
     /// <summary>A knack's mark in the choice menus: 窍 on a seal.</summary>

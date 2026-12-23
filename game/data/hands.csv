@@ -1549,3 +1549,43 @@ huxing_quan_4b_windup_50_r,pinky,20,-8,79,69,,,
 huxing_quan_4b_windup_50_r,thumb1,,,,,0.703,0.205,-0.681
 huxing_quan_4b_windup_50_r,thumb2,,,,,0.649,0.559,-0.516
 huxing_quan_4b_windup_50_r,thumb3,,,,,0.347,0.906,-0.24
+# hand studio: free
+huhe_shuangxing_1_strike_r,index,-10,11,65,55,,,
+huhe_shuangxing_1_strike_r,middle,0,11,65,55,,,
+huhe_shuangxing_1_strike_r,ring,8,11,65,55,,,
+huhe_shuangxing_1_strike_r,pinky,16,11,65,55,,,
+huhe_shuangxing_1_strike_r,thumb1,,,,,0.861,0.259,-0.439
+huhe_shuangxing_1_strike_r,thumb2,,,,,0.6,0.766,-0.23
+huhe_shuangxing_1_strike_r,thumb3,,,,,0.039,0.669,0.742
+# hand studio: free
+huhe_shuangxing_1_strike_l,index,2,15,-13,1,,,
+huhe_shuangxing_1_strike_l,middle,0,17,-11,-2,,,
+huhe_shuangxing_1_strike_l,ring,-7,20,-30,-4,,,
+huhe_shuangxing_1_strike_l,pinky,-20,1,10,-28,,,
+huhe_shuangxing_1_strike_l,thumb1,,,,,0.847,0.5,-0.18
+huhe_shuangxing_1_strike_l,thumb2,,,,,0.997,-0.052,-0.052
+huhe_shuangxing_1_strike_l,thumb3,,,,,0.375,-0.017,0.927
+# hand studio: free
+huhe_shuangxing_3_strike_100_r,index,2,0,0,0,,,
+huhe_shuangxing_3_strike_100_r,middle,0,0,0,0,,,
+huhe_shuangxing_3_strike_100_r,ring,-2,0,0,0,,,
+huhe_shuangxing_3_strike_100_r,pinky,-4,0,0,0,,,
+huhe_shuangxing_3_strike_100_r,thumb1,,,,,0.958,0.051,-0.283
+huhe_shuangxing_3_strike_100_r,thumb2,,,,,0.756,0.201,0.623
+huhe_shuangxing_3_strike_100_r,thumb3,,,,,0.359,0.351,0.865
+# hand studio: free
+huhe_shuangxing_3_strike_100_l,index,2,0,0,0,,,
+huhe_shuangxing_3_strike_100_l,middle,0,0,0,0,,,
+huhe_shuangxing_3_strike_100_l,ring,-2,0,0,0,,,
+huhe_shuangxing_3_strike_100_l,pinky,-4,0,0,0,,,
+huhe_shuangxing_3_strike_100_l,thumb1,,,,,0.958,0.051,-0.283
+huhe_shuangxing_3_strike_100_l,thumb2,,,,,0.756,0.201,0.623
+huhe_shuangxing_3_strike_100_l,thumb3,,,,,0.359,0.351,0.865
+# hand studio: free
+huhe_shuangxing_3_strike_l,index,2,0,0,0,,,
+huhe_shuangxing_3_strike_l,middle,0,0,0,0,,,
+huhe_shuangxing_3_strike_l,ring,-2,0,0,0,,,
+huhe_shuangxing_3_strike_l,pinky,-4,0,0,0,,,
+huhe_shuangxing_3_strike_l,thumb1,,,,,0.958,0.051,-0.283
+huhe_shuangxing_3_strike_l,thumb2,,,,,0.756,0.201,0.623
+huhe_shuangxing_3_strike_l,thumb3,,,,,0.359,0.351,0.865

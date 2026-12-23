@@ -1,5 +1,12 @@
 # First playable test: how to play it
 
+**虎鹤双形 and the command list (new, Chan 2026-12-23).** In practice (F4), put 虎形拳 and 鹤形拳 on two buttons. What to look at:
+
+- **The finisher:** any 虎形拳 hit straight into 鹤形拳's button, or any 鹤形拳 hit (from the 1st kick on) straight into 虎形拳's, plays 虎鹤双形: left upper strike, right upper strike, double palm. Another move in between breaks it (虎形拳, 扫堂腿, 鹤形拳); one before does not (罗汉拳, 虎形拳, 鹤形拳).
+- **Its price:** 30 stamina at once, and no quick step or 轻功 until just before it ends (0.38 s after the double palm; it ends at 0.53 s). Whiff it and you should feel it.
+- **Its look:** a first pass from the references. The keys are `huhe_shuangxing_1` to `_3` in the hand studio.
+- **The command list:** pause a run, 绝技, and go down your buttons. Presses only, with a note only for a special effect.
+
 **Visual update, phase 4: fighters and shadows (rules, timing and data unchanged).** There are no wind-up rings: after Chan's playtest an attack is announced only by the enemy's own movement. What to look at:
 
 - **Read the body.** Fight the novice, the monk and the master, and parry from the arms, legs and lean alone. Note any two wind-ups you mix up: the fix is the pose.

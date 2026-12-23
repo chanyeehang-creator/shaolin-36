@@ -32,14 +32,14 @@ namespace Shaolin36.Core.Data
 
         /// <summary>
         /// Every move that can sit on a button (be learnt, taught, given to an enemy): everything but a later hit of a string, a
-        /// jump's air moves and a hit only a skill level adds (<see cref="Technique.UpgradeOf"/>).
+        /// jump's air moves, a hit only a skill level adds (<see cref="Technique.UpgradeOf"/>) and a finisher two moves share.
         /// </summary>
         public IEnumerable<Technique> Learnable
         {
             get
             {
                 var followUps = new HashSet<string>(_byId.Values.SelectMany(t => t.FollowUps), StringComparer.Ordinal);
-                return _byId.Values.Where(t => !followUps.Contains(t.Id) && !t.Air && !t.IsUpgradeHit).ToList();
+                return _byId.Values.Where(t => !followUps.Contains(t.Id) && !t.Air && !t.IsUpgradeHit && !t.IsMix).ToList();
             }
         }
 
@@ -47,7 +47,14 @@ namespace Shaolin36.Core.Data
         /// True if <paramref name="id"/> is a later hit of a string, a jump's air move or a hit a skill level adds (never on a button).
         /// </summary>
         public bool IsFollowUp(string id) =>
-            _byId.Values.Any(t => t.FollowUps.Contains(id)) || Find(id)?.Air == true || Find(id)?.IsUpgradeHit == true;
+            _byId.Values.Any(t => t.FollowUps.Contains(id)) || Find(id)?.Air == true || Find(id)?.IsUpgradeHit == true || Find(id)?.IsMix == true;
+
+        /// <summary>
+        /// The finisher the moves <paramref name="a"/> and <paramref name="b"/> (as they sit on buttons) share, either way round
+        /// (<see cref="Technique.MixOf"/>: 虎形拳 and 鹤形拳's 虎鹤双形), or null if they have none.
+        /// </summary>
+        public Technique? MixOf(string a, string b) =>
+            a == b ? null : _order.FirstOrDefault(t => t.IsMix && t.MixOf.Contains(a) && t.MixOf.Contains(b));
 
         /// <summary>The technique with this id, or null if there is none.</summary>
         public Technique? Find(string id) => _byId.TryGetValue(id, out var t) ? t : null;
