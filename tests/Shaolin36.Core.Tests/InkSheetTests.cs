@@ -44,6 +44,7 @@ public class InkSheetTests
     [InlineData("hit,,a,100,33,14,,false,", "drops")]
     [InlineData("hit,,a,100,3,21,,false,", "life")]
     [InlineData("wall,,splat,100,3,41,,false,", "life")]
+    [InlineData("just_dodge,,outline,100,0,61,,false,", "life")]
     [InlineData("spill,,b,100,0,20,,true,", "shape")]
     [InlineData("ko,,spill,100,0,20,,true,", "shape")]
     [InlineData("hit,,a,100,3,14,cinnabar,false,", "accent")]
@@ -78,7 +79,14 @@ public class InkSheetTests
         Assert.Equal(new[] { FeelEvent.Ko, FeelEvent.StunBreak }, result.Sheet.Rows.Where(r => r.Shape == InkSheet.Blast).Select(r => r.Event!.Value).OrderBy(e => e.ToString()));
         Assert.Equal(InkSheet.Splat, result.Sheet.For(FeelEvent.Wall, Weight.Medium)!.Shape);
         Assert.NotNull(result.Sheet.SpillRow);
+        // Every event that has a spark in the feel sheet throws ink (there are no coloured sparks any more).
+        var feel = FeelCsv.Parse(File.ReadAllText(Path.Combine(dir.FullName, "game", "data", "feel.csv"))).Sheet!;
+        foreach (FeelEvent e in System.Enum.GetValues(typeof(FeelEvent)))
+            if (feel[e].SparkCm > 0) Assert.NotNull(result.Sheet.For(e, Weight.Medium));
+        // Your just dodge's afterimage stands as long as its slow motion.
+        var dodge = result.Sheet.For(FeelEvent.JustDodge, Weight.Medium)!;
+        Assert.Equal((InkSheet.Outline, feel[FeelEvent.JustDodge].SlowFrames), (dodge.Shape, dodge.LifeFrames));
         // Gone within 20 frames; a wall's splat within 40.
-        Assert.All(result.Sheet.Rows, r => Assert.InRange(r.LifeFrames, 1, r.Shape == InkSheet.Splat ? 40 : 20));
+        Assert.All(result.Sheet.Rows.Where(r => r.Shape != InkSheet.Outline), r => Assert.InRange(r.LifeFrames, 1, r.Shape == InkSheet.Splat ? 40 : 20));
     }
 }

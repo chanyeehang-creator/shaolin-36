@@ -62,11 +62,14 @@ def strip(job):
     page = Image.new("RGB", (size[0] * 6, size[1]), "white")
     # (a big moment lasts longer: six frames over all of it, a knockout's from the inverted page to the spill)
     tail, frozen = about.get("tail", 21), about["frozen"]
-    turned = turn_back(folder) if tail > 60 else 0
-    for k, after in enumerate(AFTER if tail <= 21 else (0, turned - frozen, turned + 11 - frozen, turned + 26 - frozen, turned + 43 - frozen, tail - 2) if tail > 60 else (0, 6, 12, 20, 30, 45)):
+    ko, dodge = about["event"] == "Ko", about["event"] == "JustDodge"
+    turned = turn_back(folder) if ko else 0
+    for k, after in enumerate(AFTER if tail <= 21 else (0, turned - frozen, turned + 11 - frozen, turned + 26 - frozen, turned + 43 - frozen, tail - 2) if ko else (0, 8, 20, 32, 44, 54) if dodge else (0, 6, 12, 20, 30, 45)):
         # (the frozen frame is held for the whole hit-stop)
         i = 0 if after == 0 else about["frozen"] + after
-        text = f"{name}: frozen, {about['covered']:.1f}% of the screen" if k == 0 else f"frame {i}" + (", the page turns back" if k == 1 else "") if tail > 60 else f"+{after}"
+        text = f"{name}: frozen, {about['covered']:.1f}% of the screen" if k == 0 else f"frame {i}" + (", the page turns back" if k == 1 else "") if ko else f"+{after}"
+        if dodge and k == 0:
+            text = f"{name}: the strike passes through"
         page.paste(labelled(picture(folder, i, size), text), (k * size[0], 0))
     small(page).save(os.path.join(out, name + ".png"), optimize=True)
     count = len([n for n in os.listdir(folder) if n.endswith(".png")])

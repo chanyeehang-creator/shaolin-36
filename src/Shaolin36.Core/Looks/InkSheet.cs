@@ -51,9 +51,11 @@ namespace Shaolin36.Core.Looks
         public const int MaxLife = 20;
         /// <summary>A wall's splat may last longer (Chan's brief).</summary>
         public const int MaxSplatLife = 40;
+        /// <summary>A just dodge's afterimage lasts through its slow motion.</summary>
+        public const int MaxOutlineLife = 60;
         public const int MinSize = 10, MaxSize = 1000;
         public static readonly string[] Columns = { "event", "weight", "shape", "size", "drops", "life", "accent", "floor" };
-        public static readonly string[] Shapes = { "a", "b", DropsOnly, Cross, Close, Apart, Meet, Dust, Blast, Splat };
+        public static readonly string[] Shapes = { "a", "b", DropsOnly, Cross, Close, Apart, Meet, Dust, Blast, Splat, Outline };
         /// <summary>No burst: the blow didn't go in (armor, poise that held, a block, a parry), so only droplets fly off the contact point (Chan).</summary>
         public const string DropsOnly = "none";
         /// <summary>Two brush arcs crossing (a clash), closing from both sides (a grab), or thrown apart (one broken).</summary>
@@ -66,6 +68,8 @@ namespace Shaolin36.Core.Looks
         public const string Blast = "blast";
         /// <summary>Flat against the edge of the floor, running down (a body slammed into the wall).</summary>
         public const string Splat = "splat";
+        /// <summary>No ink where the strike passed: the dodger's contour, left standing (your just dodge). Its size is the line's width, % of the fighters' own.</summary>
+        public const string Outline = "outline";
         /// <summary>The row, and its shape, of the ink spreading under the one beaten: its size is its radius in cm.</summary>
         public const string Spill = "spill";
         /// <summary>The spark (cm) a row's size is measured against when its event has none in feel.csv (a grab): a light hit's.</summary>
@@ -179,7 +183,7 @@ namespace Shaolin36.Core.Looks
                     errors.Add($"line {line} ({id}, shape): unknown shape '{shape}' (expected one of {string.Join(", ", shapes)})");
                 int size = Number("size", InkSheet.MinSize, InkSheet.MaxSize);
                 int drops = Number("drops", 0, InkSheet.MaxDrops);
-                int life = Number("life", 1, shape == InkSheet.Splat ? InkSheet.MaxSplatLife : InkSheet.MaxLife);
+                int life = Number("life", 1, shape == InkSheet.Splat ? InkSheet.MaxSplatLife : shape == InkSheet.Outline ? InkSheet.MaxOutlineLife : InkSheet.MaxLife);
                 var accent = Cell("accent");
                 if (accent.Length > 0 && Array.IndexOf(InkSheet.Accents, accent) < 0)
                     errors.Add($"line {line} ({id}, accent): must be {string.Join(", ", InkSheet.Accents)} or empty, got '{accent}'");

@@ -17,10 +17,9 @@ namespace Shaolin36.Game;
 /// camera shake, sparks) land the same every time.
 ///
 /// For scripts/frame_check.py each scene also writes, into &lt;folder&gt;/_check: the frame without the HUD (.nohud), the world
-/// alone (.world: no HUD and no placeholders), the room alone (.room: no fighters or labels either), a mask (.mask: the player red, the opponent yellow, the floor green, the rest of
+/// alone (.world: no HUD), the room alone (.room: no fighters or labels either), a mask (.mask: the player red, the opponent yellow, the floor green, the rest of
 /// the world blue, the background and the HUD black), the frame with the signals hidden (.nosignal,
-/// <see cref="Brand.SignalGroup"/>), the frame with the placeholders hidden too (.noplaceholder,
-/// <see cref="Brand.PlaceholderGroup"/>), and a JSON note. A developer tool: its own mask colours are not brand colours.
+/// <see cref="Brand.SignalGroup"/>), and a JSON note. A developer tool: its own mask colours are not brand colours.
 /// </summary>
 public partial class FightShots : Node
 {
@@ -57,8 +56,6 @@ public partial class FightShots : Node
         public string LineUp = "";
         /// <summary>The fighters' contour is measured in this one (frame_check.py).</summary>
         public bool MeasureLines;
-        /// <summary>Reduce flashing on (F11) for this scene; off otherwise, whatever this machine has saved.</summary>
-        public bool ReduceFlashing;
     }
 
     public FightShots(Func<Arena> makeArena, string folder, IEnumerable<string> only, Vector2I size, bool checks = true)
@@ -761,6 +758,7 @@ public partial class FightShots : Node
         yield return MarkPairProbe("perf_stun", 12);
         yield return MarkPairProbe("perf_ko", 13);
         yield return MarkPairProbe("perf_perfect", 14);
+        yield return MarkPairProbe("perf_dodge", 15);
     }
 
     /// <summary>Where the two fighters stand for the room's pictures (centimetres): the camera looks at each side of the room in turn.</summary>
@@ -1057,19 +1055,17 @@ public partial class FightShots : Node
     /// <summary>
     /// What a hit's ink costs (perf_marks; perf_marks_ink with the page held in Ink), standing still at striking distance: nothing, a
     /// medium hit's mark and a heavy hit's, each following each other equally often so that neither drift
-    /// nor the turn before favours one. Then the old sparks against nothing, with room after them: their light outlives a mark.
+    /// nor the turn before favours one.
     /// </summary>
     private static Scene MarkCostProbe(string name, bool inkPage)
     {
-        var kinds = new[] { "nothing", "medium hit", "heavy hit", "nothing (for the sparks)", "old hit sparks" };
-        const int marks = 3, span = 14, from = 3, to = 11, warm = 90, rounds = 36, sparkSpan = 48, sparkRounds = 9;
+        var kinds = new[] { "nothing", "medium hit", "heavy hit" };
+        const int marks = 3, span = 14, from = 3, to = 11, warm = 90, rounds = 36;
         // The turns: every round steps through the marks by 1 or 2, so each comes after each of the others.
         var turns = new List<(int kind, int start)>();
         int end = warm;
         for (int r = 0; r < rounds; r++)
             for (int i = 0; i < marks; i++, end += span) turns.Add(((r / 2 + i * (1 + r % 2)) % marks, end));
-        end += sparkSpan;
-        for (int r = 0; r < sparkRounds * 2; r++, end += sparkSpan) turns.Add((r % 2 == 0 ? marks : marks + 1, end));
         var gpu = new List<List<double>>[kinds.Length];
         var slowest = new List<double>[kinds.Length];
         var calls = new List<int>[kinds.Length];
@@ -1078,7 +1074,7 @@ public partial class FightShots : Node
         ulong last = 0;
         return new Scene
         {
-            Name = name, Note = "the ink marks' GPU cost, taking turns with nothing and the old sparks", Extra = true, MaxFrames = end + 10,
+            Name = name, Note = "the ink marks' GPU cost, taking turns with nothing", Extra = true, MaxFrames = end + 10,
             Setup = a =>
             {
                 a.ShotPractice("monk");
@@ -1112,7 +1108,7 @@ public partial class FightShots : Node
                     }
                     for (int k = 0; k < kinds.Length; k++)
                     {
-                        var none = gpu[k < marks ? 0 : marks].Select(Mid).ToList();
+                        var none = gpu[0].Select(Mid).ToList();
                         var mine = gpu[k].Select(Mid).ToList();
                         int most = Math.Min(none.Count, mine.Count);
                         var by = Enumerable.Range(0, most).Select(i => mine[i] - none[i]).ToList();   // (within a round)
@@ -1127,7 +1123,7 @@ public partial class FightShots : Node
                     int kind = turns[turn].kind;
                     gpu[kind].Add(new());
                     slowest[kind].Add(0);
-                    a.ShotMarkNow(kind < marks ? kind : kind == marks ? 0 : 5);
+                    a.ShotMarkNow(kind);
                 }
                 return false;
             },
@@ -1272,7 +1268,7 @@ public partial class FightShots : Node
         var script = scene.Script;
         arena.Script = script ?? (_ => ShotInput.None);
         _view.AddChild(arena);
-        arena.ReduceFlashing = scene.ReduceFlashing;
+        arena.ReduceFlashing = false;
         scene.Setup(arena);
         // The same glyphs on every machine: the keyboard's unless the scene asks for the pad's.
         arena.ShotGlyphs ??= GlyphSet.Keyboard;
@@ -1310,20 +1306,17 @@ public partial class FightShots : Node
             return true;
         }
 
-        // The world alone: without the HUD, then without the placeholders too (a hit flash tints the floor).
+        // The world alone: without the HUD.
         var hud = arena.ShotHud;
         bool hudShown = hud.Visible;
         hud.Visible = false;
         await Frames(2);
         Save(check + ".nohud.png");
-        var flashes = HideGroup(Brand.PlaceholderGroup);
-        await Frames(2);
         Save(check + ".world.png");
         var people = HidePeople(arena);
         await Frames(2);
         Save(check + ".room.png");
         people();
-        flashes();
         hud.Visible = hudShown;
 
         var restore = Mask(arena);
@@ -1336,11 +1329,7 @@ public partial class FightShots : Node
         var signals = HideGroup(Brand.SignalGroup);
         await Frames(2);
         Save(check + ".nosignal.png");
-        var placeholders = HideGroup(Brand.PlaceholderGroup);
-        await Frames(2);
-        Save(check + ".noplaceholder.png");
         signals();
-        placeholders();
 
         var note = new Godot.Collections.Dictionary
         {
@@ -1410,7 +1399,7 @@ public partial class FightShots : Node
                 g.Visible = shown;
                 g.Layers = layers;
             });
-            if (g is Label3D || g is CpuParticles3D || g is GpuParticles3D || g is FootShadow || g is FigureLines || g is InkMarks || g is StrikeTrail || g.Name == "InkLines")
+            if (g is Label3D || g is CpuParticles3D || g is GpuParticles3D || g is FootShadow || g is FigureLines || g is InkMarks || g is StrikeTrail || g.GetParent() is Afterimage || g.Name == "InkLines")
             {
                 g.Visible = false;
                 g.Layers = 0;   // (the arena shows the opponent's shadow again every frame)

@@ -1,9 +1,9 @@
 # Ink sheet: the brush marks a strike throws on the page (Chan's ink brief, 2026-12-23). Look only: no rule reads it. Tune freely, then run scripts/test.sh.
-# event  = the feel.csv event, or "trail": the brush stroke a medium or heavy strike leaves along its hand's or foot's path. An event with no row here still shows the old placeholder sparks.
+# event  = the feel.csv event, or "trail": the brush stroke a medium or heavy strike leaves along its hand's or foot's path. An event with no row here throws nothing.
 # weight = light, medium or heavy: the row for that weight of strike only (light and medium share the "hit" event); empty = any.
 # shape  = which of Chan's sheets the mark is picked from (game/art/fx/source, cut up by scripts/ink_atlas.py): a = small bursts, b = heavy bursts, none = no burst, only small dots flying off like sparks (Chan: the blow didn't go in; its size = how far they fly, % of the spark's radius);
 #          cross / close / apart = two brush arcs crossing, closing in, thrown apart; meet = two bursts flat against each other; dust = hairlines low over the floor (size = how far);
-#          blast = the explosion; splat = flat against the edge of the floor (life up to 40); spill (its own row) = the pool under the one beaten;
+#          blast = the explosion; splat = flat against the edge of the floor (life up to 40); outline = your own contour left where you stood (size = its line's width, % of the fighters' contour; life up to 60); spill (its own row) = the pool under the one beaten;
 #          for a trail: claw = three thin lines, thin = a slim stroke, broad = a wide dry one.
 # size   = how much ink, % of the event's spark in feel.csv: as much as a solid round blot that many times the spark's radius holds. 10-1000.
 #          For a trail: its width, % of the brand's stroke-brush (12 pixels on a 1080 screen).
@@ -37,3 +37,4 @@ perfect_clash,,b,125,8,18,,false,A perfect clash: one large burst, on paper (its
 wall,,splat,170,12,40,,false,A body slammed into the edge: a splat flat against it with ink running down (its spark is 40)
 trail,medium,thin,350,0,9,,false,A medium strike's path: a slim brush arc behind both fighters
 trail,heavy,broad,600,0,12,,false,A heavy strike's path: a broad brush arc with dry gaps
+just_dodge,,outline,100,0,30,,false,Your just dodge: no ink where the strike passed. Your outline stands there through the slow motion (30 ticks) and breaks up

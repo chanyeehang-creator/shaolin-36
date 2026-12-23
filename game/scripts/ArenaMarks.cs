@@ -56,14 +56,16 @@ public partial class Arena
 
     internal InkMarks? ShotMarks => _marks;
 
-    /// <summary>The probe's: the old sparks for every event, as before the ink marks.</summary>
-    internal bool ShotOldSparks { get; set; }
+    private Afterimage? _afterimage;   // your just dodge's
 
     private void BuildMarks()
     {
         if (_inkSheet == null) return;
         AddChild(_marks = new InkMarks());
         for (int i = 0; i < _trails.Length; i++) AddChild(_trails[i] = new StrikeTrail { Name = $"StrikeTrail{i}" });
+        if (_playerModel == null) return;
+        AddChild(_afterimage = new Afterimage());
+        _afterimage.Copy(_playerModel);
     }
 
     /// <summary>A new fight: no ink is left of the last one.</summary>
@@ -72,6 +74,7 @@ public partial class Arena
         _markCues.Clear();
         if (_marks == null) return;
         _marks.Clear();
+        _afterimage?.Clear();
         foreach (var trail in _trails) trail.Clear();
         foreach (var limbs in _limbs) limbs.Clear();
         _spilt[0] = _spilt[1] = false;
@@ -79,24 +82,21 @@ public partial class Arena
         _striking[0] = _striking[1] = _landed[0] = _landed[1] = false;
     }
 
-    /// <summary>The cue has an ink mark: it is thrown once this tick's poses are drawn. False: it has none yet (the old sparks).</summary>
-    private bool QueueMark(FeelCue cue)
+    /// <summary>The cue has an ink mark: it is thrown once this tick's poses are drawn.</summary>
+    private void QueueMark(FeelCue cue)
     {
         if (cue.Event != FeelEvent.JustDodge) _landed[(int)cue.Hit.Attacker] = true;
-        if (_marks == null || ShotOldSparks || _inkSheet!.For(cue.Event, cue.Hit.Technique.Weight) == null) return false;
-        _markCues.Add(cue);
-        return true;
+        if (_marks != null && _inkSheet!.For(cue.Event, cue.Hit.Technique.Weight) != null) _markCues.Add(cue);
     }
 
     /// <summary>What an ink row's size is measured against: the event's spark, or a light hit's for one without (a grab). Metres.</summary>
     private static float SparkM(FeelRow row) => (row.SparkCm > 0 ? row.SparkCm : InkSheet.NoSparkCm) / 100f;
 
-    /// <summary>A body has hit the floor at <paramref name="at"/>: its ink dust. False: it has no mark (the old sparks).</summary>
-    private bool LandingMark(Vector3 at, Side side)
+    /// <summary>A body has hit the floor at <paramref name="at"/>: its ink dust.</summary>
+    private void LandingMark(Vector3 at, Side side)
     {
-        if (_marks == null || ShotOldSparks || _inkSheet!.For(FeelEvent.Land, Weight.Light) is not { } row) return false;
+        if (_marks == null || _inkSheet!.For(FeelEvent.Land, Weight.Light) is not { } row) return;
         _marks.Dust(row, SparkM(_feel[FeelEvent.Land]), at, (uint)(_duel.Tick * 31 + (int)side), _camera.GlobalPosition);
-        return true;
     }
 
     /// <summary>
@@ -113,6 +113,7 @@ public partial class Arena
         }
         _marks.Advance(frames);
         foreach (var trail in _trails) trail.Advance(frames);
+        _afterimage?.Advance(frames);
         if (!moved) return;
         for (int i = 0; i < 2; i++)
         {
@@ -127,6 +128,12 @@ public partial class Arena
         for (int i = 0; i < _markCues.Count; i++)
         {
             var cue = _markCues[i];
+            if (_inkSheet!.For(cue.Event, cue.Hit.Technique.Weight)! is { Shape: InkSheet.Outline } outline)
+            {
+                // (only yours: it stands through the slow motion, and only your just dodge has one)
+                if (cue.Hit.Defender == Side.One && _modelOn) _afterimage?.Begin(outline);
+                continue;
+            }
             var (at, blow) = Contact(cue.Hit);
             uint seed = (uint)(_duel.Tick * 31 + (int)cue.Event * 7 + i);
             if (cue.Event is FeelEvent.PerfectClash or FeelEvent.ClashRecoil or FeelEvent.ClashBreak or FeelEvent.ClashLost or FeelEvent.EnergyCancel)
@@ -155,7 +162,7 @@ public partial class Arena
     /// <summary>The one beaten is all but on the floor: the ink spreads there.</summary>
     private void SpillThisTick(int side)
     {
-        if (_spilt[side] || !_feelOn || ShotOldSparks || !_duel[(Side)side].IsDown || _inkSheet!.SpillRow is not { } row) return;
+        if (_spilt[side] || !_feelOn || !_duel[(Side)side].IsDown || _inkSheet!.SpillRow is not { } row) return;
         var limbs = _limbs[side][0];
         if (limbs[Hips].Y > SpillHipsM) return;
         _spilt[side] = true;
@@ -193,12 +200,19 @@ public partial class Arena
         return room.Min(new Vector4(most, most, most, most));
     }
 
-    /// <summary>The probe's marks (FightShots.MarkCostProbe): 0 nothing, 1 a medium hit's, 2 a heavy hit's, 5 the old sparks, 6 one heavy trail, 7 a heavy hit and two trails, 8 a perfect parry's droplets, 9 a clash, 10 energies cancelling, 11 a landing, 12 the stun break's explosion, 13 the knockout's with its spill and a heavy trail, 14 a perfect clash.</summary>
+    /// <summary>The probe's marks (FightShots.MarkCostProbe): 0 nothing, 1 a medium hit's, 2 a heavy hit's, 6 one heavy trail, 7 a heavy hit and two trails, 8 a perfect parry's droplets, 9 a clash, 10 energies cancelling, 11 a landing, 12 the stun break's explosion, 13 the knockout's with its spill and a heavy trail, 14 a perfect clash, 15 your afterimage.</summary>
     internal void ShotMarkNow(int kind)
     {
         _marks!.Clear();
+        _afterimage?.Clear();
         foreach (var trail in _trails) trail.Clear();
         if (kind == 0) return;
+        if (kind == 15)
+        {
+            _afterimage!.Begin(_inkSheet!.For(FeelEvent.JustDodge, Weight.Light)!);
+            _afterimage.Position = Vector3.Right * 0.6f;   // (beside you, not hidden behind you)
+            return;
+        }
         var at = (Floor(_duel.One.Position) + Floor(_duel.Two.Position)) / 2 + Vector3.Up * StrikeHeight;
         if (kind == 11)
         {
@@ -220,11 +234,6 @@ public partial class Arena
         }
         var e = kind switch { 2 or 7 => FeelEvent.HeavyHit, 8 => FeelEvent.PerfectParry, 9 => FeelEvent.ClashRecoil, 10 => FeelEvent.EnergyCancel, 12 => FeelEvent.StunBreak, 13 => FeelEvent.Ko, 14 => FeelEvent.PerfectClash, _ => FeelEvent.Hit };
         float spark = _feel[e].SparkCm / 100f;
-        if (kind == 5)
-        {
-            SpawnSpark(at, spark, SparkColor(e));
-            return;
-        }
         _marks.Throw(_inkSheet!.For(e, e == FeelEvent.Hit ? Weight.Medium : Weight.Heavy)!, spark, at, Floor(_duel.Two.Position) - Floor(_duel.One.Position), 1, _camera.GlobalPosition);
     }
 
@@ -249,7 +258,7 @@ public partial class Arena
         int s = (int)side;
         var f = _duel[side];
         var move = f.Technique;
-        bool striking = _feelOn && !ShotOldSparks && !_duel.IsOver && f.State == FighterState.Active && move != null && move.Damage > 0
+        bool striking = _feelOn && !_duel.IsOver && f.State == FighterState.Active && move != null && move.Damage > 0
             && move.Category != Category.Qinna;
         var row = striking ? _inkSheet!.Trail(move!.Weight) : null;
         if (row == null)
@@ -397,6 +406,7 @@ public partial class Arena
             foreach (var p in points) far = Mathf.Max(far, (p - eye).Dot(look));
         }
         var room = InkRoom();
+        _afterimage?.Frame();
         var ledge = RoomWanted == ChamberRoom.RoomKind.Summit ? new Vector2(_duel.ArenaWidthCm / 200f + LedgeOutM, LedgeHighM) : Vector2.Zero;
         _marks.Frame(far + BackdropM, room, ledge);
         foreach (var trail in _trails) trail.Frame(far + BackdropM, room, ledge);

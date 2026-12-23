@@ -10,10 +10,10 @@ using Side = Shaolin36.Core.Combat.Side;
 namespace Shaolin36.Game;
 
 /// <summary>
-/// The feel kit's show side (Stage 2 step 1): sparks, sound and camera shake and push for each strike.
+/// The feel kit's show side (Stage 2 step 1): sound and camera shake and push for each strike.
 /// The core decides which row of feel.csv a strike uses and freezes the fight for its hit-stop; this
-/// only draws and plays it. Everything here runs on screen time, so the sparks keep flying and the
-/// camera keeps shaking while the fighters are frozen.
+/// only draws and plays it. Everything here runs on screen time, so the camera
+/// keeps shaking while the fighters are frozen.
 /// </summary>
 public partial class Arena
 {
@@ -26,13 +26,11 @@ public partial class Arena
     private const float CameraFollowPerSecond = 7f; // how quickly it swings round after you (exponential)
     private Vector3 _cameraBase, _cameraLook;
     private bool _cameraPlaced;
-    private const float StrikeHeight = 1.3f; // metres: where on the capsule sparks fly
+    private const float StrikeHeight = 1.3f; // metres: how high a strike meets, where no limb says
     private const float BodyRadius = 0.4f;
     private const float ShakeTailSeconds = 0.15f; // shake keeps dying away this long after the freeze
     private const float PushInSeconds = 0.04f;
     private const float PushOutSeconds = 0.3f;
-    private const float SparkSeconds = 0.3f;
-    private const float FlashSeconds = 0.12f;
     // Voices shared by every sound but the heal hum and the music: a string's whooshes and hits overlap.
     private const int Voices = 10;
     // The made-in-game sounds' level, and their random pitch shift (Chan: every sound, ±2 semitones, like the recordings'
@@ -45,16 +43,6 @@ public partial class Arena
     private float _shakeCm, _shakeAge, _shakeLength;
     private float _pushCm, _pushAge = 99f, _pushHold;
     private Vector3 _pushDir;
-
-    private sealed class Spark
-    {
-        public Node3D Node = null!;
-        public OmniLight3D Light = null!;
-        public float Energy;
-        public float Age;
-    }
-
-    private readonly List<Spark> _sparks = new();
 
     // ---- hit reactions: how far each capsule leans back (degrees), decaying back to upright.
     private readonly float[] _lean = new float[2];
@@ -107,32 +95,13 @@ public partial class Arena
     private string? _musicId;
     private int _musicAttempt = -1;
 
-    /// <summary>Spark colour for each kind of strike.</summary>
-    private static Color SparkColor(FeelEvent e) => e switch
-    {
-        FeelEvent.Hit => new Color(1.00f, 0.85f, 0.55f),
-        FeelEvent.HeavyHit => new Color(1.00f, 0.55f, 0.20f),
-        FeelEvent.EmpoweredHit => new Color(1.00f, 0.80f, 0.15f),
-        FeelEvent.ArmorHit => new Color(0.90f, 0.65f, 0.20f),
-        FeelEvent.Block => new Color(0.45f, 0.80f, 1.00f),
-        FeelEvent.PerfectParry => new Color(0.55f, 1.00f, 0.60f),
-        FeelEvent.ClashRecoil or FeelEvent.ClashBreak or FeelEvent.ClashLost => new Color(1.00f, 0.95f, 0.60f),
-        FeelEvent.PerfectClash => new Color(1.00f, 1.00f, 0.90f),
-        FeelEvent.Ko => new Color(1.00f, 0.30f, 0.20f),
-        FeelEvent.Throw => new Color(0.95f, 0.55f, 0.25f),
-        FeelEvent.Wall => new Color(0.85f, 0.80f, 0.70f),
-        FeelEvent.Land => new Color(0.35f, 0.33f, 0.30f), // ink dust
-        _ => new Color(1, 1, 1),
-    };
-
     private void PlayCue(FeelCue cue)
     {
         var row = cue.Row;
         var at = StrikePoint(cue.Hit);
         float freezeSeconds = row.HitStopFrames / 60f;
 
-        // An ink mark (ArenaMarks.cs), or for the events still without one the old placeholder sparks.
-        if (!QueueMark(cue) && row.SparkCm > 0) SpawnSpark(at, row.SparkCm / 100f, SparkColor(cue.Event));
+        QueueMark(cue);   // its ink (ArenaMarks.cs)
 
         var (defenderLean, attackerLean) = LeanKick(cue.Event);
         Kick(cue.Hit.Defender, defenderLean);
@@ -212,7 +181,7 @@ public partial class Arena
             if (!_feelOn) continue;
             var row = _feel[FeelEvent.Land];
             var at = Floor(f.Position) + new Vector3(0, 0.15f, 0);
-            if (!LandingMark(at, side) && row.SparkCm > 0) SpawnSpark(at, row.SparkCm / 100f, SparkColor(FeelEvent.Land));
+            LandingMark(at, side);
             if (row.ShakeCm > 0 && row.ShakeCm >= _shakeCm * Remaining(_shakeAge, _shakeLength))
             {
                 _shakeCm = row.ShakeCm;
@@ -689,52 +658,7 @@ public partial class Arena
         _cameraPlaced = true;
     }
 
-    private void SpawnSpark(Vector3 at, float sizeM, Color color)
-    {
-        var particles = new CpuParticles3D
-        {
-            Position = at,
-            OneShot = true,
-            Explosiveness = 1f,
-            Amount = 14 + (int)(sizeM * 40),
-            Lifetime = SparkSeconds,
-            Direction = new Vector3(0, 1, 0),
-            Spread = 180f,
-            // Most sparks travel about sizeM before they fade.
-            InitialVelocityMin = sizeM * 2.5f,
-            InitialVelocityMax = sizeM * 7f,
-            DampingMin = sizeM * 6f,
-            DampingMax = sizeM * 10f,
-            Gravity = new Vector3(0, -6f, 0),
-            ScaleAmountMin = 0.6f,
-            ScaleAmountMax = 1.4f,
-            Color = color,
-            Mesh = new SphereMesh
-            {
-                Radius = 0.03f,
-                Height = 0.06f,
-                RadialSegments = 6,
-                Rings = 3,
-                Material = new StandardMaterial3D
-                {
-                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                    VertexColorUseAsAlbedo = true,
-                },
-            },
-        };
-        AddChild(particles);
-        particles.Emitting = true;
-
-        float energy = 1.5f + sizeM * 4f;
-        var light = new OmniLight3D { Position = at, LightColor = color, LightEnergy = energy, OmniRange = 1.5f + sizeM * 2f };
-        AddChild(light);
-        // Placeholders (Chan, Q10) until the ink marks are built: the frame check reports their colour apart, not as a failure.
-        particles.AddToGroup(Brand.PlaceholderGroup);
-        light.AddToGroup(Brand.PlaceholderGroup);
-        _sparks.Add(new Spark { Node = particles, Light = light, Energy = energy });
-    }
-
-    /// <summary>Screen-time part of the kit: camera shake and push, spark flashes fading out.</summary>
+    /// <summary>Screen-time part of the kit: camera shake and push, leans.</summary>
     private void UpdateFeel(float delta)
     {
         EndParts();
@@ -771,16 +695,6 @@ public partial class Arena
             _lean[1] *= keep;
         }
 
-        for (int i = _sparks.Count - 1; i >= 0; i--)
-        {
-            var s = _sparks[i];
-            s.Age += delta;
-            s.Light.LightEnergy = s.Energy * Mathf.Max(0, 1 - s.Age / FlashSeconds);
-            if (s.Age < SparkSeconds + 0.2f) continue;
-            s.Node.QueueFree();
-            s.Light.QueueFree();
-            _sparks.RemoveAt(i);
-        }
     }
 
     // ---------------------------------------------------------------- sounds
