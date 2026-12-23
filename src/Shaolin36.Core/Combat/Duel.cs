@@ -515,7 +515,7 @@ namespace Shaolin36.Core.Combat
         /// (<see cref="Fighter.CanLoseLock"/>, set by the game, also needed). Only a boss (<paramref name="twoIsBoss"/>) may raise its
         /// 防身 out of hitstun. Both may quick-step out of hitstun: the opponent's brain does as a mini boss or the boss
         /// (<see cref="Brains.Brain.StepEscapePct"/>), and any opponent once a combo runs too long (<see cref="Brains.Brain.EscapeHits"/>).
-        /// Only you dodge-cancel (<see cref="Fighter.DodgeCancels"/>). The opponent's charge shows from its first frame
+        /// Only you dodge-cancel (<see cref="Fighter.DodgeCancels"/>) and link two moves into the finisher they share (<see cref="Fighter.MixesMoves"/>). The opponent's charge shows from its first frame
         /// (<see cref="Fighter.ShowsChargeEarly"/>, Chan's tell). Out of breath you still walk at full speed; the opponent slows to exhausted_walk_pct.
         /// </summary>
         public void FavourOne(bool twoIsBoss)
@@ -524,6 +524,7 @@ namespace Shaolin36.Core.Combat
             One.JumpsInHitstun = true;
             One.StepsInHitstun = true;
             One.DodgeCancels = true;
+            One.MixesMoves = true;
             One.FacesOnConnect = true;
             One.WalkBackPct = 100;
             One.WalksFullSpeedExhausted = true;
@@ -531,6 +532,7 @@ namespace Shaolin36.Core.Combat
             Two.JumpsInHitstun = false;
             Two.StepsInHitstun = true;
             Two.DodgeCancels = false;
+            Two.MixesMoves = false;
             Two.FacesOnConnect = false;
             Two.WalkBackPct = Rules.CpuWalkBackPct;
             Two.WalksFullSpeedExhausted = false;
@@ -1284,11 +1286,12 @@ namespace Shaolin36.Core.Combat
             return pct == 100 ? through : (through * pct + 50) / 100;
         }
 
-        /// <summary>The Qi a landed hit of <paramref name="move"/> gives the striker: qi_per_hit, with its skill levels' bonus.</summary>
+        /// <summary>The Qi a landed hit of <paramref name="move"/> gives the striker: qi_per_hit, at its own qi_gain_pct, with its skill levels' bonus.</summary>
         private int HitQi(Technique move)
         {
             var level = move.Level;
-            int qi = level.QiGainPct == 100 ? Rules.QiPerHit : (Rules.QiPerHit * level.QiGainPct + 50) / 100;
+            int perHit = move.QiGainPct == 100 ? Rules.QiPerHit : (Rules.QiPerHit * move.QiGainPct + 50) / 100;
+            int qi = level.QiGainPct == 100 ? perHit : (perHit * level.QiGainPct + 50) / 100;
             return qi + level.HitQi;
         }
 
@@ -1628,19 +1631,23 @@ namespace Shaolin36.Core.Combat
         /// How far (whole cm, rounded up) a 瞬身术 dash of <paramref name="cm"/> over <paramref name="frames"/> has slid after
         /// <paramref name="done"/> frames, when its last <paramref name="ease"/> frames in the air (dash_ease_frames, Chan: it
         /// used to stop dead on landing) and <paramref name="drift"/> more on the floor after them (dash_drift_frames, Chan:
-        /// inertia) slow down evenly as one, each 1 / (ease + drift + 1) slower than the one before. The frames before them go
-        /// at one full speed, so <paramref name="cm"/> is still reached on the last of <paramref name="frames"/>; the drift
-        /// carries on past it (<paramref name="done"/> up to frames + drift) and comes to rest.
+        /// inertia) slow down as one, quickly at first and then ever more gently (the speed falls as the square of the frames left),
+        /// so a long drift glides out without carrying it far. The frames before them go at one full speed, so
+        /// <paramref name="cm"/> is still reached on the last of <paramref name="frames"/>; the drift carries on past it
+        /// (<paramref name="done"/> up to frames + drift) and comes to rest.
         /// </summary>
         internal static int EasedDashCm(int cm, int frames, int ease, int drift, int done)
         {
-            long n = ease + drift + 1;                      // a full-speed frame's worth; each slowing frame is one less
+            long n = ease + drift + 1;                      // a full-speed frame is worth n x n; slowing, (n-1)^2, (n-2)^2 ... 1
             int full = frames - ease;                       // frames at full speed
-            long total = full * n + (long)ease * (ease + 2 * drift + 1) / 2;   // in the air: cm
-            int slowing = Math.Min(Math.Max(done - full, 0), ease + drift);
-            long sofar = (long)Math.Min(done, full) * n + slowing * n - (long)slowing * (slowing + 1) / 2;
+            long Slowed(int k) => Squares(n - 1) - Squares(n - 1 - k);
+            long total = full * n * n + Slowed(ease);       // in the air: cm
+            long sofar = Math.Min(done, full) * n * n + Slowed(Math.Min(Math.Max(done - full, 0), ease + drift));
             return (int)((cm * sofar + total - 1) / total);
         }
+
+        /// <summary>1 + 4 + 9 ... + m x m.</summary>
+        private static long Squares(long m) => m * (m + 1) * (2 * m + 1) / 6;
 
         /// <summary>
         /// This tick's share of <paramref name="side"/>'s 轻功 dash: its dash distance slid over its startup and active
@@ -1902,6 +1909,7 @@ namespace Shaolin36.Core.Combat
         /// </summary>
         private void Aim(Fighter me, Fighter other)
         {
+            if (me.HoldsFacing) return;
             // Lost you (a 纵云梯 over their head): no turning until they find you again. While you are in the air over a fighter
             // who can lose you, they don't track you either.
             // (Landing is settled after the move, so the tick they land counts as still in the air here.)

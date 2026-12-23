@@ -27,7 +27,8 @@ namespace Shaolin36.Core.Fighters
     /// finisher). In a numbered hit's chain window, pressing another attack's slot goes straight into that move's next hit in
     /// line with a higher number (<see cref="ChainInto"/>): 罗汉拳 1, then 虎形拳 enters 虎形拳 at its hit 2, then 罗汉拳 at its
     /// hit 3 ... A lower or equal number doesn't chain (the press waits in the buffer as before). A 擒拿 grab ends the chain: no
-    /// chain window after it. <see cref="Chain"/> lists the chain's numbers for the HUD.
+    /// chain window after it. <see cref="Chain"/> lists the chain's numbers for the HUD. Two moves that share a finisher
+    /// (<see cref="Data.Technique.MixOf"/>, 虎形拳 and 鹤形拳) chain into it instead, from any hit, for a fighter that <see cref="MixesMoves"/>.
     ///
     /// Dodge cancel (Chan, for a fighter that <see cref="DodgeCancels"/>: the player): once a move's hit is done and
     /// <see cref="DodgeCancelPct"/> of its recovery has passed, a quick step or a 轻功 move cuts the rest short
@@ -244,6 +245,9 @@ namespace Shaolin36.Core.Fighters
         /// <summary>Frames per half turn of the turn under way: <see cref="JumpTurnFrames"/> for the slow turn, else 0 (the rules' relock_turn_frames).</summary>
         public int TurnFramesNow => IsTurningFromJump ? JumpTurnFrames : 0;
 
+        /// <summary>True for a fighter that never turns to face the other one (the practice training dummy; set by the game).</summary>
+        public bool HoldsFacing { get; set; }
+
         /// <summary>True if a 纵云梯 over this fighter's head can make them lose the lock-on (the opponent brains; set by the game).</summary>
         public bool CanLoseLock { get; set; }
 
@@ -313,6 +317,12 @@ namespace Shaolin36.Core.Fighters
         /// <see cref="DodgeCancelPct"/> of it has passed (<see cref="Data.Technique.DodgeCancel"/>): the player. Set by the game.
         /// </summary>
         public bool DodgeCancels { get; set; }
+
+        /// <summary>
+        /// True if chaining straight from one move into another they share a finisher with plays that finisher
+        /// (<see cref="Data.Technique.MixOf"/>, 虎鹤双形): the player. Set by the game.
+        /// </summary>
+        public bool MixesMoves { get; set; }
 
         /// <summary>Rules dodge_cancel_pct: how much of a recovery must pass before a dodge cancel (100 = never). Set by the Duel.</summary>
         public int DodgeCancelPct { get; set; } = 100;
@@ -1441,11 +1451,28 @@ namespace Shaolin36.Core.Fighters
                     // (a variant that ends there, 罗汉拳's charged 4th: on to a 5th its string has by now, like from any other move)
                     : t.Chains && !t.IsGrab ? Loadout.ChainEntry(slot, t.ChainNumber) : null;
             else
-                into = t.Chains && !t.IsGrab ? Loadout.ChainEntry(slot, t.ChainNumber) : null;
+                into = MixInto(slot) ?? (t.Chains && !t.IsGrab ? Loadout.ChainEntry(slot, t.ChainNumber) : null);
             // 虎形拳 Lv3 (Chan, 2026-12-17): a later hit may have stick variants too (its 2nd hit: toward them a double punch, to
             // the side the claw sweeps), picked by the stick as it is chained into, like a fresh press's (Directional).
             if (into != null && CanUse(into)) into = Directional(into);
             return into != null && CanUse(into) ? into : null;
+        }
+
+        /// <summary>
+        /// Chan (2026-12-23, 虎鹤双形): the finisher the move under way and the one on <paramref name="slot"/> share, or null. Only
+        /// straight from one to the other: what counts is the move the current hit belongs to (its button's), so 虎形拳 1, 扫堂腿 2,
+        /// 鹤形拳 has none, and 罗汉拳 1, 虎形拳 2, 鹤形拳 has. It takes the place of the other move's next hit in line, from any hit.
+        /// </summary>
+        private Technique? MixInto(Slot slot)
+        {
+            var t = Technique!;
+            if (!MixesMoves || !t.Chains || t.IsGrab || Slot == null || Loadout.Book == null) return null;
+            var from = Loadout[Slot.Value];
+            var to = Loadout[slot];
+            if (from == null || to == null) return null;
+            var mix = Loadout.Book.MixOf(from.Id, to.Id);
+            // A higher number, as for every link: so never out of the finisher itself.
+            return mix != null && mix.ChainNumber > t.ChainNumber ? mix : null;
         }
 
         /// <summary>
@@ -1718,7 +1745,8 @@ namespace Shaolin36.Core.Fighters
 
         /// <summary>
         /// Dodge cancel (Chan): true in the part of a move's recovery a quick step or a 轻功 move can cut short, for a fighter
-        /// that <see cref="DodgeCancels"/>: once its hit is done and <see cref="DodgeCancelPct"/> of the recovery (as long as it
+        /// that <see cref="DodgeCancels"/>: once its hit is done and <see cref="DodgeCancelPct"/> (or the move's own
+        /// <see cref="Data.Technique.DodgeCancelFromPct"/>) of the recovery (as long as it
         /// runs this time, a landed hit_recovery counted) has passed. Never for a move without <see cref="Data.Technique.DodgeCancel"/>.
         /// </summary>
         public bool InDodgeCancel
@@ -1728,7 +1756,8 @@ namespace Shaolin36.Core.Fighters
                 if (State != FighterState.Recovery || !DodgeCancels || !Technique!.DodgeCancel || DodgeCancelPct >= 100) return false;
                 int hitEnd = Technique.StartupFrames + Technique.ActiveFrames;
                 int recovery = MoveEndFrame - hitEnd;
-                return recovery > 0 && (MoveFrame - hitEnd) * 100 >= recovery * DodgeCancelPct;
+                int from = Technique.DodgeCancelFromPct > 0 ? Technique.DodgeCancelFromPct : DodgeCancelPct;
+                return recovery > 0 && (MoveFrame - hitEnd) * 100 >= recovery * from;
             }
         }
 

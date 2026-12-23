@@ -33,8 +33,8 @@ min_distance,80,Fighters can't walk closer than this many cm (the capsules touch
 start_distance,300,How far apart a duel starts in cm. Out of every attack's reach (the longest is 铁砂掌: 130 + 20 step-in) so nobody can be hit the moment a duel starts (Chan's playtest: was 110)
 arena_width,980,The fight floor is a square this many cm each way (9.8 m; Chan: 30% smaller than the old 14 m) for every fight but a mini boss's or the boss's, and the practice arena; fighters stop at the edges. A cleared chamber you walk about keeps its fight's floor
 boss_arena_width,1400,A mini boss or the boss fights on a bigger square floor: this many cm each way (14 m). At least arena_width
-dummy_pause,40,Playtest dummy: idle frames between its 罗汉拳 strings
-dummy_chain_frame,0,Playtest dummy: chain-window frame it chains on (0 = first frame and a true combo; 7 leaves gaps you can parry)
+dummy_pause,40,Boot check only (the practice training dummy never attacks since Dec 2026): idle frames between its 罗汉拳 strings
+dummy_chain_frame,0,Boot check only: chain-window frame it chains on (0 = first frame and a true combo; 7 leaves gaps you can parry)
 quick_step_distance,70,Quick step (double-tap a direction): how far a forward or back step goes in cm. A short step, not a roll or a dash
 quick_step_frames,8,Quick step: frames the step slides over (8 = 0.13 s)
 quick_step_recovery,6,Quick step: frames after the slide before you can act again (6 = 0.1 s). Never invincible
@@ -65,7 +65,7 @@ jump_height,240,纵云梯: how high your feet rise at the top of the jump in cm 
 jump_cut_gravity_pct,300,纵云梯 (Chan: hold the button for the full height): let go on the way up and the rest of the rise slows this many % as hard as the fall (300 = 3 times) so it tops out lower and lands sooner. A tap is a hop about 1 m high and 0.25 s in the air; 100 = letting go changes nothing
 strike_top,150,Strikes and grabs reach up to this height in cm: while a 纵云梯 has your feet this high (frames 7 to 23 of its 30 in the air at jump_height 240) nothing can touch you
 dash_ease_frames,8,瞬身术: the last this-many frames of a 轻功 dash's slide slow down evenly to a gentle touchdown (Chan: it stopped dead on landing; 5 until 2026-12-11, when the leap went 40% slower). The frames before them go a little faster so the whole distance still takes the same frames; 0 = one speed all the way. 纵云梯 always keeps one speed
-dash_drift_frames,14,瞬身术 (Chan 2026-12-11: inertia): the slide carries on this many frames into the recovery as it spins on the floor, still slowing down evenly as one slow-down with dash_ease_frames: it touches down still moving and comes to rest after. The distance in the air stays the dash's; 14 adds about 50 cm to its 260 (a fifth). 0 = it stops on touchdown. Never more than the recovery; 纵云梯 never drifts
+dash_drift_frames,32,"瞬身术 (Chan 2026-12-11: inertia; 2026-12-24: all through the landing): the slide carries on this many frames into the recovery as it spins on the floor and rises into the stance facing the opponent, slower and slower as one slow-down with dash_ease_frames, and comes to rest as the body does (32 = the whole recovery; 14 until then). The distance in the air stays the dash's; 32 adds about 75 cm to its 260. 0 = it stops on touchdown. Never more than the recovery; 纵云梯 never"
 brain_press_beyond,15,Opponents going in to attack press their move as soon as you're in its full reach (reach + step-in + lunge), or up to this many cm beyond it if the string's next hits step far enough forward to still catch you (Chan: no more standing face to face doing nothing)
 down_fall_frames,18,Knocked down: the fall (Chan: kicked flying). A knockdown's knockback slides over this many frames (0.3 s) as the body falls back through the air to lie face up. Part of down_min. 0 = slides over knockback_frames and lies down at once
 down_fall_height,30,Knocked down (look only): how high the body flies at the top of its fall in cm

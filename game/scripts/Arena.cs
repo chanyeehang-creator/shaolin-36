@@ -15,7 +15,7 @@ using Side = Shaolin36.Core.Combat.Side;
 namespace Shaolin36.Game;
 
 /// <summary>
-/// The playable test: you against an opponent brain (or the old training dummy), on a square floor in full 3D.
+/// The playable test: you against an opponent brain (or a training dummy that never moves), on a square floor in full 3D.
 /// This node only shows and drives the core: it turns button presses into slot presses and the
 /// stick or WASD into lock-on-relative walking, steps the <see cref="Duel"/> once per 60 Hz physics tick
 /// (through the <see cref="FeelClock"/>, which adds hit-stop), poses the stick-figure mannequins from the pose sheet, paints them by state and keeps a
@@ -109,7 +109,6 @@ public partial class Arena : Node3D
     private readonly List<Technique> _starters = new();
     private readonly Loadout _playerLoadout = null!;
     private readonly Loadout _dummyLoadout = null!;
-    private readonly TrainingDummy _dummy = null!;
     private readonly BrainSheet _brains = null!;
     private Brain? _brain;
     /// <summary>Which opponent: an index into the brain sheet's rows, or the row count for the training dummy.</summary>
@@ -190,8 +189,9 @@ public partial class Arena : Node3D
     /// <param name="hands">The hand forms (hands.csv) the hero's 3D model shapes its fingers from.</param>
     /// <param name="face">The face controls (face.csv) the hero's 3D model shapes its head by.</param>
     public Arena(Rules rules, IReadOnlyList<Technique> techniques, FeelSheet feel, BrainSheet brains, RunSheet runSheet, PoseSheet poses, UpgradeSheet upgrades,
-        KnackSheet knacks, int runSeed, HandSheet? hands = null, FaceSheet? face = null, SoundSheet? sounds = null)
+        KnackSheet knacks, int runSeed, HandSheet? hands = null, FaceSheet? face = null, SoundSheet? sounds = null, InkSheet? ink = null)
     {
+        _inkSheet = ink;
         _soundSheet = sounds;
         _hands = hands;
         _face = face;
@@ -215,7 +215,6 @@ public partial class Arena : Node3D
 
         // The opponent gets the same starting techniques as you: 罗汉拳 on □, 铁砂掌 on △, 点穴 on ○, 轻功 dash on ✕, 少林柔掌 on L1, 佛心法 on R1,
         // 擒拿手 on R2.
-        // (The training dummy only ever presses □.)
         _dummyLoadout = new Loadout(_book);
         _dummyLoadout.Assign(Slot.Square, Find("luohan_quan_1"));
         _dummyLoadout.Assign(Slot.L1, Find("timed_parry"));
@@ -224,7 +223,6 @@ public partial class Arena : Node3D
         _dummyLoadout.Assign(Slot.Circle, Find("fengxue"));
         _dummyLoadout.Assign(Slot.R1, Find("xianliao_shu"));
         _dummyLoadout.Assign(Slot.R2, Find("qinna_shou"));
-        _dummy = TrainingDummy.FromRules(rules, Slot.Square);
         _doubleTap = new DoubleTap(rules.QuickStepTapWindow);
         foreach (var (_, moves) in MoveSets) foreach (var id in moves) Find(id);
 
@@ -244,6 +242,7 @@ public partial class Arena : Node3D
         _textDue = true;   // the HUD is right on the very next frame, physics step or not
         _voice = "";
         InkFlashReset();
+        ClearMarks();
         _lean[0] = _lean[1] = 0;
         // A new fight: the guard hand starts from the stance's own, to be walked in again.
         _player?.NewFight();
@@ -287,7 +286,8 @@ public partial class Arena : Node3D
         // Chan's run (Dec 2026): a quick step held on runs, for you only (fights and roaming alike).
         _duel.One.CanRun = true;
         if (RunRoaming) StartRoamFacing();
-        _dummy.Attacks = _opponentActive && !RunRoaming; // roaming, nobody is there to attack you
+        // The training dummy (Chan, Dec 2026: to judge hits on) stands completely still: it never acts nor turns, only gets up.
+        _duel.Two.HoldsFacing = UsingDummy;
         if (RunFighting) _brain!.Active = true;
         _clock = new FeelClock(_duel, _feel) { HitStopOn = _feelOn };
         _thudFor[0] = _thudFor[1] = -1;
@@ -305,8 +305,8 @@ public partial class Arena : Node3D
     /// <summary>This tick's buttons and stick for the opponent. Not called during hit-stop, so its timers stay in step with the fight.</summary>
     private BrainInput OpponentInput()
     {
-        if (_brain != null) return _brain.Think(_duel, Side.Two);
-        return new BrainInput(_dummy.Think(_duel.Two), MoveInput.None);
+        // (No brain: the training dummy, or roaming with nobody there. Nothing is ever pressed.)
+        return _brain?.Think(_duel, Side.Two) ?? new BrainInput(SlotInput.None, MoveInput.None);
     }
 
     /// <summary>Switch to the next opponent (each brain row, then the training dummy) and start a new duel.</summary>
@@ -321,7 +321,6 @@ public partial class Arena : Node3D
     private void ToggleOpponent()
     {
         _opponentActive = !_opponentActive;
-        _dummy.Attacks = _opponentActive;
         if (_brain != null) _brain.Active = _opponentActive;
     }
 
@@ -384,6 +383,7 @@ public partial class Arena : Node3D
         AddChild(_opponentShadow = new FootShadow(2));
         AddChild(_playerLines = new FigureLines(FighterModel.HeroFigure));
         AddChild(_opponentLines = new FigureLines(FighterModel.OpponentFigure));
+        BuildMarks();
         _playerReach = ReachBar();
         _opponentReach = ReachBar();
 
@@ -690,6 +690,11 @@ public partial class Arena : Node3D
 
         if (command == Command.DummyToggle)
         {
+            if (UsingDummy)
+            {
+                _event.Text = "The training dummy always stands still. Hit it as much as you like.";
+                return;
+            }
             ToggleOpponent();
             _event.Text = _opponentActive ? "Your opponent fights again." : "Your opponent stands still. Hit it as much as you like.";
             RefreshMenu();
@@ -975,9 +980,13 @@ public partial class Arena : Node3D
             var where = on.Count == 0 ? "not on a button" : "on " + string.Join(", ", on);
             var line = $"{t.Name}  ·  {t.Category}  ·  {where}  ·  levels: {LevelsText(t)}";
             Row(i + SetRows == _menuRow, line);
+            // Its command list, while it is highlighted and on a button (the run's pause draws the same).
+            if (i + SetRows == _menuRow && on.Count > 0)
+                foreach (var command in CommandList.Of(_playerLoadout, Slots.All.First(s => _playerLoadout[s] == t)))
+                    sb.Append($"         {command.Text(Controls.KeyName)}\n");
         }
-        var what = UsingDummy ? "repeats 罗汉拳 where it stands" : "walks in, attacks, parries, steps aside";
-        var dummyLine = $"Opponent: {OpponentName} ({what}){(_opponentActive ? "" : ", standing still")}  (any button or ←/→ to change and restart; Select or T: stand still)";
+        var what = UsingDummy ? "never moves or attacks, only gets up" : "walks in, attacks, parries, steps aside";
+        var dummyLine = $"Opponent: {OpponentName} ({what}){(_opponentActive || UsingDummy ? "" : ", standing still")}  (any button or ←/→ to change and restart; Select or T: stand still)";
         Row(_menuRow == OpponentRow, dummyLine);
         var restartLine = "Restart the duel  (press any button)";
         Row(_menuRow == RestartRow, restartLine);
@@ -1013,9 +1022,12 @@ public partial class Arena : Node3D
         bool slowNow = _feelSlowTicks > 0 && !(_clock.IsFrozen && !_duel.IsOver);
         int every = slowNow ? _feelSlowEvery : _slowMotion ? 2 : 1;
         if (_duel.IsOver) _overFrames++;
+        // The ink marks' time: the fight's on screen, held in hit-stop, a part of a frame at a time in slow motion.
+        bool paused = _menuOpen || RunScreenUp || HoldStill, held = _clock.IsFrozen && !_duel.IsOver, stepped = false;
         if (!_menuOpen && !RunScreenUp && !HoldStill && _framesSinceStep + 1 >= every)
         {
             if (slowNow) _feelSlowTicks--;
+            stepped = true;
             Step();
             LandingThuds();
             _stepStamp++;
@@ -1033,6 +1045,7 @@ public partial class Arena : Node3D
             body.Tween = tween;
         }
         Draw();
+        MarksThisFrame(paused || held ? 0f : 1f / every, stepped && !held);
         _textDue = true;
         Ticked?.Invoke();
     }
@@ -1065,6 +1078,7 @@ public partial class Arena : Node3D
             if (_floatingText) Float(Side.One, "No stamina!", ExhaustedColor);
         }
         if (_duel.One.CanAct) PressedBlocked(input);
+        else DiveKickPressed(input);
 
         // The opponent doesn't think during hit-stop, so its own timers stay in step with the fight.
         var opponent = _clock.IsFrozen ? BrainInput.None
@@ -1203,6 +1217,19 @@ public partial class Arena : Node3D
             else continue;
             return;
         }
+    }
+
+    /// <summary>
+    /// 纵云梯's dive kick pressed in the air without the Qi it costs. Practice gives you what is missing, so it can be tried (you start with
+    /// none); in a run the screen says how much you are short, as for any move.
+    /// </summary>
+    private void DiveKickPressed(SlotInput input)
+    {
+        var f = _duel.One;
+        if (_clock.IsFrozen || !f.IsAirborne || f.Technique is not { Air: false } jump || !jump.Level.DiveKick || f.Slot is not { } slot || !input.IsPressed(slot)) return;
+        if (_book.Find(jump.DiveKick) is not { } dive || f.Qi >= dive.QiCost) return;
+        if (_runMode) Say(VoiceBlocked(f, dive));
+        else f.GainQi(dive.QiCost - f.Qi);
     }
 
     private static string Seconds(int frames) => $"{frames / (double)Sim.TicksPerSecond:0.0}s";
@@ -1738,7 +1765,8 @@ public partial class Arena : Node3D
         TitleStage();
         UpdateFeel((float)delta);
         RoomCutaway((float)delta);
-        // The camera is placed for this frame: the fighters' lines follow.
+        // The camera is placed for this frame: the ink marks and the fighters' lines follow.
+        DrawMarks();
         _playerLines.Pieces = _modelOn;
         _opponentLines.Pieces = _modelOn && _opponentModel != null;
         DrawLines(_playerLines, _player, true);
@@ -2047,7 +2075,7 @@ public partial class Arena : Node3D
     private string Thinking()
     {
         if (RunRoaming) return "standing still: try your moves on it";
-        if (_brain == null) return "repeating 罗汉拳";
+        if (_brain == null) return "standing still";
         switch (_brain.Intent)
         {
             case BrainIntent.Closing: return "[color=#ff9966]coming in to attack[/color]";

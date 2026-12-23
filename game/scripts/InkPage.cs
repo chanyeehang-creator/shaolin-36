@@ -36,9 +36,9 @@ public static class InkPage
 
     /// <summary>
     /// The order the see-through ink is laid on the page (render priorities, each over the last): the room's lines, what
-    /// the fight is seen through (ChamberRoomSeeThrough), the foot shadows, the fighters' own lines.
+    /// the fight is seen through (ChamberRoomSeeThrough), the foot shadows, the fighters' own lines, a dodger's afterimage (two in a row: its inside, its contour).
     /// </summary>
-    public const int RoomLinesOrder = -128, VeilOrder = -127, ShadowOrder = -126, FigureLinesOrder = -125;
+    public const int RoomLinesOrder = -128, VeilOrder = -127, ShadowOrder = -126, FigureLinesOrder = -125, AfterimageOrder = -124;
 
     /// <summary>One flat colour, unlit.</summary>
     public static StandardMaterial3D Flat(Color colour) => new() { AlbedoColor = colour, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };

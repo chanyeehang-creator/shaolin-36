@@ -103,8 +103,14 @@ namespace Shaolin36.Core.Data
             int circleInCm = 0,
             bool ready = false,
             int hopCm = 0,
-            int hopFrom = 0)
+            int hopFrom = 0,
+            IReadOnlyList<string>? mixOf = null,
+            int qiGainPct = 100,
+            int dodgeCancelFrom = 0)
         {
+            DodgeCancelFromPct = dodgeCancelFrom;
+            MixOf = mixOf == null || mixOf.Count == 0 ? System.Array.Empty<string>() : new List<string>(mixOf).ToArray();
+            QiGainPct = qiGainPct;
             StunOnSheet = stun < 0 ? -1 : stun;
             UpgradeOf = upgradeOf ?? "";
             Forward = forward ?? "";
@@ -429,6 +435,25 @@ namespace Shaolin36.Core.Data
         /// forward=, sideways=), and the move's levels change it like the rest of its string (<see cref="TechniqueBook.HitsOf"/>).
         /// </summary>
         public string UpgradeOf { get; }
+
+        /// <summary>
+        /// A finisher two moves share (Chan, 2026-12-23, 虎鹤双形): the two moves on buttons (techniques.csv mix_of) that make it.
+        /// Chaining from any hit of one straight into the other's button, either way round, plays this row instead of the other
+        /// move's next hit in line (<see cref="Fighters.Fighter.ChainInto"/>). Empty for every other hit.
+        /// </summary>
+        public IReadOnlyList<string> MixOf { get; }
+
+        /// <summary>True for the first hit of a finisher two moves share (<see cref="MixOf"/>): never on a button.</summary>
+        public bool IsMix => MixOf.Count > 0;
+
+        /// <summary>
+        /// This move's own % of the recovery that must pass before a dodge cancel (techniques.csv dodge_cancel_from), or 0 for
+        /// rules dodge_cancel_pct (Chan, 2026-12-23: 虎鹤双形's last hit, only near its end).
+        /// </summary>
+        public int DodgeCancelFromPct { get; }
+
+        /// <summary>The Qi its landed hit gives, as a % of rules qi_per_hit (techniques.csv qi_gain_pct; 100 = as usual).</summary>
+        public int QiGainPct { get; }
 
         /// <summary>True for a hit only a skill level adds (<see cref="UpgradeOf"/>).</summary>
         public bool IsUpgradeHit => UpgradeOf.Length > 0;

@@ -3,17 +3,16 @@
   python scripts/frame_check.py docs/visual-update/phase-0
 
 For every <scene>.png in the folder (with its _check/<scene>.nohud.png, .world.png, .mask.png, .nosignal.png,
-.noplaceholder.png and .json from the shot tool) it checks:
+.json from the shot tool) it checks:
   1. No grey on the fighters or the floor, and none in the interface. A pixel counts as grey when it is none of the theme's
      token colours (or is ink-pale, ink-faded or paper-shade, which never belong on a fighter or the floor) over a patch at
      least 3 x 3 pixels, so the one-pixel anti-aliased blend along a line doesn't count. Exception (Chan, Q1 and 2026-12-21):
      a fighter may carry at most two flat greys, each exactly one value in Brand.cs: HeroRobeGrey and HeroPaleGrey, on the hero
-     only. The fighters and floor are read on the world alone (no HUD, no placeholders); the interface is where the HUD changes
+     only. The fighters and floor are read on the world alone (no HUD); the interface is where the HUD changes
      the frame.
   2. Solid black under about a fifth of a gameplay frame (README.md rule 3): the share of ink pixels in the whole frame.
   3. Colour only from tokens.json, and only on signals: colour that is no token at all; token pigment left once the signals
-     (Brand.SignalGroup) and placeholders (Brand.PlaceholderGroup: today's sparks and hit flashes, Chan's Q10) are hidden; the
-     placeholders' colour, reported apart as a known placeholder, not a failure; and the pigment share against the 5% budget.
+     (Brand.SignalGroup) are hidden; and the pigment share against the 5% budget.
      One small emblem in one pigment is allowed on the opponent, if its model has one (Brand.cs FigureInk; Chan, Q2).
   4. In the scenes filmed for it (line_near, line_middle, line_far), how wide the fighters' contour is: stroke-figure, the
      same at any distance (01-world.md).
@@ -267,12 +266,11 @@ def check_scene(folder, scene, tokens, greys):
     nohud = Image.open(check + ".nohud.png").convert("RGB")
     w = Classified(Image.open(check + ".world.png").convert("RGB"), palette)
     c1 = Classified(Image.open(check + ".nosignal.png").convert("RGB"), palette)
-    c2 = Classified(Image.open(check + ".noplaceholder.png").convert("RGB"), palette)
     w_room = Classified(Image.open(check + ".world.png").convert("RGB"), whole)
     player, opponent, floor, world = regions(Image.open(check + ".mask.png"))
     rows = []
 
-    # 1. No grey on the fighters or the floor (the world alone: no HUD, and no placeholders, since a hit flash tints the floor).
+    # 1. No grey on the fighters or the floor (the world alone: no HUD).
     grey = erode(either(w.off_grey, w.token(*NEVER_ON_FIGHTERS_OR_FLOOR)))
     # On the floor: paper, wash-pale and line. Nothing darker, and no tone that is none of the page's.
     floor_grey = erode(either(w_room.off_grey, w_room.token("wash-mid", "wash-dark", *NEVER_ON_FIGHTERS_OR_FLOOR)))
@@ -344,26 +342,22 @@ def check_scene(folder, scene, tokens, greys):
             for t, name in (("paper", "paper"), ("hero-robe", "robe grey"), ("hero-pale", "pale grey"), ("ink", "ink")))))
 
     # 3. Colour only from tokens, and only on signals.
-    stray_off = erode(c2.off_colour)
+    stray_off = erode(c1.off_colour)
     n_off = count(stray_off)
     rows.append(("Colour only from tokens.json", "passed" if n_off <= STRAY_ALLOWED else "failed",
-                 f"{n_off} pixels of colour that is no token (placeholders hidden)"))
-    stray_pig = c2.token(*pigments)
+                 f"{n_off} pixels of colour that is no token"))
+    stray_pig = c1.token(*pigments)
     if note.get("emblem"):
-        emblem = both(c2.token(note["emblem"]), opponent)
+        emblem = both(c1.token(note["emblem"]), opponent)
         small = count(emblem) <= EMBLEM_MAX * count(opponent)
         rows.append(("The opponent's one emblem is small", "passed" if small else "failed",
                      f"{pct(count(emblem), count(opponent))} of the opponent in {note['emblem']}"))
         stray_pig = without(stray_pig, emblem)
     n_stray = count(stray_pig)
     rows.append(("Pigment only on signals", "passed" if n_stray <= STRAY_ALLOWED else "failed",
-                 f"{n_stray} pixels of token pigment with the signals and placeholders hidden"))
+                 f"{n_stray} pixels of token pigment with the signals hidden"))
     colour_a = either(a.token(*pigments), a.off_colour)
     colour_c1 = either(c1.token(*pigments), c1.off_colour)
-    colour_c2 = either(c2.token(*pigments), c2.off_colour)
-    n_placeholder = count(erode(without(colour_c1, colour_c2)))
-    rows.append(("Placeholders (sparks, hit flashes)", "known placeholder" if n_placeholder else "none in frame",
-                 f"{n_placeholder} pixels of colour (Chan's Q10: kept until the ink marks)"))
     n_signal = count(without(colour_a, colour_c1))
     pig_total = count(a.token(*pigments))
     if note.get("gameplay", True):

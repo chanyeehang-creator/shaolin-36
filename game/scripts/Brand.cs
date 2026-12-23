@@ -373,9 +373,7 @@ public static class Brand
     public static readonly Color MenuBack = new(Ink.Paper, 0.8f);
 
     /// <summary>
-    /// Node groups for the frame check (scripts/fight-shots.bat): a signal (a gauge, a seal) may carry a
-    /// pigment; a placeholder (today's coloured sparks and hit flashes, Chan's Q10, until the ink marks are built) is
-    /// reported apart, not as a failure.
+    /// Node group for the frame check (scripts/fight-shots.bat): a signal (a gauge, a seal) may carry a pigment.
     /// </summary>
-    public const string SignalGroup = "brand_signal", PlaceholderGroup = "brand_placeholder";
+    public const string SignalGroup = "brand_signal";
 }

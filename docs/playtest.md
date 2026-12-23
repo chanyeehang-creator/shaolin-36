@@ -1,5 +1,12 @@
 # First playable test: how to play it
 
+**虎鹤双形 and the command list (new, Chan 2026-12-23).** In practice (F4), put 虎形拳 and 鹤形拳 on two buttons. What to look at:
+
+- **The finisher:** any 虎形拳 hit straight into 鹤形拳's button, or any 鹤形拳 hit (from the 1st kick on) straight into 虎形拳's, plays 虎鹤双形: left upper strike, right upper strike, double palm. Another move in between breaks it (虎形拳, 扫堂腿, 鹤形拳); one before does not (罗汉拳, 虎形拳, 鹤形拳).
+- **Its price:** 30 stamina at once, and no quick step or 轻功 until just before it ends (0.38 s after the double palm; it ends at 0.53 s). Whiff it and you should feel it.
+- **Its look:** a first pass from the references. The keys are `huhe_shuangxing_1` to `_3` in the hand studio.
+- **The command list:** pause a run, 绝技, and go down your buttons. Presses only, with a note only for a special effect.
+
 **Visual update, phase 4: fighters and shadows (rules, timing and data unchanged).** There are no wind-up rings: after Chan's playtest an attack is announced only by the enemy's own movement. What to look at:
 
 - **Read the body.** Fight the novice, the monk and the master, and parry from the arms, legs and lean alone. Note any two wind-ups you mix up: the fix is the pose.
@@ -422,7 +429,7 @@ Three brains to pick from on the loadout screen (you start against the monk):
 
 Things worth knowing when you fight it:
 
-- **Every duel starts 300 cm apart** and the brain waits half a second (30 frames) before it moves, so a new duel or a restart never opens with you getting hit. Walking in at 200 cm per second, it needs about 1.4 s in all to reach you. (The old training dummy never walks, so walk up to it.)
+- **Every duel starts 300 cm apart** and the brain waits half a second (30 frames) before it moves, so a new duel or a restart never opens with you getting hit. Walking in at 200 cm per second, it needs about 1.4 s in all to reach you. (The training dummy never moves, turns or attacks; knocked down, it gets up. Walk up to it.)
 - **罗汉拳 hit 1 lands 13 frames (0.22 s) after you press**, faster than any of the brains can react (12 frames to see it plus 2 to open a parry is already 14). So your opening jab only gets parried when the brain **guesses**. Its slow moves are different: your 铁砂掌 winds up for 36 frames (0.6 s), and every brain sees that coming in time.
 - **It clashes on reaction, so only slow strikes.** Your 铁砂掌's clash window is frames 28-35 of its 36-frame wind-up (perfect on 28-29). Its quickest clashable move is 罗汉拳 hit 1 (13 frames), and 罗汉拳 is lighter, so it has to hit the perfect frames: it must press by frame 16. The master sees your palm on frame 12 and can; the monk (18) and the novice (24) see it too late. Your 打穴冲指 (30-frame wind-up, window frames 24-29, perfect 24-25) is medium now and 罗汉拳 hit 1 light, so only the perfect frames would win, and the master (reaction 12) is too slow for those: it no longer clashes your 打穴冲指 at all, as it would lose in the plain frames. The top line shows "clashing into it (拼招)" while it waits for its frame. 擒拿手 can't be clashed.
 - **A wrong guess is your chance.** When it throws 少林柔掌 and nothing comes, it's stuck for 29 frames (0.48 s) and paid 10 stamina. Wait for the parry colours to pass, then hit it.
@@ -480,7 +487,6 @@ All the numbers are in two sheets you can open in Excel (save as **CSV UTF-8**),
   - `brain_press_beyond`: how far beyond a move's full reach an opponent going in to attack still presses it, when the string's next hits step far enough forward to catch you (15 cm; 0 = only from inside the first hit's reach).
   - `min_distance`, `arena_width`, `boss_arena_width`: how close the capsules can get, and how big the square floor is (980 = 9.8 m each way; 1400 = 14 m for a mini boss or the boss).
   - `quick_step_distance` (70 cm forward/back), `quick_step_side_distance` (90 cm left/right), `quick_step_frames` (8), `quick_step_recovery` (6), `quick_step_invincible` (8, the whole slide), `quick_step_stamina` (6), `quick_step_tap_window` (14): the quick step.
-  - `dummy_pause`: frames the training dummy waits between strings (40, about 0.7 s).
   - `parry_recovery`, `parry_perfect_recovery`, `parry_perfect_stagger`: how long you recover after a block or a perfect parry, and how long a perfect parry staggers the attacker.
   - `clash_recoil_frames`, `clash_lose_stagger`, `clash_perfect_stagger`: the clash results (`clash_perfect_recovery` is gone: the striker no longer recoils from a perfect clash).
   - `stamina_max`, `stamina_regen`, `stamina_regen_still`, `stamina_regen_delay`: max stamina and how fast it comes back.
@@ -488,7 +494,6 @@ All the numbers are in two sheets you can open in Excel (save as **CSV UTF-8**),
   - `parry_perfect_drain`: how much stamina a perfect parry takes from the attacker. Each move's own cost is the `stamina` column of `techniques.csv`.
   - 铁砂掌's power-up is three columns in `techniques.csv`: `empower_qi` (30), `empower_damage_pct` (200 = double) and `empower_armor` (true). Any technique can get them.
   - `qi_max`, `qi_start`, `qi_per_hit`, `parry_perfect_qi`, `clash_perfect_qi`: the Qi bar's size, what you start on, and what a hit, a perfect parry and a perfect clash give.
-  - `dummy_chain_frame`: when the training dummy presses for its next hit. 0 is a true combo you can't escape. Try 7 (the last frame of the window): it leaves gaps you can parry into.
 
 - `game\data\feel.csv`: the feel kit, one row per kind of strike (hit, heavy_hit, empowered_hit, armor_hit, block, perfect_parry, clash_recoil, clash_break, clash_lost, perfect_clash, ko):
   - `hitstop`: frames the fight freezes (0 to 30).

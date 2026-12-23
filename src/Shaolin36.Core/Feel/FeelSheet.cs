@@ -92,6 +92,8 @@ namespace Shaolin36.Core.Feel
         /// Written "stun_break".
         /// </summary>
         StunBreak,
+        /// <summary>Recorded: a grab catches (sounds.csv grab; Chan, 2026-12-23).</summary>
+        Grab,
     }
 
     /// <summary>One row of the feel sheet: what one kind of strike looks, sounds and feels like.</summary>
@@ -284,7 +286,7 @@ namespace Shaolin36.Core.Feel
                 if (!Enum.TryParse<FeelSound>(soundRaw.Replace("_", ""), true, out var sound) || !Enum.IsDefined(typeof(FeelSound), sound)
                     || int.TryParse(soundRaw, out _))
                 {
-                    errors.Add($"line {lineNo} ({eventName}, sound): unknown sound '{soundRaw}' (expected none, hit, hits, heavy, block, parry, finisher, perfect_clash, stun_break, thud, smack, crack, ring, clang, gong or whoosh)");
+                    errors.Add($"line {lineNo} ({eventName}, sound): unknown sound '{soundRaw}' (expected none, hit, hits, heavy, block, parry, finisher, perfect_clash, stun_break, grab, thud, smack, crack, ring, clang, gong or whoosh)");
                     ok = false;
                 }
 

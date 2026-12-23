@@ -344,6 +344,8 @@ checks that fail on the room (the largest black shape, the black share) keep fai
   pause and defeat hold, so they aren't flashes). **Reduce flashing** turns the clash's and the KO's inversion off: F11 for
   now, saved in `user://settings.cfg`, shown on both pause screens and in the F9 help line. The guideline has no settings
   screen to put it on (Q37).
+- **Changed by Chan (2026-12-24):** a perfect clash no longer inverts the page (its large ink burst carries it), and a KO's page
+  stays inverted 30% longer: 26 frames (`feel.csv`, `ko`). Reduce flashing now concerns the KO only.
 - **Cost** (`perf_ink`, by name: the viewport's GPU time at 1920 x 1080 in the shot tool on this laptop): 19.2 ms a frame on
   paper, 21.2 ms with the pass, so 2.0 ms while the page is inverted and nothing otherwise (the pass is hidden). The first try
   cost 4.7 ms; the pigment search now runs only on pixels with colour. At Godot's default 1152 x 648 window it is about a third

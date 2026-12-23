@@ -28,6 +28,7 @@ public partial class Main : Node3D
     private const string HandsPath = "res://data/hands.csv";
     private const string FacePath = "res://data/face.csv";
     private const string SoundsPath = "res://data/sounds.csv";
+    private const string InkPath = "res://data/ink.csv";
 
     /// <summary>The game's name on its window (Chan, 2026-12-22). project.godot keeps the English name: the saved settings' folder
     /// is named after it.</summary>
@@ -83,12 +84,15 @@ public partial class Main : Node3D
                 if (!ResourceLoader.Exists("res://audio/" + f.File)) soundErrors.Add($"{f.Id}: res://audio/{f.File} is missing");
         foreach (var error in soundErrors) GD.PushError($"{SoundsPath}: {error}");
 
-        bool ok = result.Ok && rules.Ok && feel.Ok && brains.Ok && run.Ok && runErrors.Count == 0 && poses.Ok && poseErrors.Count == 0
+        var ink = InkCsv.Parse(FileAccess.GetFileAsString(InkPath) ?? string.Empty);
+        foreach (var error in ink.Errors) GD.PushError($"{InkPath}: {error}");
+
+        bool ok = ink.Ok && result.Ok && rules.Ok && feel.Ok && brains.Ok && run.Ok && runErrors.Count == 0 && poses.Ok && poseErrors.Count == 0
             && upgrades.Ok && upgradeErrors.Count == 0 && knacks.Ok && knackErrors.Count == 0 && hands.Ok && handErrors.Count == 0 && face.Ok
             && sounds.Ok && soundErrors.Count == 0;
         int problems = result.Errors.Count + rules.Errors.Count + feel.Errors.Count + brains.Errors.Count + run.Errors.Count + runErrors.Count + poses.Errors.Count + poseErrors.Count
             + upgrades.Errors.Count + upgradeErrors.Count + knacks.Errors.Count + knackErrors.Count + hands.Errors.Count + handErrors.Count + face.Errors.Count
-            + sounds.Errors.Count + soundErrors.Count;
+            + sounds.Errors.Count + soundErrors.Count + ink.Errors.Count;
         var summary = ok
             ? $"Shaolin 36 · {result.Techniques.Count} techniques, {Rules.Keys.Length} rules, {FeelSheet.EventNames.Count} feel events, {brains.Sheet?.Styles.Count} opponent brains and a {run.Sheet?.Fights}-fight run, {upgrades.Sheet?.Options.Count} skill options, {knacks.Sheet?.All.Count} 窍门, {poses.Sheet?.Count} poses, {hands.Sheet?.Count} hand forms, {face.Sheet?.Count} face controls and {sounds.Sheet?.All.Count} sound files loaded · sim {Sim.TicksPerSecond} Hz"
             : $"Data check failed: {problems} problem(s), see the Output panel";
@@ -170,7 +174,15 @@ public partial class Main : Node3D
             bool checks = !rest.Remove("--pictures");
             var folder = rest.Count > 0 ? rest[0] : "pose-shots/fight";
             AddChild(new FightShots(() => new Arena(rules.Rules!, result.Techniques, feel.Sheet!, brains.Sheet!, run.Sheet!, poses.Sheet!,
-                upgrades.Sheet!, knacks.Sheet!, 1, hands.Sheet, face.Sheet, sounds.Sheet), folder, rest.Skip(1), res, checks));
+                upgrades.Sheet!, knacks.Sheet!, 1, hands.Sheet, face.Sheet, sounds.Sheet, ink.Sheet), folder, rest.Skip(1), res, checks));
+            return;
+        }
+        // "-- --ink-shots <folder> [films...]": the ink marks filmed frame by frame (scripts/ink_strips.py makes strips and GIFs of them).
+        int inkAt = System.Array.IndexOf(userArgs, "--ink-shots");
+        if (inkAt >= 0 && inkAt + 1 < userArgs.Length)
+        {
+            AddChild(new InkShots(() => new Arena(rules.Rules!, result.Techniques, feel.Sheet!, brains.Sheet!, run.Sheet!, poses.Sheet!,
+                upgrades.Sheet!, knacks.Sheet!, 1, hands.Sheet, face.Sheet, sounds.Sheet, ink.Sheet), userArgs[inkAt + 1], userArgs[(inkAt + 2)..]));
             return;
         }
         int shotsAt = System.Array.IndexOf(userArgs, "--pose-shots");
@@ -183,7 +195,7 @@ public partial class Main : Node3D
         }
 
         // A fresh run each launch: the seed is rolled here, and every choice in the run follows from it.
-        var arena = new Arena(rules.Rules!, result.Techniques, feel.Sheet!, brains.Sheet!, run.Sheet!, poses.Sheet!, upgrades.Sheet!, knacks.Sheet!, (int)(GD.Randi() & 0x7fffffff), hands.Sheet, face.Sheet, sounds.Sheet);
+        var arena = new Arena(rules.Rules!, result.Techniques, feel.Sheet!, brains.Sheet!, run.Sheet!, poses.Sheet!, upgrades.Sheet!, knacks.Sheet!, (int)(GD.Randi() & 0x7fffffff), hands.Sheet, face.Sheet, sounds.Sheet, ink.Sheet);
         if (smoke)
         {
             // Run a short fight with no screen: a training dummy's presses against the opponent brain.

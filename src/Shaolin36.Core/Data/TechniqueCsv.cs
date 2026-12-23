@@ -20,7 +20,7 @@ namespace Shaolin36.Core.Data
         };
 
         /// <summary>Columns a sheet may leave out; an empty cell means the default (no empowered version).</summary>
-        public static readonly string[] OptionalColumns = { "empower_qi", "empower_damage_pct", "empower_armor", "knockback", "hit_angle", "advance", "dash", "invincible", "escape", "seal", "heal", "lunge", "hold", "knockdown", "hits_down", "early_block", "hit_recovery", "jump", "cripple", "auto_chain", "guard", "grab_hits", "buff", "buff_damage_pct", "lunge_stops", "recovery_advance", "evade_cancel", "hold_distance", "break_frames", "hold_drag", "drag_from", "dodge_window_pct", "double_jump", "dive_kick", "air", "chain", "dodge_cancel", "height", "dizzy", "sweep", "charge", "charge_frames", "charge_at", "chain_at", "head_lock", "grip", "dash_from", "side", "stun", "upgrade_of", "circle", "lose_lock", "circle_in", "ready", "hop", "hop_from" };
+        public static readonly string[] OptionalColumns = { "empower_qi", "empower_damage_pct", "empower_armor", "knockback", "hit_angle", "advance", "dash", "invincible", "escape", "seal", "heal", "lunge", "hold", "knockdown", "hits_down", "early_block", "hit_recovery", "jump", "cripple", "auto_chain", "guard", "grab_hits", "buff", "buff_damage_pct", "lunge_stops", "recovery_advance", "evade_cancel", "hold_distance", "break_frames", "hold_drag", "drag_from", "dodge_window_pct", "double_jump", "dive_kick", "air", "chain", "dodge_cancel", "height", "dizzy", "sweep", "charge", "charge_frames", "charge_at", "chain_at", "head_lock", "grip", "dash_from", "side", "stun", "upgrade_of", "circle", "lose_lock", "circle_in", "ready", "hop", "hop_from", "mix_of", "qi_gain_pct", "dodge_cancel_from" };
 
         /// <summary>Most a hit can push the defender back, in centimetres.</summary>
         public const int MaxKnockback = 500;
@@ -275,6 +275,20 @@ namespace Shaolin36.Core.Data
                 bool ready = Cell("ready").Length != 0 && Bool("ready");
                 int hop = Cell("hop").Length == 0 ? 0 : Int("hop");
                 int hopFrom = Cell("hop_from").Length == 0 ? 0 : Int("hop_from");
+                // Chan's shared finisher (虎鹤双形): "a+b", the two moves on buttons that make it.
+                var mixOf = new List<string>();
+                if (Cell("mix_of").Length > 0) foreach (var part in Cell("mix_of").Split('+')) mixOf.Add(part.Trim());
+                int qiGain = Cell("qi_gain_pct").Length == 0 ? 100 : Int("qi_gain_pct");
+                int cancelFrom = Cell("dodge_cancel_from").Length == 0 ? 0 : Int("dodge_cancel_from");
+                if (cancelFrom > 99) rowErrors.Add($"'dodge_cancel_from' must be 99 or less (a % of the recovery), got {cancelFrom}");
+                if (cancelFrom > 0 && !dodgeCancel) rowErrors.Add("'dodge_cancel_from' is set, but this move can't be dodge-cancelled ('dodge_cancel')");
+                if (mixOf.Count > 0 && (mixOf.Count != 2 || mixOf[0].Length == 0 || mixOf[1].Length == 0 || mixOf[0] == mixOf[1]))
+                    rowErrors.Add($"'mix_of' ({Cell("mix_of")}) must name two different moves, as a+b");
+                if (mixOf.Count > 0 && chainNumber != Technique.MaxChainNumber)
+                    rowErrors.Add($"a finisher two moves share ('mix_of') needs 'chain' {Technique.MaxChainNumber}: it comes after any hit of either");
+                if (mixOf.Count > 0 && upgradeOf.Length > 0) rowErrors.Add("'mix_of' and 'upgrade_of' can't both be set");
+                if (qiGain != 100 && reach == 0) rowErrors.Add("'qi_gain_pct' is set but 'reach' is 0, so the move never hits");
+                if (qiGain > 1000) rowErrors.Add($"'qi_gain_pct' must be 1000 or less, got {qiGain}");
                 if (stun > 1000) rowErrors.Add($"'stun' must be 1000 or less, got {stun}");
                 var charge = Cell("charge");
                 int chargeFrames = Cell("charge_frames").Length == 0 ? 0 : Int("charge_frames");
@@ -477,7 +491,7 @@ namespace Shaolin36.Core.Data
                     startup, active, recovery, window, perfect, stamina, qi, damage, clashable,
                     hitstun, reach, next, chain, perfectParry, empowerQi, empowerPct, empowerArmor, knockback, hitAngle, advance, dash, invincible, escape, seal, heal, lunge, hold, knockdown, hitsDown, earlyBlock, hitRecovery,
                     jump, cripple, autoChain, guard, grabHits, buff, buffPct, lungeStops, recoveryAdvance, evadeCancel, holdDistance, breakFrames, holdDrag, dragFrom, dodgeWindowPct,
-                    doubleJump, diveKick, air, chainNumber, dodgeCancel, heights, dizzy, sweep, charge, chargeFrames, chargeAt, chainAt, headLock, gripHand, grippedArm, handoverHand, handoverFrom, handoverTo, dashFrom, sides, stun, upgradeOf, forward: "", sideways: "", circleCm: circle, loseLockFrames: loseLock, circleInCm: circleIn, ready: ready, hopCm: hop, hopFrom: hopFrom));
+                    doubleJump, diveKick, air, chainNumber, dodgeCancel, heights, dizzy, sweep, charge, chargeFrames, chargeAt, chainAt, headLock, gripHand, grippedArm, handoverHand, handoverFrom, handoverTo, dashFrom, sides, stun, upgradeOf, forward: "", sideways: "", circleCm: circle, loseLockFrames: loseLock, circleInCm: circleIn, ready: ready, hopCm: hop, hopFrom: hopFrom, mixOf: mixOf, qiGainPct: qiGain, dodgeCancelFrom: cancelFrom));
             }
 
             foreach (var (line, id, next) in chains)
@@ -544,6 +558,22 @@ namespace Shaolin36.Core.Data
                 else if (of.IsUpgradeHit) errors.Add($"{t.Id}: 'upgrade_of' is '{t.UpgradeOf}', which is itself a level's hit: name the move on the button");
                 else if (of.Category != t.Category) errors.Add($"{t.Id}: 'upgrade_of' is '{t.UpgradeOf}', which must be the same category");
                 else if (techniques.Any(o => o.FollowUps.Contains(of.Id))) errors.Add($"{t.Id}: 'upgrade_of' is '{t.UpgradeOf}', a later hit of a string: name the move on the button (its first hit)");
+            }
+
+            // Chan's shared finisher (虎鹤双形): both its moves are ones that sit on buttons, of its category, and a pair has one.
+            var pairs = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var t in techniques)
+            {
+                if (!t.IsMix) continue;
+                foreach (var id in t.MixOf)
+                {
+                    if (!byId.TryGetValue(id, out var of)) errors.Add($"{t.Id}: 'mix_of' names '{id}', but no technique has that id");
+                    else if (of.IsMix || of.IsUpgradeHit || of.Air || techniques.Any(o => o.FollowUps.Contains(id)))
+                        errors.Add($"{t.Id}: 'mix_of' names '{id}', which is never on a button: name the move's first hit");
+                    else if (of.Category != t.Category) errors.Add($"{t.Id}: 'mix_of' names '{id}', which must be the same category");
+                }
+                if (techniques.Any(o => o.FollowUps.Contains(t.Id))) errors.Add($"{t.Id}: has 'mix_of', but another hit already leads to it");
+                if (!pairs.Add(string.Join("+", t.MixOf.OrderBy(x => x, StringComparer.Ordinal)))) errors.Add($"{t.Id}: another row already has 'mix_of' for the same two moves");
             }
 
             return new Result(techniques, errors);

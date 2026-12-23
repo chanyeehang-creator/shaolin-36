@@ -155,6 +155,9 @@ namespace Shaolin36.Core.Feel
         /// </summary>
         public const string PerfectClash = "perfect_clash", StunBreak = "stun_break";
 
+        /// <summary>A grab catches (feel.csv grab; Chan, 2026-12-23). One that touches but fails plays <see cref="Block"/>.</summary>
+        public const string Grab = "grab";
+
         /// <summary>
         /// 炼气 (Chan 2026-12-14): <see cref="Lianqi"/> as a heal or buff starts channelling (cut short if it's broken), then
         /// <see cref="LianqiBuff"/> as a buff goes up (易筋经) or <see cref="LianqiHeal"/> as a heal lands (佛心法).
@@ -173,7 +176,7 @@ namespace Shaolin36.Core.Feel
         /// <summary>Every id the game plays by name (besides move ids).</summary>
         public static readonly string[] Named =
         {
-            HitLight, HitMedium, HitHeavy, Block, Parry, WhooshLight, WhooshMedium, WhooshHeavy, Finisher, PerfectClash, StunBreak,
+            HitLight, HitMedium, HitHeavy, Block, Parry, WhooshLight, WhooshMedium, WhooshHeavy, Finisher, PerfectClash, StunBreak, Grab,
             Lianqi, LianqiBuff, LianqiHeal, JogSteps, RunSteps, QuickStepLead, QuickStepFollow, MusicFight, MusicFightDeep, MusicBoss, MusicTitle,
         };
 
@@ -223,6 +226,7 @@ namespace Shaolin36.Core.Feel
                 case FeelSound.Finisher: return new[] { Finisher };
                 case FeelSound.PerfectClash: return new[] { PerfectClash };
                 case FeelSound.StunBreak: return new[] { StunBreak };
+                case FeelSound.Grab: return new[] { Grab };
                 default: return Array.Empty<string>();
             }
         }

@@ -326,9 +326,9 @@ public partial class Mannequin : Node3D
         }
         else _poseStamp = -1;
         _shownPose = pose;
-        // 瞬身术 flies: it turns over around its hips instead of resting on the floor.
+        // 瞬身术 flies, and 纵云梯's double jump rolls in the air: it turns over around its hips instead of resting on the floor.
         bool flying = f.IsInDashFlight;
-        LastFooting = (!f.IsAirborne && !flying && !f.IsDown && !f.State.IsGroundState(), !flying);
+        LastFooting = (!f.IsAirborne && !flying && !f.IsDown && !f.State.IsGroundState(), !flying && !f.IsAirborne);
         HopUp = f.HopLiftCm / 100f;
         ApplyFigure(pose, LastFooting.plantFeet, LastFooting.restOnFloor);
         AimGuard(lockOn);

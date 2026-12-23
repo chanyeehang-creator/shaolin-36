@@ -173,11 +173,23 @@ public partial class Arena
         int at = -1;
         for (int i = 0; i < _brains.Styles.Count; i++)
             if (_brains.Styles[i].Id == brainId) at = i;
+        if (brainId == "dummy") at = _brains.Styles.Count;
         if (at < 0) throw new ArgumentException($"brains.csv has no '{brainId}'");
         _opponentMode = at;
         NewDuel();
         ShowModel(true);
     }
+
+    /// <summary>Your <paramref name="id"/> at the skill levels <paramref name="options"/> ("AAB": Lv1 A, Lv2 A, Lv3 B).</summary>
+    internal void ShotLevels(string id, string options)
+    {
+        var move = Find(id);
+        _playerLoadout.ClearPicks(move);
+        for (int level = 1; level <= options.Length; level++) _playerLoadout.AddPick(move, _run.Upgrades.At(id, level)[options[level - 1] == 'B' ? 1 : 0]);
+    }
+
+    /// <summary>How high your 3D model's lowest point is drawn, in centimetres.</summary>
+    internal float ShotLowestCm => _playerModel!.BodyLowest() * 100;
 
     /// <summary>Stands both fighters at these spots on the floor (centimetres), facing each other; the camera goes straight there.</summary>
     internal void ShotStand((int x, int z) you, (int x, int z) foe)
@@ -230,6 +242,15 @@ public partial class Arena
         RefreshMenu();
     }
 
+    /// <summary>Puts <paramref name="id"/> on a button of the run's, with levels taken ("AB" = Lv1 A, Lv2 B): for the command list's shots.</summary>
+    internal void ShotLearn(Slot slot, string id, string picks = "")
+    {
+        var move = Find(id);
+        _run.Player.Assign(slot, move);
+        _run.Player.ClearPicks(move);
+        for (int i = 0; i < picks.Length; i++) _run.Player.AddPick(move, _run.Upgrades.At(id, i + 1)[picks[i] - 'A']);
+    }
+
     /// <summary>A button (or null: Enter) on the run's current screen, as a press would.</summary>
     internal void ShotRunPress(Slot? slot)
     {
@@ -250,7 +271,7 @@ public partial class Arena
     internal long ShotInkAge => _physicsFrame - _inkFlashFrame;
 
     /// <summary>A KO's flash, as a knockout would start one (refused within a second of the last: false).</summary>
-    internal bool ShotKoFlash(int frames) => TryInkFlash(ko: true, frames);
+    internal bool ShotKoFlash(int frames) => TryInkFlash(frames);
 
     /// <summary>The run's fight ends now, as a press after its knockout would.</summary>
     internal void ShotFinishRunFight() => FinishRunFight();

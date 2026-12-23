@@ -49,6 +49,9 @@ public static class WordCheck
             Words.Door(kind);
             Words.Of("gives." + Words.DoorKey(kind));
         }
+        foreach (var e in Enum.GetValues<CommandEffect>()) Words.Effect(e);
+        Words.Of("word.hold");
+        Words.Of("word.or");
         foreach (var c in Enum.GetValues<Category>()) Words.Category(c);
         foreach (var key in Words.Missing) problems.Add($"{key}: not in {Words.Path}");
         if (Tips.All.Count == 0) problems.Add($"no tips in {Tips.Path}");

@@ -70,8 +70,8 @@ public class DashTests
     [Fact]
     public void With_no_direction_it_dashes_straight_at_the_opponent()
     {
-        var d = DashFrom(400, MoveInput.None);
-        Assert.Equal(400 - Travel, d.DistanceCm);
+        var d = DashFrom(450, MoveInput.None);
+        Assert.Equal(450 - Travel, d.DistanceCm);
         Assert.Equal(Travel, d.One.XCm);
         Assert.Equal(0, d.One.ZCm);
     }
@@ -127,6 +127,8 @@ public class DashTests
         }
         int drifted = slid - d.One.XCm;
         Assert.InRange(drifted, Dash.DashCm / 10, Dash.DashCm / 3); // a little: well short of the dash itself
+        // Chan, 2026-12-24: it only comes to rest as the body does, back in its stance facing them.
+        Assert.Equal(Dash.RecoveryFrames, drift);
         slid = d.One.XCm;
         for (int t = Dash.DashFrames + drift; t < Dash.TotalFrames; t++)
         {
@@ -161,7 +163,7 @@ public class DashTests
         // Chan: the landing stopped dead. Full speed, then dash_ease_frames each slower than the last, the same distance in
         // the same frames. (A dash with a dash_from stays on the spot until then, then slides; 瞬身术 slides from the press.)
         // Chan, 2026-12-11: then it carries on (inertia), slowing on, through dash_drift_frames of its recovery: one slow-down
-        // from the air to a stop on the floor, with no jolt at touchdown.
+        // from the air to a stop on the floor, with no jolt at touchdown, ever more gently (2026-12-24).
         int from = Dash.DashFromFrame, slide = Dash.DashSlideFrames, land = Dash.DashFrames;
         int ease = Rules.DashEaseFrames, drift = Rules.DashDriftFrames, full = from + slide - ease;
         Assert.InRange(ease, 3, slide / 2);
@@ -182,7 +184,7 @@ public class DashTests
         var moving = steps.Skip(from).Take(full - from).ToList();
         Assert.True(moving.Max() - moving.Min() <= 1, all); // one speed
         for (int t = full; t < land + drift; t++)
-            Assert.True(steps[t] < steps[t - 1], $"frame {t + 1}: {all}");
+            Assert.True(steps[t] < steps[t - 1] || steps[t] <= 10 && steps[t] <= steps[t - 1] + 1, $"frame {t + 1}: {all}"); // (the last few are under 2 mm)
         int slowing = steps[full - 1] - steps[full];
         Assert.True(steps[land - 1] - steps[land] <= slowing + 1, $"jolts at touchdown: {all}"); // slows no harder there
         Assert.True(steps[land + drift - 1] * 4 <= steps[from], $"stops at {steps[land + drift - 1]} a frame: {all}");

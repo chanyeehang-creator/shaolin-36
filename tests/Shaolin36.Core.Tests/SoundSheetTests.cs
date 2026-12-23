@@ -89,9 +89,15 @@ public class SoundSheetTests
         Assert.Equal(FeelSound.Hits, feel[FeelEvent.ClashLost].Sound);
         Assert.Equal(FeelSound.PerfectClash, feel[FeelEvent.PerfectClash].Sound);
         Assert.Equal(FeelSound.StunBreak, feel[FeelEvent.StunBreak].Sound);
+        // Chan (2026-12-23): a grab that catches has its own; one that touches but fails sounds like a block.
+        Assert.Equal(FeelSound.Grab, feel[FeelEvent.Grab].Sound);
+        Assert.Equal(FeelSound.Block, feel[FeelEvent.GrabBreak].Sound);
         var sheet = RealSheet();
+        Assert.Equal("sfx/grab.mp3", sheet.Of(SoundSheet.Grab).Single().File);
+        Assert.Single(sheet.Of(SoundSheet.HitLight));
         Assert.Equal("sfx/perfect_clash.mp3", sheet.Of(SoundSheet.PerfectClash).Single().File);
-        Assert.Equal("sfx/stun_break.mp3", sheet.Of(SoundSheet.StunBreak).Single().File);
+        // (Chan's playtest, 2026-12-23: the stun break and the finisher swapped recordings.)
+        Assert.Equal("sfx/finisher.mp3", sheet.Of(SoundSheet.StunBreak).Single().File);
         // The stun break's quick slowdown: 12 ticks at a third of the speed (0.6 s), after its freeze.
         Assert.Equal((12, 33), (feel[FeelEvent.StunBreak].SlowFrames, feel[FeelEvent.StunBreak].SlowPct));
     }
@@ -100,7 +106,7 @@ public class SoundSheetTests
     public void The_finisher_the_lianqi_sounds_and_the_roars_qi_attack_are_chans_recordings()
     {
         var sheet = RealSheet();
-        Assert.Equal("sfx/finisher.mp3", sheet.Of(SoundSheet.Finisher).Single().File);
+        Assert.Equal("sfx/stun_break.mp3", sheet.Of(SoundSheet.Finisher).Single().File);
         Assert.Equal("sfx/lianqi.mp3", sheet.Of(SoundSheet.Lianqi).Single().File);
         Assert.Equal("sfx/yijinjing_buff.mp3", sheet.Of(SoundSheet.LianqiBuff).Single().File);
         Assert.Equal("sfx/foxin_heal.mp3", sheet.Of(SoundSheet.LianqiHeal).Single().File);

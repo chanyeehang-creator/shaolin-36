@@ -208,7 +208,7 @@ namespace Shaolin36.Core.Poses
         public static (bool plantFeet, bool restOnFloor) Footing(Fighter f)
         {
             bool flying = f.IsInDashFlight;
-            return (!f.IsAirborne && !flying && !f.IsDown && !f.State.IsGroundState(), !flying);
+            return (!f.IsAirborne && !flying && !f.IsDown && !f.State.IsGroundState(), !flying && !f.IsAirborne);
         }
 
         private static int Lift(Duel duel, Fighter f) => duel.HeightCm(f) + duel.DashLiftCm(f) + duel.HopLiftCm(f) + duel.FallLiftCm(f);
