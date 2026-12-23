@@ -89,7 +89,12 @@ public class SoundSheetTests
         Assert.Equal(FeelSound.Hits, feel[FeelEvent.ClashLost].Sound);
         Assert.Equal(FeelSound.PerfectClash, feel[FeelEvent.PerfectClash].Sound);
         Assert.Equal(FeelSound.StunBreak, feel[FeelEvent.StunBreak].Sound);
+        // Chan (2026-12-23): a grab that catches has its own; one that touches but fails sounds like a block.
+        Assert.Equal(FeelSound.Grab, feel[FeelEvent.Grab].Sound);
+        Assert.Equal(FeelSound.Block, feel[FeelEvent.GrabBreak].Sound);
         var sheet = RealSheet();
+        Assert.Equal("sfx/grab.mp3", sheet.Of(SoundSheet.Grab).Single().File);
+        Assert.Single(sheet.Of(SoundSheet.HitLight));
         Assert.Equal("sfx/perfect_clash.mp3", sheet.Of(SoundSheet.PerfectClash).Single().File);
         // (Chan's playtest, 2026-12-23: the stun break and the finisher swapped recordings.)
         Assert.Equal("sfx/finisher.mp3", sheet.Of(SoundSheet.StunBreak).Single().File);

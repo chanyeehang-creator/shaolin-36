@@ -7,7 +7,7 @@
 # sound   = Chan's recordings (2026-12-14; files and timing in sounds.csv): hit (light, medium or heavy as the strike's weight
 #           is), heavy (the heavy hit whatever the weight), block, parry, finisher (the finishing hit, any hit), hits (both
 #           moves' hit sounds at once, each by its weight: Chan's clashes), perfect_clash, stun_break (an enemy's stun gauge
-#           broken). Made in game, placeholders until recorded: thud, smack, crack, ring, clang, gong, whoosh. none = silent.
+#           broken), grab (a grab catches). Made in game, placeholders until recorded: thud, smack, crack, ring, clang, gong, whoosh. none = silent.
 #           Each sound's pitch change is in sounds.csv (none for the finisher, the perfect clash and the stun break).
 # slow    = sim ticks the game then plays slowed (0-120). Only the screen slows; the rules still run tick by tick.
 #           The playtest slows for your own just dodge, an enemy's stun gauge broken and the knockout. The slowdown starts once
@@ -27,10 +27,10 @@ clash_lost,6,4,10,50,hits,0,,Lighter move is knocked aside in a clash (Chan: no 
 perfect_clash,14,8,35,110,perfect_clash,0,,Perfect clash: the showpiece film beat. Chan's perfect clash recording (Dec 2026)
 ko,20,10,40,90,finisher,15,25,The finishing hit (HP reaches 0), you or the enemy, whatever the hit: Chan's finisher recording, then one second at quarter speed as the winner plays its move out (2026-12-14)
 just_dodge,0,0,0,0,whoosh,30,,A strike passes through your 轻功 dash's invincible frames: 0.5 s of half speed and a light whoosh (+just_dodge_qi Qi)
-grab,4,2,0,0,smack,0,,A 擒拿 grab catches: a short grip beat while the hold starts
+grab,4,2,0,0,grab,0,,A 擒拿 grab catches: a short grip beat while the hold starts. Chan's grab recording (2026-12-23)
 throw,10,7,20,50,heavy,0,,The 擒拿 throw lands (the hold ran out)
 energy_cancel,10,6,20,90,gong,0,,Two pure energy moves meet and cancel out (狮吼功 into 狮吼功)
-grab_break,5,3,0,30,block,0,,A held fighter breaks out with a grab of their own (or slips a 龙爪手 that ran out of taps)
+grab_break,5,3,0,30,block,0,,A held fighter breaks out with a grab of their own (or slips a 龙爪手 that ran out of taps), or a grab touches a foe still too firm to catch: the block sound (Chan)
 wall,7,6,0,40,heavy,0,,Chan's walls: a fighter pushed by an attack slams into the edge of the floor (high stamina damage)
 land,0,4,0,40,thud,0,,A body knocked down or out hits the floor at the end of its fall (Chan: impact and weight; look only: the spark is ink dust, no freeze)
 stun_break,12,8,20,90,stun_break,12,33,Chan's stun gauge (Dec 2026): the hit that empties an enemy's stun gauge, so it's dizzy for rules.csv stun_dizzy_frames (not the KO hit). Chan's stun broken recording instead of the hit's own sound, then a quick slowdown for the moment (12 ticks at a third of the speed, 0.6 s, after the freeze). Freezes a little less than a perfect clash (Chan: the clash is the showpiece)

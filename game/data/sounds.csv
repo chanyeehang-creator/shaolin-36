@@ -8,6 +8,7 @@
 #          finisher = the finishing hit, you or the enemy beaten, whatever the hit (feel.csv ko; instead of its hit sound)
 #          perfect_clash = a perfect clash (feel.csv perfect_clash; Chan, Dec 2026). A plain clash plays both moves' hit sounds.
 #          stun_break = an enemy's stun gauge broken (feel.csv stun_break; Chan, Dec 2026), instead of that hit's own sound
+#          grab = a grab catches (feel.csv grab; Chan, 2026-12-23). One that touches but can't catch plays block.
 #          lianqi = a 炼气 heal or buff channelling, from its first frame (cut short if it's broken); lianqi_buff = the buff goes
 #            up (易筋经); lianqi_heal = the heal lands (佛心法). Each stops the channel sound.
 #          a move's id (techniques.csv) = that move's own sound, played as it comes out (纵云梯 zongyun_ti, 瞬身术 qinggong_dash,
@@ -49,6 +50,7 @@ qinggong_dash,sfx/shunshen_shu.mp3,155,0,0,2,,,瞬身术 sfx.mp3
 finisher,sfx/stun_break.mp3,45,0,0,0,,,Stun broken sfx.mp3 (2.8 s; peak -2 dB; its loudest moment 0.14 s after it starts): Chan's playtest swapped it with the stun break's (2026-12-23)
 perfect_clash,sfx/perfect_clash.mp3,87,0,0,0,,,Perfect clash sfx.mp3 (2.4 s; peak -1 dB)
 stun_break,sfx/finisher.mp3,27,0,0,0,,,finisher hit sfx.mp3: Chan's playtest swapped it with the finisher's (2026-12-23)
+grab,sfx/grab.mp3,0,0,0,2,,,Light hit variant.mp3 (Chan, 2026-12-23): a grab catches (its impact is at the very start)
 lianqi,sfx/lianqi.mp3,14,0,12,0,,,炼气sfx.mp3 (recorded very quietly: peak -26 dB, so as loud as it goes here)
 lianqi_buff,sfx/yijinjing_buff.mp3,0,0,6,0,,,易经筋 buff sfx.mp3 (recorded quieter: peak -9 dB)
 lianqi_heal,sfx/foxin_heal.mp3,4,0,3,0,,,佛心法 heal sfx.mp3 (peak -5 dB)

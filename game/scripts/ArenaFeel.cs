@@ -171,6 +171,7 @@ public partial class Arena
                 FeelSound.Finisher => SoundSheet.Finisher,
                 FeelSound.PerfectClash => SoundSheet.PerfectClash,
                 FeelSound.StunBreak => SoundSheet.StunBreak,
+                FeelSound.Grab => SoundSheet.Grab,
                 _ => null,
             };
             if (id == null) PlaySynth(row.Sound);
@@ -237,6 +238,7 @@ public partial class Arena
         FeelSound.Hits => FeelSound.Smack,
         FeelSound.PerfectClash => FeelSound.Clang,
         FeelSound.StunBreak => FeelSound.Gong,
+        FeelSound.Grab => FeelSound.Smack,
         _ => s,
     };
 
