@@ -13,9 +13,9 @@ public static class InkAtlas
 
     /// <summary>
     /// One mark: what ink.csv calls its shape; where it lies in the picture (left, top, width, height, 0..1); and its width, height and
-    /// contact point in metres when its ink would fill a solid blot one metre in radius.
+    /// contact point in metres when its ink would fill a solid blot one metre in radius; and its page (0 red and green, 1 blue and alpha).
     /// </summary>
-    public readonly record struct Cell(string Shape, Vector4 Rect, Vector4 Size);
+    public readonly record struct Cell(string Shape, Vector4 Rect, Vector4 Size, int Page);
 
     private static Texture2D? _texture;
     private static List<Cell>? _cells;
@@ -44,7 +44,7 @@ public static class InkAtlas
             var c = cell.AsGodotDictionary();
             float cw = c["w"].AsSingle(), ch = c["h"].AsSingle(), per = Mathf.Sqrt(Mathf.Pi / c["ink"].AsSingle());
             cells.Add(new Cell(c["shape"].AsString(), new Vector4(c["x"].AsSingle() / w, c["y"].AsSingle() / h, cw / w, ch / h),
-                new Vector4(cw * per, ch * per, c["ax"].AsSingle() * per, c["ay"].AsSingle() * per)));
+                new Vector4(cw * per, ch * per, c["ax"].AsSingle() * per, c["ay"].AsSingle() * per), c["page"].AsInt32()));
         }
         return cells;
     }

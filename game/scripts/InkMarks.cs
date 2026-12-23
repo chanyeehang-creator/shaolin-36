@@ -13,16 +13,18 @@ namespace Shaolin36.Game;
 public partial class InkMarks : MultiMeshInstance3D
 {
     private const int Bursts = 24, Drops = 96;
-    private const int MaxCells = 64;   // the shader's CELLS
-    private const int MeshSplits = 6;  // so the backdrop can fold where the wall meets the floor
+    private const int MaxCells = 80;   // the shader's CELLS
     private const int WarmFrames = 3;
     // Two energies meeting: each burst ends this many of its radii ahead (the shader's CUT), with this much bare paper between them.
     private const float Cut = 0.9f, BareLineM = 0.07f;
     // In front of the fighters a burst stands this much nearer the camera than the contact point, clear of the body.
     private const float DotM = 0.020f;      // a spray's dot: about five pixels in radius from the fight camera
     private const float InFrontM = 0.3f;
+    private const float BiggestDropM = 0.12f;   // however big its burst (Chan: big drops look like a cartoon)
     // How many of a hit's droplets fly in front of the fighters when its burst is behind them: never upward, so never over a head.
     private const int FrontDrops = 3;
+
+    private const int Spreads = 8, OnFloor = 16, Upright = 32;   // (the shader's kinds)
 
     private readonly ShaderMaterial _ink;
     private readonly int[] _dropCells = InkAtlas.Shape("drop");
@@ -46,8 +48,7 @@ public partial class InkMarks : MultiMeshInstance3D
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
             CustomAabb = new Aabb(new Vector3(-50, -5, -50), new Vector3(100, 30, 100)),
         };
-        // (a flat square facing us, split so it can fold)
-        Multimesh.Mesh = new PlaneMesh { Size = new Vector2(2, 2), Orientation = PlaneMesh.OrientationEnum.Z, SubdivideWidth = MeshSplits - 1, SubdivideDepth = MeshSplits - 1 };
+        Multimesh.Mesh = new PlaneMesh { Size = new Vector2(2, 2), Orientation = PlaneMesh.OrientationEnum.Z };
         Multimesh.InstanceCount = Bursts + Drops;
         MaterialOverride = _ink;
         CastShadow = ShadowCastingSetting.Off;
@@ -60,9 +61,11 @@ public partial class InkMarks : MultiMeshInstance3D
         if (cells.Count > MaxCells) GD.PushError($"{InkAtlas.CellsPath}: {cells.Count} marks, the shader holds {MaxCells}");
         var rects = new Vector4[MaxCells];
         var sizes = new Vector4[MaxCells];
-        for (int i = 0; i < Math.Min(cells.Count, MaxCells); i++) (rects[i], sizes[i]) = (cells[i].Rect, cells[i].Size);
+        var pages = new float[MaxCells];
+        for (int i = 0; i < Math.Min(cells.Count, MaxCells); i++) (rects[i], sizes[i], pages[i]) = (cells[i].Rect, cells[i].Size, cells[i].Page);
         _ink.SetShaderParameter("cell_rect", rects);
         _ink.SetShaderParameter("cell_size", sizes);
+        _ink.SetShaderParameter("cell_page", pages);
     }
 
     /// <summary>A new fight: no mark is left.</summary>
@@ -85,8 +88,11 @@ public partial class InkMarks : MultiMeshInstance3D
         if (_clock >= _until) _until = -1;
     }
 
-    /// <summary>Once a drawn frame, the camera placed: how far from it the farther fighter's back is.</summary>
-    public void Frame(float behindM)
+    /// <summary>
+    /// Once a drawn frame, the camera placed: how far from it the farther fighter's back is, and how far the ink may lie toward +x, -x,
+    /// +z and -z before the room would cut it (<paramref name="ledge"/>: a low wall there, how far out and how high; zero: none).
+    /// </summary>
+    public void Frame(float behindM, Vector4 room, Vector2 ledge)
     {
         bool alive = _until >= 0;
         // The first frames draw the empty pool, so its shader is built while loading and not on the first hit.
@@ -95,6 +101,8 @@ public partial class InkMarks : MultiMeshInstance3D
         if (!alive) return;
         _ink.SetShaderParameter("clock", _clock);
         _ink.SetShaderParameter("behind_m", behindM);
+        _ink.SetShaderParameter("room", room);
+        _ink.SetShaderParameter("ledge", ledge);
     }
 
     /// <summary>
@@ -106,6 +114,11 @@ public partial class InkMarks : MultiMeshInstance3D
         if (row.Shape is InkSheet.Cross or InkSheet.Close or InkSheet.Apart or InkSheet.Meet)
         {
             Pair(row, sparkM * row.SizePct / 100f, at, blow, seed, camera);
+            return;
+        }
+        if (row.Shape == InkSheet.Blast)
+        {
+            Blast(row, sparkM * row.SizePct / 100f, at, seed, camera);
             return;
         }
         bool glanced = row.Shape == InkSheet.DropsOnly;
@@ -138,6 +151,7 @@ public partial class InkMarks : MultiMeshInstance3D
             var from = (ahead ? front : at) + fly * radius * (0.9f + 1.5f * dice.Share());
             float speed = radius * (0.10f + 0.16f * dice.Share());
             float size = radius * (0.05f + 0.09f * dice.Share() * dice.Share());
+            size = Mathf.Min(size, BiggestDropM);
             if (pigment > 0 && i % 2 == 0) size *= 0.5f;   // (a pigment's drops are flecks: they show without being big)
             Put(Bursts + _nextDrop, from, fly * speed, size, _dropCells[dice.Next(_dropCells.Length)], row.LifeFrames * (0.7f + 0.3f * dice.Share()),
                 !ahead, false, drop: true, i % 2 == 0 ? pigment : 0);
@@ -150,7 +164,7 @@ public partial class InkMarks : MultiMeshInstance3D
     /// A blow that didn't go in: small dots of ink off the contact point every way, as sparks fly, gone within <paramref name="reach"/>
     /// (metres). Two in three fly in front of the fighters, never upward (never over a head); the rest behind them.
     /// </summary>
-    private void Spray(InkRow row, float reach, Vector3 at, Vector3 front, ref Dice dice, int pigment)
+    private void Spray(InkRow row, float reach, Vector3 at, Vector3 front, ref Dice dice, int pigment, float dotSize = 1)
     {
         for (int i = 0; i < row.Drops; i++)
         {
@@ -160,7 +174,7 @@ public partial class InkMarks : MultiMeshInstance3D
             float flat = Mathf.Sqrt(1 - rise * rise);
             var fly = new Vector3(Mathf.Cos(turn) * flat, rise, Mathf.Sin(turn) * flat);
             float speed = reach * (0.06f + 0.10f * dice.Share());
-            float size = DotM * (0.6f + 0.8f * dice.Share());   // (the same small dots however far they fly)
+            float size = DotM * dotSize * (0.6f + 0.8f * dice.Share());   // (the same small dots however far they fly)
             Put(Bursts + _nextDrop, (ahead ? front : at) + fly * reach * (0.3f + 0.6f * dice.Share()), fly * speed, size, _dotCells[dice.Next(_dotCells.Length)],
                 row.LifeFrames * (0.6f + 0.4f * dice.Share()), !ahead, false, drop: true, i % 2 == 0 ? pigment : 0);
             _nextDrop = (_nextDrop + 1) % Drops;
@@ -213,6 +227,54 @@ public partial class InkMarks : MultiMeshInstance3D
     }
 
     /// <summary>
+    /// The explosion (Chan: only an enemy's stun gauge broken, and an enemy beaten): one of Chan's two, upright on the screen as it was
+    /// drawn, behind both fighters, and dots flying on out of it.
+    /// </summary>
+    private void Blast(InkRow row, float radius, Vector3 at, uint seed, Vector3 camera)
+    {
+        var blasts = InkAtlas.Shape(InkSheet.Blast);
+        if (blasts.Length == 0) return;
+        var dice = new Dice(seed);
+        var look = (at - camera).Normalized();
+        var right = look.Cross(Vector3.Up).Normalized();
+        var tilted = right.Rotated(look, Mathf.DegToRad(16) * (dice.Share() - 0.5f));
+        PutBurst(at, dice.Next(2) == 1 ? tilted : -tilted, radius, blasts[dice.Next(blasts.Length)], row.LifeFrames, dice.Next(2) == 1);
+        Spray(row, radius, at, at - look * InFrontM, ref dice, 0, dotSize: 2);
+    }
+
+    /// <summary>The knockout's ink on the floor under the one beaten: it spreads to <paramref name="row"/>'s size (cm) over its life, and stays.</summary>
+    public void Spill(InkRow row, Vector3 at, uint seed)
+    {
+        var spills = InkAtlas.Shape(InkSheet.Spill);
+        if (spills.Length == 0) return;
+        var dice = new Dice(seed);
+        float turn = Mathf.Tau * dice.Share();
+        at.Y = 0;
+        Put(_nextBurst, at, new Vector3(Mathf.Cos(turn), 0, Mathf.Sin(turn)), row.SizePct / 100f, spills[dice.Next(spills.Length)], row.LifeFrames, true, false,
+            drop: false, 0, lies: OnFloor | Spreads);
+        _nextBurst = (_nextBurst + 1) % Bursts;
+        _until = float.MaxValue;
+    }
+
+    /// <summary>
+    /// A body slammed into the edge at <paramref name="at"/>: a splat flat against it, its ink running down. <paramref name="inward"/>:
+    /// from the edge into the room. Seen from behind that edge, it would hide the fight: it lies on the floor instead, running outward.
+    /// </summary>
+    public void Splat(InkRow row, float sparkM, Vector3 at, Vector3 inward, uint seed, Vector3 camera)
+    {
+        var splats = InkAtlas.Shape(InkSheet.Splat);
+        if (splats.Length == 0) return;
+        var dice = new Dice(seed);
+        bool faces = (camera - at).Dot(inward) > 0;
+        if (!faces) at.Y = 0;
+        float radius = sparkM * row.SizePct / 100f;
+        Put(_nextBurst, at, inward.Cross(Vector3.Up), radius, splats[dice.Next(splats.Length)], row.LifeFrames, true, false, drop: false, 0, lies: faces ? Upright : OnFloor);
+        _nextBurst = (_nextBurst + 1) % Bursts;
+        _until = Mathf.Max(_until, _clock + row.LifeFrames);
+        Spray(row, radius, at, at + inward * InFrontM, ref dice, 0);
+    }
+
+    /// <summary>
     /// A body landing at <paramref name="at"/>: hairlines sweeping out low over the floor on both sides of it as far as the row's size of
     /// <paramref name="sparkM"/>, drying from the body outward, and small dots.
     /// </summary>
@@ -245,9 +307,9 @@ public partial class InkMarks : MultiMeshInstance3D
         _until = Mathf.Max(_until, _clock + life);
     }
 
-    private void Put(int slot, Vector3 at, Vector3 thrown, float radius, int cell, float life, bool behind, bool mirrored, bool drop, int pigment, bool cut = false)
+    private void Put(int slot, Vector3 at, Vector3 thrown, float radius, int cell, float life, bool behind, bool mirrored, bool drop, int pigment, bool cut = false, int lies = 0)
     {
-        Multimesh.SetInstanceTransform(slot, new Transform3D(new Basis(thrown, new Vector3(radius, cell, _clock), new Vector3(life, (behind ? 1 : 0) + (drop ? 2 : 0) + (cut ? 4 : 0), (mirrored ? 1 : 0) + 2 * pigment)), at));
+        Multimesh.SetInstanceTransform(slot, new Transform3D(new Basis(thrown, new Vector3(radius, cell, _clock), new Vector3(life, (behind ? 1 : 0) + (drop ? 2 : 0) + (cut ? 4 : 0) + lies, (mirrored ? 1 : 0) + 2 * pigment)), at));
     }
 
     /// <summary>A mark's own small dice, from its seed: never the game's (the sounds use those).</summary>

@@ -21,7 +21,7 @@ namespace Shaolin36.Core.Looks
             Floor = floor;
         }
 
-        /// <summary>The feel sheet's event; null = a strike's trail (<see cref="InkSheet.Trail"/>).</summary>
+        /// <summary>The feel sheet's event; null = a strike's trail (<see cref="InkSheet.Trail"/>) or the knockout's spill.</summary>
         public FeelEvent? Event { get; }
 
         /// <summary>The weight of strike this row is for; null = any.</summary>
@@ -49,9 +49,11 @@ namespace Shaolin36.Core.Looks
     {
         public const int MaxDrops = 32;
         public const int MaxLife = 20;
+        /// <summary>A wall's splat may last longer (Chan's brief).</summary>
+        public const int MaxSplatLife = 40;
         public const int MinSize = 10, MaxSize = 1000;
         public static readonly string[] Columns = { "event", "weight", "shape", "size", "drops", "life", "accent", "floor" };
-        public static readonly string[] Shapes = { "a", "b", DropsOnly, Cross, Close, Apart, Meet, Dust };
+        public static readonly string[] Shapes = { "a", "b", DropsOnly, Cross, Close, Apart, Meet, Dust, Blast, Splat };
         /// <summary>No burst: the blow didn't go in (armor, poise that held, a block, a parry), so only droplets fly off the contact point (Chan).</summary>
         public const string DropsOnly = "none";
         /// <summary>Two brush arcs crossing (a clash), closing from both sides (a grab), or thrown apart (one broken).</summary>
@@ -60,6 +62,12 @@ namespace Shaolin36.Core.Looks
         public const string Meet = "meet";
         /// <summary>Hairlines sweeping out low over the floor (a body landing).</summary>
         public const string Dust = "dust";
+        /// <summary>The explosion (an enemy's stun gauge broken, an enemy beaten).</summary>
+        public const string Blast = "blast";
+        /// <summary>Flat against the edge of the floor, running down (a body slammed into the wall).</summary>
+        public const string Splat = "splat";
+        /// <summary>The row, and its shape, of the ink spreading under the one beaten: its size is its radius in cm.</summary>
+        public const string Spill = "spill";
         /// <summary>The spark (cm) a row's size is measured against when its event has none in feel.csv (a grab): a light hit's.</summary>
         public const int NoSparkCm = 25;
         /// <summary>The trail rows' event, and the shapes a trail can have.</summary>
@@ -80,6 +88,9 @@ namespace Shaolin36.Core.Looks
                 if (row.Event == null && row.Weight == weight) return row;
             return null;
         }
+
+        /// <summary>The ink that spreads under the one beaten; null if none.</summary>
+        public InkRow? SpillRow => _rows.Find(r => r.Shape == Spill);
 
         /// <summary>The mark for <paramref name="e"/> by a strike of <paramref name="weight"/>: its own weight's row, else the event's; null if none.</summary>
         public InkRow? For(FeelEvent e, Weight weight)
@@ -148,10 +159,10 @@ namespace Shaolin36.Core.Looks
                     return min;
                 }
 
-                bool trail = id == InkSheet.TrailEvent;
+                bool trail = id == InkSheet.TrailEvent, spill = id == InkSheet.Spill;
                 FeelEvent e = default;
-                if (!trail && !FeelSheet.EventNames.TryGetValue(id, out e))
-                    errors.Add($"line {line}: unknown event '{id}' (expected {InkSheet.TrailEvent} or one of {string.Join(", ", FeelSheet.EventNames.Keys)})");
+                if (!trail && !spill && !FeelSheet.EventNames.TryGetValue(id, out e))
+                    errors.Add($"line {line}: unknown event '{id}' (expected {InkSheet.TrailEvent}, {InkSheet.Spill} or one of {string.Join(", ", FeelSheet.EventNames.Keys)})");
                 Weight? weight = null;
                 switch (Cell("weight"))
                 {
@@ -163,12 +174,12 @@ namespace Shaolin36.Core.Looks
                 }
                 if (trail && weight == null) errors.Add($"line {line} ({id}, weight): a trail's row needs its strike's weight");
                 var shape = Cell("shape");
-                var shapes = trail ? InkSheet.TrailShapes : InkSheet.Shapes;
+                var shapes = trail ? InkSheet.TrailShapes : spill ? new[] { InkSheet.Spill } : InkSheet.Shapes;
                 if (Array.IndexOf(shapes, shape) < 0)
                     errors.Add($"line {line} ({id}, shape): unknown shape '{shape}' (expected one of {string.Join(", ", shapes)})");
                 int size = Number("size", InkSheet.MinSize, InkSheet.MaxSize);
                 int drops = Number("drops", 0, InkSheet.MaxDrops);
-                int life = Number("life", 1, InkSheet.MaxLife);
+                int life = Number("life", 1, shape == InkSheet.Splat ? InkSheet.MaxSplatLife : InkSheet.MaxLife);
                 var accent = Cell("accent");
                 if (accent.Length > 0 && Array.IndexOf(InkSheet.Accents, accent) < 0)
                     errors.Add($"line {line} ({id}, accent): must be {string.Join(", ", InkSheet.Accents)} or empty, got '{accent}'");
@@ -176,7 +187,7 @@ namespace Shaolin36.Core.Looks
                     errors.Add($"line {line} ({id}, floor): must be true or false, got '{Cell("floor")}'");
                 if (!seen.Add(id + "/" + Cell("weight")))
                     errors.Add($"line {line}: a second row for '{id}' {Cell("weight")}".TrimEnd());
-                if (errors.Count == before) rows.Add(new InkRow(trail ? (FeelEvent?)null : e, weight, shape, size, drops, life, accent, floor));
+                if (errors.Count == before) rows.Add(new InkRow(trail || spill ? (FeelEvent?)null : e, weight, shape, size, drops, life, accent, floor));
             }
             return new Result(errors.Count == 0 ? new InkSheet(rows) : null, errors);
         }

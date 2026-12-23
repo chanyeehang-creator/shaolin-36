@@ -229,7 +229,7 @@ word.after,After,之后,draft
 word.techniques,Techniques,绝技,chan
 word.defeat,Defeat,败,chan
 word.victory,Victory,胜,chan
-word.first_launch,Clashes and knockouts flash the whole screen. Reduce Flashing is in the pause menu (F11).,对招与击倒时，全屏会闪光。可在暂停菜单里减少，或按 F11。,draft
+word.first_launch,Knockouts flash the whole screen. Reduce Flashing is in the pause menu (F11).,击倒时，全屏会闪光。可在暂停菜单里减少，或按 F11。,draft
 word.chamber,Chamber {0},第{0}房,chan
 word.first_technique,First Technique,入门绝技,draft
 word.new_technique,New Technique,新绝技,draft

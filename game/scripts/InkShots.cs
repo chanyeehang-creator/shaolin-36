@@ -118,20 +118,20 @@ public partial class InkShots : Node
     }
 
     /// <summary>Every frame from now until the mark is gone, and what it covers.</summary>
-    private async Task Record(Arena arena, string name, string was)
+    private async Task Record(Arena arena, string name, string was, int tail = TailFrames)
     {
         var shots = new List<Image> { Grab() };
         double covered = await Covers(arena);
         int frozen = arena.ShotClock.FrozenFor;
-        for (int i = 0; i < frozen + TailFrames; i++)
+        for (int i = 0; i < frozen + tail; i++)
         {
             await Frames(1);
             shots.Add(Grab());
         }
         var folder = System.IO.Path.Combine(_folder, name);
         System.IO.Directory.CreateDirectory(folder);
-        await Task.Run(() => Parallel.For(0, shots.Count, new ParallelOptions { MaxDegreeOfParallelism = 3 }, i => shots[i].SavePng(System.IO.Path.Combine(folder, $"{i:00}.png"))));
-        System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "film.json"), $"{{\"event\": \"{was}\", \"frozen\": {frozen}, \"covered\": {covered.ToString(System.Globalization.CultureInfo.InvariantCulture)}}}");
+        await Task.Run(() => Parallel.For(0, shots.Count, new ParallelOptions { MaxDegreeOfParallelism = 3 }, i => shots[i].SavePng(System.IO.Path.Combine(folder, $"{i:000}.png"))));
+        System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "film.json"), $"{{\"event\": \"{was}\", \"frozen\": {frozen}, \"tail\": {tail}, \"covered\": {covered.ToString(System.Globalization.CultureInfo.InvariantCulture)}}}");
         GD.Print($"ink-shots: {name}: {was}, {frozen} frozen frames, {covered:0.00}% of the screen");
         arena.QueueFree();
         await Frames(2);
@@ -152,6 +152,16 @@ public partial class InkShots : Node
         ("grab", FeelEvent.Grab, "novice", "qinna_shou", "", 0, 85, 0),
         ("grab_break", FeelEvent.GrabBreak, "novice", "qinna_shou", "qinna_shou", 0, 85, 0),
         ("grab_firm", FeelEvent.GrabBreak, "monk", "qinna_shou", "", 0, 85, 0),
+        ("stun", FeelEvent.StunBreak, "novice", "luohan_quan_1", "", 0, 105, 0),
+        ("ko", FeelEvent.Ko, "novice", "tiesha_zhang", "", 0, 105, 0),
+        ("ko_you", FeelEvent.Ko, "monk", "", "luohan_quan_1", 0, 105, 0),
+        ("perfect", FeelEvent.PerfectClash, "monk", "luohan_quan_1", "tiesha_zhang", -15, 105, 0),
+        ("wall", FeelEvent.Wall, "novice", "huxing_quan_1", "", 0, 105, 0),
+        ("wall_you", FeelEvent.Wall, "monk", "", "huxing_quan_1", 0, 105, 0),
+        ("near_back", FeelEvent.HeavyHit, "novice", "tiesha_zhang", "", 0, 100, 0),
+        ("near_side", FeelEvent.HeavyHit, "novice", "tiesha_zhang", "", 0, 100, 0),
+        ("near_corner", FeelEvent.HeavyHit, "novice", "tiesha_zhang", "", 0, 100, 0),
+        ("stun_corner", FeelEvent.StunBreak, "novice", "luohan_quan_1", "", 0, 100, 0),
         ("energy", FeelEvent.EnergyCancel, "monk", "shihou_gong", "shihou_gong", 0, 190, 100),
     };
 
@@ -211,15 +221,31 @@ public partial class InkShots : Node
                 bool breaking = e.Name == "grab_break";   // (the foe grabs you, and you grab your way out)
                 arena.Script = d =>
                 {
-                    bool you = breaking ? d.One.State == FighterState.Grabbed && d.Tick % 3 == 0 : d.Tick == youAt;
+                    bool you = e.Mine != "" && (breaking ? d.One.State == FighterState.Grabbed && d.Tick % 3 == 0 : d.Tick == youAt);
                     bool foe = e.Theirs != "" && (breaking ? d.Tick == 40 : d.Tick == foeAt);
                     return new ShotInput(you ? SlotInput.Press(mine) : SlotInput.None, MoveInput.None, foe ? SlotInput.Press(mine) : SlotInput.None, MoveInput.None);
                 };
                 _view.AddChild(arena);
                 arena.ReduceFlashing = false;
                 arena.ShotSideOn = side;
-                arena.ShotPractice(e.Foe, (mine, e.Mine), e.Theirs == "" ? null : (mine, e.Theirs));
-                arena.ShotStand((-e.Apart / 2, 0), (e.Apart / 2, 0));
+                arena.ShotPractice(e.Foe, e.Mine == "" ? null : (mine, e.Mine), e.Theirs == "" ? null : (mine, e.Theirs));
+                // (another room than the practice one, by its name: moongate, buddhahall, summit)
+                if (Enum.GetValues<ChamberRoom.RoomKind>().Where(k => _only.Contains(k.ToString().ToLowerInvariant())).ToArray() is { Length: > 0 } kinds)
+                    arena.ShotBuildRoom(kinds[0], kinds[0] != ChamberRoom.RoomKind.MoonGate);
+                int edge = arena.ShotDuel.ArenaWidthCm / 2;
+                // ( the camera looks past you at the foe)
+                var (you0, foe0) = e.Name switch
+                {
+                    "wall" or "near_back" => ((edge - 15 - e.Apart, 0), (edge - 15, 0)),
+                    "wall_you" => ((15 - edge, 0), (e.Apart + 15 - edge, 0)),
+                    "near_side" => ((-e.Apart / 2, edge - 10), (e.Apart / 2, edge - 10)),
+                    "near_corner" or "stun_corner" => ((edge - 20 - e.Apart, edge - 10), (edge - 20, edge - 10)),
+                    _ => ((-e.Apart / 2, 0), (e.Apart / 2, 0)),
+                };
+                arena.ShotStand(you0, foe0);
+                if (e.Want == FeelEvent.StunBreak) arena.ShotDuel.Two.TakeStunDamage(arena.ShotDuel.Two.MaxStunGauge - 1);
+                if (e.Name == "ko") arena.ShotDuel.Two.TakeHit(arena.ShotDuel.Two.Hp - 1, 0);
+                if (e.Name == "ko_you") arena.ShotDuel.One.TakeHit(arena.ShotDuel.One.Hp - 1, 0);
                 arena.ShotGlyphs ??= GlyphSet.Keyboard;
                 arena.ShotInkHeld = ink;
                 if (e.Qi > 0)
@@ -241,7 +267,7 @@ public partial class InkShots : Node
                 for (int i = 0; i < 260 && !done; i++) await Frames(1);
                 if (done)
                 {
-                    await Record(arena, $"{e.Name}{(side ? "_side" : "")}{(ink ? "_ink" : "")}", e.Want?.ToString() ?? "Land");
+                    await Record(arena, $"{e.Name}{(side ? "_side" : "")}{(ink ? "_ink" : "")}", e.Want?.ToString() ?? "Land", e.Want switch { FeelEvent.Ko => 111, FeelEvent.StunBreak or FeelEvent.Wall => 55, _ => TailFrames });
                     break;
                 }
                 GD.Print($"ink-shots: {e.Name}: got '{seen}' with the foe {e.FoeAfter + off} ticks after");
@@ -328,7 +354,7 @@ public partial class InkShots : Node
             }
             var folder = System.IO.Path.Combine(_folder, $"miss_{what}{(side ? "_side" : "")}");
             System.IO.Directory.CreateDirectory(folder);
-            for (int i = 0; i < shots.Count; i++) shots[i].SavePng(System.IO.Path.Combine(folder, $"{i:00}.png"));
+            for (int i = 0; i < shots.Count; i++) shots[i].SavePng(System.IO.Path.Combine(folder, $"{i:000}.png"));
             System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "film.json"), "{\"event\": \"Miss\", \"frozen\": 0, \"covered\": 0}");
             GD.Print($"ink-shots: miss_{what}: {shots.Count} frames");
             arena.QueueFree();

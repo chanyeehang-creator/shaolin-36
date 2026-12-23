@@ -43,6 +43,9 @@ public class InkSheetTests
     [InlineData("hit,,a,0,3,14,,false,", "size")]
     [InlineData("hit,,a,100,33,14,,false,", "drops")]
     [InlineData("hit,,a,100,3,21,,false,", "life")]
+    [InlineData("wall,,splat,100,3,41,,false,", "life")]
+    [InlineData("spill,,b,100,0,20,,true,", "shape")]
+    [InlineData("ko,,spill,100,0,20,,true,", "shape")]
     [InlineData("hit,,a,100,3,14,cinnabar,false,", "accent")]
     [InlineData("hit,,a,100,3,14,,maybe,", "floor")]
     [InlineData("hit,,a,100,3,14,,false,\nhit,,b,100,3,14,,false,", "a second row")]
@@ -66,11 +69,16 @@ public class InkSheetTests
         foreach (var e in new[] { FeelEvent.ArmorHit, FeelEvent.Block, FeelEvent.PerfectParry })
             Assert.Equal(InkSheet.DropsOnly, result.Sheet!.For(e, Weight.Heavy)!.Shape);
         foreach (var e in new[] { FeelEvent.Throw, FeelEvent.EmpoweredHit, FeelEvent.ClashRecoil, FeelEvent.ClashBreak, FeelEvent.ClashLost, FeelEvent.Grab,
-                     FeelEvent.GrabBreak, FeelEvent.EnergyCancel, FeelEvent.Land })
+                     FeelEvent.GrabBreak, FeelEvent.EnergyCancel, FeelEvent.Land, FeelEvent.PerfectClash })
             Assert.NotNull(result.Sheet!.For(e, Weight.Medium));
         Assert.NotNull(result.Sheet!.Trail(Weight.Medium));
         Assert.NotNull(result.Sheet!.Trail(Weight.Heavy));
         Assert.Null(result.Sheet!.Trail(Weight.Light));
-        Assert.All(result.Sheet.Rows, r => Assert.InRange(r.LifeFrames, 1, 20));
+        // The explosion is the stun break's and the knockout's alone (Chan).
+        Assert.Equal(new[] { FeelEvent.Ko, FeelEvent.StunBreak }, result.Sheet.Rows.Where(r => r.Shape == InkSheet.Blast).Select(r => r.Event!.Value).OrderBy(e => e.ToString()));
+        Assert.Equal(InkSheet.Splat, result.Sheet.For(FeelEvent.Wall, Weight.Medium)!.Shape);
+        Assert.NotNull(result.Sheet.SpillRow);
+        // Gone within 20 frames; a wall's splat within 40.
+        Assert.All(result.Sheet.Rows, r => Assert.InRange(r.LifeFrames, 1, r.Shape == InkSheet.Splat ? 40 : 20));
     }
 }

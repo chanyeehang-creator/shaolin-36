@@ -8,7 +8,8 @@ all it takes to change the look.
 
 Red is the mark's shape with its soft edge, so its outline stays clean at any size. Green is its wear: a pixel's value says when it
 disappears (0 first, 255 last). The shader draws a pixel of the shape while its wear is over one number per mark; raising that number
-wears the mark away. The values are spread evenly, so half way through its life half of the mark's ink is gone. Blue is empty.
+wears the mark away. The values are spread evenly, so half way through its life half of the mark's ink is gone. Blue and alpha are the
+same two for a second page of marks (PAGE_TWO), laid over the first.
 """
 import glob
 import json
@@ -37,8 +38,15 @@ SHEETS = {
     "e-droplets": (5, 4, 0, "drop"),
     "h-arcs": (4, 3, 38, "arc"),
     "h-hairlines": (4, 3, 0, "line"),
+    "f-spills": (2, 2, 0, "spill"),
+    "g-wall-splats": (2, 2, 0, "splat"),
+    "i-explosion-1": (1, 1, 0, "blast"),
+    "i-explosion-2": (1, 1, 0, "blast"),
 }
 # What ink.csv calls a mark's shape: its sheet's letter, but the strokes by their kind.
+PAGE_TWO = ("splat", "blast")
+# An explosion's sheet is full to its edges: its spikes are cut to points of uneven length this close to them (of its height).
+RAGGED = 0.2
 STROKES = ("claw", "claw", "thin", "thin", "broad", "broad")
 
 
@@ -105,6 +113,13 @@ def mark(job):
     box = cover.point(lambda v: 255 if v >= DARK else 0).getbbox()
     cover = cover.crop((box[0] - 2, box[1] - 2, box[2] + 2, box[3] + 2))
     w, h = cover.size
+    if kind == "blast":
+        ends, bits = streaks(seed + 4, 170), cover.load()
+        for y in range(h):
+            for x in range(w):
+                rim = min(x, y, w - 1 - x, h - 1 - y) / (RAGGED * h)
+                if rim < 1 and bits[x, y] and rim < 0.04 + 0.96 * ends(math.atan2(y - h / 2, x - w / 2)):
+                    bits[x, y] = 0
     depth = depth_of(cover)
     deepest = depth.getextrema()[1]
     # The contact point: the middle of the thickest ink.
@@ -130,8 +145,15 @@ def mark(job):
         # Thin parts and far ends go first, unevenly from bristle to bristle; the densest ink lasts longest.
         # (Each bristle also breaks along its length, so the body opens up and doesn't only shrink.)
         out_by = math.hypot(x, y)
+        if kind == "blast":
+            # The core opens to paper from the middle; the spikes break into bristles, thin ones first, and outlast it.
+            lasts[i] = (0.55 * min(out_by / (0.45 * reach), 1.0) + 0.12 * min(d[i] / 12, 1.0) + 0.18 * fine(way) + 0.10 * coarse(way)
+                        + 0.14 * along(out_by * 0.03 + 5 * coarse(way)))
+            continue
         lasts[i] = (0.36 * min(d[i] / (deepest * 0.6), 1.0) + 0.24 * (1 - out_by / reach) + 0.24 * coarse(way + out_by * 0.0015)
                     + 0.20 * fine(way) + 0.16 * along(out_by * 0.05 + 5 * coarse(way)) + 0.05 * c[i] / 255)
+        if kind == "splat" and y > 1.35 * deepest and abs(x) < 1.2 * deepest:
+            lasts[i] += 0.5   # (its runs of ink are the last to dry)
     out = bytearray(w * h)
     for rank, i in enumerate(sorted(ink, key=lambda i: (lasts[i], i))):
         out[i] = 1 + rank * 255 // len(ink)
@@ -179,33 +201,35 @@ def jobs():
             cut = sum(rim.histogram()[:DARK])
             if cut:
                 print(f"NOTE: {name} {n}: {cut} px of ink run over the edge of its square")
-            yield f"{kind if name[0] == 'h' else name[0]}{n}", cell, turn, kind, 1000 * ord(name[0]) + n + (500 if kind == "line" else 0)
+            yield f"{kind if name[0] == 'h' else name[0]}{name[-1] if kind == 'blast' else n}", cell, turn, kind, 1000 * ord(name[0]) + n + ord(name[-1]) * (kind == "blast") + (500 if kind == "line" else 0)
 
 
 def main():
     with ProcessPoolExecutor(6) as pool:
         marks = list(pool.map(mark, list(jobs())))
-    # Shelves, the tallest first.
-    x = y = shelf = 0
-    places = {}
-    for m in sorted(marks, key=lambda m: (-m[3], m[0])):
-        w, h = m[2] + 2 * GAP, m[3] + 2 * GAP
-        if x + w > WIDE:
-            x, y, shelf = 0, y + shelf, 0
-        places[m[0]] = (x + GAP, y + GAP)
-        x, shelf = x + w, max(shelf, h)
-    tall = 256
-    while tall < y + shelf:
-        tall *= 2
-    if tall > WIDE:
-        sys.exit(f"The marks need {y + shelf} rows; the atlas holds {WIDE}.")
-    atlas = Image.new("RGB", (WIDE, tall))
+    # Shelves, the tallest first, on each page.
+    places, tall = {}, 256
+    for page in (0, 1):
+        x = y = shelf = 0
+        for m in sorted((m for m in marks if (m[1] in PAGE_TWO) == (page == 1)), key=lambda m: (-m[3], m[0])):
+            w, h = m[2] + 2 * GAP, m[3] + 2 * GAP
+            if x + w > WIDE:
+                x, y, shelf = 0, y + shelf, 0
+            places[m[0]] = (x + GAP, y + GAP)
+            x, shelf = x + w, max(shelf, h)
+        while tall < y + shelf:
+            tall *= 2
+        if tall > WIDE:
+            sys.exit(f"Page {page + 1} of the marks needs {y + shelf} rows; the atlas holds {WIDE}.")
+    pages = [Image.new("RGB", (WIDE, tall)) for _ in range(2)]
     cells = []
     for name, kind, w, h, ax, ay, ink, picture in marks:
         px, py = places[name]
-        atlas.paste(picture, (px - GAP, py - GAP))
+        page = 1 if kind in PAGE_TWO else 0
+        pages[page].paste(picture, (px - GAP, py - GAP))
         shape = STROKES[int(name[1:]) - 1] if kind == "stroke" else name[0] if kind == "burst" else kind
-        cells.append(dict(name=name, kind=kind, shape=shape, x=px, y=py, w=w, h=h, ax=round(ax, 1), ay=round(ay, 1), ink=ink))
+        cells.append(dict(name=name, kind=kind, shape=shape, page=page, x=px, y=py, w=w, h=h, ax=round(ax, 1), ay=round(ay, 1), ink=ink))
+    atlas = Image.merge("RGBA", pages[0].split()[:2] + pages[1].split()[:2])
     atlas.save(os.path.join(HERE, "ink_atlas.png"), optimize=True)
     with open(os.path.join(HERE, "ink_atlas.json"), "w", encoding="utf8", newline="\n") as f:
         f.write('{"width": %d, "height": %d, "cells": [\n' % (WIDE, tall))
@@ -216,7 +240,7 @@ def main():
         shown = [c for c in cells if c["name"] in ("a1", "b1", "d2", "d4", "d6")]
         page = Image.new("L", (6 * 800, len(shown) * 420), 255)
         for r, c in enumerate(shown):
-            piece = atlas.crop((c["x"], c["y"], c["x"] + c["w"], c["y"] + c["h"]))
+            piece = pages[c["page"]].crop((c["x"], c["y"], c["x"] + c["w"], c["y"] + c["h"]))
             for k in range(6):
                 shape, wear, _ = piece.split()
                 left = ImageChops.darker(shape.point(lambda v: 255 if v >= DARK else 0), wear.point(lambda v: 255 if v > 255 * k / 6 else 0))

@@ -25,7 +25,7 @@ clash_recoil,8,5,15,70,hits,0,,Same-weight clash: both bounce off (Chan: no clas
 clash_break,9,6,15,70,hits,0,,Heavier move wins its clash and lands its hit (Chan: no clash sound of its own; both moves' hit sounds)
 clash_lost,6,4,10,50,hits,0,,Lighter move is knocked aside in a clash (Chan: no clash sound of its own; both moves' hit sounds)
 perfect_clash,14,8,35,110,perfect_clash,0,,Perfect clash: the showpiece film beat. Chan's perfect clash recording (Dec 2026)
-ko,20,10,40,90,finisher,15,25,The finishing hit (HP reaches 0), you or the enemy, whatever the hit: Chan's finisher recording, then one second at quarter speed as the winner plays its move out (2026-12-14)
+ko,26,10,40,90,finisher,15,25,The finishing hit (HP reaches 0), you or the enemy, whatever the hit: Chan's finisher recording, then one second at quarter speed as the winner plays its move out (2026-12-14). The page stays inverted for the hitstop's frames (26: Chan, 2026-12-24)
 just_dodge,0,0,0,0,whoosh,30,,A strike passes through your 轻功 dash's invincible frames: 0.5 s of half speed and a light whoosh (+just_dodge_qi Qi)
 grab,4,2,0,0,grab,0,,A 擒拿 grab catches: a short grip beat while the hold starts. Chan's grab recording (2026-12-23)
 throw,10,7,20,50,heavy,0,,The 擒拿 throw lands (the hold ran out)

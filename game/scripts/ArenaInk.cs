@@ -4,12 +4,11 @@ using Shaolin36.Core.Feel;
 namespace Shaolin36.Game;
 
 /// <summary>
-/// The Ink theme (phase 7; README.md:32, 02-interface.md:49-51): the page inverts while paused, on the run's defeat screen, for a
-/// perfect clash's freeze and for a KO's first frames, with a hard cut in and a hard cut out. The 3D world is turned over by a
+/// The Ink theme (phase 7; README.md:32, 02-interface.md:49-51): the page inverts while paused, on the run's defeat screen
+/// and for a KO's first frames (a perfect clash stays on paper: Chan, 2026-12-24), with a hard cut in and a hard cut out. The 3D world is turned over by a
 /// screen pass (ink_invert.gdshader) under the HUD; the HUD draws itself in the tokens' Ink values; the menus above are phase 8's.
 /// <para>
-/// Flashes (the clash and the KO) come at most once a second (Q27), and none at all with reduce flashing on (F11, saved for the
-/// next launch). Pause and defeat hold, so they always invert.
+/// A KO's flash comes at most once a second (Q27), and not at all with reduce flashing on (F11, saved for the next launch). Pause and defeat hold, so they always invert.
 /// </para>
 /// </summary>
 public partial class Arena
@@ -20,7 +19,6 @@ public partial class Arena
     private const string ReduceFlashingKey = "reduce_flashing";
 
     private ColorRect _inkPass = null!;
-    private bool _inkClash;          // a perfect clash's freeze is inverting the page
     private int _inkKoFrames;        // drawn frames the KO keeps the page inverted
     private long _inkFlashFrame = long.MinValue / 2;   // the physics frame the last flash began on
 
@@ -30,14 +28,14 @@ public partial class Arena
     /// <summary>The frame check's mask picture: its flat mask colours must not be turned over.</summary>
     internal bool ShotNoInkPass { get; set; }
 
-    /// <summary>Perfect clashes and knockouts don't invert the page (F11; saved in user://settings.cfg).</summary>
+    /// <summary>Knockouts don't invert the page (F11; saved in user://settings.cfg).</summary>
     public bool ReduceFlashing { get; set; }
 
     /// <summary>The theme the page is in this frame.</summary>
     private Brand.Theme PageTheme =>
         ShotInkHeld || (_menuOpen && !TitleUp) || (RunScreenUp && _run.Phase == Shaolin36.Core.Runs.RunPhase.Defeat) || InkFlashing ? Brand.Theme.Ink : Brand.Theme.Paper;
 
-    private bool InkFlashing => (_inkClash && _clock.IsFrozen) || _inkKoFrames > 0;
+    private bool InkFlashing => _inkKoFrames > 0;
 
     /// <summary>The screen pass, on a layer just under the HUD's (so the HUD and menus are never turned pixel by pixel).</summary>
     private void BuildInkPass(CanvasLayer hudLayer)
@@ -78,48 +76,35 @@ public partial class Arena
 
     private static Vector3 Rgb(Color c) => new(c.R, c.G, c.B);
 
-    /// <summary>After a tick: a perfect clash inverts the page for its freeze, a KO for its first frames (feel kit on, F3).</summary>
+    /// <summary>After a tick: a KO inverts the page for its first frames (feel kit on, F3).</summary>
     private void InkFlashFrom(System.Collections.Generic.IReadOnlyList<FeelCue> cues)
     {
         if (!_feelOn || ReduceFlashing) return;
         foreach (var cue in cues)
-        {
-            bool clash = cue.Event == FeelEvent.PerfectClash, ko = cue.Event == FeelEvent.Ko;
-            if ((clash || ko) && cue.Row.HitStopFrames > 0)
-            {
-                TryInkFlash(ko, cue.Row.HitStopFrames);
-                return;
-            }
-        }
+            if (cue.Event == FeelEvent.Ko) TryInkFlash(cue.Row.HitStopFrames);
     }
 
     /// <summary>
-    /// Inverts the page for a clash's freeze or a KO's <paramref name="koFrames"/>, unless the last flash began under a second
+    /// Inverts the page for a KO's <paramref name="frames"/>, unless the last flash began under a second
     /// ago (Q27). The KO has no freeze of its own (the fight is over, so it goes straight into its slowdown): it inverts for as
-    /// many drawn frames as its hit-stop would have been. False if refused.
+    /// many drawn frames as its hit-stop in feel.csv says. False if refused.
     /// </summary>
-    private bool TryInkFlash(bool ko, int koFrames)
+    private bool TryInkFlash(int frames)
     {
         if (_physicsFrame - _inkFlashFrame < Brand.InkFlashGapFrames) return false;
         _inkFlashFrame = _physicsFrame;
-        if (ko) _inkKoFrames = koFrames;
-        else _inkClash = true;
+        _inkKoFrames = frames;
         return true;
     }
 
-    /// <summary>Each physics frame the fight runs: the KO's inverted frames count down; a clash's ends with its freeze.</summary>
+    /// <summary>Each physics frame the fight runs: the KO's inverted frames count down.</summary>
     private void InkFlashTick()
     {
         if (_inkKoFrames > 0) _inkKoFrames--;
-        if (_inkClash && !_clock.IsFrozen) _inkClash = false;
     }
 
     /// <summary>A new fight: no flash carries over.</summary>
-    private void InkFlashReset()
-    {
-        _inkClash = false;
-        _inkKoFrames = 0;
-    }
+    private void InkFlashReset() => _inkKoFrames = 0;
 
     /// <summary>Once a drawn frame: the pass on or off and the HUD's colours, a hard cut either way.</summary>
     private void UpdatePage()

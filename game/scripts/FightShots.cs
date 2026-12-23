@@ -587,29 +587,25 @@ public partial class FightShots : Node
     }
 
     /// <summary>
-    /// Phase 7, the Ink theme, filmed by name: a perfect clash's freeze (ink_clash), the same with reduce flashing on
-    /// (ink_clash_calm), a knockout's first frames (ink_ko), the run's defeat screen (run_defeat), and a second flash refused
+    /// Phase 7, the Ink theme, filmed by name: a perfect clash's freeze (ink_clash; on paper since 2026-12-24),
+    /// a knockout's first frames (ink_ko), the run's defeat screen (run_defeat), and a second flash refused
     /// inside a second of the first (ink_gap). The pause menu (pause) is one of the standard scenes.
     /// </summary>
     private static IEnumerable<Scene> InkScenes()
     {
-        foreach (bool calm in new[] { false, true })
-        {
-            var clash = new ClashScript();
-            yield return new Scene
-            {
-                Name = calm ? "ink_clash_calm" : "ink_clash", ReduceFlashing = calm, Extra = true,
-                Note = calm ? "a perfect clash's freeze with reduce flashing on (F11): the page stays paper"
-                    : "your 罗汉拳 1 meets the monk's 铁砂掌 in a perfect clash: the 3rd of its 14 frozen frames, the page inverted",
-                Setup = clash.Setup,
-                Script = clash.Input,
-                FilmWhen = clash.Filmed,
-                MaxFrames = 1500,
-            };
-        }
+        var clash = new ClashScript();
         yield return new Scene
         {
-            Name = "ink_ko", Note = "you knock the monk out with 罗汉拳 1: the 3rd of the knockout's 20 inverted frames", Extra = true,
+            Name = "ink_clash", Extra = true,
+            Note = "your 罗汉拳 1 meets the monk's 铁砂掌 in a perfect clash: the 3rd of its 14 frozen frames, on paper",
+            Setup = clash.Setup,
+            Script = clash.Input,
+            FilmWhen = clash.Filmed,
+            MaxFrames = 1500,
+        };
+        yield return new Scene
+        {
+            Name = "ink_ko", Note = "you knock the monk out with 罗汉拳 1: the 3rd of the knockout's 26 inverted frames", Extra = true,
             Setup = a =>
             {
                 a.ShotPractice("monk");
@@ -762,6 +758,9 @@ public partial class FightShots : Node
         yield return MarkPairProbe("perf_clash", 9);
         yield return MarkPairProbe("perf_energy", 10);
         yield return MarkPairProbe("perf_land", 11);
+        yield return MarkPairProbe("perf_stun", 12);
+        yield return MarkPairProbe("perf_ko", 13);
+        yield return MarkPairProbe("perf_perfect", 14);
     }
 
     /// <summary>Where the two fighters stand for the room's pictures (centimetres): the camera looks at each side of the room in turn.</summary>
@@ -1163,7 +1162,9 @@ public partial class FightShots : Node
                 int cut = pairs / 10;   // (without the odd turn another program disturbed)
                 var kept = by.Skip(cut).Take(pairs - 2 * cut).ToList();
                 double mean = kept.Average(), off = Math.Sqrt(by.Sum(x => (x - by.Average()) * (x - by.Average())) / (pairs - 1) / pairs);
-                GD.Print($"{name}: {mean:+0.00;-0.00} ms of GPU a frame (give or take {off:0.00}; plain average {by.Average():+0.00;-0.00}), {pairs} pairs");
+                // (the turns without the mark: a warm or slowed-down laptop shows here first)
+                double bare = Enumerable.Range(0, pairs).Average(p => sums[2 * p + (p % 2 == 0 ? 0 : 1)]);
+                GD.Print($"{name}: {mean:+0.00;-0.00} ms of GPU a frame (give or take {off:0.00}; plain average {by.Average():+0.00;-0.00}), {pairs} pairs; {bare:0.00} ms without it");
                 return true;
             },
         };

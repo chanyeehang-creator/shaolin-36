@@ -4,6 +4,7 @@
 // The mesh is a flat strip facing us, its x along the path and its y across it.
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
+#include "ink_backdrop.gdshaderinc"
 
 const int POINTS = 24;
 uniform sampler2D atlas : filter_linear_mipmap, repeat_disable;
@@ -12,10 +13,8 @@ uniform vec3 ink : source_color;
 uniform vec3 path[POINTS];             // the limb's way, evenly spaced, oldest first (world)
 uniform float width_px = 0.0;          // across, on a screen 1080 pixels tall; 0 = nothing is drawn
 uniform float worn = 0.0;              // 0 = whole, 1 = gone
-uniform float behind_m = 10.0;
 
 const float DESIGN_HEIGHT = 1080.0;
-const float OVER_FLOOR = 0.02;
 const float SHAPE_EDGE = 0.4;
 const float DRY = 0.6;                 // under 1, the sheet's dry tail takes less of the way and its full ink more
 
@@ -39,10 +38,6 @@ void vertex() {
 		float metres_a_pixel = -2.0 * at.z / (PROJECTION_MATRIX[1][1] * DESIGN_HEIGHT);
 		float half_wide = 0.5 * width_px * metres_a_pixel * pow(along, 0.35);   // from nothing at the tail
 		at.xy += vec2(-way.y, way.x) * across * half_wide;
-		float reach = behind_m / -at.z;
-		vec3 ray = (INV_VIEW_MATRIX * vec4(at, 0.0)).xyz;
-		if (ray.y < -1e-4) reach = min(reach, (OVER_FLOOR - CAMERA_POSITION_WORLD.y) / ray.y);
-		at *= reach;
 		VERTEX = at;
 		vec4 clip = PROJECTION_MATRIX * vec4(at, 1.0);
 		POSITION = vec4(clip.xyz / clip.w, 1.0);
@@ -54,5 +49,6 @@ void fragment() {
 	vec2 mark = texture(atlas, UV).rg;
 	if (mark.r < SHAPE_EDGE || (worn > 0.0 && mark.g <= worn)) discard;
 	ALBEDO = ink;
+	DEPTH = ink_depth(1.0 / behind_m, SCREEN_UV, PROJECTION_MATRIX, INV_VIEW_MATRIX, CAMERA_POSITION_WORLD);
 	ROUGHNESS = 1.0;
 }

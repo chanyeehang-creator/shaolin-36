@@ -260,7 +260,7 @@ public partial class Arena
     internal long ShotInkAge => _physicsFrame - _inkFlashFrame;
 
     /// <summary>A KO's flash, as a knockout would start one (refused within a second of the last: false).</summary>
-    internal bool ShotKoFlash(int frames) => TryInkFlash(ko: true, frames);
+    internal bool ShotKoFlash(int frames) => TryInkFlash(frames);
 
     /// <summary>The run's fight ends now, as a press after its knockout would.</summary>
     internal void ShotFinishRunFight() => FinishRunFight();

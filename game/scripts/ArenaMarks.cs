@@ -43,6 +43,17 @@ public partial class Arena
     private const float SwungTrailM = 2.4f, SwingOutM = 0.7f;
     private static readonly float SwingStep = Mathf.DegToRad(12), SwingBack = Mathf.DegToRad(150);
 
+    // How far inside the floor's edge the ink stops (the posts stand on that edge), how far behind a body leaning past it, and how far past it at
+    // most, whatever an arm flung back does: the nearest wall is 0.85 out (ChamberRoom DoorWallOut). Metres.
+    private const float InsideEdgeM = 0.15f, BehindBodyM = 0.22f, PastEdgeM = 0.7f;
+    // The summit's low wall stands right at the edge: its cap from this far out, and its height with some of its top (seen
+    // from above; ChamberRoomSummit). Metres.
+    private const float LedgeOutM = 0.02f, LedgeHighM = 1.2f;
+    // A body beaten bleeds its ink once its hips are this low. Metres.
+    private const float SpillHipsM = 0.55f;
+    private readonly bool[] _spilt = { false, false };
+    private int _markHold;   // drawn frames the marks are still held on the knockout's inverted page, which has no hit-stop
+
     internal InkMarks? ShotMarks => _marks;
 
     /// <summary>The probe's: the old sparks for every event, as before the ink marks.</summary>
@@ -63,6 +74,8 @@ public partial class Arena
         _marks.Clear();
         foreach (var trail in _trails) trail.Clear();
         foreach (var limbs in _limbs) limbs.Clear();
+        _spilt[0] = _spilt[1] = false;
+        _markHold = 0;
         _striking[0] = _striking[1] = _landed[0] = _landed[1] = false;
     }
 
@@ -93,6 +106,11 @@ public partial class Arena
     private void MarksThisFrame(float frames, bool moved)
     {
         if (_marks == null) return;
+        if (_markHold > 0 && frames > 0)
+        {
+            _markHold--;
+            frames = 0;
+        }
         _marks.Advance(frames);
         foreach (var trail in _trails) trail.Advance(frames);
         if (!moved) return;
@@ -104,13 +122,14 @@ public partial class Arena
             LimbPoints(i == 0 ? _player : _opponent, now);
             kept.Insert(0, now);
             TrailThisTick((Side)i);
+            SpillThisTick(i);
         }
         for (int i = 0; i < _markCues.Count; i++)
         {
             var cue = _markCues[i];
             var (at, blow) = Contact(cue.Hit);
             uint seed = (uint)(_duel.Tick * 31 + (int)cue.Event * 7 + i);
-            if (cue.Event is FeelEvent.ClashRecoil or FeelEvent.ClashBreak or FeelEvent.ClashLost or FeelEvent.EnergyCancel)
+            if (cue.Event is FeelEvent.PerfectClash or FeelEvent.ClashRecoil or FeelEvent.ClashBreak or FeelEvent.ClashLost or FeelEvent.EnergyCancel)
             {
                 // Two strikes met: between the two fighters, as high as the hands (energy: the chest).
                 float high = cue.Event == FeelEvent.EnergyCancel ? StrikeHeight : at.Y;
@@ -118,13 +137,63 @@ public partial class Arena
                 at.Y += high;
                 blow = Toward(cue.Hit.Attacker).toward;
             }
-            _marks.Throw(_inkSheet!.For(cue.Event, cue.Hit.Technique.Weight)!, SparkM(cue.Row), at, blow, seed, _camera.GlobalPosition);
+            var row = _inkSheet!.For(cue.Event, cue.Hit.Technique.Weight)!;
+            float spark = SparkM(cue.Row);
+            if (cue.Event == FeelEvent.Ko)
+            {
+                _markHold = cue.Row.HitStopFrames - 1;
+                // You beaten: no explosion, a heavy blow's burst (Chan's brief).
+                if (cue.Hit.Defender == Side.One && _inkSheet.For(FeelEvent.HeavyHit, Weight.Heavy) is { } heavy) (row, spark) = (heavy, SparkM(_feel[FeelEvent.HeavyHit]));
+            }
+            if (row.Shape == InkSheet.Splat) SplatAtEdge(row, spark, cue.Hit.Defender, seed);
+            else _marks.Throw(row, spark, at, blow, seed, _camera.GlobalPosition);
         }
         _markCues.Clear();
         _landed[0] = _landed[1] = false;
     }
 
-    /// <summary>The probe's marks (FightShots.MarkCostProbe): 0 nothing, 1 a medium hit's, 2 a heavy hit's, 5 the old sparks, 6 one heavy trail, 7 a heavy hit and two trails, 8 a perfect parry's droplets, 9 a clash, 10 energies cancelling, 11 a landing.</summary>
+    /// <summary>The one beaten is all but on the floor: the ink spreads there.</summary>
+    private void SpillThisTick(int side)
+    {
+        if (_spilt[side] || !_feelOn || ShotOldSparks || !_duel[(Side)side].IsDown || _inkSheet!.SpillRow is not { } row) return;
+        var limbs = _limbs[side][0];
+        if (limbs[Hips].Y > SpillHipsM) return;
+        _spilt[side] = true;
+        _marks!.Spill(row, limbs[Hips].Lerp(limbs[Chest], 0.5f), (uint)(_duel.Tick * 31 + side));
+    }
+
+    /// <summary>The splat of a body slammed into the floor's edge: on the side it is nearest, as high as its chest.</summary>
+    private void SplatAtEdge(InkRow row, float sparkM, Side struck, uint seed)
+    {
+        var chest = _limbs[(int)struck][0][Chest];
+        var body = Floor(_duel[struck].Position);
+        var room = InkRoom();
+        bool alongX = Mathf.Abs(body.X) >= Mathf.Abs(body.Z);
+        var inward = alongX ? Vector3.Left * Mathf.Sign(body.X) : Vector3.Forward * Mathf.Sign(body.Z);
+        var at = chest;
+        if (alongX) at.X = body.X > 0 ? room.X : -room.Y;
+        else at.Z = body.Z > 0 ? room.Z : -room.W;
+        _marks!.Splat(row, sparkM, at, inward, seed, _camera.GlobalPosition);
+    }
+
+    /// <summary>How far the ink behind the fighters may lie toward +x, -x, +z and -z: the floor's edge, or just behind a body past it.</summary>
+    private Vector4 InkRoom()
+    {
+        float edge = _duel.ArenaWidthCm / 200f - InsideEdgeM;
+        var room = new Vector4(edge, edge, edge, edge);
+        Span<Vector3> points = stackalloc Vector3[Mannequin.BodyPointCount];
+        foreach (var body in new[] { _player, _opponent })
+        {
+            if (!body.Visible) continue;
+            body.BodyPoints(points);
+            foreach (var p in points)
+                room = new Vector4(Mathf.Max(room.X, p.X + BehindBodyM), Mathf.Max(room.Y, BehindBodyM - p.X), Mathf.Max(room.Z, p.Z + BehindBodyM), Mathf.Max(room.W, BehindBodyM - p.Z));
+        }
+        float most = edge + InsideEdgeM + PastEdgeM;
+        return room.Min(new Vector4(most, most, most, most));
+    }
+
+    /// <summary>The probe's marks (FightShots.MarkCostProbe): 0 nothing, 1 a medium hit's, 2 a heavy hit's, 5 the old sparks, 6 one heavy trail, 7 a heavy hit and two trails, 8 a perfect parry's droplets, 9 a clash, 10 energies cancelling, 11 a landing, 12 the stun break's explosion, 13 the knockout's with its spill and a heavy trail, 14 a perfect clash.</summary>
     internal void ShotMarkNow(int kind)
     {
         _marks!.Clear();
@@ -136,11 +205,12 @@ public partial class Arena
             LandingMark(Floor(_duel.Two.Position), Side.Two);
             return;
         }
-        if (kind is 6 or 7)
+        if (kind == 13) _marks.Spill(_inkSheet!.SpillRow!, Floor(_duel.Two.Position), 1);
+        if (kind is 6 or 7 or 13)
         {
             // A swing as long as they come, over the head and down to the contact point.
             var row = _inkSheet!.Trail(Weight.Heavy)!;
-            for (int t = 0; t < kind - 5; t++)
+            for (int t = 0; t < (kind == 7 ? 2 : 1); t++)
             {
                 var way = new List<Vector3>();
                 for (int k = 0; k <= 12; k++) way.Add(at + Vector3.Left * 0.8f + new Vector3(-Mathf.Cos(k * 0.2f) * (t == 0 ? 1 : -1), Mathf.Sin(k * 0.2f), 0) * 0.9f);
@@ -148,7 +218,7 @@ public partial class Arena
             }
             if (kind == 6) return;
         }
-        var e = kind switch { 2 or 7 => FeelEvent.HeavyHit, 8 => FeelEvent.PerfectParry, 9 => FeelEvent.ClashRecoil, 10 => FeelEvent.EnergyCancel, _ => FeelEvent.Hit };
+        var e = kind switch { 2 or 7 => FeelEvent.HeavyHit, 8 => FeelEvent.PerfectParry, 9 => FeelEvent.ClashRecoil, 10 => FeelEvent.EnergyCancel, 12 => FeelEvent.StunBreak, 13 => FeelEvent.Ko, 14 => FeelEvent.PerfectClash, _ => FeelEvent.Hit };
         float spark = _feel[e].SparkCm / 100f;
         if (kind == 5)
         {
@@ -326,7 +396,9 @@ public partial class Arena
             body.BodyPoints(points);
             foreach (var p in points) far = Mathf.Max(far, (p - eye).Dot(look));
         }
-        _marks.Frame(far + BackdropM);
-        foreach (var trail in _trails) trail.Frame(far + BackdropM);
+        var room = InkRoom();
+        var ledge = RoomWanted == ChamberRoom.RoomKind.Summit ? new Vector2(_duel.ArenaWidthCm / 200f + LedgeOutM, LedgeHighM) : Vector2.Zero;
+        _marks.Frame(far + BackdropM, room, ledge);
+        foreach (var trail in _trails) trail.Frame(far + BackdropM, room, ledge);
     }
 }

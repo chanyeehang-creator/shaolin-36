@@ -96,7 +96,7 @@ public partial class StrikeTrail : MeshInstance3D
     }
 
     /// <summary>Once a drawn frame: how far behind the fighters the backdrop is.</summary>
-    public void Frame(float behindM)
+    public void Frame(float behindM, Vector4 room, Vector2 ledge)
     {
         Visible = _alive || _warm > 0;   // (the first frames draw it empty, to build its shader while loading)
         if (_warm > 0) _warm--;
@@ -109,6 +109,8 @@ public partial class StrikeTrail : MeshInstance3D
         }
         _ink.SetShaderParameter("worn", _age / _life);
         _ink.SetShaderParameter("behind_m", behindM);
+        _ink.SetShaderParameter("room", room);
+        _ink.SetShaderParameter("ledge", ledge);
     }
 
     /// <summary>The way as a smooth curve through its points, evenly spaced; returns its length.</summary>

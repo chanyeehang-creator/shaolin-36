@@ -3,33 +3,35 @@
 // - The atlas (scripts/ink_atlas.py) holds each mark's shape in red and its wear in green: a pixel of the shape is ink while its
 //   wear is over one number, which rises with the mark's age.
 // - A droplet's flight is a sum of its start, its velocity and its age: the CPU does nothing for it after its birth.
-// - Behind the fighters a mark is a backdrop in two joined parts: upright just behind the farther one, lying just over the floor
-//   below that, so neither the floor nor a body cuts it. It keeps its place and size on screen.
+// - Behind the fighters a mark keeps its place and size on screen, and lies as deep as ink_backdrop.gdshaderinc says, so neither the
+//   room nor a body cuts it. A spill lies on the floor and a wall's splat stands at the floor's edge, seen as they lie, at that depth too.
 // Its number in the roughness (127) is nobody's: ink_lines draws nothing on it, ink_figures leaves a paper rim round a fighter there.
 //
 // An instance's transform carries its numbers, not a transform: origin = where it starts (world);
 // x = the way it is thrown (a droplet's: metres a frame); y = radius of its ink (metres), cell, birth;
-// z = life (frames), 1 behind the fighters + 2 a droplet + 4 cut flat ahead of it, 1 mirrored + 2 x pigment (0 ink, 1 gamboge, 2 azurite).
+// z = life (frames), 1 behind the fighters + 2 a droplet + 4 cut flat ahead of it + 8 a spill (life: until it has
+// spread; it stays) + 16 lying on the floor + 32 standing upright, 1 mirrored + 2 x pigment (0 ink, 1 gamboge, 2 azurite).
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
+#include "ink_backdrop.gdshaderinc"
 
-const int CELLS = 64;
+const int CELLS = 80;
 uniform sampler2D atlas : filter_linear_mipmap, repeat_disable;
 uniform vec4 cell_rect[CELLS];     // left, top, width, height in the atlas (0..1)
 uniform vec4 cell_size[CELLS];     // width and height, and the contact point in it, for a mark whose ink is a blot of radius 1
+uniform float cell_page[CELLS];    // 0: its shape and wear are in red and green; 1: in blue and alpha
 uniform vec3 pigments[3] : source_color;
 uniform float clock = 0.0;         // the fight's screen time, frames
-uniform float behind_m = 10.0;     // how far from the camera the backdrop stands (just behind the farther fighter)
 
 const float DRAG = 0.13;           // a droplet slows by this share a frame
 const float FALL = 0.0018;         // metres a frame, a frame
-const float OVER_FLOOR = 0.02;
+const float SPILL_FROM = 0.2;      // a spill's size as it begins
 // A burst cut flat (two energies meeting): nothing past this many of its radii ahead, and its cut edge in its pigment this wide.
 const float CUT = 0.9;                 // (InkMarks.cs has it too)
 const float CUT_EDGE = 0.07;
 const float SHAPE_EDGE = 0.4;      // (a little under half, so thin bristles hold when the mark is drawn small)
 
-varying flat vec2 mark_is;             // how worn; its pigment, + 4 if it is cut flat
+varying flat vec4 mark_is;             // how worn; its pigment, + 4 if it is cut flat; 1 / the depth it may not lie past; its page
 varying vec4 place;                    // where in the atlas; where in the mark, in its radii (x: ahead)
 
 void vertex() {
@@ -41,9 +43,11 @@ void vertex() {
 	bool behind = (kind & 1) == 1, drop = (kind & 2) == 2;
 	float age = clock - birth;
 	float worn = 0.0;
+	float nearest = 1.0 / behind_m;
+	bool spill = (kind & 8) == 8, on_floor = (kind & 16) == 16, upright = (kind & 32) == 32;
 	place = vec4(0.0);
 	NORMAL = vec3(0.0, 0.0, 1.0);
-	if (life <= 0.0 || age < 0.0 || age >= life) {
+	if (life <= 0.0 || age < 0.0 || (age >= life && !spill)) {
 		POSITION = vec4(2.0, 2.0, 2.0, 1.0);   // gone: no surface at all
 	} else {
 		float share = age / life;
@@ -52,6 +56,9 @@ void vertex() {
 			where += thrown * (1.0 - exp(-DRAG * age)) / DRAG - vec3(0.0, 0.5 * FALL * age * age, 0.0);
 			heading = normalize(thrown * exp(-DRAG * age) - vec3(0.0, FALL * age, 0.0));
 			radius *= 1.0 - share * share;   // a droplet shrinks to nothing
+		} else if (spill) {
+			float left = 1.0 - min(share, 1.0);
+			radius *= mix(1.0, SPILL_FROM, left * left);
 		} else {
 			worn = share;
 		}
@@ -67,22 +74,23 @@ void vertex() {
 		if ((looks & 1) == 1) off.y = -off.y;
 		if (drop) off = vec2(-off.y, off.x);   // (its tail points up in the sheet: it trails)
 		at.xy += along * off.x + vec2(-along.y, along.x) * off.y;
-		// Along the line of sight to the backdrop, or no farther than just over the floor.
-		float reach = behind ? behind_m / -at.z : 1.0;
-		vec3 ray = (INV_VIEW_MATRIX * vec4(at, 0.0)).xyz;
-		if (behind && drop) reach *= 0.995;   // (over its burst, or its pigment is lost in the black)
-		if (ray.y < -1e-4) reach = min(reach, (OVER_FLOOR - CAMERA_POSITION_WORLD.y) / ray.y);
-		at *= reach;
+		if (!behind) nearest = 1.0 / -at.z;
+		else if (drop) nearest *= 1.005;   // (over its burst, or its pigment is lost in the black)
+		if (on_floor || upright) {
+			vec3 up = upright ? vec3(0.0, 1.0, 0.0) : cross(vec3(0.0, 1.0, 0.0), heading);
+			at = (VIEW_MATRIX * vec4(where + heading * off.x + up * off.y, 1.0)).xyz;
+		}
 		VERTEX = at;
 		vec4 clip = PROJECTION_MATRIX * vec4(at, 1.0);
-		POSITION = vec4(clip.xyz / clip.w, 1.0);   // (flat on the screen: the picture doesn't bend where the backdrop folds)
+		POSITION = on_floor || upright ? clip : vec4(clip.xyz / clip.w, 1.0);
 		place.xy = rect.xy + uv * rect.zw;
 	}
-	mark_is = vec2(worn, float(looks / 2 + (kind & 4)));
+	mark_is = vec4(worn, float(looks / 2 + (kind & 4)), nearest, cell_page[cell]);
 }
 
 void fragment() {
-	vec2 mark = texture(atlas, place.xy).rg;
+	vec4 both = texture(atlas, place.xy);
+	vec2 mark = mark_is.w > 0.5 ? both.ba : both.rg;
 	if (mark.r < SHAPE_EDGE || (mark_is.x > 0.0 && mark.g <= mark_is.x)) discard;
 	int pigment = int(mark_is.y + 0.5);
 	ALBEDO = pigments[pigment >= 4 ? 0 : pigment];
@@ -93,5 +101,6 @@ void fragment() {
 		if (past > 0.0) discard;
 		if (past > -CUT_EDGE * (0.5 + 1.2 * sin(y * 5.0 + 0.7) + 0.6 * sin(y * 31.0))) ALBEDO = pigments[pigment - 4];
 	}
+	DEPTH = ink_depth(mark_is.z, SCREEN_UV, PROJECTION_MATRIX, INV_VIEW_MATRIX, CAMERA_POSITION_WORLD);
 	ROUGHNESS = 1.0;
 }
