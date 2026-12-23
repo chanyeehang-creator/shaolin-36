@@ -313,7 +313,7 @@ public partial class HandStudio
                         break;
                     }
                     int top = MoveReplay.Record(_rules, _techniques, jump, _poses, 0).Max(f => f.UpCm);
-                    air = (false, true, top, $"frame {frame + 1} of {t.Name}, at the top of {jump.Name}");
+                    air = (false, false, top, $"frame {frame + 1} of {t.Name}, at the top of {jump.Name}");
                     break;
                 }
                 // a 瞬身术 straight back: its keys as posed (the way doesn't change its height)

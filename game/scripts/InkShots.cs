@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using Shaolin36.Core;
 using Shaolin36.Core.Combat;
 using Shaolin36.Core.Feel;
 using Shaolin36.Core.Fighters;
@@ -53,6 +54,11 @@ public partial class InkShots : Node
         if (_only.Contains("mix"))
         {
             GetTree().Quit(await Mixed(true) & await Mixed(false) ? 0 : 1);
+            return;
+        }
+        if (_only.Contains("air"))
+        {
+            GetTree().Quit(await InTheAir() ? 0 : 1);
             return;
         }
         if (_only.Contains("events"))
@@ -156,6 +162,9 @@ public partial class InkShots : Node
         ("ko", FeelEvent.Ko, "novice", "tiesha_zhang", "", 0, 105, 0),
         ("ko_you", FeelEvent.Ko, "monk", "", "luohan_quan_1", 0, 105, 0),
         ("perfect", FeelEvent.PerfectClash, "monk", "luohan_quan_1", "tiesha_zhang", -15, 105, 0),
+        ("dodge", FeelEvent.JustDodge, "novice", "qinggong_dash", "luohan_quan_1", -8, 105, 0),
+        ("dodge_back", FeelEvent.JustDodge, "novice", "qinggong_dash", "luohan_quan_1", -8, 105, 0),
+        ("dodge_side", FeelEvent.JustDodge, "novice", "qinggong_dash", "luohan_quan_1", -8, 105, 0),
         ("wall", FeelEvent.Wall, "novice", "huxing_quan_1", "", 0, 105, 0),
         ("wall_you", FeelEvent.Wall, "monk", "", "huxing_quan_1", 0, 105, 0),
         ("near_back", FeelEvent.HeavyHit, "novice", "tiesha_zhang", "", 0, 100, 0),
@@ -206,6 +215,81 @@ public partial class InkShots : Node
         return landed == 3;
     }
 
+    /// <summary>
+    /// ("air") 瞬身术 backwards and to the side; 纵云梯's double jump and dive kick in the practice fight, the second press early and late, the jump held and tapped: a picture
+    /// every other frame, and whether the body is drawn as high as the rules have it. The dive kick is played with no Qi: practice gives it.
+    /// </summary>
+    private async Task<bool> InTheAir()
+    {
+        bool all = true;
+        foreach (var (name, way) in new[] { ("dash_back", MoveInput.WalkBack), ("dash_left", MoveInput.WalkLeft) })
+        {
+            var arena = _makeArena();
+            arena.Script = d => new ShotInput(d.Tick == 30 ? SlotInput.Press(Slot.Cross) : SlotInput.None, d.Tick == 30 ? way : MoveInput.None, SlotInput.None, MoveInput.None);
+            _view.AddChild(arena);
+            arena.ShotPractice("dummy", (Slot.Cross, "qinggong_dash"));
+            arena.ShotStand((-60, 0), (60, 0));
+            arena.ShotGlyphs ??= GlyphSet.Keyboard;
+            var folder = System.IO.Path.Combine(_folder, name);
+            System.IO.Directory.CreateDirectory(folder);
+            var went = new List<string>();
+            var at = arena.ShotDuel.One.Position;
+            while (arena.ShotDuel.Tick < 95)
+            {
+                await Frames(1);
+                var one = arena.ShotDuel.One;
+                if (arena.ShotDuel.Tick > 30)
+                {
+                    went.Add($"{Math.Sqrt((one.Position - at).LengthSquared) / FloorPoint.UnitsPerCm:0.0}{(one.State == FighterState.Recovery ? "r" : "")}");
+                    if (arena.ShotDuel.Tick % 2 == 1) Grab().SavePng(System.IO.Path.Combine(folder, $"{(arena.ShotDuel.Tick - 31) / 2:000}.png"));
+                }
+                at = one.Position;
+            }
+            GD.Print($"ink-shots: {name}: cm a frame (r = landing): {string.Join(" ", went)}");
+            arena.QueueFree();
+            await Frames(2);
+        }
+        if (_only.Contains("dash")) return true;
+        foreach (var (name, levels, id) in new[] { ("double", "AAA", "zongyun_ti_double"), ("dive", "AAB", "zongyun_ti_dive") })
+            foreach (var (how, hold, again) in new[] { ("held", 15, 16), ("held_late", 15, 24), ("tapped", 1, 8) })
+            {
+                var arena = _makeArena();
+                const int from = 30;
+                arena.Script = d => new ShotInput(d.Tick == from || d.Tick == from + again ? SlotInput.Press(Slot.Cross)
+                    : d.Tick > from && d.Tick < from + hold ? SlotInput.Hold(Slot.Cross) : SlotInput.None, d.Tick >= from ? MoveInput.WalkForward : MoveInput.None, SlotInput.None, MoveInput.None);
+                _view.AddChild(arena);
+                arena.ShotLevels("zongyun_ti", levels);
+                arena.ShotPractice("dummy", (Slot.Cross, "zongyun_ti"));
+                arena.ShotStand((-400, 0), (0, 0));
+                arena.ShotGlyphs ??= GlyphSet.Keyboard;
+                var folder = System.IO.Path.Combine(_folder, $"{name}_{how}");
+                System.IO.Directory.CreateDirectory(folder);
+                bool started = false, waved = false;
+                float worst = 0;
+                var heights = new List<string>();
+                for (int i = 0; i < 130 && arena.ShotDuel.Tick < from + 75; i++)
+                {
+                    await Frames(1);
+                    var d = arena.ShotDuel;
+                    if (d.Tick <= from) continue;
+                    started |= d.One.Technique?.Id == id;
+                    waved |= d.Hits.Any(h => h.Wave);
+                    int rules = d.HeightCm(d.One);
+                    float drawn = arena.ShotLowestCm;
+                    if (d.One.IsAirborne) worst = Math.Max(worst, rules - drawn);
+                    heights.Add($"{rules}/{drawn:0}");
+                    if (d.Tick % 2 == 0) Grab().SavePng(System.IO.Path.Combine(folder, $"{(d.Tick - from) / 2:000}.png"));
+                }
+                bool ok = started && worst < 25;
+                all &= ok;
+                GD.Print($"ink-shots: {name}_{how}: {(started ? "came out" : "NEVER CAME OUT")}{(waved ? ", its wave went out" : "")}; {arena.ShotDuel.DistanceCm} cm from them at the end; drawn at most {worst:0} cm under the rules' height: {(ok ? "OK" : "WRONG")}");
+                if (!ok) GD.Print($"  rules/drawn cm: {string.Join(" ", heights)}");
+                arena.QueueFree();
+                await Frames(2);
+            }
+        return all;
+    }
+
     private async Task<bool> Staged(bool side, bool ink)
     {
         bool all = true;
@@ -223,7 +307,8 @@ public partial class InkShots : Node
                 {
                     bool you = e.Mine != "" && (breaking ? d.One.State == FighterState.Grabbed && d.Tick % 3 == 0 : d.Tick == youAt);
                     bool foe = e.Theirs != "" && (breaking ? d.Tick == 40 : d.Tick == foeAt);
-                    return new ShotInput(you ? SlotInput.Press(mine) : SlotInput.None, MoveInput.None, foe ? SlotInput.Press(mine) : SlotInput.None, MoveInput.None);
+                    var way = e.Name switch { "dodge_back" => MoveInput.WalkBack, "dodge_side" => MoveInput.WalkLeft, _ => MoveInput.None };
+                    return new ShotInput(you ? SlotInput.Press(mine) : SlotInput.None, you ? way : MoveInput.None, foe ? SlotInput.Press(mine) : SlotInput.None, MoveInput.None);
                 };
                 _view.AddChild(arena);
                 arena.ReduceFlashing = false;
@@ -267,7 +352,7 @@ public partial class InkShots : Node
                 for (int i = 0; i < 260 && !done; i++) await Frames(1);
                 if (done)
                 {
-                    await Record(arena, $"{e.Name}{(side ? "_side" : "")}{(ink ? "_ink" : "")}", e.Want?.ToString() ?? "Land", e.Want switch { FeelEvent.Ko => 111, FeelEvent.StunBreak or FeelEvent.Wall => 55, _ => TailFrames });
+                    await Record(arena, $"{e.Name}{(side ? "_side" : "")}{(ink ? "_ink" : "")}", e.Want?.ToString() ?? "Land", e.Want switch { FeelEvent.Ko => 111, FeelEvent.JustDodge => 66, FeelEvent.StunBreak or FeelEvent.Wall => 55, _ => TailFrames });
                     break;
                 }
                 GD.Print($"ink-shots: {e.Name}: got '{seen}' with the foe {e.FoeAfter + off} ticks after");

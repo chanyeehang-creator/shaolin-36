@@ -1,6 +1,7 @@
 using Shaolin36.Core.Combat;
 using Shaolin36.Core.Data;
 using Shaolin36.Core.Fighters;
+using Shaolin36.Core.Poses;
 using Xunit;
 
 namespace Shaolin36.Core.Tests;
@@ -131,6 +132,19 @@ public class NewActionTests
         Assert.InRange(top, tapped + rise - 3, tapped + rise);
         Assert.True(landed > 40, $"landed on tick {landed}");
         Assert.True(landed < 16 + T("zongyun_ti_double").DashFrames + 1, $"landed on tick {landed}");
+    }
+
+    [Fact]
+    public void Its_roll_turns_over_in_the_air_not_on_the_floor()
+    {
+        // It was drawn rolling on the floor under where it was (Chan, 2026-12-24: "glitches the player back to floor").
+        var d = Jump(400, 0, null, null, out _, 15, "double_jump=1");
+        while (d.One.IsAirborne)
+        {
+            Assert.Equal((false, false), MoveReplay.Footing(d.One));
+            d.Step(None, None);
+        }
+        Assert.True(MoveReplay.Footing(d.One).restOnFloor);
     }
 
     [Fact]

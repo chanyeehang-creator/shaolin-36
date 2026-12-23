@@ -180,6 +180,17 @@ public partial class Arena
         ShowModel(true);
     }
 
+    /// <summary>Your <paramref name="id"/> at the skill levels <paramref name="options"/> ("AAB": Lv1 A, Lv2 A, Lv3 B).</summary>
+    internal void ShotLevels(string id, string options)
+    {
+        var move = Find(id);
+        _playerLoadout.ClearPicks(move);
+        for (int level = 1; level <= options.Length; level++) _playerLoadout.AddPick(move, _run.Upgrades.At(id, level)[options[level - 1] == 'B' ? 1 : 0]);
+    }
+
+    /// <summary>How high your 3D model's lowest point is drawn, in centimetres.</summary>
+    internal float ShotLowestCm => _playerModel!.BodyLowest() * 100;
+
     /// <summary>Stands both fighters at these spots on the floor (centimetres), facing each other; the camera goes straight there.</summary>
     internal void ShotStand((int x, int z) you, (int x, int z) foe)
     {

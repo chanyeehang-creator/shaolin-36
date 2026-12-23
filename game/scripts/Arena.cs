@@ -1078,6 +1078,7 @@ public partial class Arena : Node3D
             if (_floatingText) Float(Side.One, "No stamina!", ExhaustedColor);
         }
         if (_duel.One.CanAct) PressedBlocked(input);
+        else DiveKickPressed(input);
 
         // The opponent doesn't think during hit-stop, so its own timers stay in step with the fight.
         var opponent = _clock.IsFrozen ? BrainInput.None
@@ -1216,6 +1217,19 @@ public partial class Arena : Node3D
             else continue;
             return;
         }
+    }
+
+    /// <summary>
+    /// 纵云梯's dive kick pressed in the air without the Qi it costs. Practice gives you what is missing, so it can be tried (you start with
+    /// none); in a run the screen says how much you are short, as for any move.
+    /// </summary>
+    private void DiveKickPressed(SlotInput input)
+    {
+        var f = _duel.One;
+        if (_clock.IsFrozen || !f.IsAirborne || f.Technique is not { Air: false } jump || !jump.Level.DiveKick || f.Slot is not { } slot || !input.IsPressed(slot)) return;
+        if (_book.Find(jump.DiveKick) is not { } dive || f.Qi >= dive.QiCost) return;
+        if (_runMode) Say(VoiceBlocked(f, dive));
+        else f.GainQi(dive.QiCost - f.Qi);
     }
 
     private static string Seconds(int frames) => $"{frames / (double)Sim.TicksPerSecond:0.0}s";

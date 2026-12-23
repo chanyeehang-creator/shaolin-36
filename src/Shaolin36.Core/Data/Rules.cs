@@ -309,7 +309,7 @@ namespace Shaolin36.Core.Data
 
         /// <summary>
         /// 瞬身术 (Chan, 2026-12-11: inertia): the slide carries on this many frames into the recovery, on the floor as it
-        /// spins, still slowing down evenly: one slow-down with <see cref="DashEaseFrames"/>, so it touches down still moving
+        /// spins, slowing down ever more gently: one slow-down with <see cref="DashEaseFrames"/>, so it touches down still moving
         /// and comes to rest after. The distance in the air stays the dash's; this adds to it. 0 = it stops on touchdown. Never
         /// more than the recovery; a 纵云梯 never drifts.
         /// </summary>
