@@ -197,7 +197,13 @@
 #           percents of the hold (the same frames as the hold@ keys), eased, and stays there until the hold ends ("@15" alone:
 #           at once). 小擒拿手 (Chan 2026-12-10): r>l;l@15-37: the right hand catches the opponent's left forearm; at hold@15 the
 #           left hand takes it over (the right hand goes free), pulling it in by hold@37, and keeps it until the kick.
-id,name,category,weight,weapon,startup,active,recovery,clash_window,perfect_clash,stamina,qi,damage,clashable,hitstun,reach,next,chain_window,perfect_parry,empower_qi,empower_damage_pct,empower_armor,knockback,hit_angle,advance,dash,invincible,escape,seal,heal,lunge,hold,knockdown,hits_down,early_block,hit_recovery,jump,cripple,auto_chain,guard,grab_hits,buff,buff_damage_pct,lunge_stops,recovery_advance,evade_cancel,hold_distance,break_frames,hold_drag,drag_from,dodge_window_pct,double_jump,dive_kick,air,chain,dodge_cancel,height,dizzy,sweep,charge,charge_frames,charge_at,chain_at,head_lock,grip,dash_from,side,stun,upgrade_of,circle,lose_lock,circle_in,ready,hop,hop_from
+# mix_of = Chan's shared finisher (2026-12-23, 虎鹤双形): "a+b", two moves on buttons. Going straight from any hit of one into the
+#           other's button (either way round) plays this row instead of the other move's next hit in line. Straight only: another
+#           move between them breaks it. Never on a button; needs chain 5. Yours only: opponents don't do it. For a new pair, add rows
+#           like 虎鹤双形's at the end of this sheet (and their poses).
+# dodge_cancel_from = this move's own % of the recovery before your dodge cancel (empty = rules.csv dodge_cancel_pct).
+# qi_gain_pct = the Qi this hit gives when it lands, as % of rules.csv qi_per_hit (empty = 100).
+id,name,category,weight,weapon,startup,active,recovery,clash_window,perfect_clash,stamina,qi,damage,clashable,hitstun,reach,next,chain_window,perfect_parry,empower_qi,empower_damage_pct,empower_armor,knockback,hit_angle,advance,dash,invincible,escape,seal,heal,lunge,hold,knockdown,hits_down,early_block,hit_recovery,jump,cripple,auto_chain,guard,grab_hits,buff,buff_damage_pct,lunge_stops,recovery_advance,evade_cancel,hold_distance,break_frames,hold_drag,drag_from,dodge_window_pct,double_jump,dive_kick,air,chain,dodge_cancel,height,dizzy,sweep,charge,charge_frames,charge_at,chain_at,head_lock,grip,dash_from,side,stun,upgrade_of,circle,lose_lock,circle_in,ready,hop,hop_from,mix_of,qi_gain_pct,dodge_cancel_from
 luohan_quan_1,罗汉拳 1 冲拳,waigong,light,false,13,3,21,5,2,6,0,6,true,27,125,luohan_quan_2,6,0,0,100,false,4,60,0,,,,,,10,,,,,,,,,,,,,,,,,,,,,,,,1,,中路,,,,,,,,,,r,
 luohan_quan_2,罗汉拳 2 连拳,waigong,light,false,19,3,11,4,2,6,0,6,true,14,120,luohan_quan_3,6,0,0,100,false,4,60,0,,,,,,15,,,,,,,,,,,,,,,,,,,,,,,,2,,中路,,,,,,,,,,r,10
 luohan_quan_3,罗汉拳 3 挑掌,waigong,light,false,6,3,21,4,2,6,0,7,true,27,125,luohan_quan_4,6,0,0,100,false,4,70,0,,,,,,15,,,,,,,,,,,,,,,,,,,,,,,,3,,中路,,,,,,,,,,r,10
@@ -367,3 +373,11 @@ longzhua_shou,龙爪手 (dragon claw),qinna,light,false,12,4,30,0,0,18,0,7,false
 # 易筋经 (炼气): 0.3 s wind-up and 0.6 s channel (Chan: 40% quicker to power up than 佛心法's 0.5 s + 1 s), 0.33 s finish, for 1 Qi icon;
 #           when the channel ends, all your damage is 1.5x for 10 s (Chan: was 1.2x for 5 s). Hit before then: lost.
 yijinjing,易筋经 (sinew-changing classic),lianqi,light,false,18,36,20,0,0,5,1,0,false,0,0,,0,0,,,,,,,,,,,,,,,,,,,,,,,600,150,,,,,,,,,,,,,,,,,,,,,,,,,
+# ---- 虎鹤双形 (Chan, 2026-12-23): the finisher 虎形拳 and 鹤形拳 share, one press, three medium hits: a left upper strike, a right upper
+#           strike, a double palm that pushes them very far. High damage (34) and Qi (3 x qi_per_hit a hit), low stun (20). Its whole
+#           stamina (30) is paid as it starts, so running dry never cuts it short, and no quick step or 轻功 cuts it before its
+#           last hit is out and 70% of its recovery has passed (0.38 s; it ends at 0.53 s): its weakness. Hit 1 pushes 60 cm and hit 2 steps through after them, so the feet
+#           change places with a real step. Numbers are Claude's first guess, for Chan to tune.
+huhe_shuangxing_1,虎鹤双形 1 左挑 (left upper strike),waigong,medium,false,18,3,4,5,2,30,0,10,true,32,130,huhe_shuangxing_2,1,0,,,,60,100,90,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,5,false,上路,,,,,,,,,,l,5,,,,,,,,huxing_quan_1+hexing_quan_1,300
+huhe_shuangxing_2,虎鹤双形 2 右挑 (right upper strike),waigong,medium,false,24,3,4,5,2,0,0,10,true,30,130,huhe_shuangxing_3,1,0,,,,25,100,75,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,5,false,上路,,,,,,,,,,r,5,,,,,,,,,300
+huhe_shuangxing_3,虎鹤双形 3 双推掌 (double palm),waigong,medium,false,20,4,32,5,2,0,0,14,true,36,130,,6,0,,,,250,100,30,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,5,true,中路,,,,,,,,,,m,10,,,,,,,,,300,70

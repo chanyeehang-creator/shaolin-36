@@ -230,6 +230,15 @@ public partial class Arena
         RefreshMenu();
     }
 
+    /// <summary>Puts <paramref name="id"/> on a button of the run's, with levels taken ("AB" = Lv1 A, Lv2 B): for the command list's shots.</summary>
+    internal void ShotLearn(Slot slot, string id, string picks = "")
+    {
+        var move = Find(id);
+        _run.Player.Assign(slot, move);
+        _run.Player.ClearPicks(move);
+        for (int i = 0; i < picks.Length; i++) _run.Player.AddPick(move, _run.Upgrades.At(id, i + 1)[picks[i] - 'A']);
+    }
+
     /// <summary>A button (or null: Enter) on the run's current screen, as a press would.</summary>
     internal void ShotRunPress(Slot? slot)
     {

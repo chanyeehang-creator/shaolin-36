@@ -102,6 +102,13 @@ public sealed class MenuView
     public readonly List<string> Notes = new();
     public string NotesHeading = "";
 
+    /// <summary>
+    /// The focused technique's command list, in the bagua's place while browsing Techniques (Chan, 2026-12-23): its name, and a
+    /// line per command, the presses and any special effect. Empty: the bagua shows.
+    /// </summary>
+    public string CommandsOf = "";
+    public readonly List<Shaolin36.Core.Data.Command> Commands = new();
+
     /// <summary>The technique being put on a button (Place): its seal's character and its name.</summary>
     public string NewMark = "", NewName = "";
 

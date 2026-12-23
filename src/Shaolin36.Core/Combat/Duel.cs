@@ -515,7 +515,7 @@ namespace Shaolin36.Core.Combat
         /// (<see cref="Fighter.CanLoseLock"/>, set by the game, also needed). Only a boss (<paramref name="twoIsBoss"/>) may raise its
         /// 防身 out of hitstun. Both may quick-step out of hitstun: the opponent's brain does as a mini boss or the boss
         /// (<see cref="Brains.Brain.StepEscapePct"/>), and any opponent once a combo runs too long (<see cref="Brains.Brain.EscapeHits"/>).
-        /// Only you dodge-cancel (<see cref="Fighter.DodgeCancels"/>). The opponent's charge shows from its first frame
+        /// Only you dodge-cancel (<see cref="Fighter.DodgeCancels"/>) and link two moves into the finisher they share (<see cref="Fighter.MixesMoves"/>). The opponent's charge shows from its first frame
         /// (<see cref="Fighter.ShowsChargeEarly"/>, Chan's tell). Out of breath you still walk at full speed; the opponent slows to exhausted_walk_pct.
         /// </summary>
         public void FavourOne(bool twoIsBoss)
@@ -524,6 +524,7 @@ namespace Shaolin36.Core.Combat
             One.JumpsInHitstun = true;
             One.StepsInHitstun = true;
             One.DodgeCancels = true;
+            One.MixesMoves = true;
             One.FacesOnConnect = true;
             One.WalkBackPct = 100;
             One.WalksFullSpeedExhausted = true;
@@ -531,6 +532,7 @@ namespace Shaolin36.Core.Combat
             Two.JumpsInHitstun = false;
             Two.StepsInHitstun = true;
             Two.DodgeCancels = false;
+            Two.MixesMoves = false;
             Two.FacesOnConnect = false;
             Two.WalkBackPct = Rules.CpuWalkBackPct;
             Two.WalksFullSpeedExhausted = false;
@@ -1284,11 +1286,12 @@ namespace Shaolin36.Core.Combat
             return pct == 100 ? through : (through * pct + 50) / 100;
         }
 
-        /// <summary>The Qi a landed hit of <paramref name="move"/> gives the striker: qi_per_hit, with its skill levels' bonus.</summary>
+        /// <summary>The Qi a landed hit of <paramref name="move"/> gives the striker: qi_per_hit, at its own qi_gain_pct, with its skill levels' bonus.</summary>
         private int HitQi(Technique move)
         {
             var level = move.Level;
-            int qi = level.QiGainPct == 100 ? Rules.QiPerHit : (Rules.QiPerHit * level.QiGainPct + 50) / 100;
+            int perHit = move.QiGainPct == 100 ? Rules.QiPerHit : (Rules.QiPerHit * move.QiGainPct + 50) / 100;
+            int qi = level.QiGainPct == 100 ? perHit : (perHit * level.QiGainPct + 50) / 100;
             return qi + level.HitQi;
         }
 

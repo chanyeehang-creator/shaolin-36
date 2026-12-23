@@ -369,6 +369,27 @@ public partial class FightShots : Node
             },
             BeforeFilm = a => a.ShotRunPause(1, list: 0),
         };
+        // The command list (Chan, 2026-12-23): the longest lists, and the finisher 虎形拳 and 鹤形拳 share.
+        foreach (var (name, at) in new[] { ("run_commands_tiger", 0), ("run_commands_luohan", 1), ("run_commands_crane", 2) })
+            yield return new Scene
+            {
+                Name = name, Note = "the pause's command list", Gameplay = false, Extra = true,
+                Setup = a =>
+                {
+                    a.ShotRun();
+                    a.ShotRunPress(null);
+                    a.ShotRunPress(Slot.Square);
+                    a.ShotGoThrough(0);
+                    a.ShotRunPress(Slot.Square);
+                },
+                BeforeFilm = a =>
+                {
+                    a.ShotLearn(Slot.Square, "huxing_quan_1", "BBBB");
+                    a.ShotLearn(Slot.Triangle, "luohan_quan_1", "BBBA");
+                    a.ShotLearn(Slot.Circle, "hexing_quan_1");
+                    a.ShotRunPause(1, list: Array.IndexOf(Slots.All, at == 0 ? Slot.Square : at == 1 ? Slot.Triangle : Slot.Circle));
+                },
+            };
         yield return new Scene
         {
             Name = "run_abandon", Note = "the run's pause: abandoning, its confirm step", Gameplay = false, Extra = true,

@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
+using Shaolin36.Core.Data;
 using Shaolin36.Core.Fighters;
 
 namespace Shaolin36.Game;
@@ -107,7 +109,8 @@ public partial class MenuPage : Control
             y += 30;
         }
         foreach (var note in _view.Notes) y = Paragraph(note, Brand.TextBody, 152, y + SizeOf(Brand.TextBody) / _s, 400, C(Brand.Ink), 3) + 6;
-        Bagua(1010, 540, placing: false);
+        if (_view.CommandsOf.Length > 0) Commands(640, 252, 800);
+        else Bagua(1010, 540, placing: false);
         TechniqueList(1520, 252, 336, 73);
         // Abandoning: the confirm step on a plate over the bagua.
         if (_view.Ask.Length > 0)
@@ -349,6 +352,91 @@ public partial class MenuPage : Control
         Text(text, Brand.TextName, tx, y + h / 2 + Brand.TextName.SizePx * 0.35f, fg);
         GlyphMark(glyph, tx + tw + 14, y + h / 2, fg, filled ? C(Brand.Ink) : C(Brand.Paper));
         if (focused) DrawCircle(P(tx - 20, y + h / 2), Px(6), Sig(Brand.Cinnabar));
+    }
+
+    /// <summary>
+    /// The browsed technique's command list (Chan, 2026-12-23; brand menus/10 without the forms' names): a line per command, its
+    /// buttons in order, 长按 boxed before a held one, the stick's arrow and + before a directed one, any special effect at the right.
+    /// </summary>
+    private void Commands(float x, float top, float w)
+    {
+        Text(_view.CommandsOf, Brand.TextHeading, x, top - 26, C(Brand.Ink));
+        const float h = 92;
+        float y = top;
+        foreach (var command in _view.Commands)
+        {
+            DrawLine(P(x, y), P(x + w, y), C(Brand.Ink), Hair, true);
+            float cy = y + h / 2, at = Presses(command.Presses, x + 8, cy);
+            if (command.Or.Count > 0)
+            {
+                var or = Words.Of("word.or");
+                Text(or, Brand.TextBody, at + 28, Centred(or, Brand.TextBody, cy), C(Brand.InkFaded));
+                at = Presses(command.Or, at + 56 + Width(or, Brand.TextBody), cy);
+            }
+            var note = string.Join(Words.Chinese ? "，" : ", ", command.Effects.Select(Words.Effect));
+            Text(note, Brand.TextBody, x + w - 8, Centred(note, Brand.TextBody, cy), C(Brand.Ink), HorizontalAlignment.Right);
+            y += h;
+        }
+        DrawLine(P(x, y), P(x + w, y), C(Brand.Ink), Hair, true);
+    }
+
+    /// <summary>A command's presses from <paramref name="x"/>, a comma between them; returns where they end.</summary>
+    private float Presses(IReadOnlyList<CommandPress> presses, float x, float cy)
+    {
+        for (int i = 0; i < presses.Count; i++)
+        {
+            var p = presses[i];
+            if (i > 0)
+            {
+                Text(",", Brand.TextHeading, x + 6, cy + 14, C(Brand.Ink));
+                x += 30;
+            }
+            if (p.Stick != CommandStick.None)
+            {
+                if (p.Stick == CommandStick.Forward) x = Arrow(x, cy, Vector2.Up);
+                else
+                {
+                    x = Arrow(x, cy, Vector2.Left) + 6;
+                    Text("/", Brand.TextBody, x, Centred("/", Brand.TextBody, cy), C(Brand.InkFaded));
+                    x = Arrow(x + Width("/", Brand.TextBody) + 6, cy, Vector2.Right);
+                }
+                Text("+", Brand.TextBody, x + 8, Centred("+", Brand.TextBody, cy), C(Brand.Ink));
+                x += 16 + Width("+", Brand.TextBody);
+            }
+            if (p.Hold)
+            {
+                var hold = Words.Of("word.hold");
+                KeyBox(hold, x, cy, big: true);
+                x += KeyBoxSize(hold, true).X / _s + 10;
+            }
+            x = BigGlyph(p.Slot, x, cy);
+        }
+        return x;
+    }
+
+    /// <summary>A button at the command list's size; returns its right edge.</summary>
+    private float BigGlyph(Slot slot, float x, float cy)
+    {
+        string? key = _view.Glyphs == GlyphSet.Keyboard ? Controls.KeyName(slot) : slot is Slot.L1 or Slot.L2 or Slot.R1 or Slot.R2 ? slot.ToString() : null;
+        if (key != null)
+        {
+            KeyBox(key, x, cy, big: true);
+            return x + KeyBoxSize(key, true).X / _s;
+        }
+        GlyphMark(slot, x, cy, C(Brand.Ink), C(Brand.Paper), 1.9f);
+        return x + 2 * 1.9f * Brand.GlyphRadius;
+    }
+
+    /// <summary>The stick's way, an arrow drawn in a 30-unit square from <paramref name="x"/>; returns its right edge.</summary>
+    private float Arrow(float x, float cy, Vector2 way)
+    {
+        var c = P(x + 15, cy);
+        var tip = c + way * Px(13);
+        var side = new Vector2(-way.Y, way.X);
+        DrawLine(c - way * Px(13), tip, C(Brand.Ink), Line, true);
+        DrawLine(tip, tip - way * Px(9) + side * Px(8), C(Brand.Ink), Line, true);
+        DrawLine(tip, tip - way * Px(9) - side * Px(8), C(Brand.Ink), Line, true);
+        return x + 30;
     }
 
     /// <summary>The pause's (and the verdict's) list of your eight buttons: glyph, technique, its level; EMPTY where none.</summary>

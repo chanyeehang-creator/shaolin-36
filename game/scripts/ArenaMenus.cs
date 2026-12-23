@@ -262,7 +262,9 @@ public partial class Arena
         var browsing = _listRow >= 0 ? you[Slots.All[_listRow]] : null;
         if (browsing != null)
         {
-            v.NotesHeading = $"{Words.Move(browsing)} · {Words.Category(browsing.Category)}";
+            v.CommandsOf = Words.Move(browsing);
+            v.Commands.AddRange(CommandList.Of(you, Slots.All[_listRow]));
+            v.NotesHeading = Words.Category(browsing.Category);
             var picks = you.PicksOf(browsing);
             if (picks.Count == 0) v.Notes.Add(Words.Of("word.no_levels"));
             foreach (var p in picks) v.Notes.Add($"{Words.Level(p.Level)} · {Words.Option(p.Option)}   {Words.OptionText(p)}");

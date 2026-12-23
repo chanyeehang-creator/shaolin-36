@@ -338,6 +338,20 @@ say.playtest_on,Playtest text on. F9 hides it.,测试文字已开，按 F9 关�
 say.playtest_off,Playtest text off. F9 shows it.,测试文字已关，按 F9 打开。,draft
 say.floats_on,Floating text on. F2 hides it.,飘字已开，按 F2 关闭。,draft
 say.floats_off,Floating text off. F2 shows it.,飘字已关，按 F2 打开。,draft
+# The command list (Chan, 2026-12-23): buttons only, no names; a note only for a special effect.
+word.hold,Hold,长按,draft
+word.or,or,或,draft
+effect.knockdown,Knocks down,击倒,draft
+effect.sweep,Sweeps the legs,扫倒,draft
+effect.stagger,Staggers,造成硬直,draft
+effect.farpush,Pushes far back,震退甚远,draft
+effect.unblockable,Can't be blocked,无法格挡,draft
+effect.seal,Seals 外功,封住外功,draft
+effect.cripple,Seals 轻功,封住轻功,draft
+effect.heal,Restores HP,回复气血,draft
+effect.buff,Every hit is stronger for a while,短时增强攻势,draft
+effect.doublejump,Second leap in the air,空中再跃,draft
+effect.divekick,Kick down from the air,空中下踢,draft
 # Not on any screen yet: kept for later.
 word.options,Options,设置,draft
 word.tip,Tip,心得,draft
