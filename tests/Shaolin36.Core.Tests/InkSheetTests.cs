@@ -24,7 +24,19 @@ public class InkSheetTests
         Assert.Null(sheet.For(FeelEvent.Ko, Weight.Heavy));
     }
 
+    [Fact]
+    public void Medium_and_heavy_strikes_leave_a_trail_and_a_light_one_none()
+    {
+        var sheet = InkCsv.Parse(Head + "hit,medium,a,100,3,14,,false,\ntrail,medium,thin,200,0,9,,false,\ntrail,heavy,broad,400,0,12,,false,\n").Sheet!;
+        Assert.Null(sheet.Trail(Weight.Light));
+        Assert.Equal(("thin", 200), (sheet.Trail(Weight.Medium)!.Shape, sheet.Trail(Weight.Medium)!.SizePct));
+        Assert.Equal(12, sheet.Trail(Weight.Heavy)!.LifeFrames);
+        Assert.Equal("a", sheet.For(FeelEvent.Hit, Weight.Medium)!.Shape);
+    }
+
     [Theory]
+    [InlineData("trail,heavy,b,100,0,12,,false,", "shape")]
+    [InlineData("trail,,broad,100,0,12,,false,", "weight")]
     [InlineData("bang,,a,100,3,14,,false,", "unknown event 'bang'")]
     [InlineData("hit,huge,a,100,3,14,,false,", "weight")]
     [InlineData("hit,,z,100,3,14,,false,", "shape")]
@@ -50,6 +62,12 @@ public class InkSheetTests
         Assert.Empty(result.Errors);
         foreach (var weight in new[] { Weight.Light, Weight.Medium }) Assert.NotNull(result.Sheet!.For(FeelEvent.Hit, weight));
         Assert.NotNull(result.Sheet!.For(FeelEvent.HeavyHit, Weight.Heavy));
+        // A blow that didn't go in never throws a burst (Chan).
+        foreach (var e in new[] { FeelEvent.ArmorHit, FeelEvent.Block, FeelEvent.PerfectParry })
+            Assert.Equal(InkSheet.DropsOnly, result.Sheet!.For(e, Weight.Heavy)!.Shape);
+        Assert.NotNull(result.Sheet!.Trail(Weight.Medium));
+        Assert.NotNull(result.Sheet!.Trail(Weight.Heavy));
+        Assert.Null(result.Sheet!.Trail(Weight.Light));
         Assert.All(result.Sheet.Rows, r => Assert.InRange(r.LifeFrames, 1, 20));
     }
 }

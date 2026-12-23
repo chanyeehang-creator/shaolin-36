@@ -28,12 +28,16 @@ SPREAD = GAP       # the wear runs on this far past the edge, so the outline is 
 SPECK = 5          # loose bits smaller than this many pixels are dirt
 DARK = 128
 
-# sheet: columns, rows, degrees to turn it clockwise so its throw points right, and what it is. A drop's tail points up.
+# sheet: columns, rows, degrees to turn it clockwise so its throw points right, and what it is. A drop's tail points up; a stroke
+# runs from its dry tail on the left to its full head on the right.
 SHEETS = {
     "a-small-bursts": (3, 2, 30, "burst"),
     "b-heavy-bursts": (3, 2, 0, "burst"),
+    "d-strokes": (1, 6, 0, "stroke"),
     "e-droplets": (5, 4, 0, "drop"),
 }
+# What ink.csv calls a mark's shape: its sheet's letter, but the strokes by their kind.
+STROKES = ("claw", "claw", "thin", "thin", "broad", "broad")
 
 
 def sheet_path(name):
@@ -110,8 +114,14 @@ def mark(job):
     coarse, fine = streaks(seed, 90), streaks(seed + 1, 260)
     along = streaks(seed + 2, 40)
     lasts = {}
+    across = streaks(seed + 3, 24)
     for i in ink:
         x, y = i % w - ax, i // w - ay
+        if kind == "stroke":
+            # It dries from its tail, bristle by bristle.
+            line = i // w / h * math.tau
+            lasts[i] = 0.62 * (i % w) / w + 0.16 * min(d[i] / (deepest * 0.6), 1.0) + 0.14 * fine(line) + 0.08 * across(line)
+            continue
         way = math.atan2(y, x)
         # Thin parts and far ends go first, unevenly from bristle to bristle; the densest ink lasts longest.
         # (Each bristle also breaks along its length, so the body opens up and doesn't only shrink.)
@@ -131,6 +141,22 @@ def mark(job):
     return name, kind, w, h, ax, ay, len(ink), Image.merge("RGB", (shape, wear, Image.new("L", whole, 0)))
 
 
+def row_cuts(sheet, rows):
+    """Where one stroke ends and the next begins: the middles of the widest bare bands between them (they aren't evenly spaced)."""
+    w, h = sheet.size
+    dark = sheet.point(lambda v: 1 if v < DARK else 0).tobytes()
+    bare = [sum(dark[y * w:(y + 1) * w]) < w // 200 for y in range(h)]   # (a stray speck is still bare)
+    bands, start = [], None
+    for y in range(h + 1):
+        if y < h and bare[y]:
+            start = y if start is None else start
+        elif start is not None:
+            if start > 0 and y < h:
+                bands.append((y - start, (start + y) // 2))
+            start = None
+    return [0] + sorted(middle for _, middle in sorted(bands, reverse=True)[:rows - 1]) + [h]
+
+
 def jobs():
     for name, (columns, rows, turn, kind) in SHEETS.items():
         path = sheet_path(name)
@@ -139,7 +165,8 @@ def jobs():
             continue
         sheet = Image.open(path).convert("L")
         w, h = sheet.size
-        cells = [(c * w // columns, r * h // rows, (c + 1) * w // columns, (r + 1) * h // rows) for r in range(rows) for c in range(columns)]
+        cuts = row_cuts(sheet, rows) if kind == "stroke" else [r * h // rows for r in range(rows + 1)]
+        cells = [(c * w // columns, cuts[r], (c + 1) * w // columns, cuts[r + 1]) for r in range(rows) for c in range(columns)]
         for n, box in enumerate(cells, 1):
             cell = sheet.crop(box)
             rim = Image.new("L", cell.size, 255)
@@ -173,7 +200,8 @@ def main():
     for name, kind, w, h, ax, ay, ink, picture in marks:
         px, py = places[name]
         atlas.paste(picture, (px - GAP, py - GAP))
-        cells.append(dict(name=name, kind=kind, x=px, y=py, w=w, h=h, ax=round(ax, 1), ay=round(ay, 1), ink=ink))
+        shape = STROKES[int(name[1:]) - 1] if kind == "stroke" else "drop" if kind == "drop" else name[0]
+        cells.append(dict(name=name, kind=kind, shape=shape, x=px, y=py, w=w, h=h, ax=round(ax, 1), ay=round(ay, 1), ink=ink))
     atlas.save(os.path.join(HERE, "ink_atlas.png"), optimize=True)
     with open(os.path.join(HERE, "ink_atlas.json"), "w", encoding="utf8", newline="\n") as f:
         f.write('{"width": %d, "height": %d, "cells": [\n' % (WIDE, tall))
@@ -181,14 +209,14 @@ def main():
     print(f"{len(cells)} marks in {WIDE} x {tall}")
     if "--preview" in sys.argv:
         # One mark of each burst sheet, worn from whole to gone.
-        shown = [c for c in cells if c["name"] in ("a1", "a4", "b1", "b5")]
-        page = Image.new("L", (6 * 460, len(shown) * 420), 255)
+        shown = [c for c in cells if c["name"] in ("a1", "b1", "d2", "d4", "d6")]
+        page = Image.new("L", (6 * 800, len(shown) * 420), 255)
         for r, c in enumerate(shown):
             piece = atlas.crop((c["x"], c["y"], c["x"] + c["w"], c["y"] + c["h"]))
             for k in range(6):
                 shape, wear, _ = piece.split()
                 left = ImageChops.darker(shape.point(lambda v: 255 if v >= DARK else 0), wear.point(lambda v: 255 if v > 255 * k / 6 else 0))
-                page.paste(ImageChops.invert(left), (k * 460 + 10, r * 420 + 10))
+                page.paste(ImageChops.invert(left), (k * 800 + 10, r * 420 + 10))
         page.save(sys.argv[sys.argv.index("--preview") + 1])
 
 

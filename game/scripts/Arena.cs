@@ -242,8 +242,7 @@ public partial class Arena : Node3D
         _textDue = true;   // the HUD is right on the very next frame, physics step or not
         _voice = "";
         InkFlashReset();
-        _marks?.Clear();
-        _markCues.Clear();
+        ClearMarks();
         _lean[0] = _lean[1] = 0;
         // A new fight: the guard hand starts from the stance's own, to be walked in again.
         _player?.NewFight();

@@ -735,6 +735,9 @@ public partial class FightShots : Node
         yield return MarkCostProbe("perf_marks_ink", true);
         yield return MarkPairProbe("perf_marks_hit", 1);
         yield return MarkPairProbe("perf_marks_heavy", 2);
+        yield return MarkPairProbe("perf_trail", 6);
+        yield return MarkPairProbe("perf_trails_hit", 7);
+        yield return MarkPairProbe("perf_drops", 8);
     }
 
     /// <summary>Where the two fighters stand for the room's pictures (centimetres): the camera looks at each side of the room in turn.</summary>
@@ -1346,7 +1349,7 @@ public partial class FightShots : Node
         foreach (var node in arena.FindChildren("*", nameof(GeometryInstance3D), true, false))
         {
             var g = (GeometryInstance3D)node;
-            if (g is not (Label3D or FootShadow or FigureLines or InkMarks) && !g.IsInGroup(Brand.SignalGroup) && !Within(g, arena.ShotPlayer) && !Within(g, arena.ShotOpponent)) continue;
+            if (g is not (Label3D or FootShadow or FigureLines or InkMarks or StrikeTrail) && !g.IsInGroup(Brand.SignalGroup) && !Within(g, arena.ShotPlayer) && !Within(g, arena.ShotOpponent)) continue;
             uint layers = g.Layers;
             g.Layers = 0;   // (the arena sets Visible itself every frame)
             undo.Add(() => g.Layers = layers);
@@ -1382,7 +1385,7 @@ public partial class FightShots : Node
                 g.Visible = shown;
                 g.Layers = layers;
             });
-            if (g is Label3D || g is CpuParticles3D || g is GpuParticles3D || g is FootShadow || g is FigureLines || g is InkMarks || g.Name == "InkLines")
+            if (g is Label3D || g is CpuParticles3D || g is GpuParticles3D || g is FootShadow || g is FigureLines || g is InkMarks || g is StrikeTrail || g.Name == "InkLines")
             {
                 g.Visible = false;
                 g.Layers = 0;   // (the arena shows the opponent's shadow again every frame)

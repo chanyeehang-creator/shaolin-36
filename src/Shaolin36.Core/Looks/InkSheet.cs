@@ -9,7 +9,7 @@ namespace Shaolin36.Core.Looks
     /// <summary>One brush mark (ink.csv): what an event of the feel sheet throws on the page. Look only.</summary>
     public sealed class InkRow
     {
-        public InkRow(FeelEvent @event, Weight? weight, string shape, int sizePct, int drops, int lifeFrames, string accent, bool floor)
+        public InkRow(FeelEvent? @event, Weight? weight, string shape, int sizePct, int drops, int lifeFrames, string accent, bool floor)
         {
             Event = @event;
             Weight = weight;
@@ -21,7 +21,8 @@ namespace Shaolin36.Core.Looks
             Floor = floor;
         }
 
-        public FeelEvent Event { get; }
+        /// <summary>The feel sheet's event; null = a strike's trail (<see cref="InkSheet.Trail"/>).</summary>
+        public FeelEvent? Event { get; }
 
         /// <summary>The weight of strike this row is for; null = any.</summary>
         public Weight? Weight { get; }
@@ -50,7 +51,12 @@ namespace Shaolin36.Core.Looks
         public const int MaxLife = 20;
         public const int MinSize = 10, MaxSize = 1000;
         public static readonly string[] Columns = { "event", "weight", "shape", "size", "drops", "life", "accent", "floor" };
-        public static readonly string[] Shapes = { "a", "b" };
+        public static readonly string[] Shapes = { "a", "b", DropsOnly };
+        /// <summary>No burst: the blow didn't go in (armor, poise that held, a block, a parry), so only droplets fly off the contact point (Chan).</summary>
+        public const string DropsOnly = "none";
+        /// <summary>The trail rows' event, and the shapes a trail can have.</summary>
+        public const string TrailEvent = "trail";
+        public static readonly string[] TrailShapes = { "claw", "thin", "broad" };
         public static readonly string[] Accents = { "gamboge", "azurite" };
 
         private readonly List<InkRow> _rows;
@@ -58,6 +64,14 @@ namespace Shaolin36.Core.Looks
         public InkSheet(IEnumerable<InkRow> rows) => _rows = new List<InkRow>(rows);
 
         public IReadOnlyList<InkRow> Rows => _rows;
+
+        /// <summary>The trail a strike of <paramref name="weight"/> leaves along its path; null if none (a light one).</summary>
+        public InkRow? Trail(Weight weight)
+        {
+            foreach (var row in _rows)
+                if (row.Event == null && row.Weight == weight) return row;
+            return null;
+        }
 
         /// <summary>The mark for <paramref name="e"/> by a strike of <paramref name="weight"/>: its own weight's row, else the event's; null if none.</summary>
         public InkRow? For(FeelEvent e, Weight weight)
@@ -126,8 +140,10 @@ namespace Shaolin36.Core.Looks
                     return min;
                 }
 
-                if (!FeelSheet.EventNames.TryGetValue(id, out var e))
-                    errors.Add($"line {line}: unknown event '{id}' (expected one of {string.Join(", ", FeelSheet.EventNames.Keys)})");
+                bool trail = id == InkSheet.TrailEvent;
+                FeelEvent e = default;
+                if (!trail && !FeelSheet.EventNames.TryGetValue(id, out e))
+                    errors.Add($"line {line}: unknown event '{id}' (expected {InkSheet.TrailEvent} or one of {string.Join(", ", FeelSheet.EventNames.Keys)})");
                 Weight? weight = null;
                 switch (Cell("weight"))
                 {
@@ -137,9 +153,11 @@ namespace Shaolin36.Core.Looks
                     case "heavy": weight = Weight.Heavy; break;
                     default: errors.Add($"line {line} ({id}, weight): must be light, medium, heavy or empty, got '{Cell("weight")}'"); break;
                 }
+                if (trail && weight == null) errors.Add($"line {line} ({id}, weight): a trail's row needs its strike's weight");
                 var shape = Cell("shape");
-                if (Array.IndexOf(InkSheet.Shapes, shape) < 0)
-                    errors.Add($"line {line} ({id}, shape): unknown shape '{shape}' (expected one of {string.Join(", ", InkSheet.Shapes)})");
+                var shapes = trail ? InkSheet.TrailShapes : InkSheet.Shapes;
+                if (Array.IndexOf(shapes, shape) < 0)
+                    errors.Add($"line {line} ({id}, shape): unknown shape '{shape}' (expected one of {string.Join(", ", shapes)})");
                 int size = Number("size", InkSheet.MinSize, InkSheet.MaxSize);
                 int drops = Number("drops", 0, InkSheet.MaxDrops);
                 int life = Number("life", 1, InkSheet.MaxLife);
@@ -150,7 +168,7 @@ namespace Shaolin36.Core.Looks
                     errors.Add($"line {line} ({id}, floor): must be true or false, got '{Cell("floor")}'");
                 if (!seen.Add(id + "/" + Cell("weight")))
                     errors.Add($"line {line}: a second row for '{id}' {Cell("weight")}".TrimEnd());
-                if (errors.Count == before) rows.Add(new InkRow(e, weight, shape, size, drops, life, accent, floor));
+                if (errors.Count == before) rows.Add(new InkRow(trail ? (FeelEvent?)null : e, weight, shape, size, drops, life, accent, floor));
             }
             return new Result(errors.Count == 0 ? new InkSheet(rows) : null, errors);
         }

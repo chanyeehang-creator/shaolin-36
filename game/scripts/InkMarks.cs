@@ -12,19 +12,20 @@ namespace Shaolin36.Game;
 /// </summary>
 public partial class InkMarks : MultiMeshInstance3D
 {
-    private const string AtlasPath = "res://art/fx/ink_atlas.png", CellsPath = "res://art/fx/ink_atlas.json";
     private const int Bursts = 8, Drops = 96;
     private const int MaxCells = 64;   // the shader's CELLS
     private const int MeshSplits = 6;  // so the backdrop can fold where the wall meets the floor
     private const int WarmFrames = 3;
     // In front of the fighters a burst stands this much nearer the camera than the contact point, clear of the body.
+    private const float DotM = 0.020f;      // a spray's dot: about five pixels in radius from the fight camera
     private const float InFrontM = 0.3f;
     // How many of a hit's droplets fly in front of the fighters when its burst is behind them: never upward, so never over a head.
     private const int FrontDrops = 3;
 
     private readonly ShaderMaterial _ink;
-    private readonly System.Collections.Generic.Dictionary<string, int[]> _shapes = new();
-    private int[] _dropCells = Array.Empty<int>();
+    private readonly int[] _dropCells = InkAtlas.Shape("drop");
+    // The same sheet's round and oval blots, without the ones with a tail: a blow that didn't go in throws dots, not water (Chan).
+    private readonly int[] _dotCells = Array.FindAll(InkAtlas.Shape("drop"), c => InkAtlas.Cells[c].Size.Y < 1.2f * InkAtlas.Cells[c].Size.X);
     private int _nextBurst, _nextDrop, _warm = WarmFrames;
     private float _clock, _until = -1;
 
@@ -35,8 +36,7 @@ public partial class InkMarks : MultiMeshInstance3D
     {
         Name = "InkMarks";
         _ink = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/ink_mark.gdshader") };
-        var atlas = GD.Load<Texture2D>(AtlasPath);
-        _ink.SetShaderParameter("atlas", atlas);
+        _ink.SetShaderParameter("atlas", InkAtlas.Texture);
         _ink.SetShaderParameter("pigments", new[] { Brand.Ink.Paper, Brand.Gamboge.Paper, Brand.Azurite.Paper });
         ReadCells();
         Multimesh = new MultiMesh
@@ -54,28 +54,11 @@ public partial class InkMarks : MultiMeshInstance3D
 
     private void ReadCells()
     {
-        var json = Json.ParseString(FileAccess.GetFileAsString(CellsPath)).AsGodotDictionary();
-        float w = json["width"].AsSingle(), h = json["height"].AsSingle();
-        var cells = json["cells"].AsGodotArray();
-        if (cells.Count > MaxCells) GD.PushError($"{CellsPath}: {cells.Count} marks, the shader holds {MaxCells}");
-        int count = Math.Min(cells.Count, MaxCells);
+        var cells = InkAtlas.Cells;
+        if (cells.Count > MaxCells) GD.PushError($"{InkAtlas.CellsPath}: {cells.Count} marks, the shader holds {MaxCells}");
         var rects = new Vector4[MaxCells];
         var sizes = new Vector4[MaxCells];
-        var byShape = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<int>>();
-        for (int i = 0; i < count; i++)
-        {
-            var c = cells[i].AsGodotDictionary();
-            float cw = c["w"].AsSingle(), ch = c["h"].AsSingle();
-            // Metres a pixel when its ink would fill a solid blot one metre in radius.
-            float per = Mathf.Sqrt(Mathf.Pi / c["ink"].AsSingle());
-            rects[i] = new Vector4(c["x"].AsSingle() / w, c["y"].AsSingle() / h, cw / w, ch / h);
-            sizes[i] = new Vector4(cw * per, ch * per, c["ax"].AsSingle() * per, c["ay"].AsSingle() * per);
-            string shape = c["kind"].AsString() == "drop" ? "drop" : c["name"].AsString()[..1];
-            if (!byShape.TryGetValue(shape, out var list)) byShape[shape] = list = new();
-            list.Add(i);
-        }
-        foreach (var (shape, list) in byShape) _shapes[shape] = list.ToArray();
-        if (_shapes.TryGetValue("drop", out var dropCells)) _dropCells = dropCells;
+        for (int i = 0; i < Math.Min(cells.Count, MaxCells); i++) (rects[i], sizes[i]) = (cells[i].Rect, cells[i].Size);
         _ink.SetShaderParameter("cell_rect", rects);
         _ink.SetShaderParameter("cell_size", sizes);
     }
@@ -118,16 +101,26 @@ public partial class InkMarks : MultiMeshInstance3D
     /// </summary>
     public void Throw(InkRow row, float sparkM, Vector3 at, Vector3 blow, uint seed, Vector3 camera)
     {
-        if (!_shapes.TryGetValue(row.Shape, out var cells) || cells.Length == 0) return;
+        bool glanced = row.Shape == InkSheet.DropsOnly;
+        var cells = glanced ? _dotCells : InkAtlas.Shape(row.Shape);
+        if (cells.Length == 0) return;
         var dice = new Dice(seed);
         blow = blow.LengthSquared() > 1e-6f ? blow.Normalized() : Vector3.Right;
         float radius = sparkM * row.SizePct / 100f;
         int pigment = row.Accent == "gamboge" ? 1 : row.Accent == "azurite" ? 2 : 0;
 
         var front = at + (camera - at).Normalized() * InFrontM;
-        Put(_nextBurst, Behind ? at : front, blow, radius, cells[dice.Next(cells.Length)], row.LifeFrames, Behind, dice.Next(2) == 1, drop: false, 0);
-        _nextBurst = (_nextBurst + 1) % Bursts;
+        if (!glanced)
+        {
+            Put(_nextBurst, Behind ? at : front, blow, radius, cells[dice.Next(cells.Length)], row.LifeFrames, Behind, dice.Next(2) == 1, drop: false, 0);
+            _nextBurst = (_nextBurst + 1) % Bursts;
+        }
 
+        if (glanced)
+        {
+            Spray(row, radius, at, front, ref dice, pigment);
+            return;
+        }
         var side = blow.Cross(Vector3.Up);
         side = side.LengthSquared() > 1e-6f ? side.Normalized() : Vector3.Right;
         var up = side.Cross(blow);
@@ -145,6 +138,28 @@ public partial class InkMarks : MultiMeshInstance3D
             float size = radius * (0.05f + 0.09f * dice.Share() * dice.Share());
             Put(Bursts + _nextDrop, from, fly * speed, size, _dropCells[dice.Next(_dropCells.Length)], row.LifeFrames * (0.7f + 0.3f * dice.Share()),
                 !ahead, false, drop: true, i % 2 == 0 ? pigment : 0);
+            _nextDrop = (_nextDrop + 1) % Drops;
+        }
+        _until = Mathf.Max(_until, _clock + row.LifeFrames);
+    }
+
+    /// <summary>
+    /// A blow that didn't go in: small dots of ink off the contact point every way, as sparks fly, gone within <paramref name="reach"/>
+    /// (metres). Two in three fly in front of the fighters, never upward (never over a head); the rest behind them.
+    /// </summary>
+    private void Spray(InkRow row, float reach, Vector3 at, Vector3 front, ref Dice dice, int pigment)
+    {
+        for (int i = 0; i < row.Drops; i++)
+        {
+            bool ahead = !Behind || i % 3 != 0;
+            float turn = Mathf.Tau * dice.Share(), rise = 2 * dice.Share() - 1;
+            if (ahead && Behind) rise = -Mathf.Abs(rise);
+            float flat = Mathf.Sqrt(1 - rise * rise);
+            var fly = new Vector3(Mathf.Cos(turn) * flat, rise, Mathf.Sin(turn) * flat);
+            float speed = reach * (0.06f + 0.10f * dice.Share());
+            float size = DotM * (0.6f + 0.8f * dice.Share());   // (the same small dots however far they fly)
+            Put(Bursts + _nextDrop, (ahead ? front : at) + fly * reach * (0.3f + 0.6f * dice.Share()), fly * speed, size, _dotCells[dice.Next(_dotCells.Length)],
+                row.LifeFrames * (0.6f + 0.4f * dice.Share()), !ahead, false, drop: true, i % 2 == 0 ? pigment : 0);
             _nextDrop = (_nextDrop + 1) % Drops;
         }
         _until = Mathf.Max(_until, _clock + row.LifeFrames);
