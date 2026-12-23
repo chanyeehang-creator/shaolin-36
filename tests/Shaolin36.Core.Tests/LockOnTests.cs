@@ -69,6 +69,22 @@ public class LockOnTests
         Assert.True(TwoFacesOne(d) > 0.99);
     }
 
+    [Fact]
+    public void A_fighter_that_holds_its_facing_stands_still_while_you_circle_it_and_only_gets_up_when_knocked_down()
+    {
+        var d = new Duel(Rules, Set(), Set(), 0, 150);
+        d.Two.HoldsFacing = true;
+        var (at, facing) = (d.Two.Position, d.Two.Facing);
+        for (int i = 0; i < 100; i++) d.Step(SlotInput.None, SlotInput.None, MoveInput.WalkRight, MoveInput.None);
+        Assert.Equal((at.X, at.Z, facing.X, facing.Z), (d.Two.Position.X, d.Two.Position.Z, d.Two.Facing.X, d.Two.Facing.Z));
+        Assert.True(TwoFacesOne(d) < 0, "walked round behind it");
+
+        d.Two.KnockDown();
+        for (int i = 0; i < 400 && d.Two.State != FighterState.Idle; i++) d.Step(SlotInput.None, SlotInput.None);
+        Assert.Equal(FighterState.Idle, d.Two.State);
+        Assert.Equal((facing.X, facing.Z), (d.Two.Facing.X, d.Two.Facing.Z));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

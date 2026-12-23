@@ -1,0 +1,158 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using Shaolin36.Core.Data;
+using Shaolin36.Core.Feel;
+
+namespace Shaolin36.Core.Looks
+{
+    /// <summary>One brush mark (ink.csv): what an event of the feel sheet throws on the page. Look only.</summary>
+    public sealed class InkRow
+    {
+        public InkRow(FeelEvent @event, Weight? weight, string shape, int sizePct, int drops, int lifeFrames, string accent, bool floor)
+        {
+            Event = @event;
+            Weight = weight;
+            Shape = shape;
+            SizePct = sizePct;
+            Drops = drops;
+            LifeFrames = lifeFrames;
+            Accent = accent;
+            Floor = floor;
+        }
+
+        public FeelEvent Event { get; }
+
+        /// <summary>The weight of strike this row is for; null = any.</summary>
+        public Weight? Weight { get; }
+
+        /// <summary>The sheet its picture comes from (scripts/ink_atlas.py): a, b...</summary>
+        public string Shape { get; }
+
+        /// <summary>How much ink: a solid round blot this % of the event's spark in radius holds as much.</summary>
+        public int SizePct { get; }
+
+        public int Drops { get; }
+
+        /// <summary>Frames of the fight's own time until it is gone.</summary>
+        public int LifeFrames { get; }
+
+        /// <summary>The pigment some of its droplets take, or "" for ink only.</summary>
+        public string Accent { get; }
+
+        public bool Floor { get; }
+    }
+
+    /// <summary>The ink sheet (game/data/ink.csv). An event without a row has no mark yet.</summary>
+    public sealed class InkSheet
+    {
+        public const int MaxDrops = 32;
+        public const int MaxLife = 20;
+        public const int MinSize = 10, MaxSize = 1000;
+        public static readonly string[] Columns = { "event", "weight", "shape", "size", "drops", "life", "accent", "floor" };
+        public static readonly string[] Shapes = { "a", "b" };
+        public static readonly string[] Accents = { "gamboge", "azurite" };
+
+        private readonly List<InkRow> _rows;
+
+        public InkSheet(IEnumerable<InkRow> rows) => _rows = new List<InkRow>(rows);
+
+        public IReadOnlyList<InkRow> Rows => _rows;
+
+        /// <summary>The mark for <paramref name="e"/> by a strike of <paramref name="weight"/>: its own weight's row, else the event's; null if none.</summary>
+        public InkRow? For(FeelEvent e, Weight weight)
+        {
+            InkRow? any = null;
+            foreach (var row in _rows)
+            {
+                if (row.Event != e) continue;
+                if (row.Weight == weight) return row;
+                if (row.Weight == null) any = row;
+            }
+            return any;
+        }
+    }
+
+    /// <summary>Reads and checks the ink sheet. Bad rows are reported, never loaded.</summary>
+    public static class InkCsv
+    {
+        public sealed class Result
+        {
+            public Result(InkSheet? sheet, List<string> errors)
+            {
+                Sheet = sheet;
+                Errors = errors;
+            }
+
+            /// <summary>Null when there are errors.</summary>
+            public InkSheet? Sheet { get; }
+
+            /// <summary>Human-readable problems, each starting with "line N:".</summary>
+            public List<string> Errors { get; }
+
+            public bool Ok => Errors.Count == 0;
+        }
+
+        public static Result Parse(string text)
+        {
+            var errors = new List<string>();
+            var rows = new List<InkRow>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var lines = CsvText.SplitLines(text);
+            int head = lines.FindIndex(l => !CsvText.IsBlankOrComment(l));
+            if (head < 0)
+            {
+                errors.Add($"line 1: file is empty, expected a header row '{string.Join(",", InkSheet.Columns)}'");
+                return new Result(null, errors);
+            }
+            var col = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var header = CsvText.SplitRow(lines[head]);
+            for (int c = 0; c < header.Count; c++) col[header[c].Trim()] = c;
+            foreach (var name in InkSheet.Columns)
+                if (!col.ContainsKey(name)) errors.Add($"line {head + 1}: missing column '{name}'");
+            if (errors.Count > 0) return new Result(null, errors);
+
+            for (int i = head + 1; i < lines.Count; i++)
+            {
+                if (CsvText.IsBlankOrComment(lines[i])) continue;
+                int line = i + 1, before = errors.Count;
+                var cells = CsvText.SplitRow(lines[i]);
+                string Cell(string name) => col[name] < cells.Count ? cells[col[name]].Trim() : string.Empty;
+                var id = Cell("event");
+                int Number(string name, int min, int max)
+                {
+                    if (int.TryParse(Cell(name), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) && v >= min && v <= max) return v;
+                    errors.Add($"line {line} ({id}, {name}): must be a whole number from {min} to {max}, got '{Cell(name)}'");
+                    return min;
+                }
+
+                if (!FeelSheet.EventNames.TryGetValue(id, out var e))
+                    errors.Add($"line {line}: unknown event '{id}' (expected one of {string.Join(", ", FeelSheet.EventNames.Keys)})");
+                Weight? weight = null;
+                switch (Cell("weight"))
+                {
+                    case "": break;
+                    case "light": weight = Weight.Light; break;
+                    case "medium": weight = Weight.Medium; break;
+                    case "heavy": weight = Weight.Heavy; break;
+                    default: errors.Add($"line {line} ({id}, weight): must be light, medium, heavy or empty, got '{Cell("weight")}'"); break;
+                }
+                var shape = Cell("shape");
+                if (Array.IndexOf(InkSheet.Shapes, shape) < 0)
+                    errors.Add($"line {line} ({id}, shape): unknown shape '{shape}' (expected one of {string.Join(", ", InkSheet.Shapes)})");
+                int size = Number("size", InkSheet.MinSize, InkSheet.MaxSize);
+                int drops = Number("drops", 0, InkSheet.MaxDrops);
+                int life = Number("life", 1, InkSheet.MaxLife);
+                var accent = Cell("accent");
+                if (accent.Length > 0 && Array.IndexOf(InkSheet.Accents, accent) < 0)
+                    errors.Add($"line {line} ({id}, accent): must be {string.Join(", ", InkSheet.Accents)} or empty, got '{accent}'");
+                if (!bool.TryParse(Cell("floor"), out var floor))
+                    errors.Add($"line {line} ({id}, floor): must be true or false, got '{Cell("floor")}'");
+                if (!seen.Add(id + "/" + Cell("weight")))
+                    errors.Add($"line {line}: a second row for '{id}' {Cell("weight")}".TrimEnd());
+                if (errors.Count == before) rows.Add(new InkRow(e, weight, shape, size, drops, life, accent, floor));
+            }
+            return new Result(errors.Count == 0 ? new InkSheet(rows) : null, errors);
+        }
+    }
+}

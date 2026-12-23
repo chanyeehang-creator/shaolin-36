@@ -43,6 +43,11 @@ uniform bool creases = true;
 const float FINGER_M = 0.006;
 const int HERO_PIECES_END = 109, BLACK_CLOTH = 125;
 
+// An ink mark (ink_mark.gdshader): nobody's number. Behind a fighter it stops short of the contour, so ink never runs into ink:
+// paper this many contours wide is left between them.
+const int MARK = 127;
+const float PAPER_RIM = 0.7;
+
 // ink.gdshaderinc numbers the hero's head and his bare skin this much higher.
 const int HEAD = 10, SKIN = 4;
 const int WAYS = 16;
@@ -144,6 +149,17 @@ void fragment() {
 				line = ring < 3 ? 1.0 : 0.5;
 				nearest = uv;
 				if (ring == 3) break;
+			}
+		}
+		if (line < 1.0 && here_is == MARK) {
+			for (int i = 0; i < WAYS; i++) {
+				float turn = TAU * float(i) / float(WAYS);
+				vec2 uv = SCREEN_UV + vec2(cos(turn), sin(turn)) * pixel * wide * (1.0 + PAPER_RIM);
+				if (!mine(figure_at(uv))) continue;
+				pen = line > 0.0 ? mix(paper, ink, line) : paper;
+				line = 1.0;
+				nearest = uv;
+				break;
 			}
 		}
 		if (line > 0.0) {

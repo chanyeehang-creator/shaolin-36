@@ -215,6 +215,14 @@ public partial class FightShots : Node
             Script = WalkInAndPress(Slot.Square),
             FilmWhen = (a, _) => a.ShotClock.IsFrozen && a.ShotDuel.Hits.Any(h => h.Attacker == Side.One && h.Landed),
         };
+        // The largest ordinary ink mark.
+        yield return new Scene
+        {
+            Name = "ink_heavy", Note = "a heavy hit's ink on its frozen frame, against the novice",
+            Setup = a => a.ShotPractice("novice"),
+            Script = WalkInAndPress(Slot.Triangle),
+            FilmWhen = (a, _) => a.ShotClock.IsFrozen && a.ShotDuel.Hits.Any(h => h.Attacker == Side.One && h.Landed),
+        };
         // The other two enemy models, as fight_stance.
         yield return new Scene
         {
@@ -723,6 +731,10 @@ public partial class FightShots : Node
             MaxFrames = 4000,
         };
         yield return InkCostProbe();
+        yield return MarkCostProbe("perf_marks", false);
+        yield return MarkCostProbe("perf_marks_ink", true);
+        yield return MarkPairProbe("perf_marks_hit", 1);
+        yield return MarkPairProbe("perf_marks_heavy", 2);
     }
 
     /// <summary>Where the two fighters stand for the room's pictures (centimetres): the camera looks at each side of the room in turn.</summary>
@@ -1016,6 +1028,120 @@ public partial class FightShots : Node
         };
     }
 
+    /// <summary>
+    /// What a hit's ink costs (perf_marks; perf_marks_ink with the page held in Ink), standing still at striking distance: nothing, a
+    /// medium hit's mark and a heavy hit's, each following each other equally often so that neither drift
+    /// nor the turn before favours one. Then the old sparks against nothing, with room after them: their light outlives a mark.
+    /// </summary>
+    private static Scene MarkCostProbe(string name, bool inkPage)
+    {
+        var kinds = new[] { "nothing", "medium hit", "heavy hit", "nothing (for the sparks)", "old hit sparks" };
+        const int marks = 3, span = 14, from = 3, to = 11, warm = 90, rounds = 36, sparkSpan = 48, sparkRounds = 9;
+        // The turns: every round steps through the marks by 1 or 2, so each comes after each of the others.
+        var turns = new List<(int kind, int start)>();
+        int end = warm;
+        for (int r = 0; r < rounds; r++)
+            for (int i = 0; i < marks; i++, end += span) turns.Add(((r / 2 + i * (1 + r % 2)) % marks, end));
+        end += sparkSpan;
+        for (int r = 0; r < sparkRounds * 2; r++, end += sparkSpan) turns.Add((r % 2 == 0 ? marks : marks + 1, end));
+        var gpu = new List<List<double>>[kinds.Length];
+        var slowest = new List<double>[kinds.Length];
+        var calls = new List<int>[kinds.Length];
+        for (int i = 0; i < kinds.Length; i++) (gpu[i], slowest[i], calls[i]) = (new(), new(), new());
+        int turn = -1;
+        ulong last = 0;
+        return new Scene
+        {
+            Name = name, Note = "the ink marks' GPU cost, taking turns with nothing and the old sparks", Extra = true, MaxFrames = end + 10,
+            Setup = a =>
+            {
+                a.ShotPractice("monk");
+                a.ShotStand((-60, 0), (60, 0));
+                a.ShotInkHeld = inkPage;
+            },
+            FilmWhen = (a, n) =>
+            {
+                var view = a.GetViewport();
+                var rid = view.GetViewportRid();
+                if (n == 1) RenderingServer.ViewportSetMeasureRenderTime(rid, true);
+                ulong now = Time.GetTicksUsec();
+                double wall = (now - last) / 1000.0;
+                last = now;
+                if (turn >= 0)
+                {
+                    var (kind, start) = turns[turn];
+                    int at = n - start;
+                    if (at >= from && at <= to) gpu[kind][^1].Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(rid));
+                    if (at is >= 1 and <= 4) slowest[kind][^1] = Math.Max(slowest[kind][^1], wall);
+                    if (at == 5) calls[kind].Add(RenderingServer.ViewportGetRenderInfo(rid, RenderingServer.ViewportRenderInfoType.Visible, RenderingServer.ViewportRenderInfo.DrawCallsInFrame));
+                    // One picture of each, to see that it was there.
+                    if (at == 12 && gpu[kind].Count == 1) view.GetTexture().GetImage().SavePng(System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"{name}_{kind}.png"));
+                }
+                if (n >= end)
+                {
+                    static double Mid(IEnumerable<double> v)
+                    {
+                        var s = v.OrderBy(x => x).ToList();
+                        return (s[(s.Count - 1) / 2] + s[s.Count / 2]) / 2;
+                    }
+                    for (int k = 0; k < kinds.Length; k++)
+                    {
+                        var none = gpu[k < marks ? 0 : marks].Select(Mid).ToList();
+                        var mine = gpu[k].Select(Mid).ToList();
+                        int most = Math.Min(none.Count, mine.Count);
+                        var by = Enumerable.Range(0, most).Select(i => mine[i] - none[i]).ToList();   // (within a round)
+                        double mean = by.Average(), off = Math.Sqrt(by.Sum(x => (x - mean) * (x - mean)) / (most - 1) / most);
+                        GD.Print($"{name}: {kinds[k]}: GPU {Mid(mine):0.00} ms ({mean:+0.00;-0.00} on average, {Mid(by):+0.00;-0.00} in the middle, give or take {off:0.00}); slowest of its first 4 frames {Mid(slowest[k]):0.0} ms (worst {slowest[k].Max():0.0}); {calls[k].Average():0.0} draw calls");
+                    }
+                    return true;
+                }
+                if (turn + 1 < turns.Count && n == turns[turn + 1].start)
+                {
+                    turn++;
+                    int kind = turns[turn].kind;
+                    gpu[kind].Add(new());
+                    slowest[kind].Add(0);
+                    a.ShotMarkNow(kind < marks ? kind : kind == marks ? 0 : 5);
+                }
+                return false;
+            },
+        };
+    }
+
+    /// <summary>One mark against nothing, in short turns of nothing, mark, mark, nothing: fine enough to judge a fifth of a millisecond.</summary>
+    private static Scene MarkPairProbe(string name, int mark)
+    {
+        const int span = 9, from = 3, warm = 90, pairs = 140;
+        var sums = new double[pairs * 2];
+        return new Scene
+        {
+            Name = name, Note = "one ink mark's GPU cost against nothing, in short turns", Extra = true, MaxFrames = warm + pairs * 2 * span + 10,
+            Setup = a =>
+            {
+                a.ShotPractice("monk");
+                a.ShotStand((-60, 0), (60, 0));
+            },
+            FilmWhen = (a, n) =>
+            {
+                var rid = a.GetViewport().GetViewportRid();
+                if (n == 1) RenderingServer.ViewportSetMeasureRenderTime(rid, true);
+                int i = n - warm;
+                if (i < 0) return false;
+                int turn = i / span, at = i % span;
+                // (the frame at 0 still shows the turn before; so do the GPU's times for a frame or two)
+                if (at >= from) sums[turn] += RenderingServer.ViewportGetMeasuredRenderTimeGpu(rid) / (span - from);
+                if (at == 0 && turn < sums.Length) a.ShotMarkNow(turn % 4 is 1 or 2 ? mark : 0);
+                if (i < sums.Length * span - 1) return false;
+                var by = Enumerable.Range(0, pairs).Select(p => (sums[2 * p + 1] - sums[2 * p]) * (p % 2 == 0 ? 1 : -1)).OrderBy(x => x).ToList();
+                int cut = pairs / 10;   // (without the odd turn another program disturbed)
+                var kept = by.Skip(cut).Take(pairs - 2 * cut).ToList();
+                double mean = kept.Average(), off = Math.Sqrt(by.Sum(x => (x - by.Average()) * (x - by.Average())) / (pairs - 1) / pairs);
+                GD.Print($"{name}: {mean:+0.00;-0.00} ms of GPU a frame (give or take {off:0.00}; plain average {by.Average():+0.00;-0.00}), {pairs} pairs");
+                return true;
+            },
+        };
+    }
+
     private static Func<Arena, int, bool> Probe(int frames, bool restart)
     {
         ulong last = Time.GetTicksUsec();
@@ -1065,7 +1191,7 @@ public partial class FightShots : Node
     }
 
     /// <summary>You walk toward the opponent until within the move's reach on <paramref name="slot"/>, then press it once (or press and <paramref name="hold"/> it).</summary>
-    private static Func<Duel, ShotInput> WalkInAndPress(Slot slot, bool hold = false)
+    internal static Func<Duel, ShotInput> WalkInAndPress(Slot slot, bool hold = false)
     {
         bool pressed = false;
         return d =>
@@ -1220,7 +1346,7 @@ public partial class FightShots : Node
         foreach (var node in arena.FindChildren("*", nameof(GeometryInstance3D), true, false))
         {
             var g = (GeometryInstance3D)node;
-            if (g is not (Label3D or FootShadow or FigureLines) && !g.IsInGroup(Brand.SignalGroup) && !Within(g, arena.ShotPlayer) && !Within(g, arena.ShotOpponent)) continue;
+            if (g is not (Label3D or FootShadow or FigureLines or InkMarks) && !g.IsInGroup(Brand.SignalGroup) && !Within(g, arena.ShotPlayer) && !Within(g, arena.ShotOpponent)) continue;
             uint layers = g.Layers;
             g.Layers = 0;   // (the arena sets Visible itself every frame)
             undo.Add(() => g.Layers = layers);
@@ -1256,7 +1382,7 @@ public partial class FightShots : Node
                 g.Visible = shown;
                 g.Layers = layers;
             });
-            if (g is Label3D || g is CpuParticles3D || g is GpuParticles3D || g is FootShadow || g is FigureLines || g.Name == "InkLines")
+            if (g is Label3D || g is CpuParticles3D || g is GpuParticles3D || g is FootShadow || g is FigureLines || g is InkMarks || g.Name == "InkLines")
             {
                 g.Visible = false;
                 g.Layers = 0;   // (the arena shows the opponent's shadow again every frame)

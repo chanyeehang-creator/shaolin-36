@@ -244,6 +244,9 @@ namespace Shaolin36.Core.Fighters
         /// <summary>Frames per half turn of the turn under way: <see cref="JumpTurnFrames"/> for the slow turn, else 0 (the rules' relock_turn_frames).</summary>
         public int TurnFramesNow => IsTurningFromJump ? JumpTurnFrames : 0;
 
+        /// <summary>True for a fighter that never turns to face the other one (the practice training dummy; set by the game).</summary>
+        public bool HoldsFacing { get; set; }
+
         /// <summary>True if a 纵云梯 over this fighter's head can make them lose the lock-on (the opponent brains; set by the game).</summary>
         public bool CanLoseLock { get; set; }
 

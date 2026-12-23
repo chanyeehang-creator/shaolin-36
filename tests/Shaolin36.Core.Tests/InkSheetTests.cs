@@ -1,0 +1,55 @@
+using System.IO;
+using System.Linq;
+using Shaolin36.Core.Data;
+using Shaolin36.Core.Feel;
+using Shaolin36.Core.Looks;
+using Xunit;
+
+namespace Shaolin36.Core.Tests;
+
+/// <summary>The ink marks' sheet (Chan's ink brief, 2026-12-23): look only, one row a mark.</summary>
+public class InkSheetTests
+{
+    private const string Head = "event,weight,shape,size,drops,life,accent,floor,note\n";
+
+    [Fact]
+    public void Light_and_medium_hits_share_an_event_and_are_told_apart_by_weight()
+    {
+        var sheet = InkCsv.Parse(Head + "hit,light,a,100,3,14,,false,\nhit,medium,a,150,3,16,,false,\nheavy_hit,,b,138,5,18,gamboge,true,\n").Sheet!;
+        Assert.Equal(100, sheet.For(FeelEvent.Hit, Weight.Light)!.SizePct);
+        Assert.Equal(150, sheet.For(FeelEvent.Hit, Weight.Medium)!.SizePct);
+        Assert.Null(sheet.For(FeelEvent.Hit, Weight.Heavy));
+        var heavy = sheet.For(FeelEvent.HeavyHit, Weight.Light)!;   // (any weight)
+        Assert.Equal(("b", 5, 18, "gamboge", true), (heavy.Shape, heavy.Drops, heavy.LifeFrames, heavy.Accent, heavy.Floor));
+        Assert.Null(sheet.For(FeelEvent.Ko, Weight.Heavy));
+    }
+
+    [Theory]
+    [InlineData("bang,,a,100,3,14,,false,", "unknown event 'bang'")]
+    [InlineData("hit,huge,a,100,3,14,,false,", "weight")]
+    [InlineData("hit,,z,100,3,14,,false,", "shape")]
+    [InlineData("hit,,a,0,3,14,,false,", "size")]
+    [InlineData("hit,,a,100,33,14,,false,", "drops")]
+    [InlineData("hit,,a,100,3,21,,false,", "life")]
+    [InlineData("hit,,a,100,3,14,cinnabar,false,", "accent")]
+    [InlineData("hit,,a,100,3,14,,maybe,", "floor")]
+    [InlineData("hit,,a,100,3,14,,false,\nhit,,b,100,3,14,,false,", "a second row")]
+    public void A_bad_row_is_reported_with_its_line(string rows, string says)
+    {
+        var result = InkCsv.Parse(Head + rows + "\n");
+        Assert.Null(result.Sheet);
+        Assert.Contains(result.Errors, e => e.StartsWith("line ") && e.Contains(says));
+    }
+
+    [Fact]
+    public void The_games_sheet_marks_every_ordinary_hit()
+    {
+        var dir = new DirectoryInfo(System.AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "Shaolin36.sln"))) dir = dir.Parent;
+        var result = InkCsv.Parse(File.ReadAllText(Path.Combine(dir!.FullName, "game", "data", "ink.csv")));
+        Assert.Empty(result.Errors);
+        foreach (var weight in new[] { Weight.Light, Weight.Medium }) Assert.NotNull(result.Sheet!.For(FeelEvent.Hit, weight));
+        Assert.NotNull(result.Sheet!.For(FeelEvent.HeavyHit, Weight.Heavy));
+        Assert.All(result.Sheet.Rows, r => Assert.InRange(r.LifeFrames, 1, 20));
+    }
+}

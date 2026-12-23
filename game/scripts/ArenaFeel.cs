@@ -131,7 +131,8 @@ public partial class Arena
         var at = StrikePoint(cue.Hit);
         float freezeSeconds = row.HitStopFrames / 60f;
 
-        if (row.SparkCm > 0) SpawnSpark(at, row.SparkCm / 100f, SparkColor(cue.Event));
+        // An ink mark (ArenaMarks.cs), or for the events still without one the old placeholder sparks.
+        if (!QueueMark(cue) && row.SparkCm > 0) SpawnSpark(at, row.SparkCm / 100f, SparkColor(cue.Event));
 
         var (defenderLean, attackerLean) = LeanKick(cue.Event);
         Kick(cue.Hit.Defender, defenderLean);

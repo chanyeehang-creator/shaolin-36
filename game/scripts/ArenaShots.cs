@@ -173,6 +173,7 @@ public partial class Arena
         int at = -1;
         for (int i = 0; i < _brains.Styles.Count; i++)
             if (_brains.Styles[i].Id == brainId) at = i;
+        if (brainId == "dummy") at = _brains.Styles.Count;
         if (at < 0) throw new ArgumentException($"brains.csv has no '{brainId}'");
         _opponentMode = at;
         NewDuel();

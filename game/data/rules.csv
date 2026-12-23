@@ -33,8 +33,8 @@ min_distance,80,Fighters can't walk closer than this many cm (the capsules touch
 start_distance,300,How far apart a duel starts in cm. Out of every attack's reach (the longest is 铁砂掌: 130 + 20 step-in) so nobody can be hit the moment a duel starts (Chan's playtest: was 110)
 arena_width,980,The fight floor is a square this many cm each way (9.8 m; Chan: 30% smaller than the old 14 m) for every fight but a mini boss's or the boss's, and the practice arena; fighters stop at the edges. A cleared chamber you walk about keeps its fight's floor
 boss_arena_width,1400,A mini boss or the boss fights on a bigger square floor: this many cm each way (14 m). At least arena_width
-dummy_pause,40,Playtest dummy: idle frames between its 罗汉拳 strings
-dummy_chain_frame,0,Playtest dummy: chain-window frame it chains on (0 = first frame and a true combo; 7 leaves gaps you can parry)
+dummy_pause,40,Boot check only (the practice training dummy never attacks since Dec 2026): idle frames between its 罗汉拳 strings
+dummy_chain_frame,0,Boot check only: chain-window frame it chains on (0 = first frame and a true combo; 7 leaves gaps you can parry)
 quick_step_distance,70,Quick step (double-tap a direction): how far a forward or back step goes in cm. A short step, not a roll or a dash
 quick_step_frames,8,Quick step: frames the step slides over (8 = 0.13 s)
 quick_step_recovery,6,Quick step: frames after the slide before you can act again (6 = 0.1 s). Never invincible

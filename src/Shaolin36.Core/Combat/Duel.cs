@@ -1902,6 +1902,7 @@ namespace Shaolin36.Core.Combat
         /// </summary>
         private void Aim(Fighter me, Fighter other)
         {
+            if (me.HoldsFacing) return;
             // Lost you (a 纵云梯 over their head): no turning until they find you again. While you are in the air over a fighter
             // who can lose you, they don't track you either.
             // (Landing is settled after the move, so the tick they land counts as still in the air here.)
