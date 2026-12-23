@@ -29,12 +29,14 @@ SPECK = 5          # loose bits smaller than this many pixels are dirt
 DARK = 128
 
 # sheet: columns, rows, degrees to turn it clockwise so its throw points right, and what it is. A drop's tail points up; a stroke
-# runs from its dry tail on the left to its full head on the right.
+# runs from its dry tail on the left to its full head on the right; an arc lies level, bulging up.
 SHEETS = {
     "a-small-bursts": (3, 2, 30, "burst"),
     "b-heavy-bursts": (3, 2, 0, "burst"),
     "d-strokes": (1, 6, 0, "stroke"),
     "e-droplets": (5, 4, 0, "drop"),
+    "h-arcs": (4, 3, 38, "arc"),
+    "h-hairlines": (4, 3, 0, "line"),
 }
 # What ink.csv calls a mark's shape: its sheet's letter, but the strokes by their kind.
 STROKES = ("claw", "claw", "thin", "thin", "broad", "broad")
@@ -108,6 +110,8 @@ def mark(job):
     # The contact point: the middle of the thickest ink.
     thick = depth.point(lambda v: 255 if v >= deepest * 0.8 else 0).getbbox()
     ax, ay = (thick[0] + thick[2]) / 2, (thick[1] + thick[3]) / 2
+    if kind in ("arc", "line"):
+        ax, ay = w / 2, h / 2   # (placed by its middle)
     c, d = cover.tobytes(), depth.tobytes()
     ink = [i for i in range(w * h) if c[i] >= DARK]
     reach = max(math.hypot(i % w - ax, i // w - ay) for i in ink)
@@ -117,7 +121,7 @@ def mark(job):
     across = streaks(seed + 3, 24)
     for i in ink:
         x, y = i % w - ax, i // w - ay
-        if kind == "stroke":
+        if kind in ("stroke", "line"):
             # It dries from its tail, bristle by bristle.
             line = i // w / h * math.tau
             lasts[i] = 0.62 * (i % w) / w + 0.16 * min(d[i] / (deepest * 0.6), 1.0) + 0.14 * fine(line) + 0.08 * across(line)
@@ -175,7 +179,7 @@ def jobs():
             cut = sum(rim.histogram()[:DARK])
             if cut:
                 print(f"NOTE: {name} {n}: {cut} px of ink run over the edge of its square")
-            yield f"{name[0]}{n}", cell, turn, kind, 1000 * ord(name[0]) + n
+            yield f"{kind if name[0] == 'h' else name[0]}{n}", cell, turn, kind, 1000 * ord(name[0]) + n + (500 if kind == "line" else 0)
 
 
 def main():
@@ -200,7 +204,7 @@ def main():
     for name, kind, w, h, ax, ay, ink, picture in marks:
         px, py = places[name]
         atlas.paste(picture, (px - GAP, py - GAP))
-        shape = STROKES[int(name[1:]) - 1] if kind == "stroke" else "drop" if kind == "drop" else name[0]
+        shape = STROKES[int(name[1:]) - 1] if kind == "stroke" else name[0] if kind == "burst" else kind
         cells.append(dict(name=name, kind=kind, shape=shape, x=px, y=py, w=w, h=h, ax=round(ax, 1), ay=round(ay, 1), ink=ink))
     atlas.save(os.path.join(HERE, "ink_atlas.png"), optimize=True)
     with open(os.path.join(HERE, "ink_atlas.json"), "w", encoding="utf8", newline="\n") as f:

@@ -759,6 +759,9 @@ public partial class FightShots : Node
         yield return MarkPairProbe("perf_trail", 6);
         yield return MarkPairProbe("perf_trails_hit", 7);
         yield return MarkPairProbe("perf_drops", 8);
+        yield return MarkPairProbe("perf_clash", 9);
+        yield return MarkPairProbe("perf_energy", 10);
+        yield return MarkPairProbe("perf_land", 11);
     }
 
     /// <summary>Where the two fighters stand for the room's pictures (centimetres): the camera looks at each side of the room in turn.</summary>

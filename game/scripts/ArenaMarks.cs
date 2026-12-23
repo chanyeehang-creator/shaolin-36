@@ -75,6 +75,17 @@ public partial class Arena
         return true;
     }
 
+    /// <summary>What an ink row's size is measured against: the event's spark, or a light hit's for one without (a grab). Metres.</summary>
+    private static float SparkM(FeelRow row) => (row.SparkCm > 0 ? row.SparkCm : InkSheet.NoSparkCm) / 100f;
+
+    /// <summary>A body has hit the floor at <paramref name="at"/>: its ink dust. False: it has no mark (the old sparks).</summary>
+    private bool LandingMark(Vector3 at, Side side)
+    {
+        if (_marks == null || ShotOldSparks || _inkSheet!.For(FeelEvent.Land, Weight.Light) is not { } row) return false;
+        _marks.Dust(row, SparkM(_feel[FeelEvent.Land]), at, (uint)(_duel.Tick * 31 + (int)side), _camera.GlobalPosition);
+        return true;
+    }
+
     /// <summary>
     /// Each physics frame, after the bodies are drawn: the marks' time goes on by <paramref name="frames"/> (0 while the fight is held),
     /// and this tick's strikes throw theirs. <paramref name="moved"/>: the fight moved on a tick.
@@ -99,19 +110,32 @@ public partial class Arena
             var cue = _markCues[i];
             var (at, blow) = Contact(cue.Hit);
             uint seed = (uint)(_duel.Tick * 31 + (int)cue.Event * 7 + i);
-            _marks.Throw(_inkSheet!.For(cue.Event, cue.Hit.Technique.Weight)!, cue.Row.SparkCm / 100f, at, blow, seed, _camera.GlobalPosition);
+            if (cue.Event is FeelEvent.ClashRecoil or FeelEvent.ClashBreak or FeelEvent.ClashLost or FeelEvent.EnergyCancel)
+            {
+                // Two strikes met: between the two fighters, as high as the hands (energy: the chest).
+                float high = cue.Event == FeelEvent.EnergyCancel ? StrikeHeight : at.Y;
+                at = (Floor(_duel.One.Position) + Floor(_duel.Two.Position)) / 2;
+                at.Y += high;
+                blow = Toward(cue.Hit.Attacker).toward;
+            }
+            _marks.Throw(_inkSheet!.For(cue.Event, cue.Hit.Technique.Weight)!, SparkM(cue.Row), at, blow, seed, _camera.GlobalPosition);
         }
         _markCues.Clear();
         _landed[0] = _landed[1] = false;
     }
 
-    /// <summary>The probe's marks (FightShots.MarkCostProbe): 0 nothing, 1 a medium hit's, 2 a heavy hit's, 5 the old sparks, 6 one heavy trail, 7 a heavy hit and two trails, 8 a perfect parry's droplets.</summary>
+    /// <summary>The probe's marks (FightShots.MarkCostProbe): 0 nothing, 1 a medium hit's, 2 a heavy hit's, 5 the old sparks, 6 one heavy trail, 7 a heavy hit and two trails, 8 a perfect parry's droplets, 9 a clash, 10 energies cancelling, 11 a landing.</summary>
     internal void ShotMarkNow(int kind)
     {
         _marks!.Clear();
         foreach (var trail in _trails) trail.Clear();
         if (kind == 0) return;
         var at = (Floor(_duel.One.Position) + Floor(_duel.Two.Position)) / 2 + Vector3.Up * StrikeHeight;
+        if (kind == 11)
+        {
+            LandingMark(Floor(_duel.Two.Position), Side.Two);
+            return;
+        }
         if (kind is 6 or 7)
         {
             // A swing as long as they come, over the head and down to the contact point.
@@ -124,7 +148,7 @@ public partial class Arena
             }
             if (kind == 6) return;
         }
-        var e = kind switch { 2 or 7 => FeelEvent.HeavyHit, 8 => FeelEvent.PerfectParry, _ => FeelEvent.Hit };
+        var e = kind switch { 2 or 7 => FeelEvent.HeavyHit, 8 => FeelEvent.PerfectParry, 9 => FeelEvent.ClashRecoil, 10 => FeelEvent.EnergyCancel, _ => FeelEvent.Hit };
         float spark = _feel[e].SparkCm / 100f;
         if (kind == 5)
         {

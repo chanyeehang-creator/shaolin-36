@@ -2,6 +2,7 @@
 # event  = the feel.csv event, or "trail": the brush stroke a medium or heavy strike leaves along its hand's or foot's path. An event with no row here still shows the old placeholder sparks.
 # weight = light, medium or heavy: the row for that weight of strike only (light and medium share the "hit" event); empty = any.
 # shape  = which of Chan's sheets the mark is picked from (game/art/fx/source, cut up by scripts/ink_atlas.py): a = small bursts, b = heavy bursts, none = no burst, only small dots flying off like sparks (Chan: the blow didn't go in; its size = how far they fly, % of the spark's radius);
+#          cross / close / apart = two brush arcs crossing, closing in, thrown apart; meet = two bursts flat against each other; dust = hairlines low over the floor (size = how far);
 #          for a trail: claw = three thin lines, thin = a slim stroke, broad = a wide dry one.
 # size   = how much ink, % of the event's spark in feel.csv: as much as a solid round blot that many times the spark's radius holds. 10-1000.
 #          For a trail: its width, % of the brand's stroke-brush (12 pixels on a 1080 screen).
@@ -19,5 +20,14 @@ heavy_hit,,b,212,5,18,,false,A heavy strike lands: as big as a medium one for no
 armor_hit,,none,185,26,9,,false,A blow on armor or on poise that held: a spray of dots
 block,,none,275,26,9,,false,A blocked or plainly parried blow: a spray of dots
 perfect_parry,,none,105,32,10,,false,A perfect parry: more dots
+throw,,b,191,5,18,,false,A 擒拿 throw lands: as big as a heavy strike's (its spark is 50)
+empowered_hit,,b,135,14,18,gamboge,false,A Qi-empowered strike lands: a little over a heavy strike's (its spark is 80); some of its droplets in gamboge
+clash_recoil,,cross,78,10,14,,false,A same-weight clash: two brush strokes crossing
+clash_break,,cross,78,10,14,,false,The heavier move wins its clash: the same
+clash_lost,,cross,109,10,14,,false,The lighter move knocked aside: the same (its spark is 50)
+grab,,close,85,0,12,,false,A 擒拿 catches: two short strokes closing in (no spark: size is % of 25 cm)
+grab_break,,apart,75,10,14,,false,A grab broken: the two strokes thrown apart
+energy_cancel,,meet,75,14,18,azurite,false,Two energy moves cancel out: two bursts flat against a line of bare paper with azurite edges
+land,,dust,300,8,14,,true,A body hits the floor: hairlines of ink dust sweeping out low (size = how far)
 trail,medium,thin,350,0,9,,false,A medium strike's path: a slim brush arc behind both fighters
 trail,heavy,broad,600,0,12,,false,A heavy strike's path: a broad brush arc with dry gaps

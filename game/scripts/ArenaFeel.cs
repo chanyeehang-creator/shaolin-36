@@ -212,7 +212,7 @@ public partial class Arena
             if (!_feelOn) continue;
             var row = _feel[FeelEvent.Land];
             var at = Floor(f.Position) + new Vector3(0, 0.15f, 0);
-            if (row.SparkCm > 0) SpawnSpark(at, row.SparkCm / 100f, SparkColor(FeelEvent.Land));
+            if (!LandingMark(at, side) && row.SparkCm > 0) SpawnSpark(at, row.SparkCm / 100f, SparkColor(FeelEvent.Land));
             if (row.ShakeCm > 0 && row.ShakeCm >= _shakeCm * Remaining(_shakeAge, _shakeLength))
             {
                 _shakeCm = row.ShakeCm;

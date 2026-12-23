@@ -12,10 +12,12 @@ namespace Shaolin36.Game;
 /// </summary>
 public partial class InkMarks : MultiMeshInstance3D
 {
-    private const int Bursts = 8, Drops = 96;
+    private const int Bursts = 24, Drops = 96;
     private const int MaxCells = 64;   // the shader's CELLS
     private const int MeshSplits = 6;  // so the backdrop can fold where the wall meets the floor
     private const int WarmFrames = 3;
+    // Two energies meeting: each burst ends this many of its radii ahead (the shader's CUT), with this much bare paper between them.
+    private const float Cut = 0.9f, BareLineM = 0.07f;
     // In front of the fighters a burst stands this much nearer the camera than the contact point, clear of the body.
     private const float DotM = 0.020f;      // a spray's dot: about five pixels in radius from the fight camera
     private const float InFrontM = 0.3f;
@@ -101,6 +103,11 @@ public partial class InkMarks : MultiMeshInstance3D
     /// </summary>
     public void Throw(InkRow row, float sparkM, Vector3 at, Vector3 blow, uint seed, Vector3 camera)
     {
+        if (row.Shape is InkSheet.Cross or InkSheet.Close or InkSheet.Apart or InkSheet.Meet)
+        {
+            Pair(row, sparkM * row.SizePct / 100f, at, blow, seed, camera);
+            return;
+        }
         bool glanced = row.Shape == InkSheet.DropsOnly;
         var cells = glanced ? _dotCells : InkAtlas.Shape(row.Shape);
         if (cells.Length == 0) return;
@@ -110,17 +117,12 @@ public partial class InkMarks : MultiMeshInstance3D
         int pigment = row.Accent == "gamboge" ? 1 : row.Accent == "azurite" ? 2 : 0;
 
         var front = at + (camera - at).Normalized() * InFrontM;
-        if (!glanced)
-        {
-            Put(_nextBurst, Behind ? at : front, blow, radius, cells[dice.Next(cells.Length)], row.LifeFrames, Behind, dice.Next(2) == 1, drop: false, 0);
-            _nextBurst = (_nextBurst + 1) % Bursts;
-        }
-
         if (glanced)
         {
             Spray(row, radius, at, front, ref dice, pigment);
             return;
         }
+        PutBurst(Behind ? at : front, blow, radius, cells[dice.Next(cells.Length)], row.LifeFrames, dice.Next(2) == 1);
         var side = blow.Cross(Vector3.Up);
         side = side.LengthSquared() > 1e-6f ? side.Normalized() : Vector3.Right;
         var up = side.Cross(blow);
@@ -136,6 +138,7 @@ public partial class InkMarks : MultiMeshInstance3D
             var from = (ahead ? front : at) + fly * radius * (0.9f + 1.5f * dice.Share());
             float speed = radius * (0.10f + 0.16f * dice.Share());
             float size = radius * (0.05f + 0.09f * dice.Share() * dice.Share());
+            if (pigment > 0 && i % 2 == 0) size *= 0.5f;   // (a pigment's drops are flecks: they show without being big)
             Put(Bursts + _nextDrop, from, fly * speed, size, _dropCells[dice.Next(_dropCells.Length)], row.LifeFrames * (0.7f + 0.3f * dice.Share()),
                 !ahead, false, drop: true, i % 2 == 0 ? pigment : 0);
             _nextDrop = (_nextDrop + 1) % Drops;
@@ -165,9 +168,86 @@ public partial class InkMarks : MultiMeshInstance3D
         _until = Mathf.Max(_until, _clock + row.LifeFrames);
     }
 
-    private void Put(int slot, Vector3 at, Vector3 thrown, float radius, int cell, float life, bool behind, bool mirrored, bool drop, int pigment)
+    /// <summary>Two marks that make one picture (<see cref="InkSheet.Cross"/> and the rest), laid out as the camera sees them, and small dots off them.</summary>
+    private void Pair(InkRow row, float radius, Vector3 at, Vector3 blow, uint seed, Vector3 camera)
     {
-        Multimesh.SetInstanceTransform(slot, new Transform3D(new Basis(thrown, new Vector3(radius, cell, _clock), new Vector3(life, (behind ? 1 : 0) + (drop ? 2 : 0), (mirrored ? 1 : 0) + 2 * pigment)), at));
+        var dice = new Dice(seed);
+        int pigment = row.Accent == "gamboge" ? 1 : row.Accent == "azurite" ? 2 : 0;
+        var look = (at - camera).Normalized();
+        var right = look.Cross(Vector3.Up).Normalized();
+        var up = right.Cross(look);
+        Vector3 Way(float degrees) => right * Mathf.Cos(Mathf.DegToRad(degrees)) + up * Mathf.Sin(Mathf.DegToRad(degrees));
+        static float Uneven(ref Dice d, float degrees) => degrees * (2 * d.Share() - 1);
+        if (row.Shape == InkSheet.Meet)
+        {
+            var bursts = InkAtlas.Shape("b");
+            if (bursts.Length == 0) return;
+            var along = blow - look * blow.Dot(look);
+            along = along.LengthSquared() > 0.01f ? along.Normalized() : right;
+            for (int s = -1; s <= 1; s += 2)
+                PutBurst(at + along * s * (radius * Cut + BareLineM / 2), along * -s, radius, bursts[dice.Next(bursts.Length)], row.LifeFrames, s > 0, pigment, cut: true);
+        }
+        else
+        {
+            var arcs = InkAtlas.Shape("arc");
+            if (arcs.Length == 0) return;
+            int one = arcs[dice.Next(arcs.Length)], two = arcs[dice.Next(arcs.Length)];
+            float half = InkAtlas.Cells[one].Size.X / 2 * radius;   // (half an arc's length)
+            switch (row.Shape)
+            {
+                case InkSheet.Cross:
+                    PutBurst(at, Way(38 + Uneven(ref dice, 8)), radius, one, row.LifeFrames, false);
+                    PutBurst(at, Way(142 + Uneven(ref dice, 8)), radius, two, row.LifeFrames, true);
+                    break;
+                case InkSheet.Close:   // ( )
+                    PutBurst(at - right * half * 1.2f, Way(90 + Uneven(ref dice, 10)), radius, one, row.LifeFrames, false);
+                    PutBurst(at + right * half * 1.2f, Way(-90 + Uneven(ref dice, 10)), radius, two, row.LifeFrames, false);
+                    break;
+                default:               // the same two snapped open, thrown outward: ) (
+                    PutBurst(at - right * half * 1.5f, Way(-120 + Uneven(ref dice, 12)), radius, one, row.LifeFrames, false);
+                    PutBurst(at + right * half * 1.5f, Way(60 + Uneven(ref dice, 12)), radius, two, row.LifeFrames, false);
+                    break;
+            }
+        }
+        Spray(row, radius * 2, at, at + (camera - at).Normalized() * InFrontM, ref dice, 0);
+    }
+
+    /// <summary>
+    /// A body landing at <paramref name="at"/>: hairlines sweeping out low over the floor on both sides of it as far as the row's size of
+    /// <paramref name="sparkM"/>, drying from the body outward, and small dots.
+    /// </summary>
+    public void Dust(InkRow row, float sparkM, Vector3 at, uint seed, Vector3 camera)
+    {
+        const int lines = 10;
+        var hairs = InkAtlas.Shape("line");
+        if (hairs.Length == 0) return;
+        var dice = new Dice(seed);
+        float reach = sparkM * row.SizePct / 100f;
+        var deep = at - camera;
+        deep.Y = 0;
+        deep = deep.Normalized();
+        var right = deep.Cross(Vector3.Up);
+        for (int i = 0; i < lines; i++)
+        {
+            int side = i % 2 == 0 ? 1 : -1, hair = hairs[dice.Next(hairs.Length)];
+            float length = reach * (0.5f + 0.4f * dice.Share());
+            var from = at + right * side * reach * (0.4f + 0.5f * dice.Share()) + deep * reach * 0.8f * (2 * dice.Share() - 1);
+            var way = (right * side + Vector3.Up * 0.25f * dice.Share()).Normalized();
+            PutBurst(from, way, length / InkAtlas.Cells[hair].Size.X, hair, row.LifeFrames * (0.7f + 0.3f * dice.Share()), side < 0);
+        }
+        Spray(row, reach * 0.8f, at, at, ref dice, 0);
+    }
+
+    private void PutBurst(Vector3 at, Vector3 thrown, float radius, int cell, float life, bool mirrored, int pigment = 0, bool cut = false)
+    {
+        Put(_nextBurst, at, thrown, radius, cell, life, Behind, mirrored, drop: false, pigment, cut);
+        _nextBurst = (_nextBurst + 1) % Bursts;
+        _until = Mathf.Max(_until, _clock + life);
+    }
+
+    private void Put(int slot, Vector3 at, Vector3 thrown, float radius, int cell, float life, bool behind, bool mirrored, bool drop, int pigment, bool cut = false)
+    {
+        Multimesh.SetInstanceTransform(slot, new Transform3D(new Basis(thrown, new Vector3(radius, cell, _clock), new Vector3(life, (behind ? 1 : 0) + (drop ? 2 : 0) + (cut ? 4 : 0), (mirrored ? 1 : 0) + 2 * pigment)), at));
     }
 
     /// <summary>A mark's own small dice, from its seed: never the game's (the sounds use those).</summary>

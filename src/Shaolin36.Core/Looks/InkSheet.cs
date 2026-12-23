@@ -51,9 +51,17 @@ namespace Shaolin36.Core.Looks
         public const int MaxLife = 20;
         public const int MinSize = 10, MaxSize = 1000;
         public static readonly string[] Columns = { "event", "weight", "shape", "size", "drops", "life", "accent", "floor" };
-        public static readonly string[] Shapes = { "a", "b", DropsOnly };
+        public static readonly string[] Shapes = { "a", "b", DropsOnly, Cross, Close, Apart, Meet, Dust };
         /// <summary>No burst: the blow didn't go in (armor, poise that held, a block, a parry), so only droplets fly off the contact point (Chan).</summary>
         public const string DropsOnly = "none";
+        /// <summary>Two brush arcs crossing (a clash), closing from both sides (a grab), or thrown apart (one broken).</summary>
+        public const string Cross = "cross", Close = "close", Apart = "apart";
+        /// <summary>Two bursts flattened against each other, a line of bare paper between them, its edges in the row's accent (energy moves cancelling).</summary>
+        public const string Meet = "meet";
+        /// <summary>Hairlines sweeping out low over the floor (a body landing).</summary>
+        public const string Dust = "dust";
+        /// <summary>The spark (cm) a row's size is measured against when its event has none in feel.csv (a grab): a light hit's.</summary>
+        public const int NoSparkCm = 25;
         /// <summary>The trail rows' event, and the shapes a trail can have.</summary>
         public const string TrailEvent = "trail";
         public static readonly string[] TrailShapes = { "claw", "thin", "broad" };

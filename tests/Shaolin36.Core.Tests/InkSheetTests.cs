@@ -65,6 +65,9 @@ public class InkSheetTests
         // A blow that didn't go in never throws a burst (Chan).
         foreach (var e in new[] { FeelEvent.ArmorHit, FeelEvent.Block, FeelEvent.PerfectParry })
             Assert.Equal(InkSheet.DropsOnly, result.Sheet!.For(e, Weight.Heavy)!.Shape);
+        foreach (var e in new[] { FeelEvent.Throw, FeelEvent.EmpoweredHit, FeelEvent.ClashRecoil, FeelEvent.ClashBreak, FeelEvent.ClashLost, FeelEvent.Grab,
+                     FeelEvent.GrabBreak, FeelEvent.EnergyCancel, FeelEvent.Land })
+            Assert.NotNull(result.Sheet!.For(e, Weight.Medium));
         Assert.NotNull(result.Sheet!.Trail(Weight.Medium));
         Assert.NotNull(result.Sheet!.Trail(Weight.Heavy));
         Assert.Null(result.Sheet!.Trail(Weight.Light));

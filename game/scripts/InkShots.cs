@@ -50,6 +50,16 @@ public partial class InkShots : Node
             GetTree().Quit(await Repeat() ? 0 : 1);
             return;
         }
+        if (_only.Contains("mix"))
+        {
+            GetTree().Quit(await Mixed(true) & await Mixed(false) ? 0 : 1);
+            return;
+        }
+        if (_only.Contains("events"))
+        {
+            GetTree().Quit(await Staged(_only.Contains("side"), _only.Contains("ink")) ? 0 : 1);
+            return;
+        }
         if (_only.Contains("miss"))
         {
             GetTree().Quit(await Miss(_only.Contains("side")) ? 0 : 1);
@@ -103,6 +113,13 @@ public partial class InkShots : Node
             await Frames(1);
             return false;
         }
+        await Record(arena, name, was);
+        return true;
+    }
+
+    /// <summary>Every frame from now until the mark is gone, and what it covers.</summary>
+    private async Task Record(Arena arena, string name, string was)
+    {
         var shots = new List<Image> { Grab() };
         double covered = await Covers(arena);
         int frozen = arena.ShotClock.FrozenFor;
@@ -118,7 +135,122 @@ public partial class InkShots : Node
         GD.Print($"ink-shots: {name}: {was}, {frozen} frozen frames, {covered:0.00}% of the screen");
         arena.QueueFree();
         await Frames(2);
-        return true;
+    }
+
+    /// <summary>
+    /// ("events" [side] [ink] [names]) The clashes, the grab and the rest, staged: both stand still, press at a set tick, and if the
+    /// event asked for doesn't come of it, the next timing is tried. (Yours: slot, move; the foe's; how long after yours the foe presses.)
+    /// </summary>
+    private static readonly (string Name, FeelEvent? Want, string Foe, string Mine, string Theirs, int FoeAfter, int Apart, int Qi)[] Events =
+    {
+        ("throw", FeelEvent.Throw, "novice", "qinna_shou", "", 0, 85, 0),
+        ("land", null, "novice", "qinna_shou", "", 0, 85, 0),
+        ("empowered", FeelEvent.EmpoweredHit, "novice", "tiesha_zhang", "", 0, 110, 100),
+        ("clash_recoil", FeelEvent.ClashRecoil, "novice", "luohan_quan_1", "luohan_quan_1", 3, 105, 0),
+        ("clash_break", FeelEvent.ClashBreak, "novice", "tiesha_zhang", "luohan_quan_1", 25, 105, 0),
+        ("clash_lost", FeelEvent.ClashLost, "monk", "luohan_quan_1", "tiesha_zhang", -18, 105, 0),
+        ("grab", FeelEvent.Grab, "novice", "qinna_shou", "", 0, 85, 0),
+        ("grab_break", FeelEvent.GrabBreak, "novice", "qinna_shou", "qinna_shou", 0, 85, 0),
+        ("grab_firm", FeelEvent.GrabBreak, "monk", "qinna_shou", "", 0, 85, 0),
+        ("energy", FeelEvent.EnergyCancel, "monk", "shihou_gong", "shihou_gong", 0, 190, 100),
+    };
+
+    /// <summary>("mix") 虎鹤双形 in the practice fight, both skills with no levels: two hits of one, then the other's button; a picture as each of its hits lands.</summary>
+    private async Task<bool> Mixed(bool tigerFirst)
+    {
+        var arena = _makeArena();
+        const Slot tiger = Slot.Square, crane = Slot.Triangle;
+        var presses = tigerFirst ? new[] { tiger, tiger, crane } : new[] { crane, crane, tiger };   // (the crane's stance, its kick)
+        int next = 0;
+        string pressedIn = "", started = "";
+        arena.Script = d =>
+        {
+            var one = d.One;
+            string now = one.Technique?.Id ?? "";
+            if (now != "" && !started.EndsWith(now + " ")) started += now + " ";
+            bool press = next < presses.Length && d.Tick >= 40 && (next == 0 || (one.InChainWindow || one.IsHoldingReady) && now != pressedIn);
+            if (!press) return new ShotInput(SlotInput.None, MoveInput.None, SlotInput.None, MoveInput.None);
+            pressedIn = now;
+            return new ShotInput(SlotInput.Press(presses[next++]), MoveInput.None, SlotInput.None, MoveInput.None);
+        };
+        _view.AddChild(arena);
+        arena.ShotPractice("dummy", (tiger, "huxing_quan_1"));
+        arena.ShotPractice("dummy", (crane, "hexing_quan_1"));
+        arena.ShotStand((-55, 0), (55, 0));
+        int landed = 0, taken = 0;
+        arena.Ticked = () =>
+        {
+            foreach (var cue in arena.ShotClock.Cues)
+                if (cue.Hit.Landed && cue.Hit.Technique.Id.StartsWith("huhe_")) landed++;
+        };
+        string folder = System.IO.Path.Combine(_folder, tigerFirst ? "mix_tiger" : "mix_crane");
+        System.IO.Directory.CreateDirectory(folder);
+        for (int i = 0; i < 400 && taken < 3; i++)
+        {
+            await Frames(1);
+            if (landed > taken) Grab().SavePng(System.IO.Path.Combine(folder, $"{++taken}.png"));
+        }
+        GD.Print($"ink-shots: mix: {started}: {landed} of the finisher's 3 hits landed");
+        arena.QueueFree();
+        await Frames(2);
+        return landed == 3;
+    }
+
+    private async Task<bool> Staged(bool side, bool ink)
+    {
+        bool all = true;
+        var named = Events.Where(e => _only.Contains(e.Name)).ToArray();
+        foreach (var e in named.Length > 0 ? named : Events)
+        {
+            bool done = false;
+            foreach (int off in new[] { 0, 1, -1, 2, -2, 3, -3 })
+            {
+                var arena = _makeArena();
+                const Slot mine = Slot.Triangle;
+                int foeAt = 40 + Math.Max(0, e.FoeAfter + off), youAt = 40 + Math.Max(0, -(e.FoeAfter + off));
+                bool breaking = e.Name == "grab_break";   // (the foe grabs you, and you grab your way out)
+                arena.Script = d =>
+                {
+                    bool you = breaking ? d.One.State == FighterState.Grabbed && d.Tick % 3 == 0 : d.Tick == youAt;
+                    bool foe = e.Theirs != "" && (breaking ? d.Tick == 40 : d.Tick == foeAt);
+                    return new ShotInput(you ? SlotInput.Press(mine) : SlotInput.None, MoveInput.None, foe ? SlotInput.Press(mine) : SlotInput.None, MoveInput.None);
+                };
+                _view.AddChild(arena);
+                arena.ReduceFlashing = false;
+                arena.ShotSideOn = side;
+                arena.ShotPractice(e.Foe, (mine, e.Mine), e.Theirs == "" ? null : (mine, e.Theirs));
+                arena.ShotStand((-e.Apart / 2, 0), (e.Apart / 2, 0));
+                arena.ShotGlyphs ??= GlyphSet.Keyboard;
+                arena.ShotInkHeld = ink;
+                if (e.Qi > 0)
+                {
+                    arena.ShotDuel.One.GainQi(e.Qi);
+                    arena.ShotDuel.Two.GainQi(e.Qi);
+                }
+                string seen = "";
+                arena.Ticked = () =>
+                {
+                    foreach (var cue in arena.ShotClock.Cues)
+                    {
+                        if (!seen.EndsWith(cue.Event + " ")) seen += cue.Event + " ";
+                        done |= cue.Event == e.Want;
+                    }
+                    var two = arena.ShotDuel.Two;
+                    if (e.Want == null && two.State == FighterState.KnockedDown && two.DownRules != null && two.DownFrame == two.DownRules.FallFrames) done = true;
+                };
+                for (int i = 0; i < 260 && !done; i++) await Frames(1);
+                if (done)
+                {
+                    await Record(arena, $"{e.Name}{(side ? "_side" : "")}{(ink ? "_ink" : "")}", e.Want?.ToString() ?? "Land");
+                    break;
+                }
+                GD.Print($"ink-shots: {e.Name}: got '{seen}' with the foe {e.FoeAfter + off} ticks after");
+                arena.QueueFree();
+                await Frames(1);
+            }
+            all &= done;
+        }
+        return all;
     }
 
     /// <summary>How much of the screen the ink covers now, in percent: this frame against the same one without it.</summary>
