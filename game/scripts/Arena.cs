@@ -1575,6 +1575,8 @@ public partial class Arena : Node3D
             text += $"\n[color=#c58cff][b]封内 内功 sealed![/b][/color] {who} can't use 内功 for {Seconds(a.NeigongSealFrames)}.";
         if (a.PetrifyFrames > 0)
             text += $"\n[color=#c58cff][b]石 Petrified![/b][/color] {who} can't walk, quick step or use 轻功 for {Seconds(a.PetrifyFrames)}; attacks still work.";
+        if (a.BlindFrames > 0)
+            text += $"\n[color=#{SealColor.ToHtml(false)}][b]盲 Blinded![/b][/color] {who} can't track {(mine ? "you: get beside or behind it" : "your opponent: aim with the stick")} for {Seconds(a.BlindFrames)}.";
         return text;
     }
 
@@ -1722,6 +1724,7 @@ public partial class Arena : Node3D
                 if (a.NoGrabFrames > 0) Float(defender, "禁擒 No grabs!", SealColor);
                 if (a.NeigongSealFrames > 0) Float(defender, "封内 内功 sealed!", SealColor);
                 if (a.PetrifyFrames > 0) Float(defender, "石 Petrified!", SealColor);
+                if (a.BlindFrames > 0) Float(defender, "盲 Blinded!", SealColor);
             }
             if (hit.DefenderTechnique != null && hit.DefenderTechnique.PerfectParryFrames > 0)
                 Float(defender, hit.DefenderMoveFrame < hit.DefenderTechnique.StartupFrames ? "Too late!" : "Too early!",
@@ -2060,7 +2063,7 @@ public partial class Arena : Node3D
     /// </summary>
     private static string StatusIcons(Fighter f) =>
         SealIcon(f) + DebuffIcon(f.NeigongSealedFrames, "封内") + DebuffIcon(f.NoGrabFrames, "禁擒") + LockIcon(f)
-        + DebuffIcon(f.PetrifiedFrames, "石") + DebuffIcon(f.AttackDownFrames, "弱") + DebuffIcon(f.DefenseDownFrames, "破")
+        + DebuffIcon(f.PetrifiedFrames, "石") + DebuffIcon(f.BlindedFrames, "盲") + DebuffIcon(f.AttackDownFrames, "弱") + DebuffIcon(f.DefenseDownFrames, "破")
         + BuffIcon(f) + GoodIcon(f.ArmorBuffFrames, "金刚") + GoodIcon(f.HasteFrames, "疾");
 
     /// <summary>Qi in gold, spent by 铁砂掌's empowered version and by 佛心法.</summary>

@@ -391,6 +391,9 @@ public class PoseTests
             // 虎形拳's levels (Chan 2026-12-17): the charged pounces are hit 1's own keys (the back leg flies up), and the double
             // punch starts on the left leg with the right knee raised.
             "huxing_quan_1c.strike", "huxing_quan_1h.strike", "huxing_quan_f2a.windup@50",
+            // 鹤形拳's Lv1 stances (Chan 2026-12-24): 2a's kick, and 1b's crane on the left leg.
+            "hexing_quan_2a.windup@100", "hexing_quan_2a.strike", "hexing_quan_2a.strike@100", "hexing_quan_2a.recovery@12",
+            "hexing_quan_1b.windup@75", "hexing_quan_1b.windup@100", "hexing_quan_1b.strike", "hexing_quan_1b.recovery@5",
             // Chan's right claw sweep (2026-12-23): the right foot lifts as he winds up.
             "huxing_quan_s3.windup@50", "huxing_quan_s3.windup@100",
             "wuxiang_zhi_2.windup@100", "wuxiang_zhi_2.strike", "wuxiang_zhi_2.recovery@30", // 无相劫指 2's knee raise
@@ -400,7 +403,7 @@ public class PoseTests
             // Chan's kneel after a wall collision: the same, on the right knee.
             "kneel@0", "kneel@50",
             // The natural rise (Getting Up (2)), crouched on a hand and a foot, the other leg drawn up: rising rests on the floor.
-            "rise@60",
+            "rise@60", "front.rise@64", // (and from face down, 鹤形拳 4b)
             // 扫堂腿's drop stance: the pivot thigh above level, the sweeping leg's foot on the floor (both stand on the sheet's numbers).
             // Kick 1's last wind-up key is a frame before its strike (Chan's 2nd round: the flow into the kick), already in the drop.
             "saotang_tui_1.windup@100", "saotang_tui_1.strike", "saotang_tui_1.strike@100", "saotang_tui_1.recovery@10",

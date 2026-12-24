@@ -1589,3 +1589,267 @@ huhe_shuangxing_3_strike_l,pinky,-4,0,0,0,,,
 huhe_shuangxing_3_strike_l,thumb1,,,,,0.958,0.051,-0.283
 huhe_shuangxing_3_strike_l,thumb2,,,,,0.756,0.201,0.623
 huhe_shuangxing_3_strike_l,thumb3,,,,,0.359,0.351,0.865
+# hand studio: free
+hexing_quan_1a_recovery_5_l,index,10,77,-30,-1,,,
+hexing_quan_1a_recovery_5_l,middle,3,84,-30,6,,,
+hexing_quan_1a_recovery_5_l,ring,-6,80,-30,12,,,
+hexing_quan_1a_recovery_5_l,pinky,-15,74,-27,12,,,
+hexing_quan_1a_recovery_5_l,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_1a_recovery_5_l,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_1a_recovery_5_l,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_1a_strike_l,index,10,77,-30,-1,,,
+hexing_quan_1a_strike_l,middle,3,84,-30,6,,,
+hexing_quan_1a_strike_l,ring,-6,80,-30,12,,,
+hexing_quan_1a_strike_l,pinky,-15,74,-27,12,,,
+hexing_quan_1a_strike_l,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_1a_strike_l,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_1a_strike_l,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_1a_windup_100_l,index,10,77,-29,-1,,,
+hexing_quan_1a_windup_100_l,middle,3,84,-30,6,,,
+hexing_quan_1a_windup_100_l,ring,-6,80,-30,12,,,
+hexing_quan_1a_windup_100_l,pinky,-15,74,-27,12,,,
+hexing_quan_1a_windup_100_l,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_1a_windup_100_l,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_1a_windup_100_l,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_1b_strike_r,index,9,77,-30,0,,,
+hexing_quan_1b_strike_r,middle,3,84,-30,6,,,
+hexing_quan_1b_strike_r,ring,-6,80,-30,12,,,
+hexing_quan_1b_strike_r,pinky,-15,74,-27,12,,,
+hexing_quan_1b_strike_r,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_1b_strike_r,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_1b_strike_r,thumb3,,,,,0.55,0.8,0.2
+# hand studio: fist grip=70 thumb=99
+hexing_quan_1b_strike_l,index,3,88,95,45,,,
+hexing_quan_1b_strike_l,middle,0,88,95,45,,,
+hexing_quan_1b_strike_l,ring,-3,88,95,45,,,
+hexing_quan_1b_strike_l,pinky,-6,88,95,45,,,
+hexing_quan_1b_strike_l,thumb1,,,,,0.859,0.475,-0.192
+hexing_quan_1b_strike_l,thumb2,,,,,0.813,0.332,0.478
+hexing_quan_1b_strike_l,thumb3,,,,,0.357,0.253,0.899
+# hand studio: free
+hexing_quan_1b_recovery_5_r,index,9,77,-30,0,,,
+hexing_quan_1b_recovery_5_r,middle,3,84,-30,6,,,
+hexing_quan_1b_recovery_5_r,ring,-6,80,-30,12,,,
+hexing_quan_1b_recovery_5_r,pinky,-15,74,-27,12,,,
+hexing_quan_1b_recovery_5_r,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_1b_recovery_5_r,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_1b_recovery_5_r,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_1b_recovery_5_l,index,3,88,95,45,,,
+hexing_quan_1b_recovery_5_l,middle,0,88,95,45,,,
+hexing_quan_1b_recovery_5_l,ring,-3,88,95,45,,,
+hexing_quan_1b_recovery_5_l,pinky,-6,88,95,45,,,
+hexing_quan_1b_recovery_5_l,thumb1,,,,,0.859,0.475,-0.192
+hexing_quan_1b_recovery_5_l,thumb2,,,,,0.813,0.332,0.478
+hexing_quan_1b_recovery_5_l,thumb3,,,,,0.357,0.253,0.899
+# hand studio: palm spread=68 bend=0 thumb=59
+hexing_quan_2a_strike_r,index,-10,0,0,0,,,
+hexing_quan_2a_strike_r,middle,0,0,0,0,,,
+hexing_quan_2a_strike_r,ring,9,0,0,0,,,
+hexing_quan_2a_strike_r,pinky,18,0,0,0,,,
+hexing_quan_2a_strike_r,thumb1,,,,,0.879,0.111,-0.464
+hexing_quan_2a_strike_r,thumb2,,,,,0.974,0.21,-0.082
+hexing_quan_2a_strike_r,thumb3,,,,,0.937,0.337,0.088
+# hand studio: free
+hexing_quan_2a_windup_45_r,index,-5,0,2,3,,,
+hexing_quan_2a_windup_45_r,middle,0,0,3,2,,,
+hexing_quan_2a_windup_45_r,ring,6,0,3,2,,,
+hexing_quan_2a_windup_45_r,pinky,13,0,3,2,,,
+hexing_quan_2a_windup_45_r,thumb1,,,,,0.8,0.15,-0.58
+hexing_quan_2a_windup_45_r,thumb2,,,,,0.82,0.15,-0.55
+hexing_quan_2a_windup_45_r,thumb3,,,,,0.85,0.15,-0.5
+# hand studio: free
+hexing_quan_2a_strike_100_r,index,-10,0,0,0,,,
+hexing_quan_2a_strike_100_r,middle,0,0,0,0,,,
+hexing_quan_2a_strike_100_r,ring,9,0,0,0,,,
+hexing_quan_2a_strike_100_r,pinky,18,0,0,0,,,
+hexing_quan_2a_strike_100_r,thumb1,,,,,0.879,0.111,-0.464
+hexing_quan_2a_strike_100_r,thumb2,,,,,0.974,0.21,-0.082
+hexing_quan_2a_strike_100_r,thumb3,,,,,0.937,0.337,0.088
+# hand studio: free
+hexing_quan_2a_recovery_12_r,index,-10,0,0,0,,,
+hexing_quan_2a_recovery_12_r,middle,0,0,0,0,,,
+hexing_quan_2a_recovery_12_r,ring,9,0,0,0,,,
+hexing_quan_2a_recovery_12_r,pinky,18,0,0,0,,,
+hexing_quan_2a_recovery_12_r,thumb1,,,,,0.879,0.111,-0.464
+hexing_quan_2a_recovery_12_r,thumb2,,,,,0.974,0.21,-0.082
+hexing_quan_2a_recovery_12_r,thumb3,,,,,0.937,0.337,0.088
+# hand studio: free
+hexing_quan_2a_recovery_25_r,index,-10,0,0,0,,,
+hexing_quan_2a_recovery_25_r,middle,0,0,0,0,,,
+hexing_quan_2a_recovery_25_r,ring,9,0,0,0,,,
+hexing_quan_2a_recovery_25_r,pinky,18,0,0,0,,,
+hexing_quan_2a_recovery_25_r,thumb1,,,,,0.879,0.111,-0.464
+hexing_quan_2a_recovery_25_r,thumb2,,,,,0.974,0.21,-0.082
+hexing_quan_2a_recovery_25_r,thumb3,,,,,0.937,0.337,0.088
+# hand studio: free
+hexing_quan_2a_recovery_39_r,index,-10,0,0,0,,,
+hexing_quan_2a_recovery_39_r,middle,0,0,0,0,,,
+hexing_quan_2a_recovery_39_r,ring,9,0,0,0,,,
+hexing_quan_2a_recovery_39_r,pinky,18,0,0,0,,,
+hexing_quan_2a_recovery_39_r,thumb1,,,,,0.879,0.111,-0.464
+hexing_quan_2a_recovery_39_r,thumb2,,,,,0.974,0.21,-0.082
+hexing_quan_2a_recovery_39_r,thumb3,,,,,0.937,0.337,0.088
+# hand studio: free
+hexing_quan_2b_windup_35_r,index,9,77,-30,0,,,
+hexing_quan_2b_windup_35_r,middle,3,84,-30,6,,,
+hexing_quan_2b_windup_35_r,ring,-6,80,-30,12,,,
+hexing_quan_2b_windup_35_r,pinky,-15,74,-27,12,,,
+hexing_quan_2b_windup_35_r,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_2b_windup_35_r,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_2b_windup_35_r,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_2b_windup_35_l,index,3,88,95,45,,,
+hexing_quan_2b_windup_35_l,middle,0,88,95,45,,,
+hexing_quan_2b_windup_35_l,ring,-3,88,95,45,,,
+hexing_quan_2b_windup_35_l,pinky,-6,88,95,45,,,
+hexing_quan_2b_windup_35_l,thumb1,,,,,0.859,0.475,-0.192
+hexing_quan_2b_windup_35_l,thumb2,,,,,0.813,0.332,0.478
+hexing_quan_2b_windup_35_l,thumb3,,,,,0.357,0.253,0.899
+# hand studio: free
+hexing_quan_4a_strike_r,index,9,77,-30,0,,,
+hexing_quan_4a_strike_r,middle,3,84,-30,6,,,
+hexing_quan_4a_strike_r,ring,-6,80,-30,12,,,
+hexing_quan_4a_strike_r,pinky,-15,74,-27,12,,,
+hexing_quan_4a_strike_r,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_4a_strike_r,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_4a_strike_r,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_4a_strike_100_r,index,9,77,-30,0,,,
+hexing_quan_4a_strike_100_r,middle,3,84,-30,6,,,
+hexing_quan_4a_strike_100_r,ring,-6,80,-30,12,,,
+hexing_quan_4a_strike_100_r,pinky,-15,74,-27,12,,,
+hexing_quan_4a_strike_100_r,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_4a_strike_100_r,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_4a_strike_100_r,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_4a_strike_100_l,index,9,78,-30,0,,,
+hexing_quan_4a_strike_100_l,middle,3,84,-30,6,,,
+hexing_quan_4a_strike_100_l,ring,-6,80,-30,12,,,
+hexing_quan_4a_strike_100_l,pinky,-15,74,-27,12,,,
+hexing_quan_4a_strike_100_l,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_4a_strike_100_l,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_4a_strike_100_l,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_4a_recovery_25_r,index,9,77,-30,0,,,
+hexing_quan_4a_recovery_25_r,middle,3,84,-30,6,,,
+hexing_quan_4a_recovery_25_r,ring,-6,80,-30,12,,,
+hexing_quan_4a_recovery_25_r,pinky,-15,74,-27,12,,,
+hexing_quan_4a_recovery_25_r,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_4a_recovery_25_r,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_4a_recovery_25_r,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_4a_recovery_25_l,index,9,78,-30,0,,,
+hexing_quan_4a_recovery_25_l,middle,3,84,-30,6,,,
+hexing_quan_4a_recovery_25_l,ring,-6,80,-30,12,,,
+hexing_quan_4a_recovery_25_l,pinky,-15,74,-27,12,,,
+hexing_quan_4a_recovery_25_l,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_4a_recovery_25_l,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_4a_recovery_25_l,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_4a_recovery_48_r,index,9,77,-30,0,,,
+hexing_quan_4a_recovery_48_r,middle,3,84,-30,6,,,
+hexing_quan_4a_recovery_48_r,ring,-6,80,-30,12,,,
+hexing_quan_4a_recovery_48_r,pinky,-15,74,-27,12,,,
+hexing_quan_4a_recovery_48_r,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_4a_recovery_48_r,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_4a_recovery_48_r,thumb3,,,,,0.55,0.8,0.2
+# hand studio: palm spread=50 bend=0 thumb=100
+hexing_quan_4a_recovery_64_r,index,-6,0,0,0,,,
+hexing_quan_4a_recovery_64_r,middle,0,0,0,0,,,
+hexing_quan_4a_recovery_64_r,ring,6,0,0,0,,,
+hexing_quan_4a_recovery_64_r,pinky,13,0,0,0,,,
+hexing_quan_4a_recovery_64_r,thumb1,,,,,0.8,0.15,-0.58
+hexing_quan_4a_recovery_64_r,thumb2,,,,,0.82,0.15,-0.55
+hexing_quan_4a_recovery_64_r,thumb3,,,,,0.85,0.15,-0.5
+# hand studio: free
+hexing_quan_4a_windup_70_r,index,9,78,-30,0,,,
+hexing_quan_4a_windup_70_r,middle,3,84,-30,6,,,
+hexing_quan_4a_windup_70_r,ring,-6,80,-30,12,,,
+hexing_quan_4a_windup_70_r,pinky,-15,74,-27,12,,,
+hexing_quan_4a_windup_70_r,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_4a_windup_70_r,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_4a_windup_70_r,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_4a_windup_100_l,index,9,78,-30,0,,,
+hexing_quan_4a_windup_100_l,middle,3,84,-30,6,,,
+hexing_quan_4a_windup_100_l,ring,-6,80,-30,12,,,
+hexing_quan_4a_windup_100_l,pinky,-15,74,-27,12,,,
+hexing_quan_4a_windup_100_l,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_4a_windup_100_l,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_4a_windup_100_l,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_4a_recovery_94_r,index,-1,-10,0,0,,,
+hexing_quan_4a_recovery_94_r,middle,0,0,30,0,,,
+hexing_quan_4a_recovery_94_r,ring,-2,0,26,0,,,
+hexing_quan_4a_recovery_94_r,pinky,-6,0,19,17,,,
+hexing_quan_4a_recovery_94_r,thumb1,,,,,0.96,0.05,-0.28
+hexing_quan_4a_recovery_94_r,thumb2,,,,,0.872,0.208,-0.444
+hexing_quan_4a_recovery_94_r,thumb3,,,,,0.335,0.788,0.516
+# hand studio: free
+hexing_quan_4a_recovery_48_l,index,9,78,-30,0,,,
+hexing_quan_4a_recovery_48_l,middle,3,84,-30,6,,,
+hexing_quan_4a_recovery_48_l,ring,-6,80,-30,12,,,
+hexing_quan_4a_recovery_48_l,pinky,-15,74,-27,12,,,
+hexing_quan_4a_recovery_48_l,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_4a_recovery_48_l,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_4a_recovery_48_l,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_4b_strike_l,index,9,78,-28,-1,,,
+hexing_quan_4b_strike_l,middle,3,84,-30,6,,,
+hexing_quan_4b_strike_l,ring,-6,80,-30,12,,,
+hexing_quan_4b_strike_l,pinky,-15,74,-27,12,,,
+hexing_quan_4b_strike_l,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_4b_strike_l,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_4b_strike_l,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_4b_strike_100_r,index,9,78,-30,0,,,
+hexing_quan_4b_strike_100_r,middle,3,84,-30,6,,,
+hexing_quan_4b_strike_100_r,ring,-6,80,-30,12,,,
+hexing_quan_4b_strike_100_r,pinky,-15,74,-27,12,,,
+hexing_quan_4b_strike_100_r,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_4b_strike_100_r,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_4b_strike_100_r,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_4b_strike_100_l,index,9,78,-28,-1,,,
+hexing_quan_4b_strike_100_l,middle,3,84,-30,6,,,
+hexing_quan_4b_strike_100_l,ring,-6,80,-30,12,,,
+hexing_quan_4b_strike_100_l,pinky,-15,74,-27,12,,,
+hexing_quan_4b_strike_100_l,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_4b_strike_100_l,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_4b_strike_100_l,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_4b_recovery_30_r,index,9,78,-30,0,,,
+hexing_quan_4b_recovery_30_r,middle,3,84,-30,6,,,
+hexing_quan_4b_recovery_30_r,ring,-6,80,-30,12,,,
+hexing_quan_4b_recovery_30_r,pinky,-15,74,-27,12,,,
+hexing_quan_4b_recovery_30_r,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_4b_recovery_30_r,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_4b_recovery_30_r,thumb3,,,,,0.55,0.8,0.2
+# hand studio: free
+hexing_quan_4b_recovery_30_l,index,9,78,-28,-1,,,
+hexing_quan_4b_recovery_30_l,middle,3,84,-30,6,,,
+hexing_quan_4b_recovery_30_l,ring,-6,80,-30,12,,,
+hexing_quan_4b_recovery_30_l,pinky,-15,74,-27,12,,,
+hexing_quan_4b_recovery_30_l,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_4b_recovery_30_l,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_4b_recovery_30_l,thumb3,,,,,0.55,0.8,0.2
+# hand studio: palm spread=50 bend=0 thumb=100
+hexing_quan_4b_recovery_78_r,index,-6,0,0,0,,,
+hexing_quan_4b_recovery_78_r,middle,0,0,0,0,,,
+hexing_quan_4b_recovery_78_r,ring,6,0,0,0,,,
+hexing_quan_4b_recovery_78_r,pinky,13,0,0,0,,,
+hexing_quan_4b_recovery_78_r,thumb1,,,,,0.8,0.15,-0.58
+hexing_quan_4b_recovery_78_r,thumb2,,,,,0.82,0.15,-0.55
+hexing_quan_4b_recovery_78_r,thumb3,,,,,0.85,0.15,-0.5
+# hand studio: free
+hexing_quan_4b_windup_30_l,index,9,78,-30,0,,,
+hexing_quan_4b_windup_30_l,middle,3,84,-30,6,,,
+hexing_quan_4b_windup_30_l,ring,-6,80,-30,12,,,
+hexing_quan_4b_windup_30_l,pinky,-15,74,-27,12,,,
+hexing_quan_4b_windup_30_l,thumb1,,,,,0.783,0.515,0.349
+hexing_quan_4b_windup_30_l,thumb2,,,,,0.75,0.62,-0.12
+hexing_quan_4b_windup_30_l,thumb3,,,,,0.55,0.8,0.2

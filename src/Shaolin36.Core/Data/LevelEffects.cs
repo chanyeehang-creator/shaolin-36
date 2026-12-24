@@ -124,6 +124,9 @@ namespace Shaolin36.Core.Data
         /// <summary>内功 sealed for this many frames, on top of the move's 外功 seal (打穴冲指 Lv3 B).</summary>
         public int SealNeigongFrames { get; internal set; }
 
+        /// <summary>Blinded for this many frames: the defender loses the lock-on (鹤形拳 Lv4 A's eye jab; <see cref="Fighters.Fighter.Blind"/>).</summary>
+        public int BlindFrames { get; internal set; }
+
         /// <summary>
         /// The move's movement lock (<see cref="Technique.CrippleFrames"/>) petrifies instead: no walking at all, no quick step, no
         /// 轻功, for as long; attacks still work and it still turns to face you (无相劫指 Lv3 B).
@@ -146,6 +149,14 @@ namespace Shaolin36.Core.Data
 
         /// <summary>Can be started while exhausted (易筋经 Lv3 B).</summary>
         public bool UsableExhausted { get; internal set; }
+
+        // ---- holding a ready stance (鹤形拳 Lv3, Chan 2026-12-24), with an enemy about
+
+        /// <summary>Held in the stance, one Qi icon comes back every this many frames, a tenth at a time (鹤形拳 Lv3 A). 0 = none.</summary>
+        public int StanceQiFrames { get; internal set; }
+
+        /// <summary>Held in the stance, 1 HP comes back every this many frames (鹤形拳 Lv3 B). 0 = none.</summary>
+        public int StanceHealFrames { get; internal set; }
 
         // ---- new actions
 
@@ -171,7 +182,7 @@ namespace Shaolin36.Core.Data
         public bool BuffWave { get; internal set; }
 
         /// <summary>True if a landed hit with it puts any of the debuffs above on the defender (the seal and lock aside).</summary>
-        public bool Debuffs => AttackDownFrames > 0 || DefenseDownFrames > 0 || NoGrabFrames > 0 || SealNeigongFrames > 0;
+        public bool Debuffs => AttackDownFrames > 0 || DefenseDownFrames > 0 || NoGrabFrames > 0 || SealNeigongFrames > 0 || BlindFrames > 0;
 
         internal LevelEffects Copy() => (LevelEffects)MemberwiseClone();
     }

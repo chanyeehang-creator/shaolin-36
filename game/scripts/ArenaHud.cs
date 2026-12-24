@@ -118,6 +118,7 @@ public partial class Arena
         }
         Word(g, f.CrippledFrames, "locked");
         Word(g, f.PetrifiedFrames, "petrified");
+        Word(g, f.BlindedFrames, "blinded");
         Word(g, f.AttackDownFrames, "attack_down");
         Word(g, f.DefenseDownFrames, "defense_down");
         Word(g, f.IsBuffed ? f.BuffFramesLeft : 0, "empowered");
@@ -193,6 +194,8 @@ public partial class Arena
             case ClashOutcome.TargetWins: return Words.Of(mine ? "say.clash_lost" : "say.clash_won");
         }
         if (hit.Swept) return Words.Told("say.swept", !mine);
+        if (hit.FellForward) return Words.Told("say.down", !mine);
+        if (hit.Afflictions is { BlindFrames: > 0 }) return Words.Told("say.blinded", !mine);
         if (hit.Dizzied) return Words.Told("say.dizzy", !mine);
         if (mine && hit.Stumbled) return Words.Of("say.stumbles");
         if (mine && hit.PoiseHeld) return Words.Of("say.firm");

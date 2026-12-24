@@ -203,7 +203,12 @@
 #           like 虎鹤双形's at the end of this sheet (and their poses).
 # dodge_cancel_from = this move's own % of the recovery before your dodge cancel (empty = rules.csv dodge_cancel_pct).
 # qi_gain_pct = the Qi this hit gives when it lands, as % of rules.csv qi_per_hit (empty = 100).
-id,name,category,weight,weapon,startup,active,recovery,clash_window,perfect_clash,stamina,qi,damage,clashable,hitstun,reach,next,chain_window,perfect_parry,empower_qi,empower_damage_pct,empower_armor,knockback,hit_angle,advance,dash,invincible,escape,seal,heal,lunge,hold,knockdown,hits_down,early_block,hit_recovery,jump,cripple,auto_chain,guard,grab_hits,buff,buff_damage_pct,lunge_stops,recovery_advance,evade_cancel,hold_distance,break_frames,hold_drag,drag_from,dodge_window_pct,double_jump,dive_kick,air,chain,dodge_cancel,height,dizzy,sweep,charge,charge_frames,charge_at,chain_at,head_lock,grip,dash_from,side,stun,upgrade_of,circle,lose_lock,circle_in,ready,hop,hop_from,mix_of,qi_gain_pct,dodge_cancel_from
+# strike_guard = block and attack (Chan 2026-12-24, 鹤形拳 2a): a strike that is also a guard this many degrees wide in front, from its
+#           first frame to its last active one: a strike met on the way is blocked as 硬气功 blocks it (block_stamina_*), and the
+#           move carries on into its hit. Grabs, unblockable strikes and anything from behind still get through. Empty = none.
+# fall_forward = Chan's groin jab (2026-12-24, 鹤形拳 4b): a landed 下路 hit doubles them over whatever their poise (it still wears poise down) and
+#           they fall forward, face down: knocked down, through the "front.*" poses. Not through a block or hyper armor. Empty = false.
+id,name,category,weight,weapon,startup,active,recovery,clash_window,perfect_clash,stamina,qi,damage,clashable,hitstun,reach,next,chain_window,perfect_parry,empower_qi,empower_damage_pct,empower_armor,knockback,hit_angle,advance,dash,invincible,escape,seal,heal,lunge,hold,knockdown,hits_down,early_block,hit_recovery,jump,cripple,auto_chain,guard,grab_hits,buff,buff_damage_pct,lunge_stops,recovery_advance,evade_cancel,hold_distance,break_frames,hold_drag,drag_from,dodge_window_pct,double_jump,dive_kick,air,chain,dodge_cancel,height,dizzy,sweep,charge,charge_frames,charge_at,chain_at,head_lock,grip,dash_from,side,stun,upgrade_of,circle,lose_lock,circle_in,ready,hop,hop_from,mix_of,qi_gain_pct,dodge_cancel_from,strike_guard,fall_forward
 luohan_quan_1,罗汉拳 1 冲拳,waigong,light,false,13,3,21,5,2,6,0,6,true,27,125,luohan_quan_2,6,0,0,100,false,4,60,0,,,,,,10,,,,,,,,,,,,,,,,,,,,,,,,1,,中路,,,,,,,,,,r,
 luohan_quan_2,罗汉拳 2 连拳,waigong,light,false,19,3,11,4,2,6,0,6,true,14,120,luohan_quan_3,6,0,0,100,false,4,60,0,,,,,,15,,,,,,,,,,,,,,,,,,,,,,,,2,,中路,,,,,,,,,,r,10
 luohan_quan_3,罗汉拳 3 挑掌,waigong,light,false,6,3,21,4,2,6,0,7,true,27,125,luohan_quan_4,6,0,0,100,false,4,70,0,,,,,,15,,,,,,,,,,,,,,,,,,,,,,,,3,,中路,,,,,,,,,,r,10
@@ -295,6 +300,24 @@ hexing_quan_1,鹤形拳 1 亮翅 (ready stance),waigong,light,false,18,1,20,0,0,
 hexing_quan_2,鹤形拳 2 飞踢 (jumping kick),waigong,heavy,false,16,4,22,6,2,16,0,15,true,30,150,hexing_quan_3,6,0,,,,20,60,80,,,,,,20,,,,,,,,,,,,,,,,,,,,,,,,1,,上路,,,,,,,,,,r,40,,,,,,28,7
 hexing_quan_3,鹤形拳 3 挑翅 (rising wing),waigong,light,false,12,4,20,4,2,6,0,7,true,26,125,hexing_quan_4,6,0,,,,4,60,0,,,,,,15,,,,,,,,,,,,,,,,,,,,,,,,2,,上路,,,,,,,,,,r
 hexing_quan_4,鹤形拳 4 鹤嘴 (crane beak),waigong,light,false,10,4,24,4,2,8,0,9,true,24,125,,6,0,,,,50,60,0,,,,,,15,,,,,,,,,,,,,,,,,,,,,,,,3,,上路,,,,,,,,,,l
+# 鹤形拳's skill levels (Chan, 2026-12-24, docs/action list.docx Lv up 2-4 = levels 1-3 here; references 鹤形拳1a and 鹤形拳1b):
+#   Lv1 A, stick away from them + the button: 1a, a guarding crane (slower to set: 28 frames), then 2a, a high kick that blocks as
+#           it goes (strike_guard: 180 degrees in front, from the press to its last hit frame; its recovery is open). Slower (with its stance) and
+#           shorter than the default (15 frames, 22 until Chan cut it 30%; 24 + 150 cm), medium, less stamina, damage and stun, the same Qi. What it blocks
+#           costs the block's stamina on top. Chained on, its recovery first plays till the feet have changed (chain_at 10).
+#   Lv1 B, stick toward them + the button: 1b, the quickest stance (15), then 2b, a charging bow-stance double strike: light,
+#           中路, the quickest (12), least damage, double Qi, and its whole recovery can be cut by a quick step or 轻功.
+#   Both go on into hits 3 and 4 like the kick.
+hexing_quan_1a,鹤形拳 1甲 护翅 (guarding stance),waigong,light,false,28,1,20,0,0,0,0,0,false,0,0,hexing_quan_2a,6,0,,,,,,,,,,,,,,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,,,hexing_quan_1,,,,true
+hexing_quan_2a,鹤形拳 2甲 护身踢 (blocking kick),waigong,medium,false,15,4,26,5,2,10,0,11,true,34,150,hexing_quan_3,20,0,,,,20,60,24,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,1,,上路,,,,,,10,,,,r,30,hexing_quan_1,,,,,,,,,,180
+hexing_quan_1b,鹤形拳 1乙 迎风 (swift stance),waigong,light,false,15,1,20,0,0,0,0,0,false,0,0,hexing_quan_2b,6,0,,,,,,12,,,,,,,,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,,,hexing_quan_1,,,,true
+hexing_quan_2b,鹤形拳 2乙 双冲 (charging double strike),waigong,light,false,12,3,28,4,2,8,0,8,true,26,120,hexing_quan_3,6,0,,,,10,60,100,,,,,,10,,,,,,,,,,,,,,,true,,,,,,,,,1,,中路,,,,,,,,,,l,35,hexing_quan_1,,,,,,,,200
+#   Lv4 (the doc's Lv up 5) adds a 4th hit after hit 4 鹤嘴, chain 4, so a finisher (5) can still follow:
+#   A 4a, a jab at the eyes: 上路, fast (10), low damage and stun, half Qi. Landed, it blinds them 3 s (upgrades.csv blind).
+#   B 4b, a jab at the groin: 下路, slower (15), low damage and stun, double Qi. Landed, they fall forward, face down (fall_forward),
+#           where other 下路 strikes (扫堂腿) can hit them.
+hexing_quan_4a,鹤形拳 4甲 啄目 (eye jab),waigong,light,false,10,4,28,4,2,5,0,6,true,24,135,,6,0,,,,10,60,0,,,,,,20,,,,,,,,,,,,,,,,,,,,,,,,4,,上路,,,,,,,,,,r,10,hexing_quan_1,,,,,,,,50,,,
+hexing_quan_4b,鹤形拳 4乙 撩阴 (groin jab),waigong,light,false,15,4,26,4,2,5,0,6,true,30,135,,6,0,,,,40,60,0,,,,,,20,,,,,,,,,,,,,,,,,,,,,,,,4,,下路,,,,,,,,,,l,10,hexing_quan_1,,,,,,,,200,,,true
 # 扫堂腿 (外功, Chan's 3rd 外功, Dec 2026; reference D:\Shaolin 36 pose reference\扫堂腿, filmed from the front = the opponent's view):
 #           low sweeping kicks, every hit 下路. All three start from the same crouched wind-up (Chan's sketch: head to the opponent,
 #           body tilted side on), reached in 8 frames.

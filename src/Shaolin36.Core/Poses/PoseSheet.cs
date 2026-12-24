@@ -73,7 +73,7 @@ namespace Shaolin36.Core.Poses
         /// back, losing balance; without one, "hitstun"); "down_hit", lying face up and struck (a 下路 hit on the floor); "swept",
         /// the legs taken out from under a swept fighter (Chan), in place of "fall" in a sweep's fall.
         /// </summary>
-        public static readonly string[] OptionalBasePoses = { "fall", "swept", "rest", "hitstun.high", "hitstun.mid", "hitstun.low", "down_hit", "stumble" };
+        public static readonly string[] OptionalBasePoses = { "fall", "swept", "rest", "hitstun.high", "hitstun.mid", "hitstun.low", "down_hit", "stumble", "front.down", "front.down_hit" };
 
         /// <summary>A hit on a fighter lying down: the frames "down_hit" holds before it eases back into "down".</summary>
         public const int DownHitHoldFrames = 6;
@@ -99,8 +99,10 @@ namespace Shaolin36.Core.Poses
         /// into the stance; "roll.back@p" and "roll.forward@p" rolling away from and toward the opponent (roll_frames) into the
         /// stance, the back (or the front) leading, turned for the other ways; "stop@p" braking out of a run (run_stop_frames);
         /// "pushback@p" a hit's push of pushback_min or more, over the hitstun; "wall@p" slammed into a wall, from that frame.
+        /// "front.&lt;name&gt;" ("front.fall@p", "front.down", ...) = the same for a fighter knocked down face down (鹤形拳 Lv4 B).
         /// </summary>
-        public static readonly string[] Timelines = { "fall", "land", "rise", "kipup", "roll.back", "roll.forward", "stop", "pushback", "wall" };
+        public static readonly string[] Timelines = { "fall", "land", "rise", "kipup", "roll.back", "roll.forward", "stop", "pushback", "wall",
+            "front.fall", "front.land", "front.rise", "front.kipup", "front.roll.back", "front.roll.forward" };
 
         /// <summary>
         /// The hit reactions (Chan, Dec 2026; look only): "react.&lt;height&gt;.&lt;weight&gt;.&lt;side&gt;@p" (p 0-100 of the hitstun, a key at 0
@@ -1062,6 +1064,13 @@ namespace Shaolin36.Core.Poses
         /// <summary>Lying on the floor face up ("down"): knocked down, or KO.</summary>
         private Pose Lying => Base("down");
 
+        /// <summary>A sheet name for a fighter lying face down ("front.&lt;name&gt;"), if <paramref name="front"/> and the sheet has it.</summary>
+        private string Facing(bool front, string name) =>
+            front && (Find("front." + name) != null || HasTimeline("front." + name)) ? "front." + name : name;
+
+        /// <summary>Knocked down: lying face up ("down"), or face down ("front.down").</summary>
+        private Pose LyingAs(bool front) => Find(Facing(front, "down")) ?? Lying;
+
         /// <summary>Reeling from a hit that struck <paramref name="height"/>: its own "hitstun.&lt;height&gt;", else "hitstun".</summary>
         public Pose Reeling(HitHeight height)
         {
@@ -1073,12 +1082,13 @@ namespace Shaolin36.Core.Poses
         /// Lying down after a hit on the floor <paramref name="since"/> frames ago: "down_hit" at once, held
         /// <see cref="DownHitHoldFrames"/>, then eased back into "down" over <see cref="DownHitEaseFrames"/>. "down" without one.
         /// </summary>
-        public Pose LyingHit(int since)
+        public Pose LyingHit(int since, bool front = false)
         {
-            var hit = Find("down_hit");
-            if (hit == null || since < 0 || since >= DownHitHoldFrames + DownHitEaseFrames) return Lying;
+            var hit = Find(Facing(front, "down_hit"));
+            var lying = LyingAs(front);
+            if (hit == null || since < 0 || since >= DownHitHoldFrames + DownHitEaseFrames) return lying;
             if (since < DownHitHoldFrames) return hit;
-            return Pose.Blend(hit, Lying, Pose.Ease((since - DownHitHoldFrames + 1) * 1000 / DownHitEaseFrames));
+            return Pose.Blend(hit, lying, Pose.Ease((since - DownHitHoldFrames + 1) * 1000 / DownHitEaseFrames));
         }
 
         /// <summary>
@@ -1153,32 +1163,35 @@ namespace Shaolin36.Core.Poses
             if (rules == null) return Lying;
             if (!rules.IsFalling(f))
             {
-                if (f.DownHitAt >= 0) return LyingHit(f.DownFrame - f.DownHitAt);
-                return Landing(rules, f.DownFrame - rules.FallFrames);
+                if (f.DownHitAt >= 0) return LyingHit(f.DownFrame - f.DownHitAt, f.FaceDown);
+                return Landing(rules, f.DownFrame - rules.FallFrames, f.FaceDown);
             }
-            return Falling(rules, f.DownFrame, entry, f.Swept);
+            return Falling(rules, f.DownFrame, entry, f.Swept, f.FaceDown);
         }
 
         /// <summary><paramref name="frame"/> frames into a fall from <paramref name="entry"/>, through "swept" for a sweep.</summary>
-        private Pose Falling(DownRules rules, int frame, Pose? entry, bool swept)
+        private Pose Falling(DownRules rules, int frame, Pose? entry, bool swept, bool front = false)
         {
+            string fall = Facing(front, "fall");
             // Chan's sweep: the legs taken from under them, through "swept" instead (if the sheet has it).
             var sweptPose = swept ? Find("swept") : null;
             IReadOnlyList<MoveKey> keys;
-            if (sweptPose == null && HasTimeline("fall")) keys = TimelineKeys("fall");
+            if (sweptPose == null && HasTimeline(fall)) keys = TimelineKeys(fall);
             else
             {
                 var air = sweptPose ?? Find("fall");
                 keys = air == null ? NoKeys : new[] { new MoveKey(air, MovePhase.Strike, FallKeyPercent) };
             }
-            return MoveTimeline.Segment(rules.FallFrames, keys, Lying).At(frame, entry ?? Stance);
+            return MoveTimeline.Segment(rules.FallFrames, keys, LyingAs(front)).At(frame, entry ?? Stance);
         }
 
         /// <summary><paramref name="frame"/> frames after the fall: the "land@p" keys from "down" (the thud and bounce), then "down".</summary>
-        private Pose Landing(DownRules rules, int frame)
+        private Pose Landing(DownRules rules, int frame, bool front = false)
         {
-            if (frame < 0 || frame >= rules.LandFrames || !HasTimeline("land")) return Lying;
-            return MoveTimeline.Segment(rules.LandFrames, TimelineKeys("land"), Lying).At(frame, Lying);
+            var lying = LyingAs(front);
+            string land = Facing(front, "land");
+            if (frame < 0 || frame >= rules.LandFrames || !HasTimeline(land)) return lying;
+            return MoveTimeline.Segment(rules.LandFrames, TimelineKeys(land), lying).At(frame, lying);
         }
 
         /// <summary>
@@ -1201,9 +1214,9 @@ namespace Shaolin36.Core.Poses
         private Pose Rise(Fighter f, Pose? entry)
         {
             int total = Math.Max(1, f.GetUpTotalFrames);
-            var keys = TimelineKeys(f.RisesNaturally ? "rise" : "kipup");
-            if (keys.Count == 0) return Pose.Blend(Lying, Stance, Pose.Ease((f.GetUpFrame + 1) * 1000 / total));
-            return MoveTimeline.Segment(total, keys, Stance).At(f.GetUpFrame, entry ?? Lying);
+            var keys = TimelineKeys(Facing(f.FaceDown, f.RisesNaturally ? "rise" : "kipup"));
+            if (keys.Count == 0) return Pose.Blend(LyingAs(f.FaceDown), Stance, Pose.Ease((f.GetUpFrame + 1) * 1000 / total));
+            return MoveTimeline.Segment(total, keys, Stance).At(f.GetUpFrame, entry ?? LyingAs(f.FaceDown));
         }
 
         /// <summary>
@@ -1215,7 +1228,7 @@ namespace Shaolin36.Core.Poses
         {
             int total = Math.Max(1, f.GetUpTotalFrames);
             bool forward = f.RollForward > 0 && f.RollForward >= Math.Abs(f.RollRight) && HasTimeline("roll.forward");
-            var keys = TimelineKeys(forward ? "roll.forward" : "roll.back");
+            var keys = TimelineKeys(Facing(f.FaceDown, forward ? "roll.forward" : "roll.back"));
             if (keys.Count == 0)
             {
                 // Rolling away: the figure lying down corkscrews round its own length, one and a half turns.
@@ -1224,7 +1237,7 @@ namespace Shaolin36.Core.Poses
                 return lying.With(Joint.Hips, lying.Pitch(Joint.Hips), corkscrew, lying.Roll(Joint.Hips));
             }
             int turn = RollTurn(f.RollForward, f.RollRight, forward);
-            return MoveTimeline.Segment(total, Turned(keys, turn), Stance).At(f.GetUpFrame, entry ?? Lying);
+            return MoveTimeline.Segment(total, Turned(keys, turn), Stance).At(f.GetUpFrame, entry ?? LyingAs(f.FaceDown));
         }
 
         /// <summary>

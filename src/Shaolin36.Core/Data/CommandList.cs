@@ -21,12 +21,12 @@ namespace Shaolin36.Core.Data
     }
 
     /// <summary>Where the stick is held for a press.</summary>
-    public enum CommandStick { None, Forward, Side }
+    public enum CommandStick { None, Forward, Side, Back }
 
     /// <summary>What a command's hits do beyond striking (Chan, 2026-12-23: only a special effect gets a note).</summary>
     public enum CommandEffect
     {
-        Knockdown, Sweep, Stagger, FarPush, Unblockable, Seal, Cripple, Heal, Buff, DoubleJump, DiveKick,
+        Knockdown, Sweep, Stagger, FarPush, Unblockable, Seal, Cripple, Heal, Buff, DoubleJump, DiveKick, Guards, Blind, FallForward,
     }
 
     /// <summary>One line of a move's command list: the presses, or another way to press the same (虎鹤双形: X, Y or Y, X).</summary>
@@ -50,7 +50,7 @@ namespace Shaolin36.Core.Data
         public string Text(Func<Slot, string> button)
         {
             string One(CommandPress p) =>
-                (p.Stick == CommandStick.Forward ? "↑ + " : p.Stick == CommandStick.Side ? "←/→ + " : "") + button(p.Slot) + (p.Hold ? " (hold)" : "");
+                (p.Stick == CommandStick.Forward ? "↑ + " : p.Stick == CommandStick.Side ? "←/→ + " : p.Stick == CommandStick.Back ? "↓ + " : "") + button(p.Slot) + (p.Hold ? " (hold)" : "");
             string All(IReadOnlyList<CommandPress> list) => string.Join(", ", list.Select(One));
             return All(Presses) + (Or.Count > 0 ? " or " + All(Or) : "");
         }
@@ -131,7 +131,7 @@ namespace Shaolin36.Core.Data
                 int before = how == "next" ? at + 1 : at;
                 for (int i = 0; i < before; i++) presses.Add(new CommandPress(slot));
                 presses.Add(new CommandPress(slot, how == "charge",
-                    how == "forward" ? CommandStick.Forward : how == "sideways" ? CommandStick.Side : CommandStick.None));
+                    how == "forward" ? CommandStick.Forward : how == "sideways" ? CommandStick.Side : how == "back" ? CommandStick.Back : CommandStick.None));
                 // The level's own next hits that take a press of their own (虎形拳 Lv3 B's second sweep).
                 var last = LastOfPress(book, hit);
                 while (last.HasNext && book.Find(last.Next) is { IsUpgradeHit: true } more)
@@ -161,6 +161,9 @@ namespace Shaolin36.Core.Data
             If(t.Level.StaggerFrames > 0, CommandEffect.Stagger);
             If(t.KnockbackCm >= FarPushCm, CommandEffect.FarPush);
             If(t.Level.Unblockable, CommandEffect.Unblockable);
+            If(t.StrikeGuardAngle > 0, CommandEffect.Guards);
+            If(t.Level.BlindFrames > 0, CommandEffect.Blind);
+            If(t.FallForward, CommandEffect.FallForward);
             If(t.SealFrames > 0, CommandEffect.Seal);
             If(t.CrippleFrames > 0, CommandEffect.Cripple);
             If(t.Heal > 0, CommandEffect.Heal);

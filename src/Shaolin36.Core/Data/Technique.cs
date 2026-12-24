@@ -106,8 +106,15 @@ namespace Shaolin36.Core.Data
             int hopFrom = 0,
             IReadOnlyList<string>? mixOf = null,
             int qiGainPct = 100,
-            int dodgeCancelFrom = 0)
+            int dodgeCancelFrom = 0,
+            string back = "",
+            int strikeGuardAngle = 0,
+            bool fallForward = false)
         {
+            Back = back ?? "";
+            StrikeGuardAngle = strikeGuardAngle;
+            FallForward = fallForward;
+            _cosHalfGuard = System.Math.Round(System.Math.Cos(strikeGuardAngle * System.Math.PI / 360.0), 6);
             DodgeCancelFromPct = dodgeCancelFrom;
             MixOf = mixOf == null || mixOf.Count == 0 ? System.Array.Empty<string>() : new List<string>(mixOf).ToArray();
             QiGainPct = qiGainPct;
@@ -424,6 +431,13 @@ namespace Shaolin36.Core.Data
         public bool Sweep { get; }
 
         /// <summary>
+        /// Chan's groin jab (鹤形拳 Lv4 B, 2026-12-24): a landed hit doubles the defender over, whatever their poise, and they fall
+        /// forward, face down (knocked down, <see cref="Fighters.Fighter.FaceDown"/>). Not through a block or hyper armor, and not
+        /// on the KO hit. Only a 下路 hit does.
+        /// </summary>
+        public bool FallForward { get; }
+
+        /// <summary>
         /// Chan's stun gauge (Dec 2026): the stun a landed hit takes from an enemy's gauge, from the sheet's stun cell; -1 (empty) =
         /// by its weight (<see cref="Rules.StunOf"/>: stun_light, stun_medium, stun_heavy, stun_energy).
         /// </summary>
@@ -469,6 +483,12 @@ namespace Shaolin36.Core.Data
         /// Only a skill level sets it (upgrades.csv sideways=).
         /// </summary>
         public string Sideways { get; }
+
+        /// <summary>
+        /// The hit a press with the stick held away from the opponent starts instead of this one (鹤形拳 Lv1 A, Chan 2026-12-24), or
+        /// "" for none. Set by a skill level's back link, like <see cref="Forward"/>.
+        /// </summary>
+        public string Back { get; }
 
         /// <summary>
         /// Chan's side attack (罗汉拳 Lv3 B): centimetres the fighter circles round the other fighter over the wind-up, to the side the
@@ -692,7 +712,24 @@ namespace Shaolin36.Core.Data
         public bool IsGuard => Guard && Category == Category.Fangshen;
 
         /// <summary>True on the frames this guard blocks: from frame 0 to the end of its active frames.</summary>
-        public bool IsGuarding(int frame) => IsGuard && frame >= 0 && frame < StartupFrames + ActiveFrames;
+        public bool IsGuarding(int frame) => (IsGuard || StrikeGuardAngle > 0) && frame >= 0 && frame < StartupFrames + ActiveFrames;
+
+        /// <summary>
+        /// Block and attack (techniques.csv strike_guard; Chan 2026-12-24, 鹤形拳 2A): a strike that is also a guard this many degrees
+        /// wide from its first frame to its last active frame, so a strike met on the way is blocked like a 硬气功 guard's (the
+        /// same stamina, the same share of a heavy one through) and it carries on into its own hit. Its recovery is open. 0 = none.
+        /// </summary>
+        public int StrikeGuardAngle { get; }
+
+        private readonly double _cosHalfGuard;
+
+        /// <summary>True if a strike from <paramref name="offset"/> comes from inside this move's guard, aimed along <paramref name="facing"/>.</summary>
+        public bool GuardCovers(FloorPoint facing, FloorPoint offset)
+        {
+            if (StrikeGuardAngle == 0) return Covers(facing, offset);
+            if (StrikeGuardAngle >= FullCircle || offset.IsZero || facing.IsZero) return true;
+            return FloorPoint.Dot(facing, offset) >= _cosHalfGuard * facing.Length * offset.Length;
+        }
 
         /// <summary>
         /// 擒拿 (龙爪手): once the grab catches, each press of its slot during the hold strikes the held fighter (its damage,
