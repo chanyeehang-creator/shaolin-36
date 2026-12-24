@@ -194,7 +194,9 @@ public class AdvanceTests
         // 鹤形拳's kick hops in about as far as f1's slide (Chan 2026-12-17); its ready stance is no strike.
         var gapClosers = new[] { "luohan_quan_f1", "luohan_quan_5b1", "luohan_quan_5b2", "luohan_quan_5b3", "hexing_quan_2", "hexing_quan_2b",
             // 虎鹤双形 (Chan 2026-12-23) steps through after each push, so its three hits connect.
-            "huhe_shuangxing_1", "huhe_shuangxing_2" };
+            "huhe_shuangxing_1", "huhe_shuangxing_2",
+            // 扫堂腿's 3rd kicks (Chan 2026-12-24) go after the opponent kick 2 pushed off: a jump, and a step onto the front leg.
+            "saotang_tui_4a", "saotang_tui_4b" };
         // 虎形拳 Lv1 A (Chan, 2026-12-17): the charged pounce leaps twice as far as the tap's ("greatly increase lunge distance").
         Assert.Equal(2 * sheet.Single(t => t.Id == "huxing_quan_1").LungeCm, sheet.Single(t => t.Id == "huxing_quan_1c").LungeCm);
         foreach (var t in sheet.Where(t => t.Category == Category.Waigong && !t.Ready && t.Id != "huxing_quan_1c"))

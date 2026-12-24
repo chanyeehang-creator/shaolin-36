@@ -132,7 +132,7 @@ public class SaotangTests
         Assert.DoesNotContain("saotang_tui_2", learnable);
         Assert.DoesNotContain("saotang_tui_c", learnable);
         Assert.True(Book.IsFollowUp("saotang_tui_c"));
-        Assert.Equal(new[] { "saotang_tui_1", "saotang_tui_c", "saotang_tui_2" }, Book.HitsOf(Kick1).Select(t => t.Id));
+        Assert.Equal(new[] { "saotang_tui_1", "saotang_tui_c", "saotang_tui_2", "saotang_tui_4a", "saotang_tui_4b" }, Book.HitsOf(Kick1).Select(t => t.Id));
         var run = RunCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("run.csv"))).Sheet!;
         Assert.Equal(new[] { "luohan_quan_1", "huxing_quan_1", "saotang_tui_1" }, run.Starters);
         Assert.Contains("saotang_tui_1", run.EnemyWaigong);
@@ -483,8 +483,200 @@ public class SaotangTests
         Assert.Equal(17, b2.Effective(Charged).StartupFrames);
         Assert.Equal(11, b2.Effective(Charged).ChargeFrames);
 
-        Assert.Equal(200, Levelled('A', 'A', 'A').Effective(Kick2).KnockbackCm);
-        Assert.Equal(50, Levelled('A', 'A', 'B').Effective(Charged).Level.DrainStamina); // Chan: 40 -> 50 (Dec 2026)
+        // Lv3 (Chan's list, 2026-12-24): double stun, or unhittable wind-ups, on the two normal kicks only.
+        var a3 = Levelled('A', 'A', 'A');
+        var b3 = Levelled('A', 'A', 'B');
+        foreach (var kick in new[] { Kick1, Kick2 })
+        {
+            Assert.Equal(2 * Rules.StunOf(kick), Rules.StunOf(a3.Effective(kick)));
+            Assert.Equal(kick.KnockbackCm, a3.Effective(kick).KnockbackCm);
+            Assert.Equal(kick.StartupFrames, b3.Effective(kick).InvincibleFrames);
+        }
+        Assert.Equal(Rules.StunOf(Charged), Rules.StunOf(a3.Effective(Charged)));
+        Assert.Equal(0, b3.Effective(Charged).InvincibleFrames);
+    }
+
+    // ---------- Lv4: the 3rd kicks (Chan, 2026-12-24) ----------
+
+    /// <summary>The whole tapped string at Lv4 on an enemy with that much poise, pressing all the way; every hit that landed.</summary>
+    private static (Duel duel, List<HitEvent> hits) ThreeKicks(char pick, int poise = 0, int apart = 110, char lv1 = 'A')
+    {
+        var d = Duel(apart, Levelled(lv1, 'A', 'A', pick));
+        if (poise > 0) d.Two.SetPoise(poise, 600);
+        var hits = new List<HitEvent>();
+        for (int t = 0; t < 130 && hits.Count < 3; t++) hits.AddRange(d.Step(t % 2 == 0 ? SlotInput.Press(Sq) : None, None));
+        return (d, hits);
+    }
+
+    [Fact]
+    public void The_3rd_kicks_are_as_Chan_asked()
+    {
+        Technique a = T("saotang_tui_4a"), b = T("saotang_tui_4b");
+        Assert.Equal((HitHeight.High, Weight.Medium, 5), (a.Height, a.Weight, a.ChainNumber));
+        Assert.Equal((HitHeight.Mid, Weight.Heavy, 5), (b.Height, b.Weight, b.ChainNumber));
+        Assert.True(a.StartupFrames < b.StartupFrames); // fast, medium speed
+        Assert.True(Kick2.Damage < a.Damage && a.Damage < b.Damage);
+        Assert.True(a.Knockdown && !b.Knockdown && a.HopCm > 0);
+        Assert.True(b.KnockbackCm >= 200 && b.QiGainPct < a.QiGainPct);
+        // Without the level kick 2 is the last.
+        Assert.Null(Levelled('A', 'A', 'A').Book!.NextOf(Kick2));
+    }
+
+    [Theory]
+    [InlineData('A', 'A', 80)]
+    [InlineData('A', 'A', 156)]
+    [InlineData('A', 'B', 80)]
+    [InlineData('A', 'B', 156)]
+    [InlineData('B', 'A', 80)]
+    [InlineData('B', 'A', 156)]
+    [InlineData('B', 'B', 80)]
+    [InlineData('B', 'B', 156)]
+    public void The_3rd_kick_follows_the_sweeps_as_a_true_combo(char pick, char lv1, int apart)
+    {
+        var (d, hits) = ThreeKicks(pick, apart: apart, lv1: lv1);
+        Assert.Equal(new[] { "saotang_tui_1", "saotang_tui_2", "saotang_tui_4" + char.ToLower(pick) }, hits.Select(h => h.Technique.Id));
+        Assert.Equal(3, d.Two.ComboHitsTaken);
+    }
+
+    [Fact]
+    public void The_jumping_kick_knocks_down_only_when_their_poise_was_gone_before_it()
+    {
+        Assert.True(ThreeKicks('A').hits[2].KnockedDown);
+        // The two light kicks take 1 each and it takes 2: at 3 it finds 1 left and breaks it, a stumble, no fall.
+        var broke = ThreeKicks('A', poise: 3).hits[2];
+        Assert.True(broke.Stumbled && !broke.KnockedDown);
+        Assert.True(ThreeKicks('A', poise: 2).hits[2].KnockedDown);
+        Assert.False(ThreeKicks('A', poise: 20).hits[2].KnockedDown);
+    }
+
+    [Fact]
+    public void The_side_kick_pushes_them_far_and_they_stay_up()
+    {
+        var hit = ThreeKicks('B').hits[2];
+        Assert.False(hit.KnockedDown);
+        Assert.Equal(200, hit.KnockbackCm);
+    }
+
+    [Theory]
+    [InlineData('A')]
+    [InlineData('B')]
+    public void Lv3_B_strikes_pass_through_the_kicks_wind_ups(char lv3)
+    {
+        var d = Duel(100, Levelled('A', 'A', lv3));
+        for (int t = 0; t < 70; t++)
+        {
+            d.Step(t % 2 == 0 && t > 0 || t == 0 ? SlotInput.Press(Sq) : None, None);
+            if (d.One.State == FighterState.Startup) Assert.Equal(lv3 == 'B', d.One.IsInvincible);
+        }
+    }
+
+    /// <summary>Chan (2026-12-24): each 3rd kick flows out of kick 2's last pose, and back into the stance, with no jumps.</summary>
+    [Theory]
+    [InlineData('A')]
+    [InlineData('B')]
+    public void The_3rd_kicks_flow_out_of_kick_2_and_into_the_stance(char pick)
+    {
+        var sheet = PoseCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("poses.csv"))).Sheet!;
+        var d = Duel(110, Levelled('A', 'A', 'A', pick));
+        var shown = new PoseTracker();
+        Pose? last = null;
+        string id = "saotang_tui_4" + char.ToLower(pick);
+        int seen = 0;
+        bool turnedOn = true;
+        for (int t = 0; t < 170; t++)
+        {
+            d.Step(t % 2 == 0 && t < 60 ? SlotInput.Press(Sq) : None, None);
+            var pose = shown.Next(d.One, sheet);
+            if (d.One.Technique?.Id == id)
+            {
+                seen++;
+                int turn = ((pose.Yaw(Joint.Hips) - last!.Yaw(Joint.Hips)) % 360 + 540) % 360 - 180;
+                // (Chan's own keys: the jumping kick holds its turn back, then whips round as it leaves the floor, 43 a frame.)
+                Assert.True(Math.Abs(turn) <= (pick == 'A' ? 45 : 26), $"tick {t} {d.One.State}: the hips turn {turn} in one frame");
+                turnedOn &= turn <= 0; // clockwise all the way, as kick 2's sweep turns
+                Assert.False(d.One.State == FighterState.Startup && pose.SameAngles(last), $"tick {t}: frozen");
+                if (d.One.MoveFrame != T(id).StartupFrames) // (the strike snaps)
+                    foreach (var j in new[] { Joint.Hips, Joint.Chest, Joint.LegR, Joint.LegL, Joint.ArmR, Joint.ArmL })
+                        Assert.True(Math.Abs(pose.Pitch(j) - last.Pitch(j)) <= 30 && Math.Abs(pose.Roll(j) - last.Roll(j)) <= 30,
+                            $"tick {t} {d.One.State}: {j} jumps");
+            }
+            last = pose;
+        }
+        Assert.Equal(T(id).TotalFrames, seen);
+        if (pick == 'A') Assert.True(turnedOn, "the jump turns on the sweep's way");
+        Assert.True(last!.SameAngles(sheet.Stance));
+    }
+
+    /// <summary>No limb swings the long way round between two keys, from kick 2's last pose to the stance (the studio's warning).</summary>
+    [Theory]
+    [InlineData("saotang_tui_4a")]
+    [InlineData("saotang_tui_4b")]
+    public void The_3rd_kicks_swing_every_limb_the_short_way(string id)
+    {
+        var sheet = PoseCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("poses.csv"))).Sheet!;
+        var t = T(id);
+        var keys = new List<Pose> { sheet.Find("saotang_tui_2.strike@100")! };
+        var at = new List<int> { -1 };
+        foreach (var (part, phase) in new[] { ("windup", MovePhase.WindUp), ("strike", MovePhase.Strike), ("recovery", MovePhase.Recovery) })
+        {
+            var named = sheet.Names.Where(n => n == $"{id}.{part}" || n.StartsWith($"{id}.{part}@"))
+                .Select(n => (name: n, at: n.Contains('@') ? int.Parse(n.Split('@')[1]) : 0)).OrderBy(n => n.at).ToList();
+            for (int i = 0; i < named.Count; i++)
+            {
+                keys.Add(sheet.Find(named[i].name)!);
+                at.Add(MoveTimeline.KeyFrame(t, phase, i, named[i].at));
+            }
+        }
+        keys.Add(sheet.Stance);
+        at.Add(t.TotalFrames - 1);
+        Assert.True(keys.Count > 8);
+        var frames = at.Zip(at.Skip(1), (a, b) => b - a).ToList();
+        Assert.Empty(SwingCheck.Find(keys, frames).Select(s => $"{s.From} to {s.To}: {s.Joint} turns {s.Turns}, needs {s.Needed}"));
+    }
+
+    /// <summary>
+    /// Chan (2026-12-24): the jumping kick's leg dropped and shot up again on its way into the kick (its last wind-up key was
+    /// written the other way round, under the swing warning's limit). Up from the raised knee it only ever rises.
+    /// </summary>
+    [Fact]
+    public void The_jumping_kicks_leg_rises_without_a_dip()
+    {
+        var sheet = PoseCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("poses.csv"))).Sheet!;
+        var t = T("saotang_tui_4a");
+        var way = sheet.TimelineOf(t);
+        double Knee(int frame)
+        {
+            var p = way.At(frame, sheet.Find("saotang_tui_2.strike@100")!);
+            return -Math.Cos(p.Pitch(Joint.LegR) * Math.PI / 180) * Math.Cos(p.Roll(Joint.LegR) * Math.PI / 180);
+        }
+        for (int f = MoveTimeline.KeyFrame(t, MovePhase.WindUp, 0, 81) + 1; f < t.StartupFrames; f++)
+            Assert.True(Knee(f) > Knee(f - 1), $"frame {f + 1}: the thigh drops, {Knee(f - 1):0.00} to {Knee(f):0.00}");
+    }
+
+    /// <summary>Chan (2026-12-24): the side kick's head was right on its keys and sank into the shoulder in play: the head lock turned it.</summary>
+    [Fact]
+    public void The_side_kick_shows_its_head_as_posed()
+    {
+        var sheet = PoseCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("poses.csv"))).Sheet!;
+        var d = Duel(110, Levelled('A', 'A', 'A', 'B'));
+        var shown = new PoseTracker();
+        int hits = 0;
+        for (int t = 0; t < 130; t++)
+        {
+            d.Step(t % 2 == 0 && t < 60 ? SlotInput.Press(Sq) : None, None);
+            shown.Next(d.One, sheet);
+            if (d.One.Technique?.Id != "saotang_tui_4b" || d.One.State == FighterState.Startup) continue;
+            hits++;
+            Assert.Equal(0, shown.HeadLock);
+        }
+        Assert.True(hits > 0);
+    }
+
+    [Fact]
+    public void The_command_list_shows_the_3rd_kick()
+    {
+        foreach (char pick in "AB")
+            Assert.Contains(CommandList.Of(Levelled('A', 'A', 'A', pick), Sq), c => c.Text(_ => "□") == "□, □, □");
     }
 
     [Fact]

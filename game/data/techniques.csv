@@ -344,6 +344,14 @@ hexing_quan_4b,鹤形拳 4乙 撩阴 (groin jab),waigong,light,false,15,4,26,4,2
 saotang_tui_1,扫堂腿 1 前扫,waigong,light,false,12,6,34,4,2,6,0,7,true,40,156,saotang_tui_2,34,0,0,100,false,4,120,0,,,,,,20,,,,,,,,,,,,,,,,,,,,,,,,1,,下路,,,saotang_tui_c,,8,11,true,,,r,
 saotang_tui_2,扫堂腿 2 后扫,waigong,light,false,10,6,50,4,2,6,0,7,true,32,156,,6,0,0,100,false,50,120,0,,,,,,20,,,,,,,,,,,,,,,,,,,,,,,,2,,下路,,,,,,,true,,,l,
 saotang_tui_c,扫堂腿 蓄力扫 (charged sweep),waigong,medium,false,34,6,28,4,2,8,0,15,true,30,163,,6,0,0,100,false,20,150,0,,,,,,15,,,,,,,,,,,,,,,true,,,,,50,,,,1,,下路,,true,,21,,,true,,,r,
+# 扫堂腿's skill levels (Chan, docs/action list.docx Lv up 2-5 = levels 1-4 here). Lv4 adds a 3rd kick after the two sweeps (press
+#           again; the references 扫堂腿4a and 扫堂腿4b, so the ids say 4a and 4b), chain 5:
+#   A 4a, a jumping outward kick: the back sweep's spin carries on one more turn, up off the floor. 上路, medium, fast (21). It
+#           knocks down an enemy whose poise is gone already (knockdown, like 罗汉拳's 5a). The usual Qi. hop is look only.
+#   B 4b, a stepping side kick: he stands up onto the leg the sweep left out in front, steps in behind it and kicks. 中路, heavy,
+#           medium speed (24), 18 damage, half Qi, pushes 200 cm. Both land inside kick 2's hitstun (32). No head_lock on 4b (Chan, 2026-12-24: it turned the posed head into the shoulder).
+saotang_tui_4a,扫堂腿 3甲 腾空摆莲 (jumping lotus kick),waigong,medium,false,21,6,26,5,2,10,0,12,true,32,150,,6,0,,,,80,90,80,,,,,,20,,true,,,,,,,,,,,,,,,,,,,,,,5,,上路,,,,,,,true,,,r,,saotang_tui_1,,,,,36,13,,,,,
+saotang_tui_4b,扫堂腿 3乙 侧踹 (side kick),waigong,heavy,false,24,5,26,6,2,12,0,18,true,34,155,,6,0,,,,200,60,70,,,,,,20,,,,,,,,,,,,,,,,,,,,,,,,5,,中路,,,,,,,,,,r,,saotang_tui_1,,,,,,,,50,,,
 # 狮吼功 (内功): pure energy (weight energy). Stands still; 0.4 s wind-up, then a 220 cm ring all round (hit_angle empty = 360) that stays live
 #           for 12 frames (0.2 s; Chan: was 6, so a roar a little early still catches someone stepping in). Needs and spends 2 Qi icons (Chan's roguelike update: was 0.5; 1.5 rounded up when Qi went to icons, 2026-12-21).
 #           20 damage. Chan (poise update): no knockdown any more. Chan (Dec 2026): no dizzy any more either, on anyone: on a standing

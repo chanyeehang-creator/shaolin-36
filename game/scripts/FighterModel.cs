@@ -1190,7 +1190,7 @@ public partial class FighterModel : Node3D
             Skeleton.SetBonePoseRotation(b, local.GetRotationQuaternion());
         }
         Skeleton.SetBonePosePosition(_hips, _hipsRest + _toSkeleton * (m.HipsOffset * _legScale));
-        FeetOnFloor(pose, planted, restOnFloor, planted ? m.HopUp : 0);
+        FeetOnFloor(pose, planted, restOnFloor, planted ? m.HopUp + m.TuckUp : 0);
         HangRobe(down);
     }
 

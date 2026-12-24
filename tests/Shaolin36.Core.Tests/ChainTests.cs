@@ -441,6 +441,8 @@ public class ChainTests
             // 虎鹤双形 (Chan, 2026-12-23): the finisher the two share, all three hits of its one press 5.
             ["huhe_shuangxing_1"] = 5, ["huhe_shuangxing_2"] = 5, ["huhe_shuangxing_3"] = 5,
             ["saotang_tui_1"] = 1, ["saotang_tui_2"] = 2, ["saotang_tui_c"] = 1,
+            // Its Lv4 3rd kicks (Chan, 2026-12-24): finishers.
+            ["saotang_tui_4a"] = 5, ["saotang_tui_4b"] = 5,
             ["tiesha_zhang"] = 5, ["shihou_gong"] = 5, ["fengxue"] = 1, ["wuxiang_zhi_1"] = 2, ["wuxiang_zhi_2"] = 3,
             ["qinna_shou"] = 4, ["longzhua_shou"] = 2,
         };
