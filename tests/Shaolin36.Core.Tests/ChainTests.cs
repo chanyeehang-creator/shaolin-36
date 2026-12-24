@@ -440,7 +440,7 @@ public class ChainTests
             ["hexing_quan_2"] = 1, ["hexing_quan_3"] = 2, ["hexing_quan_4"] = 3, ["hexing_quan_2a"] = 1, ["hexing_quan_2b"] = 1, ["hexing_quan_4a"] = 4, ["hexing_quan_4b"] = 4,
             // 虎鹤双形 (Chan, 2026-12-23): the finisher the two share, all three hits of its one press 5.
             ["huhe_shuangxing_1"] = 5, ["huhe_shuangxing_2"] = 5, ["huhe_shuangxing_3"] = 5,
-            ["saotang_tui_1"] = 1, ["saotang_tui_2"] = 2, ["saotang_tui_c"] = 1,
+            ["saotang_tui_1"] = 1, ["saotang_tui_2"] = 2, ["saotang_tui_c"] = 5,
             // Its Lv4 3rd kicks (Chan, 2026-12-24): finishers.
             ["saotang_tui_4a"] = 5, ["saotang_tui_4b"] = 5,
             ["tiesha_zhang"] = 5, ["shihou_gong"] = 5, ["fengxue"] = 1, ["wuxiang_zhi_1"] = 2, ["wuxiang_zhi_2"] = 3,

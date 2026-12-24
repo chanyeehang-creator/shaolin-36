@@ -68,7 +68,7 @@ public class SaotangTests
         Assert.Equal(Category.Waigong, Kick1.Category);
         Assert.Equal((Weight.Light, HitHeight.Low, 1), (Kick1.Weight, Kick1.Height, Kick1.ChainNumber));
         Assert.Equal((Weight.Light, HitHeight.Low, 2), (Kick2.Weight, Kick2.Height, Kick2.ChainNumber));
-        Assert.Equal((Weight.Medium, HitHeight.Low, 1), (Charged.Weight, Charged.Height, Charged.ChainNumber));
+        Assert.Equal((Weight.Medium, HitHeight.Low, 5), (Charged.Weight, Charged.Height, Charged.ChainNumber));
         Assert.Equal("saotang_tui_2", Kick1.Next);
         Assert.Equal("saotang_tui_c", Kick1.Charge);
         Assert.False(Kick1.AutoChain); // Chan: press again for kick 2
