@@ -24,7 +24,7 @@ namespace Shaolin36.Game;
 /// reopens in the same mode).
 /// Run with "-- --hand-studio [pose]" (scripts\hand-studio.bat). "--do "cmd; cmd..."" runs commands first (pose, hand, mode,
 /// set, view [hand|face|body], orbit, zoom, numbers [on|off], panels [on|off], grip [on|off], replay [move], speed, frame, play, pause, opponent, endreplay,
-/// wait [seconds], shot, save, saveall, unsaved, undo, copy, paste, armcheck, legcheck, quit; "hand r|l", "leg r|l" and "body"
+/// wait [seconds], shot, save, saveall, unsaved, swings, undo, copy, paste, armcheck, legcheck, quit; "hand r|l", "leg r|l" and "body"
 /// pick the part), for checks without a mouse. The replay is in HandStudioReplay.cs.
 /// </summary>
 public partial class HandStudio : Node3D
@@ -301,6 +301,7 @@ public partial class HandStudio : Node3D
         _titles["rise"] = "自然起身 natural rise (Getting Up (2) clip)";
         _titles["kipup"] = "鲤鱼打挺 kip-up (quick rise on a button)";
         _titles["roll"] = "翻滚 rolls: back and forward";
+        _titles["front"] = "俯卧 face down: fall forward, lie, get up (鹤形拳 4b)";
         _titles["land"] = "落地 landing thud after a fall";
         _titles["react"] = "受击 hit reactions: react.<上中下路 high/mid/low>.<light/medium/heavy>.<side/middle>";
         _titles["pushback"] = "击退踉跄 push-back stumble";
@@ -1530,7 +1531,7 @@ public partial class HandStudio : Node3D
         // A key the game shows in the air (a 轻功's leap or jump) is frozen there as the game holds it, not stood on the floor.
         var air = AirOf(_edit.Pose);
         _body.Transform = air is { up: > 0 } a ? new Transform3D(Basis.Identity, new Vector3(0, a.up / 100f, 0)) : Transform3D.Identity;
-        _body.Apply(pose, plantFeet: (air?.plant ?? true) && _edit.Pose != "down", restOnFloor: air?.rest ?? true,
+        _body.Apply(pose, plantFeet: (air?.plant ?? true) && _edit.Pose is not ("down" or "front.down"), restOnFloor: air?.rest ?? true,
             hopUp: air is { plant: true } h ? h.up / 100f : 0);
         ShowPartner(pose);
         SyncPanel();
@@ -1577,6 +1578,7 @@ public partial class HandStudio : Node3D
             _modeButtons[i].Disabled = _part != Part.Hand;
         }
         SyncUnsaved(move);
+        SyncSwings(move);
         for (int i = 0; i < _rowWidgets.Count; i++)
         {
             var (title, slider, value) = _rowWidgets[i];
@@ -1585,7 +1587,7 @@ public partial class HandStudio : Node3D
             value.Text = _params[i].Show(v);
             var colour = i == _selected ? new Color(1f, 0.85f, 0.3f) : new Color(0.92f, 0.92f, 0.9f);
             title.AddThemeColorOverride("font_color", colour);
-            value.AddThemeColorOverride("font_color", colour);
+            value.AddThemeColorOverride("font_color", CausesSwing(_params[i].Key) ? Bad_ : colour);
             title.Text = (i == _selected ? "▶ " : "   ") + _params[i].Title;
         }
 
@@ -1643,7 +1645,7 @@ public partial class HandStudio : Node3D
     }
 
     // The colours of "not saved" (orange) and "as in the sheets" (green), on the heading, the part buttons and the lists.
-    private static readonly Color Unsaved_ = new(1f, 0.62f, 0.2f), Saved_ = new(0.7f, 0.95f, 0.7f);
+    private static readonly Color Unsaved_ = new(1f, 0.62f, 0.2f), Saved_ = new(0.7f, 0.95f, 0.7f), Bad_ = new(1f, 0.45f, 0.4f);
 
     /// <summary>
     /// Shows what isn't saved (Chan, 2026-12-17: "which parts I haven't saved yet"): "●" before each move and key with a part
@@ -1715,7 +1717,7 @@ public partial class HandStudio : Node3D
     private void Status(string text, bool bad = false)
     {
         _status.Text = text;
-        _status.AddThemeColorOverride("font_color", bad ? new Color(1f, 0.45f, 0.4f) : new Color(0.75f, 0.85f, 1f));
+        _status.AddThemeColorOverride("font_color", bad ? Bad_ : new Color(0.75f, 0.85f, 1f));
         GD.Print($"hand studio: {text}");
     }
 
@@ -1798,6 +1800,11 @@ public partial class HandStudio : Node3D
         _unsavedLine = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(PanelWidth - 40, 0) };
         _unsavedLine.AddThemeFontSizeOverride("font_size", 13);
         box.AddChild(_unsavedLine);
+        // A limb that would swing the long way round to or from this key (Chan, 2026-12-24; HandStudioSwings.cs).
+        _swingLine = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(PanelWidth - 40, 0), Visible = false };
+        _swingLine.AddThemeFontSizeOverride("font_size", 13);
+        _swingLine.AddThemeColorOverride("font_color", Bad_);
+        box.AddChild(_swingLine);
 
         var modes = new ButtonGroup();
         var modeRow = new HBoxContainer();
@@ -1868,6 +1875,7 @@ public partial class HandStudio : Node3D
             CustomMinimumSize = new Vector2(PanelWidth - 40, 0),
             Text = "Parts: each key has five, saved (Save), undone (Undo), copied and pasted on their own: 右手 right hand, 左手 left hand, 右腿 right leg, 左腿 left leg, 身体 body. "
                 + "\"●\" in orange = changes not saved: on the part's button, before its key and move in the lists, and in the line under the part buttons. 全部保存 Save all (Ctrl+Shift+S) saves every part of every key not saved in one go.\n"
+                + "\"⚠\" in red = a limb would swing the long way round between this key and the next or the last one: the lines under the part buttons say which numbers cause it, and the numbers that look the same without the swing.\n"
                 + "Mouse: drag on the figure = turn the wrist (Shift: tilt) · Ctrl+drag = move the hand · Alt+drag = swing the elbow · Ctrl+Shift+drag = move the foot · Alt+Shift+drag = turn the knee and toes (these bring up the hand or leg they move) · with a leg shown, drag = move the foot, Shift+drag = turn the knee and toes · right-drag = look around · wheel = zoom · wheel over a slider = change it\n"
                 + "Legs (the 腿 parts, T from the hand): where the foot is and which way its knee and toes point, or the angles; the body view shows them (F: in close on the foot). "
                 + "Body (the 身体 Body part, B): the hips', chest's and head's turn, bend and tilt (one for the whole key; the hips' turn swings both legs round with it); a drag on the figure turns the selected part (Shift: tilt); Copy and Paste carry a body from key to key. F shows the whole body. "
@@ -2275,6 +2283,7 @@ public partial class HandStudio : Node3D
                     break;
                 case "save": Save(); break;
                 case "saveall": SaveAll(); break;
+                case "swings": GD.Print($"swings on {_edit.Pose}: " + (_swingLine.Visible ? _swingLine.Text : "none")); break;
                 case "unsaved": GD.Print("unsaved: " + string.Join(", ", UnsavedParts().Select(x => $"{x.Pose} {PartShort[x.Index]}")) + " | line: " + _unsavedLine.Text
                     + " | key list: " + string.Join(" / ", Enumerable.Range(0, _keyList.ItemCount).Select(i => _keyList.GetItemText(i)).Where(t => t.StartsWith('●')))
                     + " | parts: " + string.Join(" / ", _partButtons.Select(b => b.Text))); break;
