@@ -190,7 +190,7 @@ public partial class FightShots : Node
             foreach (var (when, from, brain, who) in new[]
             {
                 ("", 500, "monk", "monk"), ("_start", 1, "monk", "monk"), ("_end", 1000, "monk", "monk"), ("_novice", 500, "novice", "novice"), ("_master", 500, "master", "master"),
-                ("_thin", 500, "thin", "thin mob"), ("_skillful", 500, "monk", "skillful enemy"),
+                ("_thin", 500, "thin", "thin mob"), ("_skillful", 500, "skillful", "skillful enemy"),
             })
             {
                 bool pressed = false;
@@ -261,7 +261,7 @@ public partial class FightShots : Node
         // The line-up (Chan, Q3): you beside each enemy type at striking distance, side on (lineup_) and from the fight's own camera
         // (lineup_..._play), so frame_check.py can weigh black against white on each.
         foreach (var (type, brain, who) in new[] { ("easy", "novice", "the novice (弟子)"), ("medium", "monk", "the monk (武僧)"), ("boss", "master", "the master (方丈)"),
-                     ("thin", "thin", "the thin mob"), ("skillful", "monk", "the skillful enemy (fighting as the monk)") })
+                     ("thin", "thin", "the thin mob"), ("skillful", "skillful", "the skillful enemy") })
             foreach (bool side in new[] { true, false })
                 yield return new Scene
                 {
@@ -278,7 +278,7 @@ public partial class FightShots : Node
                     FilmWhen = StoodStill(90),
                 };
         // Each enemy type alone, near, from each side and the face, to check their drawing. By name only.
-        foreach (var (type, brain) in new[] { ("easy", "novice"), ("medium", "monk"), ("boss", "master"), ("thin", "thin"), ("skillful", "monk") })
+        foreach (var (type, brain) in new[] { ("easy", "novice"), ("medium", "monk"), ("boss", "master"), ("thin", "thin"), ("skillful", "skillful") })
             foreach (var (view, degrees, off, high) in new[]
             {
                 ("front", 0f, 2.2f, 0.95f), ("quarter", 40f, 2.2f, 0.95f), ("left", 90f, 2.2f, 0.95f), ("right", -90f, 2.2f, 0.95f), ("back", 180f, 2.2f, 0.95f),
@@ -1009,7 +1009,8 @@ public partial class FightShots : Node
         foreach (var (name, note, tier, fighting) in new (string, string, Shaolin36.Core.Runs.EnemyTier?, bool)[]
         {
             ("run_common", "a common door's fight", Shaolin36.Core.Runs.EnemyTier.Common, true),
-            ("run_rare", "a rare door's fight", Shaolin36.Core.Runs.EnemyTier.Rare, true),
+            ("run_rare", "a rare door's fight: the monk", Shaolin36.Core.Runs.EnemyTier.Rare, true),
+            ("run_rare_skillful", "a rare door's fight: the skillful enemy", Shaolin36.Core.Runs.EnemyTier.Rare, true),
             ("run_rare_doors", "a rare door's chamber after the fight", Shaolin36.Core.Runs.EnemyTier.Rare, false),
             ("run_miniboss", "a mini boss's fight", Shaolin36.Core.Runs.EnemyTier.Miniboss, true),
             ("run_miniboss_doors", "a mini boss's chamber after the fight", Shaolin36.Core.Runs.EnemyTier.Miniboss, false),
@@ -1019,6 +1020,7 @@ public partial class FightShots : Node
         {
             int still = 0, checkedRooms = 0, wrongs = 0;
             string last = "";
+            string? who = name == "run_rare" ? "monk" : name == "run_rare_skillful" ? "skillful" : null;
             yield return new Scene
             {
                 Name = name, Note = note, Extra = true, MaxFrames = 12000,
@@ -1049,7 +1051,7 @@ public partial class FightShots : Node
                                 return true;
                             }
                         }
-                        else if (at.Tier == tier && fight == fighting) return still > 90;
+                        else if (at.Tier == tier && fight == fighting && (who == null || a.ShotRunBrain == who)) return still > 90;
                     }
                     else if (still < (look && phase == Shaolin36.Core.Runs.RunPhase.Fight && !a.ShotRunFighting ? 75 : 2)) return false;
                     still = 0;

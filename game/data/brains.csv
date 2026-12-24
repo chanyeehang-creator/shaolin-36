@@ -77,4 +77,5 @@ id,name,reaction,think_every,aggression,punish,chain,parry,perfect,step,circle,r
 novice,弟子 (novice),24,30,35,30,60,15,20,10,40,20,15,5,20,0,5,0,60,60,90,20,0,12,9,0,light,25,100,90,0,Slow to react and rarely parries: for learning the duel
 thin,thin mob,24,30,35,30,60,15,20,10,40,20,15,5,20,0,5,0,60,60,90,20,0,12,9,0,light,25,100,90,0,Chan (2026-12-21): a second easy enemy; the novice's numbers for now (only his look differs)
 monk,武僧 (monk),18,20,50,60,80,40,35,20,50,25,25,15,40,20,15,40,45,60,90,20,35,10,7,40,medium,35,115,60,100,The baseline opponent: reacts like a person and parries about 2 strikes in 5
+skillful,skillful enemy,18,20,50,60,80,40,35,20,50,25,25,15,40,20,15,40,45,60,90,20,35,10,7,40,medium,35,115,60,100,Chan (2026-12-24): a second medium enemy; the monk's numbers for now (only his look differs)
 master,方丈 (master),12,12,60,90,90,65,60,30,50,30,25,25,60,30,35,80,30,30,60,20,60,8,6,70,heavy,45,100,30,100,Sharp: reacts fast, clashes and parries often and punishes almost every opening

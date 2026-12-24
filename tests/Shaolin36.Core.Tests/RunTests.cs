@@ -59,6 +59,24 @@ public class RunTests
     private static int DoorOf(Run run, DoorKind kind) => run.Doors.ToList().FindIndex(d => d.Kind == kind);
 
     [Fact]
+    public void Rare_doors_bring_the_monk_or_the_skillful_enemy()
+    {
+        // Chan (2026-12-24): a second medium enemy, the skillful one, with the monk's numbers for now.
+        var met = new HashSet<string>();
+        for (int from = 1; from <= 200; from += 10)
+        {
+            var (run, door) = FindDoor(DoorKind.Elixirs, from);
+            var (again, sameDoor) = FindDoor(DoorKind.Elixirs, from);
+            run.EnterDoor(door);
+            again.EnterDoor(sameDoor);
+            Assert.Equal(EnemyTier.Rare, run.Enemy!.Tier);
+            Assert.Equal(run.Enemy.BrainId, again.Enemy!.BrainId); // the same seed, the same enemy
+            met.Add(run.Enemy.BrainId);
+        }
+        Assert.Equal(new[] { "monk", "skillful" }, met.OrderBy(b => b));
+    }
+
+    [Fact]
     public void Easy_doors_bring_the_novice_or_the_thin_mob_and_the_pick_changes_no_other_roll()
     {
         // Chan (2026-12-21): a second easy enemy, the thin mob, with the novice's numbers for now. Each chamber's is one of the two.
@@ -173,7 +191,8 @@ public class RunTests
         // Chan (2026-12-21): the novice and the thin mob are both easy enemies, met at common and uncommon doors.
         Assert.Equal(new[] { "novice", "thin" }, Sheet.BrainsOf(EnemyTier.Common));
         Assert.Equal(new[] { "novice", "thin" }, Sheet.BrainsOf(EnemyTier.Uncommon));
-        Assert.Equal(new[] { "monk" }, Sheet.BrainsOf(EnemyTier.Rare));
+        // Chan (2026-12-24): the monk and the skillful enemy are both medium enemies, met at rare doors.
+        Assert.Equal(new[] { "monk", "skillful" }, Sheet.BrainsOf(EnemyTier.Rare));
         Assert.Equal((80, 6, 40, 300), (Sheet.EnemyHp, Sheet.EnemyHpStep, Sheet.MinibossHpBonus, Sheet.BossHp));
         Assert.Equal((100, 0), (Sheet.EnemyQi, Sheet.EnemyQiStart));
         // Chan's stun gauge (Dec 2026): enemies have no stamina. The base is the lowest difficulty's: three whole 罗汉拳 strings
@@ -690,7 +709,7 @@ public class RunTests
         var (run, i) = FindDoor(DoorKind.SecretScroll, when: r => r.NewMoveOpen(r.Chamber + 1));
         run.EnterDoor(i);
         Assert.Equal(EnemyTier.Rare, run.Enemy!.Tier);
-        Assert.Equal("monk", run.Enemy.BrainId); // Chan: a normal enemy with a better brain
+        Assert.Contains(run.Enemy.BrainId, Sheet.BrainsOf(EnemyTier.Rare)); // Chan: a normal enemy with a better brain
         Assert.False(run.Enemy.IsMiniboss);
         var duel = run.StartFight();
         Assert.Equal(Rules.ArenaWidth, duel.ArenaWidthCm);
@@ -733,7 +752,7 @@ public class RunTests
         var (run, i) = FindDoor(DoorKind.Elixirs);
         run.EnterDoor(i);
         Assert.Equal(EnemyTier.Rare, run.Enemy!.Tier);
-        Assert.Equal("monk", run.Enemy.BrainId);
+        Assert.Contains(run.Enemy.BrainId, Sheet.BrainsOf(EnemyTier.Rare));
         var duel = run.StartFight();
         duel.One.TakeHit(25, 0);
         duel.Two.TakeHit(duel.Two.Hp, 0);

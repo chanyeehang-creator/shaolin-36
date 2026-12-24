@@ -115,6 +115,9 @@ public partial class Arena
         return (tier, _room.Kind, _floorWidthCm, wrong);
     }
 
+    /// <summary>Who the run's enemy is (its brains.csv row; "" before the first fight).</summary>
+    internal string ShotRunBrain => _run.Chamber == 0 ? "" : _run.Enemy!.BrainId;
+
     internal float ShotSolid => _room!.ShotSolid;
     internal Vector3 ShotCameraAt => _camera.GlobalPosition;
 
