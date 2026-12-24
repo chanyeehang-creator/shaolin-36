@@ -190,7 +190,7 @@ public partial class FightShots : Node
             foreach (var (when, from, brain, who) in new[]
             {
                 ("", 500, "monk", "monk"), ("_start", 1, "monk", "monk"), ("_end", 1000, "monk", "monk"), ("_novice", 500, "novice", "novice"), ("_master", 500, "master", "master"),
-                ("_thin", 500, "thin", "thin mob"),
+                ("_thin", 500, "thin", "thin mob"), ("_skillful", 500, "monk", "skillful enemy"),
             })
             {
                 bool pressed = false;
@@ -201,6 +201,7 @@ public partial class FightShots : Node
                     Setup = a =>
                     {
                         a.ShotFoeQi = qi;
+                        if (when == "_skillful") a.ShotFoeTier = "skillful";
                         a.ShotPractice(brain, null, put == null ? null : (slot, put));
                     },
                     Script = d =>
@@ -260,7 +261,7 @@ public partial class FightShots : Node
         // The line-up (Chan, Q3): you beside each enemy type at striking distance, side on (lineup_) and from the fight's own camera
         // (lineup_..._play), so frame_check.py can weigh black against white on each.
         foreach (var (type, brain, who) in new[] { ("easy", "novice", "the novice (弟子)"), ("medium", "monk", "the monk (武僧)"), ("boss", "master", "the master (方丈)"),
-                     ("thin", "thin", "the thin mob") })
+                     ("thin", "thin", "the thin mob"), ("skillful", "monk", "the skillful enemy (fighting as the monk)") })
             foreach (bool side in new[] { true, false })
                 yield return new Scene
                 {
@@ -269,6 +270,7 @@ public partial class FightShots : Node
                     Setup = a =>
                     {
                         a.ShotSideOn = side;
+                        if (type == "skillful") a.ShotFoeTier = type;
                         a.ShotPractice(brain);
                         if (side) a.ShotPlainFloor();
                     },
@@ -276,7 +278,7 @@ public partial class FightShots : Node
                     FilmWhen = StoodStill(90),
                 };
         // Each enemy type alone, near, from each side and the face, to check their drawing. By name only.
-        foreach (var (type, brain) in new[] { ("easy", "novice"), ("medium", "monk"), ("boss", "master"), ("thin", "thin") })
+        foreach (var (type, brain) in new[] { ("easy", "novice"), ("medium", "monk"), ("boss", "master"), ("thin", "thin"), ("skillful", "monk") })
             foreach (var (view, degrees, off, high) in new[]
             {
                 ("front", 0f, 2.2f, 0.95f), ("quarter", 40f, 2.2f, 0.95f), ("left", 90f, 2.2f, 0.95f), ("right", -90f, 2.2f, 0.95f), ("back", 180f, 2.2f, 0.95f),
@@ -288,6 +290,7 @@ public partial class FightShots : Node
                     Setup = a =>
                     {
                         a.ShotRoundFoe = (degrees, off, high);
+                        if (type == "skillful") a.ShotFoeTier = type;
                         a.ShotPractice(brain);
                         a.ShotPlainFloor();
                     },

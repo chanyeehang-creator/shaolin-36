@@ -15,7 +15,7 @@
    finger bones (Thumb, Index, Middle, Ring, Pinky 1-4) are copied over through that fit, replacing this rig's own;
    each vertex of this hand piece takes the weights of the other hand's nearest vertex. The game needs the 65 bones
    (FighterModel.MinBones) for the hand forms.
-3. --sleeves <left x>,<right x> (the boss): wide sleeves that hang below the arm. Mixamo glues them to the arm bones (and
+3. --sleeves <left x>,<right x> (the boss; "none" for a bare arm, <x>:<cuff> for a sleeve ending before the wrist): wide sleeves that hang below the arm. Mixamo glues them to the arm bones (and
    bits to the hips and thigh), so when the arm comes down or forward the hanging cloth swings round with it into a
    stiff flat panel. Each sleeve gets --chains chains of --bones bones (SleeveL0_1 ... SleeveR2_3) hanging straight down
    from the arm's line, side by side along the arm (each hangs from the arm bone over it), and the cloth below the arm
@@ -85,7 +85,7 @@ def parse():
     if opts["robe"]:
         opts["robe"] = float(opts["robe"])
     if opts["sleeves"]:
-        opts["sleeves"] = [float(x) for x in opts["sleeves"].split(",")]
+        opts["sleeves"] = [None if x == "none" else tuple(float(v) for v in x.split(":")) for x in opts["sleeves"].split(",")]
     return rig, game, out, opts
 
 
@@ -296,13 +296,13 @@ def line_at(pts, sx, side):
     return np.interp(sx, xs, pts[:, 1]), np.interp(sx, xs, pts[:, 2])
 
 
-def sleeve_region(body, arm, side, x_in):
+def sleeve_region(body, arm, side, x_in, cuff=None):
     """The cloth below the arm, past x_in, joined to the far end of the sleeve (the hanging part only)."""
     v = mesh_verts(body)
     pts, _ = arm_line(arm, side)
     sx = side * v[:, 0]
     _, zl = line_at(pts, sx, side)
-    wrist = side * pts[2, 0]
+    wrist = side * pts[2, 0] if cuff is None else cuff - 0.02
     cand = (sx > x_in - 0.02) & (sx < wrist + 0.02) & (v[:, 2] < zl - 0.03) & (v[:, 2] > 0.35)
     hands = hand_pieces(body)
     cand &= ~(hands[1] | hands[-1])
@@ -575,8 +575,11 @@ def main():
         graft_fingers(arm, body, os.path.abspath(o["fingers-from"]), rec)
     if o["sleeves"]:
         rec["sleeves"] = {}
-        for side, x_in in zip((1, -1), o["sleeves"]):
-            region = sleeve_region(body, arm, side, x_in)
+        for side, ends in zip((1, -1), o["sleeves"]):
+            if ends is None:                     # (the skillful enemy: one sleeve, his left)
+                continue
+            x_in = ends[0]
+            region = sleeve_region(body, arm, side, *ends)
             chains = sleeve_chains(arm, body, side, x_in, region, o["chains"], o["bones"])
             info = sleeve_weights(body, arm, side, x_in, region, chains)
             info["chains"] = [{"x": round(x, 3), "bones": bn, "top_z": round(zt, 3), "bottom_z": round(zb, 3)}

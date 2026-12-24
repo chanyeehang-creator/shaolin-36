@@ -35,7 +35,7 @@ def bending(a):
 
 def main():
     asked = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    for which in ("easy", "medium", "boss", "thin"):
+    for which in ("easy", "medium", "boss", "thin", "skillful"):
         if asked and which not in asked:
             continue
         path = os.path.join(hs.ROOT, "game", "art", "characters", f"enemy_{which}", f"enemy_{which}.glb")

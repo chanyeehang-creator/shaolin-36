@@ -107,7 +107,10 @@ detail that was lost." The target is the two figures in `reference/world-look-fr
   muscles laid by hand after Chan's drawings (`scripts/enemy_strokes.py`), skulls and limbs rounded (`scripts/enemy_round.py`).
 - Every enemy, later ones too, carries the same six 戒疤 on his crown, two columns of three (Chan, 2026-12-24; drawn by
   `ink_foe.gdshaderinc`). The hero never does: a lore reason. The monk wears the hero's pale grey as his shaved hair (Chan, same day),
-  so that grey is no longer the hero's alone; the robe grey still is.
+  so that grey is no longer the hero's alone; the robe grey still is, but for the skillful enemy below.
+- The skillful enemy (Chan, 2026-12-24; approved the same day): mostly white, his sash the hero's darker grey, both greys as shade where
+  his drawings are hatched, black only down the deepest folds, on his beads and brows; his beard and moustache the darker grey; the hero's grey cap. He wears the monk's moves
+  in the test pictures (`close_skillful_*`, `lineup_skillful`, `windup_*_skillful`); his row in the sheets is still to come.
 - Kept from phase 4: the paper background, the brush-edged shadow pool, no light-driven shading, the overall cleanness.
 - Hero first: the enemies stayed as they were until Chan approved the hero. How it is drawn: phase notes, below.
 

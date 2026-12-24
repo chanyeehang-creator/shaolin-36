@@ -9,7 +9,7 @@ namespace Shaolin36.Game;
 /// separate pieces, every mark a deliberate line or flat shape; of three trials Chan picked the robe in its old painted strokes,
 /// brought down to four flat tones). scripts/hero_sheets.py draws the sheets; ink_hero.gdshader looks each spot of him up in
 /// them by where it sits in his rest pose, which is marked on his meshes here. Then the enemies the same way
-/// (scripts/enemy_sheets.py, ink_foe.gdshaderinc), in paper and ink; the hero's pale grey only where a sheet has it (the monk's shaved hair).
+/// (scripts/enemy_sheets.py, ink_foe.gdshaderinc), in paper and ink; the hero's greys only where a sheet has them (shaved hair, the skillful enemy's robe).
 /// </summary>
 public partial class FighterModel
 {
@@ -147,6 +147,7 @@ public partial class FighterModel
                 {
                     mat.SetShaderParameter("side_from", look.SideFromM);
                     mat.SetShaderParameter("pale", Brand.HeroPaleGrey);
+                    mat.SetShaderParameter("robe", Brand.HeroRobeGrey);
                     if (look.Emblem is { } emblem && look.EmblemMask != null)
                     {
                         mat.SetShaderParameter("emblem", GD.Load<Texture2D>(look.EmblemMask));
