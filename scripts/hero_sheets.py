@@ -588,9 +588,14 @@ def outline(runs, n=12):
 def within(poly, x, y):
     """Which points lie inside an outline."""
     inside = np.zeros(x.shape, bool)
+    (left, low), (right, high) = poly.min(0), poly.max(0)
+    box = (x >= left) & (x <= right) & (y >= low) & (y <= high)  # (only there can any be: the rest needn't be asked)
+    x, y = x[box], y[box]
+    found = np.zeros(x.shape, bool)
     for (x0, y0), (x1, y1) in zip(poly, np.roll(poly, -1, 0)):
         if y0 != y1:
-            inside ^= ((y0 > y) != (y1 > y)) & (x < x0 + (y - y0) * (x1 - x0) / (y1 - y0))
+            found ^= ((y0 > y) != (y1 > y)) & (x < x0 + (y - y0) * (x1 - x0) / (y1 - y0))
+    inside[box] = found
     return inside
 
 

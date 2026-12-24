@@ -24,9 +24,17 @@ BULGE = 0.10                     # a new point goes out from the straight edge a
 PASSES = 2
 
 
-def split(a, faces, head):
-    """One pass: a's arrays with the new points added, and the new faces."""
-    p, n = a["POSITION"].astype(float), a["NORMAL"].astype(float)
+def long_edges(head):
+    """Which of the hero's edges to split: by their ends and length."""
+    def rule(p, i, k, length):
+        return (length > LONG[int(head)]) & ((np.maximum(p[i, 2], p[k, 2]) < FACE_Z) if head else (np.minimum(p[i, 1], p[k, 1]) > FEET_Y))
+    return rule
+
+
+def split(a, faces, rule, normal=None):
+    """One pass: a's arrays with the new points added, and the new faces. rule: which edges; normal: the way the surface bends to at
+    each point, if not the way it is shaded."""
+    p, n = a["POSITION"].astype(float), (a["NORMAL"] if normal is None else normal).astype(float)
     n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
     # which edges, by where their ends are: a painted seam's two sides must split alike
     _, same = np.unique(np.round(p, 5), axis=0, return_inverse=True)
@@ -42,8 +50,7 @@ def split(a, faces, head):
     i, k = edges.T
     d = p[k] - p[i]
     length = np.linalg.norm(d, axis=1)
-    cut = (length > LONG[int(head)]) & (key[:, 0] != key[:, 1])
-    cut &= (np.maximum(p[i, 2], p[k, 2]) < FACE_Z) if head else (np.minimum(p[i, 1], p[k, 1]) > FEET_Y)
+    cut = rule(p, i, k, length) & (key[:, 0] != key[:, 1])
     out = -0.125 * ((d * n[i]).sum(1)[:, None] * n[i] - (d * n[k]).sum(1)[:, None] * n[k])
     size = np.linalg.norm(out, axis=1)
     out *= np.minimum(1, BULGE * length / np.maximum(size, 1e-12))[:, None]
@@ -86,23 +93,8 @@ def split(a, faces, head):
     return {name: np.concatenate([v, new[name].astype(v.dtype)]) for name, v in a.items()}, np.array(faces_out)
 
 
-def main():
-    m = hs.Model(GLB)
-    if m.j["asset"].get("extras", {}).get("rounded"):
-        sys.exit("hero_round: this model is rounded already")
-    data = {i: m._read(i).copy() for i in range(len(m.j["accessors"]))}
-    for k, q in enumerate(m.j["meshes"][0]["primitives"]):
-        a = {name: data[i] for name, i in q["attributes"].items()}
-        faces = data[q["indices"]].reshape(-1, 3).astype(int)
-        was = len(faces)
-        for _ in range(PASSES):
-            a, faces = split(a, faces, k == 1)
-        for name, i in q["attributes"].items():
-            assert (a[name][:len(data[i])] == data[i]).all()     # every point he had, as it was
-            data[i] = a[name]
-        data[q["indices"]] = faces.reshape(-1, 1)
-        print(f"part {k}: {was} -> {len(faces)} triangles")
-    # the file again, its accessors one after another, its pictures as they were
+def write(m, data, path):
+    """The model's file again with its accessors' new contents, one after another, its pictures as they were."""
     out, views = bytearray(), []
 
     def put(raw, **more):
@@ -132,9 +124,28 @@ def main():
     m.j["asset"].setdefault("extras", {})["rounded"] = True
     text = json.dumps(m.j, separators=(",", ":"), ensure_ascii=False).encode()
     text += b" " * (-len(text) % 4)
-    with open(GLB, "wb") as f:
+    with open(path, "wb") as f:
         f.write(struct.pack("<III", 0x46546C67, 2, 28 + len(text) + len(out)) + struct.pack("<II", len(text), 0x4E4F534A) + text
                 + struct.pack("<II", len(out), 0x004E4942) + bytes(out))
+
+
+def main():
+    m = hs.Model(GLB)
+    if m.j["asset"].get("extras", {}).get("rounded"):
+        sys.exit("hero_round: this model is rounded already")
+    data = {i: m._read(i).copy() for i in range(len(m.j["accessors"]))}
+    for k, q in enumerate(m.j["meshes"][0]["primitives"]):
+        a = {name: data[i] for name, i in q["attributes"].items()}
+        faces = data[q["indices"]].reshape(-1, 3).astype(int)
+        was = len(faces)
+        for _ in range(PASSES):
+            a, faces = split(a, faces, long_edges(k == 1))
+        for name, i in q["attributes"].items():
+            assert (a[name][:len(data[i])] == data[i]).all()     # every point he had, as it was
+            data[i] = a[name]
+        data[q["indices"]] = faces.reshape(-1, 1)
+        print(f"part {k}: {was} -> {len(faces)} triangles")
+    write(m, data, GLB)
 
 
 if __name__ == "__main__":

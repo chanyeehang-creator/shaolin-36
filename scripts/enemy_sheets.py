@@ -10,12 +10,14 @@ Where the drawing comes from (nothing is invented):
 - front and back: Chan's own drawings of each enemy (art-source/enemy_<which>/..._noline_front.png, _back.png), bent onto the
   model by matching points (enemy_sheets_marks.py);
 - the sides and the sides of the head, of which there is no drawing: the folds, hems, belts and ears carved in the sculpt;
+- every line is then laid down again as one tapered brush stroke, and the faces, ears and the monk's muscles are strokes laid by hand
+  over the drawings (enemy_strokes.py, 2026-12-24);
 - the eyes and brows: traced from the drawings by hand (enemy_sheets_marks.py), one side, the other the same turned over.
 What is black is settled per enemy (zones_*): by the drawing's own greys, and by shapes marked by hand where they can't tell.
 Inside black cloth the lines are paper, so its folds and edges still read.
 
 A sheet's channels are distances to the edge of a shape (0.5 on the edge), as the hero's (hero_sheets.py):
-  R lines (the opposite tone of what they lie on) · G black · A fine marks, the same but left out from afar (pattern, script)
+  R lines (the opposite tone of what they lie on) · G black · B pale grey (the monk's shaved hair) · A fine marks, the same but left out from afar (pattern, script)
 Writes game/art/characters/enemy_<which>/ink/{front,back,side,head}.png; the sizes below are repeated in ink_foe.gdshaderinc.
 """
 import json
@@ -27,6 +29,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+import enemy_strokes  # noqa: E402
 import hero_sheets as hs  # noqa: E402
 from enemy_sheets_marks import (ARMS, BEADS_BACK, BEADS_FRONT, BLACK, EYES, GAME, MADE, PAPER, PLAIN, POINTS, SHOULDER, SKIN,  # noqa: E402
                                 THIN_COLLAR, THIN_TROUSERS)
@@ -35,8 +38,8 @@ from hero_sheets import blur, distance, grow, joined, sample, smooth, strokes, t
 RES, HEAD_RES = 1000, 3000                       # sheet pixels per metre
 RANGE, HEAD_RANGE = 0.008, 0.004
 W, H, SIDE_W = 1.90, 1.80, 0.60                  # the front and back; each side
-MAIN_FOLD = 175                                  # mm: a fold in black cloth at least this long is seen from the fight camera,
-MAIN_LINE, FACE_LINE = 42, 24                    # and a line on paper, one on a face
+MAIN_FOLD = 330                                  # mm: a fold in black cloth at least this long is seen from the fight camera,
+MAIN_LINE, FACE_LINE = 75, 24                    # and a line on paper, one on a face
 HEAD_W, HEAD_H = 0.30, 0.36                      # each side of the head, from 1.80 m down
 FINE = 2
 THIN_LOOK = "D"                                  # the thin mob: see zones_thin
@@ -44,7 +47,7 @@ THIN_LOOK = "D"                                  # the thin mob: see zones_thin
 
 class Foe:
     def __init__(self, which):
-        src = os.path.join(ROOT, "art-source")
+        src = os.environ.get("ART_SOURCE", os.path.join(ROOT, "art-source"))
         self.which = which
         self.relief = dict(np.load(os.path.join(src, "work", f"enemy_{which}_relief.npz")))
         self.fit = json.load(open(os.path.join(src, "checks", GAME[which], "enemy_model.json"), encoding="utf-8"))
@@ -126,6 +129,9 @@ class Foe:
                 radius = np.sqrt(max(q[3] + q[:3] @ q[:3], 0))
                 if 0.012 < radius < 0.030:
                     out.append((*q[:3], radius))
+        # (one the sculpt half hides comes out too small: all are about one size)
+        usual = np.median([b[3] for b in out])
+        out = [(*b[:3], b[3] if b[3] > 0.8 * usual else usual) for b in out]
         print("beads", len(out), "of", len(BEADS_FRONT) + len(BEADS_BACK))
         return out
 
@@ -150,6 +156,7 @@ def zones_easy(t, x, y, side, mm):
     cloth = ((y > 400) & (y < 1600) & mostly(t, 0.915, mm, 3.0)) | ((y > 330) & (y < 401) & mostly(t, 0.76, mm)) | ((y < 105) & mostly(t, 0.74, mm))
     black = (np.abs(x) < 330) & cloth & ~((np.abs(x) > 262) & (y > 1200))            # (beyond: his arms' shade)
     black &= ~marked(SKIN["easy"][side], x, y)
+    black |= (y < 62) & (np.abs(x) > 150)                                            # (his toecaps, whose shine is pale)
     return black, black & marked(PAPER["easy"][side], x, y) & (mostly(t, 0.69, mm) | ((y > 1082) & (y < 1166)))
 
 
@@ -285,7 +292,10 @@ def body_sheet(foe, side, res):
     whole = hs.without_holes(joined(black, 8 * mm), 1600 * mm * mm) & ~marked(PAPER["boss"]["front"], X, Y) if foe.which == "boss" else black
     script, black = whole & ~black, black | whole                # (the script on the kasaya: pattern, not paper cloth)
     zone = there & (np.abs(X) < 695)                             # (his hands are another pair)
-    ink = folds(seen, zone, black, mm, 15, 0.075, 0.22)
+    drawn = folds(seen, zone, black, mm, 8, 0.075, 0.22)
+    ink = enemy_strokes.redrawn(drawn, mm)
+    if foe.which == "medium":
+        ink = by_hand(foe, side, x, y, ink, drawn)
     fine = np.zeros_like(ink)
     if foe.which == "boss":
         # the kasaya's white pattern, and the robe's grey one
@@ -311,6 +321,12 @@ def body_sheet(foe, side, res):
     lines, short = far_folds(lines, black, mm, dense=dense)
     fine |= short
     return add_beads(foe, black, lines, fine, X, Y, side, mm)
+
+
+def by_hand(foe, side, x, y, ink, drawn):
+    """The monk's drawn muscles in the place of the traced ones."""
+    place, laid, kept, script = enemy_strokes.monk(side, *foe.bent(side, x, y))
+    return (ink & (~place | kept) & ~script) | (drawn & script) | (laid & ~script & ~grow(ink & kept & place, 2))
 
 
 def add_beads(foe, black, lines, fine, X, Y, side, mm):
@@ -347,7 +363,7 @@ def side_sheet(foe, side, res):
     X, Y = np.meshgrid(px * 1000, py * 1000)
     black = smooth(marked(black_marks(foe.which, side), X, Y) & ~marked(PAPER[foe.which][side], X, Y), 2.0 * mm)
     ink = (sample(line, rows, cols, 0.0) > 0.5) & (sample(deep, rows, cols, 0.0) > 5) & ~marked(PLAIN[foe.which][side], X, Y)
-    ink = grow(without_bits(smooth(joined(ink, 1.0 * mm), 0.5 * mm), 26 * mm, 30 * mm * mm), 0.5 * mm)
+    ink = enemy_strokes.redrawn(smooth(joined(ink, 1.0 * mm), 0.5 * mm), mm, short=26, gap=9, least=1.8)
     lines, fine = far_folds(lines_on(ink, black, mm), black, mm)
     return add_beads(foe, black, lines, fine, X, Y, side, mm)
 
@@ -360,14 +376,19 @@ def head_tile(foe, view, res):
     if view in ("front", "back"):
         t, seen, there = foe.laid(view, x, y, 6.0)
         black = settle(*ZONES[foe.which](t, X, Y, view, mm), mm)
-        ink = without_bits(folds(seen, there, black, mm, 6.0, 0.10, 0.30), 9 * mm, 9 * mm * mm)
+        drawn = without_bits(folds(seen, there, black, mm, 6.0, 0.10, 0.30), 9 * mm, 9 * mm * mm)
+        ink = enemy_strokes.redrawn(drawn, mm, short=9, gap=4, least=1.0, most=2.4, solid=5.0, ease=1.6)
+        if foe.which == "medium":
+            ink = by_hand(foe, view, x, y, ink, drawn)
         chin = {"easy": 1551, "medium": 1539, "boss": 0, "thin": 1536}[foe.which]
         if view == "front":
             # (under his chin the drawing is hatched and black: only the chin's own line)
             under = (np.abs(X) < 75) & (Y > chin - 42) & ~black
             ink &= ~(under & (Y < chin - 4)) & ~(under & (Y < chin + 9) & ~thin(ink, 1.3 * mm))
+            place, laid = enemy_strokes.face(foe.which, *foe.bent(view, x, y))
+            ink = (ink & ~place) | (laid & ~black)
             eye_ink, taken = eyes(foe.which, X, Y)
-            ink = (ink & ~grow(taken, 1.2 * mm)) | eye_ink
+            ink = (ink & ~grow(taken, 0.8 * mm)) | eye_ink
     else:
         line, deep = carved(foe.relief["head_" + view], 0, 1 if view == "left" else -1, 3.0, 0.22, 0.6)
         rows, cols = (1800 - Y) * 3 - 0.5, (X + 150) * 3 - 0.5
@@ -375,15 +396,38 @@ def head_tile(foe, view, res):
         edge = edge[np.argsort(edge[:, 0])]
         black = smooth(marked(black_marks(foe.which, view), X, Y) & (Y < np.interp(x, edge[:, 0], edge[:, 1])[None]), 1.0 * mm)
         ink = (sample(line, rows, cols, 0.0) > 0.5) & (sample(deep, rows, cols, 0.0) > 2.5)
-        ink = grow(without_bits(smooth(joined(ink, 0.6 * mm), 0.3 * mm), 9 * mm, 9 * mm * mm), 0.25 * mm)
+        ink = enemy_strokes.redrawn(smooth(joined(ink, 0.6 * mm), 0.3 * mm), mm, short=12, gap=4, least=1.1, most=2.2, solid=14.0, ease=1.6)
+        place, laid = enemy_strokes.ear(foe.which, X, Y, view == "right")
+        ink = (ink & ~place) | laid
         if foe.which == "boss":                                  # (the hollow of his cheek, between the lines)
             ink = thin(ink, 1.2 * mm)
     # From afar a face is its eyes, brows, nose and mouth; the neck and the shaved head are plain.
     lines, fine = far_folds(lines_on(ink, black, mm, 1.0), black, mm, FACE_LINE)
     kept = eyes(foe.which, X, Y)[1] if view == "front" else np.zeros_like(black)
-    plain = (Y < {"easy": 1546, "medium": 1534, "boss": 0, "thin": 1531}[foe.which]) | (Y > 1735)
+    if foe.which == "easy":                                      # (his drawing's rings: the 戒疤 are the shader's, on every enemy alike)
+        lines, fine = lines & (Y < 1712), fine & (Y < 1712)
+    plain = (Y < {"easy": 1520, "medium": 1510, "boss": 0, "thin": 1505}[foe.which]) | (Y > 1735)
     lines, fine = (lines | (fine & kept)) & ~plain, (fine & ~kept) | (lines & plain)
     return add_beads(foe, black, lines, fine, X, Y, view, mm)
+
+
+def cap_sheet(foe):
+    """The shaved hair on the head's sheet, for the enemy who shows it."""
+    if foe.which not in enemy_strokes.CAP:
+        return None
+    outline = {v: np.array(p, float) for v, p in enemy_strokes.CAP[foe.which].items()}
+    res = HEAD_RES * FINE
+    x, y = np.meshgrid(((np.arange(round(HEAD_W * res)) + 0.5) / res - HEAD_W / 2) * 1000, (H - (np.arange(round(HEAD_H * res)) + 0.5) / res) * 1000)
+    out = {v: within(outline[v], x, y) for v in outline}
+    # (from the side, his brow and his nape take the front's and the back's hairline, by where each spot sits on him: so they meet)
+    for v in ("left", "right"):
+        at = foe.relief["head_" + v]
+        r, c = np.clip(((1800 - y) * 3).astype(int), 0, at.shape[0] - 1), np.clip(((x + 150) * 3).astype(int), 0, at.shape[1] - 1)
+        across, ahead = at[r, c, 0] * 1000, at[r, c, 2] * 1000
+        for view, there in (("front", ahead > 45), ("back", ahead < -58)):
+            out[v][there] = within(outline[view], across[there], y[there])
+    f, b, l, r = (smooth(out[v], 2.0 * res / 1000) for v in ("front", "back", "left", "right"))
+    return np.vstack([np.hstack([f, b]), np.hstack([l, r])])
 
 
 def main():
@@ -401,7 +445,7 @@ def main():
         folder = os.path.join(ROOT, "game", "art", "characters", f"enemy_{which}", "ink")
         os.makedirs(folder, exist_ok=True)
 
-        def write(name, masks, res, rng):
+        def write(name, masks, res, rng, grey=None):
             if preview:
                 tone = np.where(masks[1], 0.07, 0.96)
                 tone = np.where(masks[0] | masks[2], 1.03 - tone, tone)
@@ -409,7 +453,7 @@ def main():
             if "--preview-only" in argv:
                 return
             a = [hs.field(m, res, rng) for m in masks]
-            hs.save_png(os.path.join(folder, name + ".png"), np.stack([a[0], a[1], np.zeros_like(a[0]), a[2]], -1))
+            hs.save_png(os.path.join(folder, name + ".png"), np.stack([a[0], a[1], np.zeros_like(a[0]) if grey is None else hs.field(grey, res, rng), a[2]], -1))
 
         for side in ("front", "back"):
             if side in only:
@@ -419,7 +463,7 @@ def main():
             write("side", [np.hstack(pair) for pair in zip(*two)], RES, RANGE)
         if "head" in only:
             f, b, l, r = (head_tile(foe, v, HEAD_RES * FINE) for v in ("front", "back", "left", "right"))
-            write("head", [np.vstack([np.hstack([f[k], b[k]]), np.hstack([l[k], r[k]])]) for k in range(3)], HEAD_RES, HEAD_RANGE)
+            write("head", [np.vstack([np.hstack([f[k], b[k]]), np.hstack([l[k], r[k]])]) for k in range(3)], HEAD_RES, HEAD_RANGE, cap_sheet(foe))
 
 
 if __name__ == "__main__":

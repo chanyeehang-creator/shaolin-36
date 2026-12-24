@@ -234,8 +234,8 @@ public static class Brand
 
     /// <summary>
     /// The hero's second flat grey (Chan, 2026-12-21: at most two greys on a fighter, each one value): his shaved head, the
-    /// paler patches of his torn robe, and the few small shade shapes on his cloth. On the hero only, never on skin;
-    /// scripts/frame_check.py allows exactly this value there. Warmed with it (Chan, 2026-12-22).
+    /// paler patches of his torn robe, and the few small shade shapes on his cloth. Since 2026-12-24 (Chan) also the monk's shaved
+    /// head. Never on skin; scripts/frame_check.py allows exactly this value, on the fighters only. Warmed with it (Chan, 2026-12-22).
     /// </summary>
     public static readonly Color HeroPaleGrey = Color.FromHtml("#d0c5ae");
 
