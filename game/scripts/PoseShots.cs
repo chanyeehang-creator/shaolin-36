@@ -235,7 +235,7 @@ public partial class PoseShots : Node3D
     private async System.Threading.Tasks.Task<Image> Picture(string name, Pose pose)
     {
         _label.Visible = false;
-        _body.Apply(pose, plantFeet: name != "down");
+        _body.Apply(pose, plantFeet: name is not ("down" or "front.down"));
         // A still pose: the cloth hangs from it, rather than swinging over from the last picture's.
         _body.Model?.ResetSprings();
         int size = _hands != null ? ModelSize : Size;

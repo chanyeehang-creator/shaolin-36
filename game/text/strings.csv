@@ -97,6 +97,14 @@ up.huxing_quan_1.3A,2nd hit with the stick toward the enemy: a fast double punch
 up.huxing_quan_1.3B,2nd hit with the stick to the side: two fast claw sweeps: to the left then press again for one to the right (less damage but more stun and Qi),向左右出第二击：左爪横扫，再按紧接右爪。伤害较低，晕击与聚气更高。,draft
 up.huxing_quan_1.4A,A 4th hit: four spinning claws from one press that can't be cut short,增加第四击：按一次旋身连抓四爪，途中不能中断。,draft
 up.huxing_quan_1.4B,A 4th hit: a crouching heavy blow with high stun that staggers,增加第四击：伏身重击，晕击极高，并造成硬直。,draft
+up.hexing_quan_1.1A,1st press with the stick away from the enemy: a guarding stance; its kick blocks as it strikes (slower and shorter),向后起手：改为护身鹤立，再按踢出时可格挡来招。起手较慢，距离较短。,draft
+up.hexing_quan_1.1B,1st press with the stick toward the enemy: a swift stance; its long double strike is easy to cancel (less damage but more Qi),向前起手：改为迎风鹤立，再按疾进双冲，收招可随时闪避。伤害较低，聚气更多。,draft
+up.hexing_quan_1.2A,The two quick hits after the opening strike deal 50% more damage,起手一击之后的两击，伤害提高五成。,draft
+up.hexing_quan_1.2B,The two quick hits after the opening strike are faster and cost less stamina,起手一击之后的两击，出招更快，体力消耗更少。,draft
+up.hexing_quan_1.3A,Holding any ready stance slowly restores Qi: ● every 2 s (only with an enemy about),保持鹤立时缓缓聚气，每两秒恢复●，须有对手在场。,draft
+up.hexing_quan_1.3B,Holding any ready stance slowly restores HP: 2 a second (only with an enemy about),保持鹤立时缓缓回复气血，每秒2点，须有对手在场。,draft
+up.hexing_quan_1.4A,A 4th hit: a quick jab at the eyes; for 3 s the enemy loses its lock-on and can't track you,增加第四击：疾啄双目，对手三秒内无法锁定你。,draft
+up.hexing_quan_1.4B,A 4th hit: a low jab at the groin; the enemy falls forward onto its face (more Qi),增加第四击：低手撩阴，对手向前扑倒，聚气更多。,draft
 up.saotang_tui_1.1A,Normal kicks reach 25% further,普通扫腿的距离增加 25%。,draft
 up.saotang_tui_1.1B,Normal kicks deal double damage to an opponent lying down,普通扫腿对倒地的对手伤害加倍。,draft
 up.saotang_tui_1.2A,The charged sweep has hyper armor,蓄力扫腿时获得霸体。,draft
@@ -271,6 +279,7 @@ status.locked,Locked,封轻,draft
 status.petrified,Petrified,定身,draft
 status.attack_down,Attack down,攻降,draft
 status.defense_down,Defense down,防降,draft
+status.blinded,Blinded,失明,draft
 status.empowered,Empowered,增伤,draft
 status.armored,Armored,霸体,chan
 status.swift,Swift,疾行,draft
@@ -311,6 +320,8 @@ say.clash_won,Clash won.,对招得胜。,draft
 say.clash_lost,Clash lost.,对招落败。,draft
 say.swept.it,Swept. It is down.,对手被扫倒。,draft
 say.swept.you,Swept. You are down.,你被扫倒。,draft
+say.blinded.it,Its eyes are struck. It has lost you.,对手双目受创，看不见你。,draft
+say.blinded.you,Your eyes are struck. Aim by hand.,你双目受创，须自行辨向。,draft
 say.dizzy.it,It is dizzy.,对手陷入晕眩状态。,draft
 say.dizzy.you,You are dizzy.,你陷入晕眩状态。,draft
 say.stumbles,It stumbles.,对手踉跄。,draft
@@ -352,6 +363,9 @@ effect.heal,Restores HP,回复气血,draft
 effect.buff,Every hit is stronger for a while,短时增强攻势,draft
 effect.doublejump,Second leap in the air,空中再跃,draft
 effect.divekick,Kick down from the air,空中下踢,draft
+effect.guards,Blocks as it strikes,攻中带守,draft
+effect.blind,Blinds: no lock-on,致盲，失去锁定,draft
+effect.fallforward,Drops them face down,向前扑倒,draft
 # Not on any screen yet: kept for later.
 word.options,Options,设置,draft
 word.tip,Tip,心得,draft

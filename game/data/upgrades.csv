@@ -25,12 +25,16 @@
 #   have (techniques.csv upgrade_of): charge@hit=<id> (holding the button turns that hit into the charged row; with
 #   charge_at@hit=N, the wind-up frame the charge starts on), next@hit=<id> (a next hit: a 5th), forward@hit=<id> and
 #   sideways@hit=<id> (a press with the stick held toward the opponent, or to the left or right, starts that hit instead).
+#   back@hit=<id> (鹤形拳, 2026-12-24) = a press with the stick held away from the opponent.
+#   stance_qi_frames=N, stance_heal_frames=N (a ready stance only) = held in it with an enemy about, one Qi icon back every N
+#   frames (a tenth at a time), or 1 HP back every N frames.
 #   A move may have more than three levels (罗汉拳 has four).
 # Dodging with it: just_dodge=1 (a jump's i-frames earn a just dodge), just_dodge_qi=N (instead of rules just_dodge_qi),
 #   just_dodge_stagger=N, just_dodge_heal=N. Landing a jump: land_buff_frames=N land_buff_pct=N (a 易筋经-style buff)
 # Debuffs a landed hit puts on the defender (a grab: its throw, or 龙爪手's last strike), in frames (60 = 1 s): attack_down=N
 #   (their hits deal rules attack_down_pct), defense_down=N (they take rules defense_down_pct), no_grab=N (no 擒拿),
-#   seal_neigong=N (no 内功, on top of a 点穴 seal), petrify=1 (the move's movement lock petrifies instead: no walking either)
+#   seal_neigong=N (no 内功, on top of a 点穴 seal), petrify=1 (the move's movement lock petrifies instead: no walking either),
+#   blind=N (the lock-on is gone: an opponent fights on the way it faces; you aim with the stick; hits and falls don't end it)
 # When a 炼气 channel finishes: heal_cleanse=1 (clears your debuffs), heal_armor=N (hyper armor), heal_haste=N (walk at rules
 #   haste_walk_pct), buff_stamina_pct=N (易筋经: this % of max stamina back). exhausted_use=1: can be used while exhausted
 # New actions: dash_twice=1 (瞬身术: press again in its recovery to dash once more), double_jump=1 / dive_kick=1 (纵云梯: a fresh
@@ -60,6 +64,15 @@ huxing_quan_1,3,A,2nd hit with the stick toward the enemy: a fast double punch f
 huxing_quan_1,3,B,2nd hit with the stick to the side: two fast claw sweeps: to the left then press again for one to the right (less damage but more stun and Qi),sideways@huxing_quan_2=huxing_quan_s2 qi_gain_pct@huxing_quan_s2=200 qi_gain_pct@huxing_quan_s3=200
 huxing_quan_1,4,A,A 4th hit: four spinning claws from one press that can't be cut short,next@huxing_quan_3=huxing_quan_4a1 next@huxing_quan_s3=huxing_quan_4a1 qi_gain_pct@huxing_quan_4a1=50 qi_gain_pct@huxing_quan_4a2=50 qi_gain_pct@huxing_quan_4a3=50 qi_gain_pct@huxing_quan_4a4=50
 huxing_quan_1,4,B,A 4th hit: a crouching heavy blow with high stun that staggers,next@huxing_quan_3=huxing_quan_4b next@huxing_quan_s3=huxing_quan_4b stagger_frames@huxing_quan_4b=60
+# 鹤形拳 (Chan, 2026-12-24, docs/action list.docx Lv up 2-5; the hits are in techniques.csv under 鹤形拳's skill levels).
+hexing_quan_1,1,A,1st press with the stick away from the enemy: a guarding stance; its kick blocks as it strikes (slower and shorter),back@hexing_quan_1=hexing_quan_1a
+hexing_quan_1,1,B,1st press with the stick toward the enemy: a swift stance; its long double strike is easy to cancel (less damage but more Qi),forward@hexing_quan_1=hexing_quan_1b
+hexing_quan_1,2,A,The two quick hits after the opening strike deal 50% more damage,damage_pct@hexing_quan_3=150 damage_pct@hexing_quan_4=150
+hexing_quan_1,2,B,The two quick hits after the opening strike are faster and cost less stamina,startup_pct@hexing_quan_3=75 startup_pct@hexing_quan_4=75 stamina_pct@hexing_quan_3=60 stamina_pct@hexing_quan_4=60
+hexing_quan_1,3,A,Holding any ready stance slowly restores Qi: ● every 2 s (only with an enemy about),stance_qi_frames@hexing_quan_1=120 stance_qi_frames@hexing_quan_1a=120 stance_qi_frames@hexing_quan_1b=120
+hexing_quan_1,3,B,Holding any ready stance slowly restores HP: 2 a second (only with an enemy about),stance_heal_frames@hexing_quan_1=30 stance_heal_frames@hexing_quan_1a=30 stance_heal_frames@hexing_quan_1b=30
+hexing_quan_1,4,A,A 4th hit: a quick jab at the eyes; for 3 s the enemy loses its lock-on and can't track you,next@hexing_quan_4=hexing_quan_4a blind@hexing_quan_4a=180
+hexing_quan_1,4,B,A 4th hit: a low jab at the groin; the enemy falls forward onto its face (more Qi),next@hexing_quan_4=hexing_quan_4b
 # 扫堂腿 (Chan, 力之房): kicks 1 and 2 (tap) are saotang_tui_1 and _2; the charged sweep (held) is saotang_tui_c.
 saotang_tui_1,1,A,Normal kicks reach 25% further,reach_pct@saotang_tui_1=125 reach_pct@saotang_tui_2=125
 saotang_tui_1,1,B,Normal kicks deal double damage to an opponent lying down,down_damage_pct@saotang_tui_1=200 down_damage_pct@saotang_tui_2=200

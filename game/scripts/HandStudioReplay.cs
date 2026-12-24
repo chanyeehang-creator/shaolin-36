@@ -505,11 +505,11 @@ public partial class HandStudio
         foreach (var key in _keys)
         {
             var pose = _poses.Find(key)!;
-            bool plant = key != "down";
+            bool plant = key is not ("down" or "front.down");
             keys.Add((key, Measure(() => _body.Apply(pose, plant), false), Measure(() => _body.Apply(pose, plant), true)));
         }
         GD.Print($"floorcheck keys: {keys.Count}; under the floor by more than 1 cm: before {keys.Count(k => k.before < -0.01f)}, after {keys.Count(k => k.after < -0.01f)}; "
-            + $"standing keys floating over 1 cm after: {keys.Count(k => k.name != "down" && k.after > 0.01f)}");
+            + $"standing keys floating over 1 cm after: {keys.Count(k => k.name is not ("down" or "front.down") && k.after > 0.01f)}");
         foreach (var k in keys.OrderBy(k => k.before).Take(15))
             GD.Print($"floorcheck key {k.name}: lowest sole {k.before * 100:0.0} cm before, {k.after * 100:0.0} cm after");
         var sheet = EditedSheet();
@@ -568,7 +568,7 @@ public partial class HandStudio
         foreach (var key in _keys)
         {
             var pose = _poses.Find(key)!;
-            bool plant = key != "down";
+            bool plant = key is not ("down" or "front.down");
             var off = Measure(() => _body.Apply(pose, plant), false);
             var on = Measure(() => _body.Apply(pose, plant), true);
             if (Diff(off, on) <= 0.01f) continue;

@@ -392,7 +392,30 @@ namespace Shaolin36.Core.Fighters
         /// Found the other fighter again (hit, grabbed or knocked down): turn back round to them at the usual speed, also if it was
         /// already turning round slowly after a 纵云梯.
         /// </summary>
-        public void Relock() => Relock(false);
+        public void Relock()
+        {
+            if (!IsBlinded) Relock(false);
+        }
+
+        /// <summary>Frames left blinded (鹤形拳 Lv4 A's eye jab, Chan: no lock-on for 3 s). 0 when none.</summary>
+        public int BlindedFrames { get; private set; }
+
+        /// <summary>
+        /// Blinded: no lock-on, whatever happens meanwhile (hit, grabbed or knocked down too). An opponent fights on the way it faces;
+        /// the player aims with the stick.
+        /// </summary>
+        public bool IsBlinded => BlindedFrames > 0;
+
+        /// <summary>Blind this fighter for <paramref name="frames"/> frames from this tick (refreshes, doesn't stack).</summary>
+        public void Blind(int frames)
+        {
+            if (frames <= 0) return;
+            BlindedFrames = Longer(BlindedFrames, frames);
+            LoseLock();
+            _lostToJump = false;
+            LostThroughHits = true;
+            LostFramesLeft = 0;
+        }
 
         private void Relock(bool slow)
         {
@@ -422,7 +445,7 @@ namespace Shaolin36.Core.Fighters
         /// </summary>
         public void CountLost()
         {
-            if (IsLockedOn) return;
+            if (IsLockedOn || IsBlinded) return;
             if (LostFramesLeft > 0 && --LostFramesLeft > 0) return;
             Relock(_lostToJump);
         }
@@ -516,13 +539,13 @@ namespace Shaolin36.Core.Fighters
 
         /// <summary>True while any debuff is on this fighter (a 点穴 seal, a lock, petrify, no grabs, attack or defense down).</summary>
         public bool HasDebuff =>
-            IsSealed || IsNeigongSealed || IsGrabBanned || IsCrippled || IsPetrified || IsAttackDown || IsDefenseDown;
+            IsSealed || IsNeigongSealed || IsGrabBanned || IsCrippled || IsPetrified || IsAttackDown || IsDefenseDown || IsBlinded;
 
         /// <summary>Clear every debuff on this fighter (佛心法 Lv2 B). Buffs stay.</summary>
         public void ClearDebuffs()
         {
             SealedFrames = NeigongSealedFrames = NoGrabFrames = CrippledFrames = PetrifiedFrames = 0;
-            AttackDownFrames = DefenseDownFrames = 0;
+            AttackDownFrames = DefenseDownFrames = BlindedFrames = 0;
             AttackDownPct = DefenseDownPct = 100;
         }
 
@@ -736,7 +759,8 @@ namespace Shaolin36.Core.Fighters
         /// Knock this fighter down on this tick: whatever they were doing stops and they lie on the floor. <paramref name="swept"/>:
         /// a sweep took their legs (Chan): they fall the same, face up, but through the "swept" pose (look only, <see cref="Swept"/>).
         /// </summary>
-        public void KnockDown(bool swept = false)
+        /// <paramref name="faceDown"/>: they fall forward onto their face instead (鹤形拳 Lv4 B, <see cref="FaceDown"/>).
+        public void KnockDown(bool swept = false, bool faceDown = false)
         {
             if (DownRules == null) throw new InvalidOperationException("this fighter has no down rules, so it can't be knocked down");
             EndMove();
@@ -747,6 +771,7 @@ namespace Shaolin36.Core.Fighters
             GetUpFrame = -1;
             Knockdowns++;
             Swept = swept;
+            FaceDown = faceDown;
             DownHitsTaken = 0;
             DownHitAt = -1;
             ClearBuffer();
@@ -754,6 +779,9 @@ namespace Shaolin36.Core.Fighters
 
         /// <summary>True if the latest knockdown was a sweep (扫堂腿's charged kick, Chan): the legs went from under them (look only).</summary>
         public bool Swept { get; private set; }
+
+        /// <summary>True if the latest knockdown was a fall forward (鹤形拳 Lv4 B): it lies face down, and gets up from there (look only).</summary>
+        public bool FaceDown { get; private set; }
 
         /// <summary>How many times this fighter has been knocked down (each knockdown counts once; a brain decides once per knockdown).</summary>
         public int Knockdowns { get; private set; }
@@ -1076,7 +1104,7 @@ namespace Shaolin36.Core.Fighters
         /// <summary>
         /// The hit a fresh press of <paramref name="move"/> (the move on a button) starts, by the stick (Chan's 罗汉拳 Lv3): held to the
         /// left or right, its <see cref="Technique.Sideways"/> hit; held toward the opponent, its <see cref="Technique.Forward"/> hit;
-        /// else (or when that hit can't be used now) the move itself.
+        /// held away from it, its <see cref="Technique.Back"/> hit (鹤形拳 Lv1 A); else (or when that hit can't be used now) the move itself.
         /// </summary>
         public Technique Directional(Technique move)
         {
@@ -1085,7 +1113,8 @@ namespace Shaolin36.Core.Fighters
             var mine = Loadout.Effective(move);
             int forward = _stick.Forward, right = Math.Abs(_stick.Right);
             string id = mine.Sideways.Length > 0 && right > 0 && right >= Math.Abs(forward) ? mine.Sideways
-                : mine.Forward.Length > 0 && forward > 0 && forward > right ? mine.Forward : "";
+                : mine.Forward.Length > 0 && forward > 0 && forward > right ? mine.Forward
+                : mine.Back.Length > 0 && forward < 0 && -forward > right ? mine.Back : "";
             var variant = id.Length > 0 ? Loadout.Book.Find(id) : null;
             return variant != null && CanUse(variant) ? variant : move;
         }
@@ -1570,6 +1599,7 @@ namespace Shaolin36.Core.Fighters
             if (PetrifiedFrames > 0) PetrifiedFrames--;
             if (NeigongSealedFrames > 0) NeigongSealedFrames--;
             if (NoGrabFrames > 0) NoGrabFrames--;
+            if (BlindedFrames > 0) BlindedFrames--;
             if (AttackDownFrames > 0 && --AttackDownFrames == 0) AttackDownPct = 100;
             if (DefenseDownFrames > 0 && --DefenseDownFrames == 0) DefenseDownPct = 100;
             if (ArmorBuffFrames > 0) ArmorBuffFrames--;
@@ -1578,6 +1608,7 @@ namespace Shaolin36.Core.Fighters
             _held = Slot != null && input.IsHeld(Slot.Value);
             if (!_held) _chargeHeld = false;
             Advance();
+            StanceRecovery();
             TickDizzy();
             if (!IsReeling) ComboHitsTaken = 0;
             RefillPoise();
@@ -1615,6 +1646,26 @@ namespace Shaolin36.Core.Fighters
 
             Regen(walking);
             RegenStun();
+        }
+
+        private int _stanceTicks; // ticks held in the current ready stance
+
+        /// <summary>
+        /// 鹤形拳 Lv3 (Chan, 2026-12-24): held in a ready stance with an enemy about, Qi comes back a tenth of an icon at a time, or
+        /// HP a point at a time.
+        /// </summary>
+        private void StanceRecovery()
+        {
+            if (!IsHoldingReady || AtEase || _playingOut)
+            {
+                _stanceTicks = 0;
+                return;
+            }
+            _stanceTicks++;
+            var level = Technique!.Level;
+            if (level.StanceQiFrames > 0)
+                GainQi(_stanceTicks * QiIcons.Tenths / level.StanceQiFrames - (_stanceTicks - 1) * QiIcons.Tenths / level.StanceQiFrames);
+            if (level.StanceHealFrames > 0 && _stanceTicks % level.StanceHealFrames == 0) RestoreHp(1);
         }
 
         /// <summary>

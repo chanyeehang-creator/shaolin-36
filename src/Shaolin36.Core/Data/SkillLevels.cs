@@ -150,7 +150,7 @@ namespace Shaolin36.Core.Data
         }
 
         /// <summary>
-        /// Chan's 罗汉拳 rework: each link (next, charge, forward, sideways) names one of the move's own hits that fits there, and
+        /// Chan's 罗汉拳 rework: each link (next, charge, forward, sideways, back) names one of the move's own hits that fits there, and
         /// every hit a level of the move adds (techniques.csv upgrade_of) is linked in by some option.
         /// </summary>
         private bool CheckLinks(TechniqueBook book, Technique move, List<string> errors)
@@ -180,16 +180,17 @@ namespace Shaolin36.Core.Data
                             if (from.Chains != to.Chains || from.Chains && to.ChainNumber <= from.ChainNumber)
                                 Bad($"the next hit's chain number ({to.ChainNumber}) must be higher than {from.Id}'s ({from.ChainNumber})");
                             break;
-                        default: // forward, sideways: the hit the press starts instead (a fresh press, or a later hit as it is
+                        default: // forward, sideways, back: the hit the press starts instead (a fresh press, or a later hit as it is
                                  // chained into: 虎形拳 Lv3's 2nd hits, Chan 2026-12-17)
                             if (to.ChargeFrames > 0) Bad($"'{e.Link}' is a charged hit: link it with charge=");
+                            if (from.Ready != to.Ready) Bad("a ready stance's stick variant must be a ready stance too, and a hit's a hit");
                             if (from.Chains && to.ChainNumber != from.ChainNumber) Bad($"it starts instead of {from.Id}, so it needs its chain number ({from.ChainNumber})");
                             break;
                     }
                 }
             foreach (var hit in book.All.Where(h => h.UpgradeOf == move.Id))
                 if (!linked.Contains(hit.Id) && !book.All.Any(h => h.UpgradeOf == move.Id && h.FollowUps.Contains(hit.Id)))
-                    errors.Add($"{move.Id}: {hit.Id} has upgrade_of {move.Id}, but no level links it in (next=, charge=, forward= or sideways=)");
+                    errors.Add($"{move.Id}: {hit.Id} has upgrade_of {move.Id}, but no level links it in (next=, charge=, forward=, sideways= or back=)");
             return errors.Count == before;
         }
 

@@ -6,13 +6,14 @@ namespace Shaolin36.Core.Combat
     /// </summary>
     public sealed class Afflictions
     {
-        public Afflictions(int attackDownFrames, int defenseDownFrames, int noGrabFrames, int neigongSealFrames, int petrifyFrames)
+        public Afflictions(int attackDownFrames, int defenseDownFrames, int noGrabFrames, int neigongSealFrames, int petrifyFrames, int blindFrames = 0)
         {
             AttackDownFrames = attackDownFrames;
             DefenseDownFrames = defenseDownFrames;
             NoGrabFrames = noGrabFrames;
             NeigongSealFrames = neigongSealFrames;
             PetrifyFrames = petrifyFrames;
+            BlindFrames = blindFrames;
         }
 
         /// <summary>Attack down: their hits deal rules attack_down_pct (狮吼功 Lv1 A, 龙爪手 Lv3 A).</summary>
@@ -29,5 +30,8 @@ namespace Shaolin36.Core.Combat
 
         /// <summary>Petrified: no walking, quick step or 轻功 (无相劫指 Lv3 B, instead of its movement lock).</summary>
         public int PetrifyFrames { get; }
+
+        /// <summary>Blinded: no lock-on (鹤形拳 Lv4 A).</summary>
+        public int BlindFrames { get; }
     }
 }

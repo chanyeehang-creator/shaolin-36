@@ -36,23 +36,25 @@ namespace Shaolin36.Core.Data
             // dodging with it, landing it
             "just_dodge", "just_dodge_qi", "just_dodge_stagger", "just_dodge_heal", "land_buff_frames", "land_buff_pct",
             // debuffs a landed hit puts on the defender
-            "attack_down", "defense_down", "no_grab", "seal_neigong", "petrify",
+            "attack_down", "defense_down", "no_grab", "seal_neigong", "petrify", "blind",
             // when a 炼气 channel finishes
             "heal_cleanse", "heal_armor", "heal_haste", "buff_stamina_pct", "exhausted_use",
             // new actions
             "dash_twice", "double_jump", "dive_kick", "guard_walk", "guard_parry", "channel_cancel", "buff_wave",
             // Chan's 罗汉拳 rework: more stun, a charge frame, and hits a level links in (Links)
-            "stun_pct", "charge_at", "next", "charge", "forward", "sideways",
+            "stun_pct", "charge_at", "next", "charge", "forward", "sideways", "back",
+            // Chan's 鹤形拳 levels: what holding its ready stance gives back
+            "stance_qi_frames", "stance_heal_frames",
         };
 
         /// <summary>
         /// The keys that link a hit in (Chan's 罗汉拳 rework): key@hit=<technique id> sets that hit's next hit (a 5th hit), its charged
         /// version (charge; with charge_at for the frame it starts on), or what it becomes from a press with the stick held toward
-        /// the opponent (forward) or to the side (sideways). The hit linked in is one of the move's own (techniques.csv upgrade_of).
+        /// the opponent (forward), away from it (back) or to the side (sideways). The hit linked in is one of the move's own (techniques.csv upgrade_of).
         /// </summary>
         public static readonly IReadOnlyCollection<string> Links = new HashSet<string>(StringComparer.Ordinal)
         {
-            "next", "charge", "forward", "sideways",
+            "next", "charge", "forward", "sideways", "back",
         };
 
         /// <summary>The keys that switch something on (1) or off (0).</summary>
@@ -76,7 +78,7 @@ namespace Shaolin36.Core.Data
             int heal = t.Heal, seal = t.SealFrames, invincible = t.InvincibleFrames, buffDamage = t.BuffDamagePct, buffFrames = t.BuffFrames;
             bool knockdown = t.Knockdown, evadeCancel = t.EvadeCancel;
             int chargeFrames = t.ChargeFrames, chargeAt = t.ChargeAtOnSheet;
-            string next = t.Next, charge = t.Charge, forward = t.Forward, sideways = t.Sideways;
+            string next = t.Next, charge = t.Charge, forward = t.Forward, sideways = t.Sideways, back = t.Back;
             var level = t.Level.Copy();
             foreach (var e in effects)
             {
@@ -140,6 +142,7 @@ namespace Shaolin36.Core.Data
                     case "no_grab": level.NoGrabFrames = Math.Max(level.NoGrabFrames, v); break;
                     case "seal_neigong": level.SealNeigongFrames = Math.Max(level.SealNeigongFrames, v); break;
                     case "petrify": level.Petrify = on; break;
+                    case "blind": level.BlindFrames = Math.Max(level.BlindFrames, v); break;
                     case "heal_cleanse": level.HealCleanse = on; break;
                     case "heal_armor": level.HealArmorFrames = Math.Max(level.HealArmorFrames, v); break;
                     case "heal_haste": level.HealHasteFrames = Math.Max(level.HealHasteFrames, v); break;
@@ -158,6 +161,9 @@ namespace Shaolin36.Core.Data
                     case "charge": charge = e.Link; break;
                     case "forward": forward = e.Link; break;
                     case "sideways": sideways = e.Link; break;
+                    case "back": back = e.Link; break;
+                    case "stance_qi_frames": level.StanceQiFrames = v; break;
+                    case "stance_heal_frames": level.StanceHealFrames = v; break;
                     default: throw new ArgumentException($"'{e.Key}' is not a skill effect", nameof(effects));
                 }
             }
@@ -197,6 +203,7 @@ namespace Shaolin36.Core.Data
             if (level.LandBuffFrames > 0 && !t.IsJump) Fail("'land_buff_frames' on a move that isn't a jump");
             if (!hits && level.Debuffs) Fail("a debuff on a move that never hits");
             int longest = Math.Max(Math.Max(level.AttackDownFrames, level.DefenseDownFrames), Math.Max(level.NoGrabFrames, level.SealNeigongFrames));
+            longest = Math.Max(longest, level.BlindFrames);
             longest = Math.Max(longest, Math.Max(level.HealArmorFrames, level.HealHasteFrames));
             if (longest > TechniqueCsv.MaxSeal) Fail($"a debuff or buff over {TechniqueCsv.MaxSeal} frames");
             if (level.Petrify && t.CrippleFrames == 0) Fail("'petrify' on a move with no movement lock (cripple)");
@@ -213,10 +220,13 @@ namespace Shaolin36.Core.Data
             if (level.StunPct != 100 && !hits) Fail("'stun_pct' on a move that never hits");
             if (charge.Length > 0 && (!hits || t.IsGrab)) Fail("a 'charge' on a move that isn't a strike");
             if (charge.Length > 0 && chargeFrames > 0) Fail("a 'charge' on a charged hit (it can't be charged again)");
-            if (charge == t.Id || next == t.Id || forward == t.Id || sideways == t.Id) Fail("a link to the hit itself");
+            if (charge == t.Id || next == t.Id || forward == t.Id || sideways == t.Id || back == t.Id) Fail("a link to the hit itself");
             if (chargeAt != 0 && charge.Length == 0) Fail("'charge_at' on a hit with no charge");
             if (chargeAt < 0 || chargeAt > startup) Fail($"'charge_at' ({chargeAt}) not a frame of the wind-up (1 to {startup})");
-            if ((forward.Length > 0 || sideways.Length > 0) && !hits) Fail("a 'forward' or 'sideways' hit on a move that never hits");
+            // (A ready stance has stick variants too: 鹤形拳 Lv1's other two stances, Chan 2026-12-24.)
+            if ((forward.Length > 0 || sideways.Length > 0 || back.Length > 0) && !hits && !t.Ready)
+                Fail("a 'forward', 'sideways' or 'back' hit on a move that never hits");
+            if ((level.StanceQiFrames > 0 || level.StanceHealFrames > 0) && !t.Ready) Fail("a 'stance_' effect on a move that isn't a ready stance");
             if (next.Length > 0 && t.ChainWindowFrames == 0) Fail($"a 'next' hit ({next}) on a hit with no chain_window to press it in");
 
             var copy = new Technique(
@@ -291,7 +301,10 @@ namespace Shaolin36.Core.Data
                 hopFrom: t.HopFromFrame,
                 mixOf: t.MixOf,
                 qiGainPct: t.QiGainPct,
-                dodgeCancelFrom: t.DodgeCancelFromPct);
+                dodgeCancelFrom: t.DodgeCancelFromPct,
+                back: back,
+                strikeGuardAngle: t.StrikeGuardAngle,
+                fallForward: t.FallForward);
             copy.Level = level;
             return copy;
         }

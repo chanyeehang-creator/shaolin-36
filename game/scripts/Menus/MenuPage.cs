@@ -394,6 +394,7 @@ public partial class MenuPage : Control
             if (p.Stick != CommandStick.None)
             {
                 if (p.Stick == CommandStick.Forward) x = Arrow(x, cy, Vector2.Up);
+                else if (p.Stick == CommandStick.Back) x = Arrow(x, cy, Vector2.Down);
                 else
                 {
                     x = Arrow(x, cy, Vector2.Left) + 6;

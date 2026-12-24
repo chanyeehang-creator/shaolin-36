@@ -260,7 +260,7 @@ namespace Shaolin36.Core.Poses
             int now = f.WalkStepPermille, was = _lockStep;
             _lockStep = now;
             if (f.State == FighterState.QuickStep) return;
-            if (f.State != FighterState.Idle || f.IsAirborne || f.IsDown || f.AtEase || guarding)
+            if (f.State != FighterState.Idle || f.IsAirborne || f.IsDown || f.AtEase || f.IsBlinded || guarding)
             {
                 _lockPermille = 0;
                 return;

@@ -420,8 +420,9 @@ namespace Shaolin36.Core.Brains
             // 0f. Lost you after a jump over it: for its reaction time it carries on as if you were still in front, then it notices
             // (SetUpLockOn: the duel finds you for it then) and turns round, pressing nothing. After a jump it turns slowly and backs
             // away from you as it turns, to keep its distance (Chan: not standing still doing nothing). Lost longer than its reaction
-            // (a side quick step), it stands still till it finds you.
-            if (!me.IsLockedOn)
+            // (a side quick step), it stands still till it finds you. Blinded (鹤形拳 Lv4 A, 3 s) it fights on, blindly: walking and
+            // striking the way it faces.
+            if (!me.IsLockedOn && !me.IsBlinded)
             {
                 _unlockedTicks++;
                 if (_unlockedTicks > Style.Reaction)
@@ -433,7 +434,7 @@ namespace Shaolin36.Core.Brains
             else
             {
                 _unlockedTicks = 0;
-                if (me.IsTurning)
+                if (me.IsTurning && !me.IsBlinded)
                 {
                     Intent = BrainIntent.Turning;
                     return me.IsTurningFromJump ? Walk(MoveInput.WalkBack) : BrainInput.None;

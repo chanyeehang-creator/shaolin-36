@@ -437,7 +437,7 @@ public class ChainTests
             ["huxing_quan_s3"] = 3, ["huxing_quan_4a1"] = 4, ["huxing_quan_4a2"] = 4, ["huxing_quan_4a3"] = 4, ["huxing_quan_4a4"] = 4,
             ["huxing_quan_4b"] = 4,
             // 鹤形拳 (Chan): the ready stance has none; the count starts at the kick it unleashes.
-            ["hexing_quan_2"] = 1, ["hexing_quan_3"] = 2, ["hexing_quan_4"] = 3,
+            ["hexing_quan_2"] = 1, ["hexing_quan_3"] = 2, ["hexing_quan_4"] = 3, ["hexing_quan_2a"] = 1, ["hexing_quan_2b"] = 1, ["hexing_quan_4a"] = 4, ["hexing_quan_4b"] = 4,
             // 虎鹤双形 (Chan, 2026-12-23): the finisher the two share, all three hits of its one press 5.
             ["huhe_shuangxing_1"] = 5, ["huhe_shuangxing_2"] = 5, ["huhe_shuangxing_3"] = 5,
             ["saotang_tui_1"] = 1, ["saotang_tui_2"] = 2, ["saotang_tui_c"] = 1,

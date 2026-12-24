@@ -54,8 +54,9 @@ namespace Shaolin36.Core.Combat
             int knockbackCm = 0, bool justDodged = false, int sealFrames = 0, GrabPhase grab = GrabPhase.None,
             bool knockedDown = false, bool guarded = false, int crippleFrames = 0, bool earlyDodge = false, Afflictions? afflictions = null,
             bool wave = false, bool downHit = false, bool poiseHeld = false, bool stumbled = false, bool dizzied = false,
-            bool wall = false, bool knelt = false, int staminaLost = 0, bool swept = false)
+            bool wall = false, bool knelt = false, int staminaLost = 0, bool swept = false, bool fellForward = false)
         {
+            FellForward = fellForward;
             Swept = swept;
             Wall = wall;
             Knelt = knelt;
@@ -212,6 +213,9 @@ namespace Shaolin36.Core.Combat
         /// (<see cref="KnockedDown"/> is true too). Not through a block or hyper armor, and not on the KO hit.
         /// </summary>
         public bool Swept { get; }
+
+        /// <summary>鹤形拳 Lv4 B's groin jab: the hit doubled the defender over, whatever their poise, and they fell face down (<see cref="KnockedDown"/> too).</summary>
+        public bool FellForward { get; }
 
         /// <summary>
         /// Chan's stun gauge (Dec 2026): true if this event emptied an enemy's stun gauge, so it's dizzy (stun_dizzy_frames): the
@@ -649,7 +653,7 @@ namespace Shaolin36.Core.Combat
             int total = down.FallFrames;
             if (p < total)
             {
-                int height = f.Swept && !f.IsDown ? Rules.SweptFallHeight : Rules.DownFallHeight;
+                int height = (f.Swept || f.FaceDown) && !f.IsDown ? Rules.SweptFallHeight : Rules.DownFallHeight;
                 return (int)(4L * height * p * (total - p) / ((long)total * total));
             }
             // The landing (down_land_frames): a small bounce off the floor (down_bounce_height) in its first half.
@@ -776,8 +780,8 @@ namespace Shaolin36.Core.Combat
             Run(Side.Two, moveTwo);
             if (!Roaming)
             {
-                Aim(One, Two);
-                Aim(Two, One);
+                Aim(One, Two, moveOne);
+                Aim(Two, One, moveTwo);
             }
             // 瞬身术 pressed inside a strike's floor wedge in its dodge window: a just dodge now, before anyone moves this tick.
             EarlyDodge(Side.One, broken);
@@ -1097,7 +1101,7 @@ namespace Shaolin36.Core.Combat
             // 硬气功 Lv3 B: a strike from inside the guard's arc within guard_parry_frames of pressing it is a perfect parry, like
             // 少林柔掌's (an unblockable one too; a pure energy one is only blocked). The guard stays up.
             bool inGuard = defenderMove != null && defenderMove.IsGuarding(defenderFrame)
-                && defenderMove.Covers(defender.Facing, striker.Position - defender.Position);
+                && defenderMove.GuardCovers(defender.Facing, striker.Position - defender.Position);
             if (inGuard && defenderMove!.Level.GuardParry && !move.IsEnergy && defender.MoveTicks >= 0
                 && defender.MoveTicks < Technique.Stretch(Rules.GuardParryFrames, defender.WindowPct))
             {
@@ -1216,10 +1220,12 @@ namespace Shaolin36.Core.Combat
             bool sweeps = !wasDown && move.Sweep && !defenderArmored && dealt < defender.Hp;
             // 虎形拳 Lv3 A: a stagger instead of hitstun (no 轻功 escape out of it), at least stagger_frames long. A stagger works
             // through poise (Chan).
-            bool staggers = move.HitstunFrames > 0 && move.Level.StaggerFrames > 0 && !defenderArmored && !wasDown && !sweeps
+            // 鹤形拳 Lv4 B's groin jab goes through poise like a sweep, and they fall forward, face down.
+            bool topples = !wasDown && move.FallForward && !defenderArmored && dealt < defender.Hp;
+            bool staggers = move.HitstunFrames > 0 && move.Level.StaggerFrames > 0 && !defenderArmored && !wasDown && !sweeps && !topples
                 && !(!steady && move.Knockdown && dealt < defender.Hp);
-            bool holds = steady && !defenderArmored && !stumbles && !staggers && !sweeps;
-            bool stumbled = stumbles && !staggers && !sweeps;
+            bool holds = steady && !defenderArmored && !stumbles && !staggers && !sweeps && !topples;
+            bool stumbled = stumbles && !staggers && !sweeps && !topples;
             if (wasDown) defender.TakeDownHit();
             else if (!holds && !defenderArmored)
             {
@@ -1230,7 +1236,7 @@ namespace Shaolin36.Core.Combat
             }
             // Knockdown: on the floor instead of hitstun (not through hyper armor or poise, and not on the KO hit). A sweep goes
             // through poise.
-            bool down = sweeps || !wasDown && !steady && move.Knockdown && !defenderArmored && dealt < defender.Hp;
+            bool down = sweeps || topples || !wasDown && !steady && move.Knockdown && !defenderArmored && dealt < defender.Hp;
             // Chan's dizzy (狮吼功): with no poise left, dizzy for dizzy_frames instead of hitstun (not through hyper armor, and
             // not on the KO hit; a stagger or a knockdown comes first). The first hit on a dizzy fighter ends it into that
             // hit's own reaction, so a second dizzy hit on them is plain hitstun.
@@ -1245,7 +1251,7 @@ namespace Shaolin36.Core.Combat
             defender.TakeHit(dealt, staggers || dizzy ? 0 : hitstun);
             if (staggers && !defender.IsDown) defender.Stun(FighterState.Stagger, hitstun);
             if (dizzy && !defender.IsDown) defender.Stun(FighterState.Dizzy, hitstun);
-            if (down) defender.KnockDown(sweeps);
+            if (down) defender.KnockDown(sweeps, topples);
             // Chan's stun gauge: every landed hit wears an enemy's down (poise, hyper armor and the floor don't stop it); a block
             // or a parry takes none. Its reaction comes first: emptied, the enemy is dizzy once it's over.
             defender.TakeStunDamage(Rules.StunOf(move));
@@ -1256,7 +1262,7 @@ namespace Shaolin36.Core.Combat
             if (empowered && move.Level.EmpoweredHeal > 0) striker.RestoreHp(move.Level.EmpoweredHeal);
             // Hyper armor and poise hold their ground (so does the stumble), and a fighter lying down isn't pushed along the floor.
             // A sweep's push goes through poise with it.
-            int knockback = defenderArmored || wasDown || steady && !sweeps ? 0 : move.KnockbackCm;
+            int knockback = defenderArmored || wasDown || steady && !sweeps && !topples ? 0 : move.KnockbackCm;
             // The knockout flies back (Chan, Dec 2026): through poise and armor, at least pushback_min, over the fall.
             bool knockedOut = defender.IsDown && !wasDown;
             if (knockedOut) knockback = Math.Max(move.KnockbackCm, Rules.PushbackMin);
@@ -1270,7 +1276,7 @@ namespace Shaolin36.Core.Combat
             return new HitEvent(Tick, attacker, move, dealt, hitstun, defender.Hp, defenderMove, defenderFrame,
                 defenderExhausted: exhausted, attackerQiGained: hitQi, empowered: empowered, defenderArmored: defenderArmored,
                 knockbackCm: knockback, sealFrames: sealFrames, knockedDown: down, crippleFrames: crippled, afflictions: afflictions,
-                downHit: wasDown, poiseHeld: holds, stumbled: stumbled, dizzied: dizzy, swept: sweeps);
+                downHit: wasDown, poiseHeld: holds, stumbled: stumbled, dizzied: dizzy, swept: sweeps, fellForward: topples);
         }
 
         /// <summary>
@@ -1384,7 +1390,8 @@ namespace Shaolin36.Core.Combat
             defender.WeakenDefense(level.DefenseDownFrames, Rules.DefenseDownPct);
             defender.BanGrabs(level.NoGrabFrames);
             defender.SealNeigong(level.SealNeigongFrames);
-            return new Afflictions(level.AttackDownFrames, level.DefenseDownFrames, level.NoGrabFrames, defender.PointDuration(level.SealNeigongFrames), petrified);
+            defender.Blind(level.BlindFrames);
+            return new Afflictions(level.AttackDownFrames, level.DefenseDownFrames, level.NoGrabFrames, defender.PointDuration(level.SealNeigongFrames), petrified, level.BlindFrames);
         }
 
         /// <summary>
@@ -1417,7 +1424,7 @@ namespace Shaolin36.Core.Combat
                 || target.IsHolding) return;
             var tm = target.Technique;
             int tf = target.MoveFrame;
-            bool blocked = tm != null && (tm.IsGuarding(tf) && tm.Covers(target.Facing, source.Position - target.Position)
+            bool blocked = tm != null && (tm.IsGuarding(tf) && tm.GuardCovers(target.Facing, source.Position - target.Position)
                 || Combat.Parry.Resolve(tm, tf) != ParryOutcome.NotParried);
             if (blocked)
             {
@@ -1907,13 +1914,21 @@ namespace Shaolin36.Core.Combat
         /// tick it starts from free, and the whole string keeps that aim: follow-up hits don't turn to
         /// track a target who stepped aside. Turning resumes once the fighter is free (or stunned) again.
         /// </summary>
-        private void Aim(Fighter me, Fighter other)
+        private void Aim(Fighter me, Fighter other, MoveInput input)
         {
             if (me.HoldsFacing) return;
             // Lost you (a 纵云梯 over their head): no turning until they find you again. While you are in the air over a fighter
             // who can lose you, they don't track you either.
             // (Landing is settled after the move, so the tick they land counts as still in the air here.)
             bool otherInAir = other.IsAirborne || _airborne[other == One ? 0 : 1];
+            if (me.IsBlinded && !me.CanLoseLock)
+            {
+                // The player blinded (Chan: aim by hand): free, you face the way the stick points; a string keeps its aim as always.
+                var way = StickWay(me, other, input);
+                bool free = !me.State.IsInMove() || me.MoveFrame == 0 && me.StringHit <= 1;
+                if (free && !me.IsRunning && !me.IsStoppingRun && !way.IsZero) me.Facing = way;
+                return;
+            }
             if (!me.IsLockedOn || me.CanLoseLock && otherInAir) return;
             // Running faces the way it goes; its stop turns it back round by itself (Run).
             if (me.IsRunning || me.IsStoppingRun) return;
@@ -2122,7 +2137,8 @@ namespace Shaolin36.Core.Combat
         /// </summary>
         private FloorPoint Forward(Fighter f, Fighter other)
         {
-            if (Roaming || !f.IsLockedOn) return f.Facing;
+            // (The player blinded still steers by the camera, which looks at the other fighter: Aim.)
+            if (Roaming || !f.IsLockedOn && !(f.IsBlinded && !f.CanLoseLock)) return f.Facing;
             var toward = other.Position - f.Position;
             return toward.IsZero ? f.Facing : toward;
         }
