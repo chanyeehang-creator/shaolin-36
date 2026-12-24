@@ -152,6 +152,15 @@ public partial class FightShots : Node
         };
     }
 
+    private static readonly (string View, float Degrees)[] HeroViews = { ("ahead", 0f), ("quarter", 40f), ("left", 90f), ("right", -90f), ("behind", 180f) };
+
+    // His kicks and lowest stances, each on its own button.
+    private static readonly string[] HeroMoves =
+    {
+        "luohan_quan_1", "luohan_quan_4", "saotang_tui_1", "huxing_quan_1", "hexing_quan_1", "hexing_quan_2", "qinggong_dash", "tiesha_zhang",
+        "fengxue", "zongyun_ti",
+    };
+
     private static IEnumerable<Scene> Scenes()
     {
         // The practice arena against the monk (武僧, the medium enemy model): both standing at the fight's start.
@@ -284,6 +293,59 @@ public partial class FightShots : Node
                     },
                     FilmWhen = (_, frames) => frames >= 25,
                 };
+        // You alone, near, from each side: his drawing (scripts/hero_sheets.py). By name only.
+        foreach (var (view, degrees) in HeroViews)
+            yield return new Scene
+            {
+                Name = $"hero_{view}", Extra = true, Note = $"the hero alone, near: {view}",
+                Setup = a =>
+                {
+                    a.ShotRoundMe = (degrees, 2.3f, 0.95f);
+                    a.ShotPractice("dummy");
+                    a.ShotPlainFloor();
+                },
+                FilmWhen = (_, frames) => frames >= 40,
+            };
+        // His face, nearer still. By name only.
+        foreach (var (view, degrees) in new[] { ("ahead", 0f), ("quarter", 40f), ("otherquarter", -40f), ("left", 90f), ("behind", 180f) })
+            yield return new Scene
+            {
+                Name = $"face_{view}", Extra = true, Note = $"the hero's face, near: {view}",
+                Setup = a =>
+                {
+                    a.ShotRoundMe = (degrees, 0.75f, 1.52f);
+                    a.ShotPractice("dummy");
+                    a.ShotPlainFloor();
+                },
+                FilmWhen = (_, frames) => frames >= 40,
+            };
+        // The same in his moves, on the strike's first frame or part way through the wind-up: his lines must hold in every kick
+        // and low stance. By name only: hero_<move>_<windup|strike>_<view>.
+        foreach (var id in HeroMoves)
+            foreach (var when in new[] { "windup", "strike" })
+                foreach (var (view, degrees) in HeroViews)
+                {
+                    bool pressed = false;
+                    yield return new Scene
+                    {
+                        Name = $"hero_{id}_{when}_{view}", Extra = true, Note = $"the hero alone in {id}, {when}: {view}",
+                        Setup = a =>
+                        {
+                            a.ShotRoundMe = (degrees, 2.6f, 0.9f);
+                            a.ShotPractice("dummy", (Slot.Square, id));
+                            a.ShotPlainFloor();
+                        },
+                        Script = d =>
+                        {
+                            if (pressed || d.Tick < 40 || !d.One.CanAct) return ShotInput.None;
+                            pressed = true;
+                            return new ShotInput(SlotInput.Press(Slot.Square), MoveInput.None, SlotInput.None, MoveInput.None);
+                        },
+                        FilmWhen = (a, _) => when == "windup"
+                            ? a.ShotDuel.One.State == FighterState.Startup && WindUpCues.Progress(a.ShotDuel.One) >= 600
+                            : a.ShotDuel.One.State == FighterState.Active,
+                    };
+                }
         // The plain floor (F6).
         yield return new Scene
         {

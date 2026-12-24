@@ -647,6 +647,7 @@ public partial class Arena
         if (ShotSideOn) SideOn(me, them, right, out spot, out look);
         if (ShotFromAhead) FromAhead(me, ref spot, ref look);
         if (ShotRoundFoe is { } round) RoundFoe(round, me, them, out spot, out look);
+        if (ShotRoundMe is { } mine) RoundMe(mine, me, them, out spot, out look);
         if (ShotLook is { } free) (spot, look) = free;
         if (TitleUp)
         {

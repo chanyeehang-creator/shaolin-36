@@ -100,6 +100,9 @@ detail that was lost." The target is the two figures in `reference/world-look-fr
   its detail carried by line.
 - The torn robe is separate pieces again, in its old painted strokes brought down to four flat tones: **Chan picked variant C**
   (2026-12-21) over one flat tone for each piece (A, B).
+- Since 2026-12-24 his body's and face's lines are laid by hand as tapered strokes after Chan's drawings (`scripts/hero_strokes.py`); only
+  his scars and nipples are still traced from the concept. His skull, trunk and limbs were rounded (`scripts/hero_round.py`). The robe
+  stays as picked: a front for it was tried that day and dropped.
 - Kept from phase 4: the paper background, the brush-edged shadow pool, no light-driven shading, the overall cleanness.
 - Hero first: the enemies stayed as they were until Chan approved the hero. How it is drawn: phase notes, below.
 
