@@ -32,6 +32,11 @@ namespace Shaolin36.Core.Poses
     /// <see cref="RestEaseFrames"/> frames; moving, it jogs (<see cref="PoseSheet.JogPose"/>, the whole body, moved on by the
     /// distance covered, <see cref="JogStrideCm"/> per cycle). With an enemy back, it eases into its stance as long.
     ///
+    /// After a hit (Chan, 2026-12-24; look only): the reaction goes on easing into the stance for <see cref="HitReturnFrames"/>
+    /// after the fighter is free, so the arms don't snap back. Walking, stepping or running meanwhile, the legs move at once
+    /// and the rest of the body finishes; a move or another hit starts from wherever it is. A stagger, a recoil, a dizzy or a
+    /// hold ending eases back the same way.
+    ///
     /// The guard hand's lock on the enemy's head (Chan, look only): <see cref="GuardLock"/> builds step by step while the
     /// fighter walks in its stance and drops back the moment anything takes it out of the stance; the game turns the guard arm
     /// by it.
@@ -60,6 +65,11 @@ namespace Shaolin36.Core.Poses
         private bool _retap;           // the parry pressed again while the guard held: it keeps the guard
         private Pose? _easeFrom;       // easing back into the stance from this, after a hold
         private int _easeFrame;
+
+        private MoveTimeline? _return; // still easing back from a hit: the reaction (or the way back from a pose it was held in)
+        private Pose? _returnFrom;     // the pose that started from
+        private int _returnFrame;      // the frame of it shown last
+        private int _returned;         // frames since the fighter was free
 
         private FloorPoint _lastAt;    // where the fighter was last frame
         private bool _seen;
@@ -97,6 +107,15 @@ namespace Shaolin36.Core.Poses
 
         /// <summary>Braking out of a run: frames the "stop@p" keys play over (rules.csv run_stop_frames, look only; the game sets it).</summary>
         public int RunStopFrames { get; set; } = 30;
+
+        /// <summary>
+        /// Frames the body goes on easing back into the stance once free after a hit (rules.csv hit_return_frames, look only; the
+        /// game sets it). 0 = in the stance the moment it is free.
+        /// </summary>
+        public int HitReturnFrames { get; set; }
+
+        /// <summary>True while the body still eases back from a hit though the fighter is free (<see cref="HitReturnFrames"/>).</summary>
+        public bool Returning => _return != null && _returned > 0;
 
         /// <summary>Frames it takes to break into the run cycle from the quick step.</summary>
         public const int RunEaseFrames = 5;
@@ -161,6 +180,7 @@ namespace Shaolin36.Core.Poses
             _headLock = 0;
             _settle = -1;
             _walkFrom = null;
+            _return = null;
         }
 
         /// <summary>Frames a fresh walk's legs take to ease out of the stance into the cycle.</summary>
@@ -229,14 +249,65 @@ namespace Shaolin36.Core.Poses
                 _joinedAt = inMove && _move != null && !ReferenceEquals(f.Technique, _move) && f.MoveFrame > 0 ? f.MoveFrame : 0;
             }
             var guard = GuardPose(f, sheet, fresh);
+            var back = Return(f, sheet, guard != null);
             _move = inMove ? f.Technique : null;
             _frame = inMove ? f.MoveFrame : -1;
             _state = f.State;
-            var shown = Walk(f, sheet, guard ?? sheet.PoseAt(f, _entry, _joinedAt));
+            var shown = Walk(f, sheet, guard ?? Body(f, sheet, back));
             Last = Run(f, sheet, AtEase(f, sheet, shown));
             LockOn(f, guard != null);
             LookAt(f);
             return Last;
+        }
+
+        /// <summary>The fighter's pose, the way back from a hit (<paramref name="back"/>) going on under it.</summary>
+        private Pose Body(Fighter f, PoseSheet sheet, Pose? back)
+        {
+            if (back == null) return sheet.PoseAt(f, _entry, _joinedAt, HitReturnFrames);
+            // Dizzy next: the reaction sinks on into the slump while the head shake comes in over it.
+            if (f.State == FighterState.Dizzy) return sheet.PoseAt(f, back);
+            // Quick stepping: the legs step at once, the rest finishes.
+            return f.State == FighterState.QuickStep ? back.WithLegsOf(sheet.PoseAt(f, _entry)) : back;
+        }
+
+        /// <summary>
+        /// Keeps the way back from a hit (<see cref="HitReturnFrames"/>) and gives its pose while the fighter is free, stepping or
+        /// dizzy; null when there is none to show. Call before the state is noted.
+        /// </summary>
+        private Pose? Return(Fighter f, PoseSheet sheet, bool guarding)
+        {
+            if (HitReturnFrames <= 0 || guarding || f.IsDown)
+            {
+                _return = null;
+                return null;
+            }
+            if (f.State == FighterState.Hitstun)
+            {
+                _return = sheet.ReactionLine(f, _entry, HitReturnFrames, out var from, out _returnFrame);
+                _returnFrom = from;
+                _returned = 0;
+                return null;
+            }
+            bool free = f.State == FighterState.Idle || f.State == FighterState.QuickStep;
+            if (!free && f.State != FighterState.Dizzy)
+            {
+                _return = null;
+                return null;
+            }
+            // Let go of by anything that held one pose to its end (a stumble, a stagger, a recoil, a hold, a dizzy).
+            if (free && _state.IsStunned() && (_state != FighterState.Hitstun || _return == null) && Last != null)
+            {
+                _return = MoveTimeline.Segment(HitReturnFrames, Array.Empty<MoveKey>(), sheet.Stance);
+                _returnFrom = Last;
+                _returnFrame = -1;
+                _returned = 0;
+            }
+            if (_return == null) return null;
+            _returnFrame++;
+            _returned++;
+            if (_returnFrame < _return.EndFrame || f.State == FighterState.Dizzy) return _return.At(_returnFrame, _returnFrom!);
+            _return = null;
+            return null;
         }
 
         /// <summary>Keeps <see cref="HeadLock"/>: on through a head_lock move, off over its last recovery frames and after.</summary>
@@ -441,7 +512,11 @@ namespace Shaolin36.Core.Poses
                 if (_runIn < RunEaseFrames) _runIn++;
                 RunSteps = StepsOf(_runUnits, RunStrideCm);
                 var run = sheet.RunPose(RunPermille);
-                return _runIn >= RunEaseFrames ? run : Pose.Blend(pose, run, Pose.Ease(_runIn * 1000 / RunEaseFrames));
+                var into = _runIn >= RunEaseFrames ? run : Pose.Blend(pose, run, Pose.Ease(_runIn * 1000 / RunEaseFrames));
+                // Running out of a hit: the legs run at once, the rest joins them as it comes back.
+                return Returning
+                    ? Pose.Blend(pose, into, Pose.Ease(Math.Min(1000, _returned * 1000 / HitReturnFrames))).WithLegsOf(into)
+                    : into;
             }
             _runAt = f.Position;
             if (idle && f.IsStoppingRun)
@@ -474,6 +549,14 @@ namespace Shaolin36.Core.Poses
         /// <summary>The 化劲 parry's guard or follow-through, if it's showing; null for the usual pose.</summary>
         private Pose? GuardPose(Fighter f, PoseSheet sheet, bool fresh)
         {
+            // The blow it blocked took its last HP: it doesn't hold the guard, it falls.
+            if (f.IsDown)
+            {
+                _parries = f.Parries;
+                _easeFrom = null;
+                End();
+                return null;
+            }
             if (f.Parries != _parries)
             {
                 _parries = f.Parries;

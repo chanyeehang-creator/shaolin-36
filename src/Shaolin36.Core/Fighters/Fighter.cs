@@ -864,6 +864,21 @@ namespace Shaolin36.Core.Fighters
         /// </summary>
         public int KoFrame { get; private set; } = -1;
 
+        /// <summary>
+        /// Knocked out by a blow it blocked (look only; Chan, 2026-12-24): nothing threw it back, so it gives way where it stands
+        /// and drops face down, over <see cref="Fighters.DownRules.CollapseFrames"/>.
+        /// </summary>
+        public bool Collapses { get; private set; }
+
+        /// <summary>Knocked out (look only): the frames from the hit until the body is on the floor.</summary>
+        public int KoFallFrames => DownRules == null ? 0 : Collapses ? DownRules.CollapseFrames : DownRules.FallFrames;
+
+        /// <summary>The blow it just blocked took its last HP: it collapses (<see cref="Collapses"/>). Nothing if it still stands.</summary>
+        public void MarkBlockedKnockout()
+        {
+            if (Hp == 0 && DownRules != null && DownRules.CollapseFrames > 0) Collapses = true;
+        }
+
         /// <summary>One more frame since the knockout (the duel is over; nothing else moves).</summary>
         public void TickKnockedOut()
         {

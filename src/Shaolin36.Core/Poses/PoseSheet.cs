@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Shaolin36.Core.Data;
 using Shaolin36.Core.Fighters;
 
@@ -95,13 +96,14 @@ namespace Shaolin36.Core.Poses
         /// from the pose shown when it began (a key at 0 snaps in on its first frame; see <see cref="MoveTimeline.Segment"/>):
         /// "fall@p" a knockdown's or knockout's flight (down_fall_frames, ending on the impact; without them the "fall" pose at
         /// <see cref="FallKeyPercent"/>); "land@p" the landing after it (down_land_frames: the thud and bounce) into "down";
+        /// "die@p" knocked out by a blow it blocked, giving way where it stands (ko_collapse_frames) into "front.down" (or "down");
         /// "rise@p" the natural rise (rise_natural_frames) and "kipup@p" the quick rise on a button (rise_frames), from "down"
         /// into the stance; "roll.back@p" and "roll.forward@p" rolling away from and toward the opponent (roll_frames) into the
         /// stance, the back (or the front) leading, turned for the other ways; "stop@p" braking out of a run (run_stop_frames);
         /// "pushback@p" a hit's push of pushback_min or more, over the hitstun; "wall@p" slammed into a wall, from that frame.
         /// "front.&lt;name&gt;" ("front.fall@p", "front.down", ...) = the same for a fighter knocked down face down (鹤形拳 Lv4 B).
         /// </summary>
-        public static readonly string[] Timelines = { "fall", "land", "rise", "kipup", "roll.back", "roll.forward", "stop", "pushback", "wall",
+        public static readonly string[] Timelines = { "fall", "land", "die", "rise", "kipup", "roll.back", "roll.forward", "stop", "pushback", "wall",
             "front.fall", "front.land", "front.rise", "front.kipup", "front.roll.back", "front.roll.forward" };
 
         /// <summary>
@@ -370,6 +372,25 @@ namespace Shaolin36.Core.Poses
             int t = since - DizzyReelFrames;
             var shake = Cycle(_dizzy, t % DizzyCycleFrames * 1000 / DizzyCycleFrames)!;
             return t >= DizzyEaseFrames ? shake : Pose.Blend(reel, shake, Pose.Ease((t + 1) * 1000 / DizzyEaseFrames));
+        }
+
+        /// <summary>The dizzy's slump: the head hanging in the middle of its shake, where <see cref="StunDizzy"/> starts.</summary>
+        private Pose Slump => Cycle(_dizzy, SlumpPermille)!;
+
+        private const int SlumpPermille = 250;
+
+        /// <summary>A broken stun gauge's dizzy (look only): the frames it takes to ease into the head shake.</summary>
+        public const int StunDizzyEaseFrames = 18;
+
+        /// <summary>
+        /// Dizzy from a broken stun gauge, <paramref name="since"/> frames in: from pose <paramref name="from"/> eased over
+        /// <see cref="StunDizzyEaseFrames"/> into the "dizzy@p" head shake, starting with the head in the middle. No hit pose of
+        /// its own (Chan, 2026-12-24): the hit that broke it, or struck it while dizzy, has already shown its reaction.
+        /// </summary>
+        public Pose StunDizzy(Pose from, int since)
+        {
+            var shake = Cycle(_dizzy, (since * 1000 / DizzyCycleFrames + SlumpPermille) % 1000)!;
+            return Pose.Blend(from, shake, Pose.Ease((since + 1) * 1000 / StunDizzyEaseFrames));
         }
 
         /// <summary>True if the sheet has kneel keys: then a kneeling fighter drops onto one knee and pants (see <see cref="Kneel"/>).</summary>
@@ -1004,7 +1025,8 @@ namespace Shaolin36.Core.Poses
         /// The pose a fighter shows this frame. <paramref name="entry"/> is what it showed when its current move started
         /// (so a string's next hit winds up from the last hit, not from the stance); leave it null to start from the stance.
         /// <paramref name="joinedAt"/>: the move's first frame shown, when it was joined part-way (a charge let go drops back into
-        /// its kick's wind-up, <see cref="MoveTimeline.At(int, Pose, int)"/>); 0 otherwise.
+        /// its kick's wind-up, <see cref="MoveTimeline.At(int, Pose, int)"/>); 0 otherwise. <paramref name="hitTail"/>: how many
+        /// frames after its hitstun a hit reaction reaches the stance (the <see cref="PoseTracker"/> shows those).
         /// </summary>
         /// <summary>
         /// The move frame whose pose to show. A landed hit with hit_recovery (打穴冲指) ends the move early
@@ -1020,7 +1042,7 @@ namespace Shaolin36.Core.Poses
             return start + Math.Min(full - 1, ((r + 1) * full + left / 2) / left - 1);
         }
 
-        public Pose PoseAt(Fighter f, Pose? entry = null, int joinedAt = 0)
+        public Pose PoseAt(Fighter f, Pose? entry = null, int joinedAt = 0, int hitTail = 0)
         {
             if (f.IsDown) return KnockedOut(f, entry);
             switch (f.State)
@@ -1046,11 +1068,16 @@ namespace Shaolin36.Core.Poses
                 }
                 case FighterState.Hitstun:
                     // The hit that broke their poise (Chan's stumble) has its own pose, if the sheet has one.
-                    return f.LastHitStumbled ? Find("stumble") ?? Reeling(f.LastHitHeight) : Reaction(f, entry);
+                    return Reaction(f, entry, hitTail);
                 case FighterState.Recoil:
                     return f.SteppingBack ? StepBack(f, entry) : Base("hitstun");
                 case FighterState.Stagger: return Base("stagger");
-                case FighterState.Dizzy: return Dizzy(f.LastHitHeight, f.StunTotalFrames - f.StunFramesLeft);
+                case FighterState.Dizzy:
+                {
+                    int since = f.StunTotalFrames - f.StunFramesLeft;
+                    // A broken stun gauge: straight into the head shake from whatever it showed (its hit's reaction is already over).
+                    return f.IsStunDizzy && HasDizzy ? StunDizzy(entry ?? Stance, since) : Dizzy(f.LastHitHeight, since);
+                }
                 case FighterState.Kneel: return Kneel(entry ?? Reeling(f.LastHitHeight), f.StunTotalFrames - f.StunFramesLeft, f.StunFramesLeft);
                 case FighterState.Grabbed: return Held(f, entry);
                 case FighterState.KnockedDown: return Fall(f, entry);
@@ -1202,6 +1229,13 @@ namespace Shaolin36.Core.Poses
         {
             var rules = f.DownRules;
             if (rules == null || f.KoFrame < 0) return Lying;
+            if (f.Collapses && HasTimeline("die"))
+            {
+                // Chan (2026-12-24): a blow it blocked took its last HP, so it staggers, sinks to its knees and drops face down.
+                if (f.KoFrame < rules.CollapseFrames)
+                    return MoveTimeline.Segment(rules.CollapseFrames, TimelineKeys("die"), LyingAs(true)).At(f.KoFrame, entry ?? Stance);
+                return Landing(rules, f.KoFrame - rules.CollapseFrames, true);
+            }
             if (f.KoFrame < rules.FallFrames) return Falling(rules, f.KoFrame, entry, false);
             return Landing(rules, f.KoFrame - rules.FallFrames);
         }
@@ -1215,8 +1249,10 @@ namespace Shaolin36.Core.Poses
         {
             int total = Math.Max(1, f.GetUpTotalFrames);
             var keys = TimelineKeys(Facing(f.FaceDown, f.RisesNaturally ? "rise" : "kipup"));
-            if (keys.Count == 0) return Pose.Blend(LyingAs(f.FaceDown), Stance, Pose.Ease((f.GetUpFrame + 1) * 1000 / total));
-            return MoveTimeline.Segment(total, keys, Stance).At(f.GetUpFrame, entry ?? LyingAs(f.FaceDown));
+            // Still dizzy (a broken stun gauge): it gets up into the slump, not its guard.
+            var end = After(f, total - f.GetUpFrame);
+            if (keys.Count == 0) return Pose.Blend(LyingAs(f.FaceDown), end, Pose.Ease((f.GetUpFrame + 1) * 1000 / total));
+            return MoveTimeline.Segment(total, keys, end).At(f.GetUpFrame, entry ?? LyingAs(f.FaceDown));
         }
 
         /// <summary>
@@ -1289,32 +1325,57 @@ namespace Shaolin36.Core.Poses
 
         /// <summary>
         /// Reeling from a hit (Chan, Dec 2026; look only): its reaction snaps in on the hit and plays over the hitstun, easing
-        /// back into the stance by its end. Slammed into a wall: "wall@p" from that frame. A push of pushback_min or more:
+        /// back into the stance (<see cref="ReactionLine"/>). Slammed into a wall: "wall@p" from that frame. A push of pushback_min or more:
         /// "pushback@p", the stumble back. Else the reaction for the hit's height, weight and side (mirrored for the attacker's
         /// left). Without keys for it, "hitstun.&lt;height&gt;" held.
         /// </summary>
-        private Pose Reaction(Fighter f, Pose? entry)
+        private Pose Reaction(Fighter f, Pose? entry, int tail)
         {
-            int total = Math.Max(1, f.StunTotalFrames), frame = f.StunTotalFrames - f.StunFramesLeft;
-            if (f.WallFrame >= 0 && HasTimeline("wall") && frame >= f.WallFrame)
-            {
-                var hit = f.WallFrame > 0 ? ReactionAt(f, f.WallFrame - 1, total, entry) : entry ?? Stance;
-                var keys = TimelineKeys("wall");
-                if (f.LastHitSide == HitSide.Left) keys = Mirrored(keys);
-                return MoveTimeline.Segment(Math.Max(1, total - f.WallFrame), keys, Stance).At(frame - f.WallFrame, hit);
-            }
-            return ReactionAt(f, frame, total, entry);
+            var line = ReactionLine(f, entry, tail, out var from, out int frame);
+            return line == null ? HeldReaction(f) : line.At(frame, from);
         }
 
-        private Pose ReactionAt(Fighter f, int frame, int total, Pose? entry)
+        /// <summary>A reaction with no timeline: the stumble of a broken poise, or the height's reel, held.</summary>
+        private Pose HeldReaction(Fighter f) => (f.LastHitStumbled ? Find("stumble") : null) ?? Reeling(f.LastHitHeight);
+
+        /// <summary>
+        /// The reaction playing on a fighter in hitstun, the pose it started from and the frame it is on; null if it just holds a
+        /// pose. It reaches the stance <paramref name="tail"/> frames after the hitstun, so the arms ease back instead of
+        /// snapping; dizzy once it's over (<see cref="Fighter.IsStunDizzy"/>), it sinks into the dizzy's slump instead.
+        /// </summary>
+        public MoveTimeline? ReactionLine(Fighter f, Pose? entry, int tail, out Pose from, out int frame)
+        {
+            int total = Math.Max(1, f.StunTotalFrames);
+            from = entry ?? Stance;
+            frame = f.StunTotalFrames - f.StunFramesLeft;
+            if (f.LastHitStumbled) return null;
+            var end = After(f, f.StunFramesLeft);
+            var hit = HitLine(f, total, tail, end);
+            if (f.WallFrame < 0 || !HasTimeline("wall") || frame < f.WallFrame) return hit;
+            if (f.WallFrame > 0) from = hit == null ? Reeling(f.LastHitHeight) : hit.At(f.WallFrame - 1, from);
+            var keys = TimelineKeys("wall");
+            if (f.LastHitSide == HitSide.Left) keys = Mirrored(keys);
+            frame -= f.WallFrame;
+            return MoveTimeline.Segment(Math.Max(1, total - f.WallFrame), keys, end, tail);
+        }
+
+        private MoveTimeline? HitLine(Fighter f, int total, int tail, Pose end)
         {
             var keys = f.LastHitPushedBack && HasTimeline("pushback")
                 ? TimelineKeys("pushback")
                 : TimelineKeys(ReactionName(f.LastHitHeight, f.LastHitWeight, f.LastHitSide));
-            if (keys.Count == 0) return Reeling(f.LastHitHeight);
+            if (keys.Count == 0) return null;
+            // Dizzy next: the push-back never catches its balance (its last key raises the guard again), it just sinks.
+            if (keys == TimelineKeys("pushback") && keys.Count > 1 && !ReferenceEquals(end, Stance)) keys = keys.Take(keys.Count - 1).ToArray();
             if (f.LastHitSide == HitSide.Left) keys = Mirrored(keys);
-            return MoveTimeline.Segment(total, keys, Stance).At(frame, entry ?? Stance);
+            return MoveTimeline.Segment(total, keys, end, tail);
         }
+
+        /// <summary>
+        /// What a fighter settles into once whatever holds it is over, <paramref name="left"/> frames from now: the stance, or the
+        /// dizzy's slump if its stun gauge is broken and time will still be left.
+        /// </summary>
+        private Pose After(Fighter f, int left) => HasDizzy && f.DizzyFramesLeft > left ? Slump : Stance;
 
         /// <summary>A grab break-out (Chan): a quick step back ("step") and straight into the stance, over the recoil.</summary>
         private Pose StepBack(Fighter f, Pose? entry)

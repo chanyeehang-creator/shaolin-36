@@ -609,7 +609,7 @@ public partial class Arena : Node3D
         // The head's lock on the opponent (look only; the head_lock moves, 扫堂腿): both fighters look at each other (Place).
         var m = new Mannequin
         {
-            Name = name, JogStrideCm = _rules.JogStride, RunStrideCm = _rules.RunStride, RunStopFrames = _rules.RunStopFrames, GuardLockSteps = _rules.GuardLockSteps, GuardLockTurn = _rules.GuardLockTurn,
+            Name = name, JogStrideCm = _rules.JogStride, RunStrideCm = _rules.RunStride, RunStopFrames = _rules.RunStopFrames, HitReturnFrames = _rules.HitReturnFrames, GuardLockSteps = _rules.GuardLockSteps, GuardLockTurn = _rules.GuardLockTurn,
             HeadLockTurn = _rules.HeadLockTurn, HeadLockBehind = _rules.HeadLockBehind,
         };
         AddChild(m);

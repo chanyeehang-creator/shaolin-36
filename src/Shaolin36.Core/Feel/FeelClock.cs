@@ -39,7 +39,7 @@ namespace Shaolin36.Core.Feel
             switch (hit.Parry)
             {
                 case ParryOutcome.PerfectParry: return FeelEvent.PerfectParry;
-                case ParryOutcome.Parried: return FeelEvent.Block;
+                case ParryOutcome.Parried: return hit.DefenderHpAfter == 0 && hit.Damage > 0 ? FeelEvent.Ko : FeelEvent.Block; // (a heavy blow's damage through the block)
             }
             switch (hit.Clash)
             {

@@ -56,6 +56,21 @@ public partial class InkShots : Node
             GetTree().Quit(await Mixed(true) & await Mixed(false) ? 0 : 1);
             return;
         }
+        if (_only.Contains("reel"))
+        {
+            GetTree().Quit(await Reeling() ? 0 : 1);
+            return;
+        }
+        if (_only.Contains("after_hit"))
+        {
+            GetTree().Quit(await AfterHit("dizzy") & await AfterHit("tough") & await AfterHit("stand") & await AfterHit("walk") ? 0 : 1);
+            return;
+        }
+        if (_only.Contains("last_block"))
+        {
+            GetTree().Quit(await LastBlock("timed_parry") & await LastBlock("yingqi_gong") ? 0 : 1);
+            return;
+        }
         if (_only.Contains("air"))
         {
             GetTree().Quit(await InTheAir() ? 0 : 1);
@@ -213,6 +228,107 @@ public partial class InkShots : Node
         arena.QueueFree();
         await Frames(2);
         return landed == 3;
+    }
+
+    /// <summary>("reel") The hit reactions as a fight shows them: strikes at every height and weight on the practice dummy, a picture a few frames after each lands.</summary>
+    private async Task<bool> Reeling()
+    {
+        bool all = true;
+        string folder = System.IO.Path.Combine(_folder, "reel");
+        System.IO.Directory.CreateDirectory(folder);
+        foreach (string id in new[] { "luohan_quan_1", "tiesha_zhang", "fengxue", "huxing_quan_1", "saotang_tui_1", "hexing_quan_1" })
+        {
+            var arena = _makeArena();
+            arena.Script = d => new ShotInput(d.Tick >= 30 && d.Tick % 14 == 0 ? SlotInput.Press(Slot.Triangle) : SlotInput.None, MoveInput.None, SlotInput.None, MoveInput.None);
+            _view.AddChild(arena);
+            arena.ShotFoeTier = "medium";
+            arena.ShotPractice("dummy", (Slot.Triangle, id));
+            arena.ShotStand((-52, 0), (52, 0));
+            int landed = 0, taken = 0, wait = 0;
+            for (int i = 0; i < 260; i++)
+            {
+                await Frames(1);
+                var hits = arena.ShotDuel.Hits;
+                if (hits.Count > landed) { landed = hits.Count; wait = 5; }
+                else if (wait > 0 && --wait == 0 && taken < 4)
+                {
+                    var two = arena.ShotDuel.Two;
+                    Grab().SavePng(System.IO.Path.Combine(folder, $"{id}_{++taken}.{two.LastHitHeight}.{two.LastHitWeight}.{two.LastHitSide}.png"));
+                }
+            }
+            all &= taken > 0;
+            GD.Print($"ink-shots: reel: {id}: {landed} hit(s), {taken} picture(s)");
+            arena.QueueFree();
+            await Frames(2);
+        }
+        return all;
+    }
+
+    /// <summary>
+    /// ("after_hit") What follows a hit: the arms easing back into the stance standing still or walking off at once, and a broken
+    /// stun gauge's dizzy with a second blow landing in it, on an enemy with poise left too ("tough"): a picture every 4th frame from the first hit.
+    /// </summary>
+    private async Task<bool> AfterHit(string what)
+    {
+        var arena = _makeArena();
+        arena.Script = d => new ShotInput(d.Tick == 30 || (what is "dizzy" or "tough") && d.Tick == 150 ? SlotInput.Press(Slot.Triangle) : SlotInput.None, MoveInput.None,
+            SlotInput.None, what == "walk" && d.Hits.Count > 0 ? MoveInput.WalkBack : MoveInput.None);
+        _view.AddChild(arena);
+        arena.ShotFoeTier = "medium";
+        arena.ShotSideOn = true;
+        arena.ShotPractice("dummy", (Slot.Triangle, "luohan_quan_4"));
+        arena.ShotStand((-50, 0), (50, 0));
+        if (what == "tough") arena.ShotDuel.Two.SetPoise(50, 30);
+        if (what is "dizzy" or "tough") arena.ShotDuel.Two.TakeStunDamage(arena.ShotDuel.Two.MaxStunGauge - 1);
+        for (int i = 0; i < 120 && arena.ShotDuel.Hits.Count == 0; i++) await Frames(1);
+        bool hit = arena.ShotDuel.Hits.Count > 0;
+        string folder = System.IO.Path.Combine(_folder, "after_hit_" + what);
+        System.IO.Directory.CreateDirectory(folder);
+        for (int i = 0; hit && i < (what is "dizzy" or "tough" ? 280 : 100); i++)
+        {
+            if (i % 4 == 0) Grab().SavePng(System.IO.Path.Combine(folder, $"{i:000}.{arena.ShotDuel.Two.State}.png"));
+            await Frames(1);
+        }
+        GD.Print($"ink-shots: after_hit: {what}: {arena.ShotDuel.Hits.Count} hit(s)");
+        arena.QueueFree();
+        await Frames(2);
+        return hit;
+    }
+
+    /// <summary>("last_block") An opponent on its last HP blocks 铁砂掌 with <paramref name="defence"/>, and the damage that comes through knocks it out: a picture every 8th frame.</summary>
+    private async Task<bool> LastBlock(string defence)
+    {
+        for (int press = 36; press > 0; press -= 3)
+        {
+            var arena = _makeArena();
+            int at = 30 + press;
+            arena.Script = d => new ShotInput(d.Tick == 30 ? SlotInput.Press(Slot.Triangle) : SlotInput.None, MoveInput.None,
+                d.Tick == at ? SlotInput.Press(Slot.R1) : d.Tick > at ? SlotInput.Hold(Slot.R1) : SlotInput.None, MoveInput.None);
+            _view.AddChild(arena);
+            arena.ShotFoeTier = "skillful";
+            arena.ShotSideOn = _only.Contains("side");
+            arena.ShotPractice("dummy", (Slot.Triangle, "tiesha_zhang"), (Slot.R1, defence));
+            arena.ShotStand((-55, 0), (55, 0));
+            arena.ShotDuel.Two.TakeHit(arena.ShotDuel.Two.Hp - 1, 0);
+            for (int i = 0; i < 100 && !arena.ShotDuel.IsOver; i++) await Frames(1);
+            bool blocked = arena.ShotDuel.Two.Collapses;
+            if (blocked)
+            {
+                string folder = System.IO.Path.Combine(_folder, "last_block_" + defence);
+                System.IO.Directory.CreateDirectory(folder);
+                for (int i = 0; i < 176; i++)
+                {
+                    if (i % 8 == 0) Grab().SavePng(System.IO.Path.Combine(folder, $"{i:000}.png"));
+                    await Frames(1);
+                }
+                GD.Print($"ink-shots: last_block: {defence}: {arena.ShotDuel.Two.KoFrame} frames after the knockout");
+            }
+            arena.QueueFree();
+            await Frames(2);
+            if (blocked) return true;
+        }
+        GD.PushError($"ink-shots: last_block: {defence} never blocked the last blow");
+        return false;
     }
 
     /// <summary>

@@ -211,7 +211,9 @@ public class FeelTests
     public void A_parried_or_clashed_strike_on_zero_hp_is_not_a_ko()
     {
         // Only a strike that lands can finish the fight.
-        Assert.Equal(FeelEvent.Block, FeelCue.Classify(Strike(Jab1, hpAfter: 0, parry: ParryOutcome.Parried)));
+        Assert.Equal(FeelEvent.Block, FeelCue.Classify(new HitEvent(0, Side.One, Jab1, 0, 0, 0, parry: ParryOutcome.Parried)));
+        // A heavy blow's damage through the block can (Chan, 2026-12-24).
+        Assert.Equal(FeelEvent.Ko, FeelCue.Classify(Strike(Heavy, hpAfter: 0, parry: ParryOutcome.Parried)));
         Assert.Equal(FeelEvent.ClashRecoil, FeelCue.Classify(Strike(Jab1, hpAfter: 0, clash: ClashOutcome.BothRecoil)));
     }
 

@@ -63,6 +63,9 @@ namespace Shaolin36.Core.Poses
         /// <summary>How many key poses the timeline has, counting the entry and any holds.</summary>
         public int Count => _frames.Count;
 
+        /// <summary>The frame the last key is reached on.</summary>
+        public int EndFrame => _frames[_frames.Count - 1];
+
         /// <summary>The frame key <paramref name="i"/> is reached on (the entry is at -1).</summary>
         public int FrameOf(int i) => _frames[i];
 
@@ -132,16 +135,17 @@ namespace Shaolin36.Core.Poses
         /// when it began (the entry, given to <see cref="At"/>), or snaps to a key at 0% on its first frame (a strike); keys at
         /// p% are reached (length × p / 100) frames in, like recovery keys. With <paramref name="end"/> it settles into that
         /// pose on its last frame (the stance, after a throw); without, its last key is held to the end (a hold waiting for
-        /// the next tap). A key that repeats the one before it holds still between them, as in a move.
+        /// the next tap). A key that repeats the one before it holds still between them, as in a move. With a <paramref name="tail"/> it reaches the end
+        /// pose that many frames after the stretch (a hit reaction easing on once the fighter is free); the keys keep their frames.
         /// </summary>
-        public static MoveTimeline Segment(int length, IReadOnlyList<MoveKey> keys, Pose? end = null)
+        public static MoveTimeline Segment(int length, IReadOnlyList<MoveKey> keys, Pose? end = null, int tail = 0)
         {
             var m = new MoveTimeline();
             m.Add(-1, null, true);
             if (length < 1) return m;
             int latest = end != null && length > 1 ? length - 2 : length - 1;
             foreach (var k in keys) m.Add(k.Percent == 0 ? 0 : Math.Max(0, (length * k.Percent + 99) / 100 - 1), k.Pose, false, latest);
-            if (end != null) m.Add(length - 1, end, true, length - 1);
+            if (end != null) m.Add(length - 1 + tail, end, true, length - 1 + tail);
             else if (keys.Count > 0) m.HoldTo(length - 1, true);
             m.MarkHolds();
             return m;
