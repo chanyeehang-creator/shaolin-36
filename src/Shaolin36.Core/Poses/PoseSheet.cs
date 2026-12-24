@@ -593,6 +593,24 @@ namespace Shaolin36.Core.Poses
 
         public Pose Stance { get; }
 
+        /// <summary>An opponent's own idle stance is a pose called "stance.&lt;name&gt;" (Chan, 2026-12-24: only the hero stands in his 起式).</summary>
+        public const string StancePrefix = "stance.";
+
+        private readonly Dictionary<string, PoseSheet> _stances = new Dictionary<string, PoseSheet>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// This sheet for a fighter that stands in "stance.&lt;name&gt;": the same keys, but every move, walk, step and reaction
+        /// starts from and eases back into that stance. This sheet itself when there is no such pose. Made once per name.
+        /// </summary>
+        public PoseSheet WithStance(string name)
+        {
+            if (_stances.TryGetValue(name, out var sheet)) return sheet;
+            var own = Find(StancePrefix + name);
+            sheet = own == null ? this : new PoseSheet(_poses.Values.Select(p => p.Name.Equals("stance", StringComparison.OrdinalIgnoreCase) ? own.Named("stance") : p));
+            _stances[name] = sheet;
+            return sheet;
+        }
+
         public Pose? Find(string name) => _poses.TryGetValue(name, out var p) ? p : null;
 
         private Pose Base(string name) => Find(name) ?? Stance;
@@ -921,6 +939,7 @@ namespace Shaolin36.Core.Poses
             {
                 // The state poses with a dot in their name ("hitstun.high") aren't move keys.
                 if (Array.IndexOf(OptionalBasePoses, name.ToLowerInvariant()) >= 0) continue;
+                if (name.StartsWith(StancePrefix, StringComparison.OrdinalIgnoreCase) && name.Length > StancePrefix.Length) continue;
                 var jogKey = TryParseJogKey(name, out _);
                 if (jogKey == KeyName.BadPercent) errors.Add($"pose '{name}': a jog key needs its share of the cycle, @0 to @99, like 'jog@25'");
                 if (jogKey != KeyName.NotAMoveKey) continue;

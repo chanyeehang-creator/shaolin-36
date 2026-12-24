@@ -8346,3 +8346,75 @@ huhe_shuangxing_3.recovery@78,leg_l,45,-10,0
 huhe_shuangxing_3.recovery@78,knee_l,68,0,4
 huhe_shuangxing_3.recovery@78,hand_r,-22,64,4,stance_r
 huhe_shuangxing_3.recovery@78,hand_l,0,-64,0,stance_l
+# ---- the enemies' own idle stances (Chan, 2026-12-24): stance.<enemy>, look only; the 起式 is the hero's alone. Chan's picks.
+# easy 莽僧: a brawler, fists up
+stance.easy,hips,14,-22,0
+stance.easy,chest,10,0,0
+stance.easy,head,-14,18,0
+stance.easy,arm_r,40,45,30
+stance.easy,elbow_r,80,0,0
+stance.easy,arm_l,40,0,40
+stance.easy,elbow_l,70,0,0
+stance.easy,leg_r,-14,-30,8
+stance.easy,knee_r,30,0,0
+stance.easy,leg_l,38,-14,4
+stance.easy,knee_l,44,0,0
+stance.easy,hand_r,0,50,0,fist
+stance.easy,hand_l,0,50,0,fist
+# thin 鼠头僧: side on, ready to bolt
+stance.thin,hips,-4,-58,0
+stance.thin,chest,8,0,0
+stance.thin,head,-4,52,0
+stance.thin,arm_r,0,75,20
+stance.thin,elbow_r,100,0,0
+stance.thin,arm_l,0,-45,10
+stance.thin,elbow_l,90,0,0
+stance.thin,leg_r,26,-26,16
+stance.thin,knee_r,58,0,0
+stance.thin,leg_l,20,-6,20
+stance.thin,knee_l,24,0,0
+stance.thin,hand_r,0,10,0,palm
+stance.thin,hand_l,-30,20,0,open
+# medium 巨僧: a wall, chest out
+stance.medium,hips,0,0,0
+stance.medium,chest,-6,0,0
+stance.medium,head,8,0,0
+stance.medium,arm_r,-20,45,20
+stance.medium,elbow_r,20,0,0
+stance.medium,arm_l,-20,45,20
+stance.medium,elbow_l,20,0,0
+stance.medium,leg_r,4,-36,16
+stance.medium,knee_r,10,0,0
+stance.medium,leg_l,10,-36,16
+stance.medium,knee_l,14,0,0
+stance.medium,hand_r,0,70,0,fist
+stance.medium,hand_l,0,70,0,fist
+# skillful 修行僧: 剑指, with the straightened fingers of the 点穴 moves
+stance.skillful,hips,4,-46,0
+stance.skillful,chest,0,-4,0
+stance.skillful,head,0,46,0
+stance.skillful,arm_r,10,75,40
+stance.skillful,elbow_r,80,0,0
+stance.skillful,arm_l,20,-30,30
+stance.skillful,elbow_l,110,0,0
+stance.skillful,leg_r,18,-34,12
+stance.skillful,knee_r,48,0,0
+stance.skillful,leg_l,38,-8,8
+stance.skillful,knee_l,42,0,0
+stance.skillful,hand_r,0,65,0,fengxue_strike_100_r
+stance.skillful,hand_l,0,90,0,wuxiang_zhi_2_strike_l
+# boss 方丈: hands back, side on (the arms little twisted, or the cloak juts out)
+stance.boss,hips,0,-48,0
+stance.boss,chest,-5,0,0
+stance.boss,head,4,44,0
+stance.boss,arm_r,-25,80,-5
+stance.boss,elbow_r,60,0,0
+stance.boss,arm_l,-20,45,10
+stance.boss,elbow_l,35,0,0
+stance.boss,leg_r,0,-30,8
+stance.boss,knee_r,6,0,0
+stance.boss,leg_l,10,-10,8
+stance.boss,knee_l,12,0,0
+stance.boss,hand_r,0,60,0,palm
+stance.boss,hand_l,0,60,0,fist
+# ---- end of the enemies' stances

@@ -1883,7 +1883,9 @@ public partial class Arena : Node3D
         var other = side == Side.One ? _opponent : _player;
         body.Grip = grip.Permille > 0 ? (other.GripPoint(grip.Hand, grip.ToHand, grip.ToPermille / 1000f), grip.Arm, grip.Permille / 1000f) : null;
         // Chan's guard hand lock: as you walk in your stance, your guard hand slowly turns to point at the opponent's head.
-        body.Show(f, _poses, side == Side.One ? _opponent.HeadCentre : null, (side == Side.One ? _opponent : _player).HeadCentre);
+        // An opponent stands in its own stance (poses.csv "stance.<tier>"; Chan: only the hero has his 起式).
+        var poses = side == Side.One ? _poses : _poses.WithStance(OpponentTier() ?? "");
+        body.Show(f, poses, side == Side.One ? _opponent.HeadCentre : null, (side == Side.One ? _opponent : _player).HeadCentre);
         // A wind-up is read from the body alone: nothing is tinted and nothing is drawn round it (Chan, 2026-12-20).
         if (_stateColours)
         {

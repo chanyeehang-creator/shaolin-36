@@ -37,6 +37,51 @@ namespace Shaolin36.Core.Runs
             "starters", "enemy_first", "enemy_waigong", "first_doors_a", "first_doors_b",
         };
 
+        /// <summary>
+        /// What sets one ordinary enemy apart from another (Chan, 2026-12-24), as "brain:value" pairs: its HP and damage in percent,
+        /// its poise and the categories its moves come from (joined by +). Optional; a brain not named is as its door makes it.
+        /// Mini bosses and the boss never use them.
+        /// </summary>
+        public static readonly string[] OptionalTextKeys = { "brain_hp_pct", "brain_damage_pct", "brain_poise", "brain_moves" };
+
+        private string? OfBrain(string key, string brain)
+        {
+            if (!_texts.TryGetValue(key, out var pairs)) return null;
+            foreach (var p in pairs)
+                if (p.StartsWith(brain + ":", StringComparison.Ordinal)) return p.Substring(brain.Length + 1);
+            return null;
+        }
+
+        private int PctOfBrain(string key, string brain) =>
+            int.TryParse(OfBrain(key, brain), NumberStyles.None, CultureInfo.InvariantCulture, out int v) ? v : 100;
+
+        /// <summary>The HP of an ordinary enemy with this brain, percent of its chamber's.</summary>
+        public int HpPctOf(string brain) => PctOfBrain("brain_hp_pct", brain);
+        /// <summary>The damage of its moves, percent of yours.</summary>
+        public int DamagePctOf(string brain) => PctOfBrain("brain_damage_pct", brain);
+        /// <summary>Its poise, or null for its door's.</summary>
+        public Weight? PoiseOfBrain(string brain) => BrainCsv.TryParsePoise(OfBrain("brain_poise", brain) ?? "", out var p) ? p : (Weight?)null;
+        /// <summary>The categories its moves beside its 外功 come from, or null for any.</summary>
+        public IReadOnlyList<Category>? MovesOfBrain(string brain) =>
+            OfBrain("brain_moves", brain)?.Split('+').Select(c => Enum.TryParse<Category>(c, true, out var v) ? (Category?)v : null)
+                .Where(c => c != null).Select(c => c!.Value).ToList();
+
+        private void CheckBrains(BrainSheet brains, List<string> errors)
+        {
+            foreach (var key in OptionalTextKeys)
+                if (_texts.TryGetValue(key, out var pairs))
+                    foreach (var p in pairs)
+                    {
+                        int at = p.IndexOf(':');
+                        string id = at < 0 ? p : p.Substring(0, at), value = at < 0 ? "" : p.Substring(at + 1);
+                        if (brains.Find(id) == null) errors.Add($"{key}: no brain '{id}' in brains.csv");
+                        bool ok = key == "brain_poise" ? BrainCsv.TryParsePoise(value, out _)
+                            : key == "brain_moves" ? value.Split('+').All(c => Enum.TryParse<Category>(c, true, out _))
+                            : int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int v) && v >= 10 && v <= 500;
+                        if (!ok) errors.Add($"{key}: '{p}' needs {(key == "brain_poise" ? "light, medium or heavy" : key == "brain_moves" ? "categories joined by +" : "a percent from 10 to 500")} after the colon");
+                    }
+        }
+
         private readonly Dictionary<string, int> _numbers;
         private readonly Dictionary<string, string[]> _texts;
 
@@ -53,6 +98,7 @@ namespace Shaolin36.Core.Runs
             foreach (var k in NumberKeys) n[k] = numbers[k];
             var t = new Dictionary<string, string[]>(StringComparer.Ordinal);
             foreach (var k in TextKeys) t[k] = Split(texts[k]);
+            foreach (var k in OptionalTextKeys) if (texts.TryGetValue(k, out var own)) t[k] = Split(own);
             return new RunSheet(n, t);
         }
 
@@ -273,6 +319,7 @@ namespace Shaolin36.Core.Runs
                     if (book.Find(id) == null) errors.Add($"{key}: no technique '{id}' in techniques.csv");
                     else if (book.IsFollowUp(id)) errors.Add($"{key}: '{id}' is a later hit of a string or a jump's air move, never on a button");
             }
+            CheckBrains(brains, errors);
             Ids("starters", Starters);
             Ids("enemy_first", new[] { EnemyFirst });
             Ids("enemy_waigong", EnemyWaigong);
@@ -356,7 +403,7 @@ namespace Shaolin36.Core.Runs
             var errors = new List<string>();
             var lines = CsvText.SplitLines(text);
             var numberKeys = new HashSet<string>(RunSheet.NumberKeys, StringComparer.Ordinal);
-            var textKeys = new HashSet<string>(RunSheet.TextKeys, StringComparer.Ordinal);
+            var textKeys = new HashSet<string>(RunSheet.TextKeys.Concat(RunSheet.OptionalTextKeys), StringComparer.Ordinal);
             var numbers = new Dictionary<string, int>(StringComparer.Ordinal);
             var texts = new Dictionary<string, string[]>(StringComparer.Ordinal);
             var lineOf = new Dictionary<string, int>(StringComparer.Ordinal);

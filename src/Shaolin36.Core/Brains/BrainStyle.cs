@@ -18,8 +18,13 @@ namespace Shaolin36.Core.Brains
         public BrainStyle(string id, string name, int reaction, int thinkEvery, int aggression, int punish, int chain,
             int parry, int perfect, int step, int circle, int restBelow, int heavy, int guess = 0, int heal = 0, int grab = 0, int clash = 0, int breakOut = 0, int relock = 0,
             int getUpMin = 0, int getUpMax = 0, int stepInPause = 0, int crossChain = 0, int escapeHits = 0, int escapeHitsFree = 0, int downHit = 0,
-            Weight poise = Weight.Light, int charge = 0, int size = 100, int observe = 0, int backOff = 100)
+            Weight poise = Weight.Light, int charge = 0, int size = 100, int observe = 0, int backOff = 100, int walk = 100, int flee = 0)
         {
+            if (walk < Fighter.MinWalkPct || walk > Fighter.MaxWalkPct)
+                throw new ArgumentOutOfRangeException(nameof(walk), walk, $"a walking speed from {Fighter.MinWalkPct} to {Fighter.MaxWalkPct}%");
+            Walk = walk;
+            if (flee < 0 || flee > 100) throw new ArgumentOutOfRangeException(nameof(flee), flee, "a chance from 0 to 100%");
+            Flee = flee;
             if (backOff < 0 || backOff > 100) throw new ArgumentOutOfRangeException(nameof(backOff), backOff, "a chance from 0 to 100%");
             BackOff = backOff;
             if (observe < 0 || observe > MaxObserve) throw new ArgumentOutOfRangeException(nameof(observe), observe, $"from 0 to {MaxObserve} frames");
@@ -172,6 +177,12 @@ namespace Shaolin36.Core.Brains
         /// </summary>
         public int BackOff { get; }
 
+        /// <summary>How fast it walks in a fight, percent of your speed (Chan, 2026-12-24: 巨僧 is slow). Its quick steps are as yours.</summary>
+        public int Walk { get; }
+
+        /// <summary>Backing off after its own attack, the chance (0-100) it runs with a quick step back instead of walking (Chan, 2026-12-24: 鼠头僧).</summary>
+        public int Flee { get; }
+
         /// <summary>Longest step-in pause the sheet allows: 1 s.</summary>
         public const int MaxStepInPause = 60;
 
@@ -241,7 +252,7 @@ namespace Shaolin36.Core.Brains
         };
 
         /// <summary>Columns a sheet may leave out (an empty or missing cell is 0).</summary>
-        public static readonly string[] OptionalColumns = { "heal", "grab", "clash", "break", "relock", "get_up_min", "get_up_max", "step_in_pause", "cross_chain", "escape_hits", "escape_hits_free", "down_hit", "poise", "charge", "size", "observe", "back_off" };
+        public static readonly string[] OptionalColumns = { "heal", "grab", "clash", "break", "relock", "get_up_min", "get_up_max", "step_in_pause", "cross_chain", "escape_hits", "escape_hits_free", "down_hit", "poise", "charge", "size", "observe", "back_off", "walk", "flee" };
 
         private readonly List<BrainStyle> _styles;
 
@@ -367,6 +378,8 @@ namespace Shaolin36.Core.Brains
                 int size = Cell("size").Length == 0 ? 100 : Number("size", Fighter.MinSizePct, Fighter.MaxSizePct, "% of your size");
                 int observe = Cell("observe").Length == 0 ? 0 : Number("observe", 0, BrainStyle.MaxObserve, " frames");
                 int backOff = Cell("back_off").Length == 0 ? 100 : Number("back_off", 0, 100, "%");
+                int walk = Cell("walk").Length == 0 ? 100 : Number("walk", Fighter.MinWalkPct, Fighter.MaxWalkPct, "% of your walking speed");
+                int flee = Cell("flee").Length == 0 ? 0 : Pct("flee");
                 var poise = Weight.Light;
                 var poiseCell = Cell("poise");
                 if (poiseCell.Length > 0 && !PoiseNames.TryGetValue(poiseCell, out poise))
@@ -384,7 +397,7 @@ namespace Shaolin36.Core.Brains
                 if (ok)
                     styles.Add(new BrainStyle(id, name.Length > 0 ? name : id, reaction, thinkEvery, aggression, punish, chain,
                         parry, perfect, step, circle, restBelow, heavy, guess, heal, grab, clash, breakOut, relock, getUpMin, getUpMax, stepInPause,
-                        crossChain, escapeHits, escapeHitsFree, downHit, poise, charge, size, observe, backOff));
+                        crossChain, escapeHits, escapeHitsFree, downHit, poise, charge, size, observe, backOff, walk, flee));
             }
 
             if (errors.Count == 0 && styles.Count == 0) errors.Add($"line {lines.Count}: no brain rows, expected at least one");

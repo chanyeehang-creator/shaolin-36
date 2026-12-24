@@ -771,28 +771,43 @@ namespace Shaolin36.Core.Runs
             var tier = n >= Sheet.Fights ? EnemyTier.Boss : door.Tier;
             bool boss = tier == EnemyTier.Boss;
             bool miniboss = tier == EnemyTier.Miniboss;
-            var loadout = new Loadout(_book);
+            // What its kind is like (Chan, 2026-12-24): HP, damage, poise and the categories it knows. Mini bosses and the boss as they were.
+            string brain = PickBrain(tier, n);
+            bool ordinary = !boss && !miniboss;
+            var book = _book;
+            int damage = ordinary ? Sheet.DamagePctOf(brain) : 100;
+            if (damage != 100)
+            {
+                var weaker = new[] { new UpgradeEffect("damage_pct", damage) };
+                book = new TechniqueBook(_book.All.Select(t => t.Damage > 0 ? TechniqueUpgrades.Apply(t, weaker) : t));
+            }
+            Technique Own(Technique t) => book.Find(t.Id) ?? t;
+            var knows = ordinary ? Sheet.MovesOfBrain(brain) : null;
+            var loadout = new Loadout(book);
             var waigong = n < Sheet.EnemyTigerFrom
                 ? Need(Sheet.EnemyFirst)
                 : Need(Sheet.EnemyWaigong[_dice.Below(Sheet.EnemyWaigong.Count)]);
-            loadout.Assign(Slot.Square, waigong);
+            loadout.Assign(Slot.Square, Own(waigong));
 
             int count = Sheet.EnemyMoves(tier, n);
             var others = _pool.Where(t => t.Category != Category.Waigong).ToList();
             Shuffle(others);
+            // Left out after the shuffle, so who it is changes no other roll of the run.
+            if (knows != null) others.RemoveAll(t => !knows.Contains(t.Category));
             var free = Slots.All.Where(s => s != Slot.Square).ToList();
             Shuffle(free);
-            for (int i = 0; i < count - 1 && i < others.Count && i < free.Count; i++) loadout.Assign(free[i], others[i]);
+            for (int i = 0; i < count - 1 && i < others.Count && i < free.Count; i++) loadout.Assign(free[i], Own(others[i]));
 
             int hp = boss ? Sheet.BossHp : Sheet.EnemyHp + (n - 1) * Sheet.EnemyHpStep + (miniboss ? Sheet.MinibossHpBonus : 0);
+            if (ordinary) hp = Math.Max(1, hp * Sheet.HpPctOf(brain) / 100);
             // Chan's stun gauge: an enemy has no stamina; a harder tier's gauge is bigger (rare 1.5x, mini boss 2x, boss 3x).
             int stun = Sheet.StunOf(tier);
             int enemyQi = Math.Min(Sheet.EnemyQi, _rules.QiMax);
             var stats = FighterStats.Enemy(hp, hp, stun, enemyQi, Math.Min(Sheet.EnemyQiStart, enemyQi));
             int opening = miniboss ? Sheet.MinibossOpening : boss ? Sheet.BossOpening : 0;
             int stepEscape = miniboss ? Sheet.MinibossStepEscape : boss ? Sheet.BossStepEscape : 0;
-            return new EnemyPlan(n, boss, miniboss, loadout, stats, PickBrain(tier, n), unchecked(Seed * 100 + n), opening, stepEscape, tier,
-                boss ? Sheet.BossEscapeHits : (int?)null, boss ? Sheet.BossEscapeHitsFree : (int?)null, Sheet.PoiseOf(tier, n));
+            return new EnemyPlan(n, boss, miniboss, loadout, stats, brain, unchecked(Seed * 100 + n), opening, stepEscape, tier,
+                boss ? Sheet.BossEscapeHits : (int?)null, boss ? Sheet.BossEscapeHitsFree : (int?)null, (ordinary ? Sheet.PoiseOfBrain(brain) : null) ?? Sheet.PoiseOf(tier, n));
         }
 
         /// <summary>

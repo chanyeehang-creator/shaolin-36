@@ -2180,6 +2180,7 @@ namespace Shaolin36.Core.Combat
             // you walk forward, so you can catch them), crippled by 无相劫指's movement lock, the stick only part way over.
             double pct = f.IsExhausted && !f.WalksFullSpeedExhausted ? Rules.ExhaustedWalkPct : 100;
             if (input.Forward < 0) pct = pct * f.WalkBackPct / 100.0;
+            if (f.WalkPct != 100) pct = pct * f.WalkPct / 100.0;
             if (f.IsCrippled) pct = pct * Rules.CrippleWalkPct / 100.0;
             // 佛心法 Lv3 B: fast walking.
             if (f.IsHasted) pct = pct * Rules.HasteWalkPct / 100.0;

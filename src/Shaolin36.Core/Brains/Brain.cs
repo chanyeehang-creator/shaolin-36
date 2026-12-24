@@ -169,6 +169,7 @@ namespace Shaolin36.Core.Brains
         private Slot? _planned;                    // the attack (or grab) it decided to go in with, or null while it watches
         private bool _resetting;                   // its own attack is over: backing off to its watch distance before it watches
         private int _backOffFor = int.MinValue;   // the attack (its first tick) the back-off below was decided for
+        private bool _fleeRolled;                  // backing off, it has decided whether to run (BrainStyle.Flee)
         private bool _backingOff;                  // after that attack it backs off (BrainStyle.BackOff)
         private FloorPoint? _foeLastPosition;      // where the other fighter stood on the tick before
         private bool _pauseArmed = true;           // the next time you come in on it in its reach, it pauses
@@ -750,9 +751,16 @@ namespace Shaolin36.Core.Brains
                 if (watch > 0 && distance < watch)
                 {
                     Intent = BrainIntent.BackingOff;
+                    // 鼠头僧 (Chan): runs for it with a quick step back, decided once each time it backs off.
+                    if (Style.Flee > 0 && !_fleeRolled && me.CanQuickStep)
+                    {
+                        _fleeRolled = true;
+                        if (_dice.Chance(Style.Flee)) return new BrainInput(SlotInput.None, MoveInput.Step(StepDirection.Back));
+                    }
                     return Walk(MoveInput.WalkBack);
                 }
                 _resetting = false;
+                _fleeRolled = false;
             }
             if (_circle != 0)
             {
@@ -1096,11 +1104,12 @@ namespace Shaolin36.Core.Brains
             me.SetPoise(rules.PoiseOf(Style.Poise), rules.PoiseRefillFrames);
         }
 
-        /// <summary>Gives <paramref name="me"/> (this brain's fighter) its style's body size (see <see cref="BrainStyle.Size"/>), at the start of a fight.</summary>
+        /// <summary>Gives <paramref name="me"/> (this brain's fighter) its style's body size and walking speed (see <see cref="BrainStyle.Size"/>, <see cref="BrainStyle.Walk"/>), at the start of a fight.</summary>
         public void SetUpSize(Fighter me)
         {
             if (me == null) throw new ArgumentNullException(nameof(me));
             me.SetSize(Style.Size);
+            me.SetWalk(Style.Walk);
         }
 
         /// <summary>

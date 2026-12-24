@@ -906,6 +906,20 @@ namespace Shaolin36.Core.Fighters
             SizePct = pct;
         }
 
+        /// <summary>The slowest and fastest a fighter can walk, percent (see <see cref="WalkPct"/>).</summary>
+        public const int MinWalkPct = 30, MaxWalkPct = 200;
+
+        /// <summary>Walking speed in a fight, percent of the rules' (brains.csv walk; 100 for you).</summary>
+        public int WalkPct { get; private set; } = 100;
+
+        /// <summary>Gives this fighter a walking speed (see <see cref="WalkPct"/>).</summary>
+        public void SetWalk(int pct)
+        {
+            if (pct < MinWalkPct || pct > MaxWalkPct)
+                throw new ArgumentOutOfRangeException(nameof(pct), pct, $"a walking speed is {MinWalkPct}-{MaxWalkPct}%");
+            WalkPct = pct;
+        }
+
         /// <summary>
         /// <paramref name="value"/> at this fighter's size (rounded): a length its body covers (a reach, a step) in centimetres,
         /// or how many frames its stride takes.

@@ -296,6 +296,21 @@ public partial class FightShots : Node
                     },
                     FilmWhen = (_, frames) => frames >= 25,
                 };
+        // Each enemy type's own idle stance (poses.csv "stance.<type>"), whole and near. By name only.
+        foreach (var (type, brain) in new[] { ("easy", "novice"), ("medium", "monk"), ("boss", "master"), ("thin", "thin"), ("skillful", "skillful") })
+                foreach (var (view, degrees, off, high) in new[] { ("front", 25f, 2.4f, 0.95f), ("side", 90f, 2.4f, 0.95f), ("back", 155f, 2.4f, 0.95f), ("near", 25f, 1.1f, 1.25f), ("nearside", -60f, 1.1f, 1.25f) })
+                    yield return new Scene
+                    {
+                        Name = $"stance_{type}_{view}", Extra = true, Note = $"the {brain}'s idle stance: {view}",
+                        Setup = a =>
+                        {
+                            a.ShotRoundFoe = (degrees, off, high);
+                            a.ShotFoeTier = type;
+                            a.ShotPractice(brain);
+                            a.ShotPlainFloor();
+                        },
+                        FilmWhen = (_, frames) => frames >= 25,
+                    };
         // You alone, near, from each side: his drawing (scripts/hero_sheets.py). By name only.
         foreach (var (view, degrees) in HeroViews)
             yield return new Scene

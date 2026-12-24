@@ -269,8 +269,10 @@ word.learnt,You've learnt {0}.,习得{0},draft
 word.press_button,Press the button you want it on.,请按要放的键。,draft
 word.button_taken,That button holds {0}. Choose an empty one.,此键已有{0}，请另选空键。,draft
 # The fight's HUD: ranks, the training dummy, the hit counter, status words.
-rank.disciple,Disciple,弟子,chan
-rank.monk,Monk,武僧,chan
+rank.reckless,Reckless Monk,莽僧,chan
+rank.rat,Rat-faced Monk,鼠头僧,chan
+rank.giant,Giant Monk,巨僧,chan
+rank.ascetic,Ascetic Monk,修行僧,chan
 rank.abbot,Abbot,方丈,chan
 word.dummy,Training dummy,木人桩,draft
 word.hits,{0} hits,{0} 连击,draft

@@ -139,6 +139,33 @@ public class BrainTests
         Assert.Equal(135, Brain.PressReach(Book.Find("luohan_quan_1")!, Book, 0));
     }
 
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(100, true)]
+    public void After_its_attack_an_enemy_that_flees_runs_with_a_quick_step_back(int flee, bool runs)
+    {
+        var d = DuelAt(110);
+        var brain = new Brain(new BrainStyle("t", "t", 0, 120, 100, 0, 0, 0, 0, 0, 0, 0, 0, flee: flee), 1);
+        bool stepped = false;
+        Run(d, brain, 120, each: _ => stepped |= d.Two.State == FighterState.QuickStep && brain.Intent == BrainIntent.BackingOff);
+        Assert.Equal(runs, stepped);
+    }
+
+    [Fact]
+    public void A_slow_enemy_walks_at_its_share_of_the_speed()
+    {
+        int Walked(int pct)
+        {
+            var d = DuelAt(400);
+            d.Two.SetWalk(pct);
+            for (int i = 0; i < 60; i++) d.Step(SlotInput.None, SlotInput.None, MoveInput.None, MoveInput.WalkForward);
+            return 400 - d.DistanceCm;
+        }
+        int full = Walked(100);
+        Assert.True(full > 50);
+        Assert.InRange(Walked(70), full * 70 / 100 - 2, full * 70 / 100 + 2);
+    }
+
     [Fact]
     public void After_its_attack_it_backs_off_out_of_its_reach_then_watches()
     {

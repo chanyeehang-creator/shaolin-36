@@ -28,6 +28,10 @@ enemy_moves_miniboss,4 5 6 7,Moves a mini boss knows per band
 boss_moves,8,Moves the boss knows (Chan: every button)
 brain_common,novice thin,The brains of a common door's enemy (Chan: lowest difficulty / 弟子 and the thin mob, 2026-12-21): each chamber's enemy is one of them
 brain_uncommon,novice thin,The brains of an uncommon enemy (Chan: lowest difficulty; one of them)
+brain_hp_pct,thin:75 novice:100 skillful:120 monk:150,Chan (2026-12-24): each ordinary enemy's HP in % of its chamber's / 鼠头僧 least then 莽僧 then 修行僧 and 巨僧 most
+brain_damage_pct,thin:80,Chan (2026-12-24): the damage of its moves in % (鼠头僧 hits weaker). Not named = 100
+brain_poise,novice:light thin:light skillful:light monk:medium,Chan (2026-12-24): its poise instead of its door's (修行僧 flinches like a common enemy / 巨僧 holds)
+brain_moves,novice:neigong thin:neigong monk:neigong+qinna skillful:neigong+dianxue+fangshen+lianqi,Chan (2026-12-24): the categories its moves beside its 外功 come from. None of them has 轻功; if there are fewer such moves than the table says it knows fewer
 brain_rare,monk skillful,The brains of a rare door's enemy (Chan: medium difficulty / 武僧 and the skillful enemy, 2026-12-24): each is one of them
 miniboss_brain,master,The mini boss's brain (Chan: highest difficulty / 方丈)
 boss_brain,master,The boss's brain (Chan: highest difficulty)

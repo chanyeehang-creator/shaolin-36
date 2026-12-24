@@ -369,6 +369,10 @@ def sleeve_weights(body, arm, side, x_in, region, chains):
     depth = zl - vv[:, 2]
     smooth = lambda t: (lambda u: u * u * (3 - 2 * u))(np.clip(t, 0, 1))
     share = smooth((depth - SLEEVE_TOP[0]) / (SLEEVE_TOP[1] - SLEEVE_TOP[0])) * smooth((sx - x_in) / SLEEVE_INNER)
+    # Cloth below the arm that Mixamo glued to the arm itself (the boss, near his left sleeve's inner edge) goes onto the
+    # chains wholly: left on the arm it stood up in a spike with the arm turned in behind the back (2026-12-24).
+    on_arm = W[rows][:, [i for i, n in enumerate(names) if n.endswith(("Arm", "Hand"))]].sum(1)
+    share = share + (1 - share) * np.clip(on_arm, 0, 1) * smooth((depth - 0.08) / 0.10)
     cx = np.array([c[0] for c in chains])
     # along the arm: shared between the two nearest chains
     across = np.zeros((len(rows), len(chains)))

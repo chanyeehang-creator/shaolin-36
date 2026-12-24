@@ -85,13 +85,13 @@ public partial class Arena
         _hud.Show(v);
     }
 
-    /// <summary>The opponent's rank (04-voice.md Terms): 弟子, 武僧, 方丈.</summary>
+    /// <summary>The opponent's rank or name (Chan, 2026-12-24): 莽僧, 鼠头僧, 巨僧, 修行僧, 方丈.</summary>
     private static string RankOf(string brainId) => brainId switch
     {
-        "novice" => Words.Of("rank.disciple"),
-        "thin" => Words.Of("rank.disciple"),              // (the thin mob: his own name is Chan's to give)
-        "monk" => Words.Of("rank.monk"),
-        "skillful" => Words.Of("rank.monk"),              // (the skillful enemy: his own name is Chan's to give)
+        "novice" => Words.Of("rank.reckless"),
+        "thin" => Words.Of("rank.rat"),
+        "monk" => Words.Of("rank.giant"),
+        "skillful" => Words.Of("rank.ascetic"),
         "master" => Words.Of("rank.abbot"),
         _ => "",
     };
