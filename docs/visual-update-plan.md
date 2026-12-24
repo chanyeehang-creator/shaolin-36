@@ -100,6 +100,17 @@ detail that was lost." The target is the two figures in `reference/world-look-fr
   its detail carried by line.
 - The torn robe is separate pieces again, in its old painted strokes brought down to four flat tones: **Chan picked variant C**
   (2026-12-21) over one flat tone for each piece (A, B).
+- Since 2026-12-24 his body's and face's lines are laid by hand as tapered strokes after Chan's drawings (`scripts/hero_strokes.py`); only
+  his scars and nipples are still traced from the concept. His skull, trunk and limbs were rounded (`scripts/hero_round.py`). The robe
+  stays as picked: a front for it was tried that day and dropped.
+- The enemies got the same on 2026-12-24: each traced line laid down again as one tapered stroke, their faces, ears and the monk's
+  muscles laid by hand after Chan's drawings (`scripts/enemy_strokes.py`), skulls and limbs rounded (`scripts/enemy_round.py`).
+- Every enemy, later ones too, carries the same six 戒疤 on his crown, two columns of three (Chan, 2026-12-24; drawn by
+  `ink_foe.gdshaderinc`). The hero never does: a lore reason. The monk wears the hero's pale grey as his shaved hair (Chan, same day),
+  so that grey is no longer the hero's alone; the robe grey still is, but for the skillful enemy below.
+- The skillful enemy (Chan, 2026-12-24; approved the same day): mostly white, his sash the hero's darker grey, both greys as shade where
+  his drawings are hatched, black only down the deepest folds, on his beads and brows; his beard and moustache the darker grey; the hero's grey cap. He wears the monk's moves
+  in the test pictures (`close_skillful_*`, `lineup_skillful`, `windup_*_skillful`); his row in the sheets is still to come.
 - Kept from phase 4: the paper background, the brush-edged shadow pool, no light-driven shading, the overall cleanness.
 - Hero first: the enemies stayed as they were until Chan approved the hero. How it is drawn: phase notes, below.
 
@@ -170,7 +181,7 @@ detail that was lost." The target is the two figures in `reference/world-look-fr
 - **How.** `scripts/enemy_sheets.py` draws each enemy flat, straight on from each side (`game/art/characters/enemy_<which>/ink/`),
   and `ink_foe.gdshaderinc` looks every spot up there, as `ink_hero.gdshader` does for the hero. This replaces the one threshold
   per painting (Q2, phase 1's 0.7 / 0.5 / 0.6); the balance asked for in Q3 stays. The hero is unchanged, to the pixel.
-- **Paper and ink only.** The two greys stay the hero's alone (`frame_check.py` checks it). Inside black cloth the lines are paper,
+- **Paper and ink only.** The two greys stay the hero's alone (`frame_check.py` checks it; since 2026-12-24 the monk's shaved hair is pale grey). Inside black cloth the lines are paper,
   so folds, edges and an arm in front of black cloth still read.
 - **Where the lines come from.** Front and back: Chan's own drawings of the three enemies
   (`20261211_concept_enemy_<which>_noline_front.png`, `_back.png`), bent onto the models by matching points. The sides, of which

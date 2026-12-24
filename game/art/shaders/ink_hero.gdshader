@@ -69,8 +69,13 @@ vec4 body_at(vec3 n, out float seen) {
 vec4 head_at(vec3 n) {
 	vec2 tile = vec2(0.0);
 	float across = rest.x;
-	if (rest.z > 0.045 && rest.y < 1.72) {
-		// His face, always as drawn from the front: an eye drawn from the side would be a sliver.
+	if (abs(rest.x) > 0.066 && length(vec2((rest.z + 0.037) / 0.024, (rest.y - 1.646) / 0.036)) < 1.0
+			&& (n.z > 0.0 || abs(n.x) > 1.2 * abs(n.z))) {
+		// An ear, as drawn from the side but for its back: split between two drawings it fell to pieces.
+		tile = vec2(rest.x > 0.0 ? 0.0 : 1.0, 1.0);
+		across = rest.x > 0.0 ? -rest.z : rest.z;
+	} else if ((rest.z > 0.045 && rest.y < 1.72) || (rest.y < 1.575 && rest.z > 0.0 && abs(rest.x) < 0.03)) {
+		// His face (and the dark under his chin), always as drawn from the front: an eye drawn from the side would be a sliver.
 	} else if (abs(n.x) > (abs(rest.x) > 0.07 && rest.z < 0.01 ? 0.3 : 1.1) * abs(n.z)) {
 		tile = vec2(n.x > 0.0 ? 0.0 : 1.0, 1.0);
 		across = n.x > 0.0 ? -rest.z : rest.z;
@@ -111,11 +116,17 @@ void fragment() {
 		tone = mix(tone, pale, covers(d.b, px));
 		tone = mix(tone, robe, covers(d.g, px));
 		d.b = -1.0;
+		// The nose's line on its left side (the sheet's last channel), only when he is seen from his left: the way to the eye in his
+		// rest pose, from how the spot lies on the screen and on him.
+		vec3 rx = dFdx(rest), ry = dFdy(rest), vx = dFdx(VERTEX), vy = dFdy(VERTEX);
+		mat3 on_screen = mat3(vx, vy, normalize(cross(vx, vy))), on_him = mat3(rx, ry, normalize(cross(rx, ry)));
+		float from_left = (on_him * (inverse(on_screen) * normalize(-VERTEX))).x;
+		d.a -= 0.006 * (1.0 - smoothstep(0.25, 0.4, from_left));
 	} else {
 		float seen;
 		d = metres(body_at(n, seen), RANGE);
 		// Where he turns away from the sheet its drawing stretches round him: a line keeps its width, and tapers off at the edge.
-		if (!cloth) d.r -= 0.0014 * (1.0 / max(seen, 0.2) - 1.0);
+		if (!cloth) d.r -= 0.0020 * (1.0 / max(seen, 0.2) - 1.0);
 		tone = mix(tone, robe, covers(d.g, px));
 	}
 	// A small shade shape on cloth: ink on the robe grey, the pale grey on paper.

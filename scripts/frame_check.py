@@ -49,7 +49,8 @@ LINE_OFF = 0.15          # the contour passes within this share of its token's w
 SHAPE_CELL = 4           # black shapes are traced on cells this many pixels wide, wholly ink, less one cell all round...
 SHAPE_PX = 3 * SHAPE_CELL  # ...so anything thinner than this (every line) is left out
 LINE_UP = {"easy": (0.5, 1.0, "mostly black"), "medium": (0.0, 0.5, "mostly white"), "boss": (0.3, 0.7, "a mix"),   # ink's share of the figure
-           "thin": (0.2, 0.6, "a white tunic over black trousers")}
+           "thin": (0.2, 0.6, "a white tunic over black trousers"),
+           "skillful": (0.0, 0.4, "mostly white and grey")}
 EMBLEM_MAX = 0.02        # an enemy may carry one small flat emblem in one pigment (Chan, Q2): at most this share of the figure
 
 HERO_GREYS = {"HeroRobeGrey": "hero-robe", "HeroPaleGrey": "hero-pale"}   # Brand.cs: the only greys a fighter may carry
@@ -276,12 +277,19 @@ def check_scene(folder, scene, tokens, greys):
     floor_grey = erode(either(w_room.off_grey, w_room.token("wash-mid", "wash-dark", *NEVER_ON_FIGHTERS_OR_FLOOR)))
     grey = either(both(grey, either(player, opponent)), both(floor_grey, floor))
     # His greys are allowed on the hero alone. (In the room a grey is his only if it is nearer his value than any wash.)
-    robe_world = either(both(erode(w.token(*greys)), either(player, opponent)), erode(w_room.token(*greys)))
-    grey = either(grey, without(robe_world, player))
+    # The pale one an enemy may wear too: shaved heads (Chan, 2026-12-24); the darker one, of them, only the skillful.
+    fighters = either(player, opponent)
+    wears = {name: player if name == "hero-robe" and "skillful" not in scene else fighters for name in greys}
+    misplaced = Image.new("L", frame.size, 0)
+    for name, on in wears.items():
+        misplaced = either(misplaced, without(either(both(erode(w.token(name)), fighters), erode(w_room.token(name))), on))
+    grey = either(grey, misplaced)
     # The interface: wherever the HUD changes the frame (and a couple of pixels round it).
     hud = threshold(max_channel(ImageChops.difference(frame, nohud)), 8).filter(ImageFilter.MaxFilter(5))
     # (His robe's tails can swing a hair between the two pictures, which would pass for interface: not on him.)
-    robe_off_hero = either(both(robe_world, without(world, player)), both(erode(a.token(*greys)), without(hud, player)))
+    robe_off_hero = both(misplaced, world)
+    for name, on in wears.items():
+        robe_off_hero = either(robe_off_hero, both(erode(a.token(name)), without(hud, on)))
     grey_problems = Image.new("L", frame.size, 0)
     for label, region in (("the hero", player), ("the opponent", opponent), ("the floor", floor)):
         size = count(region)
@@ -304,7 +312,7 @@ def check_scene(folder, scene, tokens, greys):
         rows.append(("No grey in the interface", "couldn't check", "no interface in this frame"))
     n_robe = count(robe_off_hero)
     if greys:
-        rows.append(("The two greys only on the hero", "passed" if n_robe == 0 else "failed", f"{n_robe} pixels elsewhere"))
+        rows.append(("The robe grey only on the hero and the skillful enemy, the pale one only on fighters", "passed" if n_robe == 0 else "failed", f"{n_robe} pixels elsewhere"))
 
     # 2. Solid black under about a fifth.
     ink = count(a.token("ink"))

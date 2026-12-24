@@ -38,6 +38,9 @@ public partial class Arena
     /// <summary>The practice opponent's Qi at the start (null: the rules' own), for a shot of a Qi strike.</summary>
     internal int? ShotFoeQi { get; set; }
 
+    /// <summary>The model the opponent wears whatever style it fights with (a new enemy, before the sheets have his row).</summary>
+    internal string? ShotFoeTier { get; set; }
+
     /// <summary>The camera beside the two fighters, both whole in the picture, instead of behind you (the line-up shots).</summary>
     internal bool ShotSideOn { get; set; }
 
@@ -63,6 +66,20 @@ public partial class Arena
         var front = (me - them) with { Y = 0 };
         look = them with { Y = round.High * size };
         spot = look + front.Normalized().Rotated(Vector3.Up, Mathf.DegToRad(round.Degrees)) * round.Off * size;
+    }
+
+    /// <summary>
+    /// Only you, seen from <c>Degrees</c> round you (0 = from in front), <c>Off</c> metres away and looking at <c>High</c>: to check
+    /// the hero's drawing in a move. Null: the game's camera.
+    /// </summary>
+    internal (float Degrees, float Off, float High)? ShotRoundMe { get; set; }
+
+    private void RoundMe((float Degrees, float Off, float High) round, Vector3 me, Vector3 them, out Vector3 spot, out Vector3 look)
+    {
+        _opponent.Visible = _opponentLines.Visible = _opponentShadow.Visible = false;
+        var front = (them - me) with { Y = 0 };
+        look = me with { Y = round.High };
+        spot = look + front.Normalized().Rotated(Vector3.Up, Mathf.DegToRad(round.Degrees)) * round.Off;
     }
 
     /// <summary>The room to build whatever the chamber, for its pictures (null: the chamber's own, <see cref="RoomWanted"/>).</summary>

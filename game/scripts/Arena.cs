@@ -570,10 +570,11 @@ public partial class Arena : Node3D
     /// <summary>The opponent's model tier for this fight (null: none, the stick figure stays).</summary>
     private string? OpponentTier()
     {
+        if (ShotFoeTier != null) return ShotFoeTier;
         if (RunRoaming || UsingDummy) return null;
         if (RunFighting && (_run.Enemy!.IsBoss || _run.Enemy.IsMiniboss)) return "boss";
         string brain = RunFighting ? _run.Enemy!.BrainId : _brains.Styles[_opponentMode].Id;
-        return brain switch { "novice" => "easy", "thin" => "thin", "monk" => "medium", "master" => "boss", _ => null };
+        return brain switch { "novice" => "easy", "thin" => "thin", "skillful" => "skillful", "monk" => "medium", "master" => "boss", _ => null };
     }
 
     /// <summary>Puts this fight's opponent model on the opponent (loading it the first time), the others hidden.</summary>

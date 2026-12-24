@@ -1,15 +1,19 @@
 // An enemy drawn from their ink sheets, as the hero is from his (ink_hero.gdshader; Chan, 2026-12-21: "update enemies model the
 // same way as the hero's"): scripts/enemy_sheets.py draws them flat, straight on from each side in the rest pose, and each spot
-// of the model is looked up by where it sits at rest (CUSTOM0, CUSTOM1: FighterModelHero.cs). Paper and ink only: no grey.
+// of the model is looked up by where it sits at rest (CUSTOM0, CUSTOM1: FighterModelHero.cs). Paper and ink, and the hero's two flat
+// greys where a sheet has them: shaved hair, the skillful enemy's sash and the shade in his robe (Chan, 2026-12-24).
 // Shared by ink_foe.gdshader (the outside only) and ink_foe_cloth.gdshader (both sides).
 
 #include "res://art/shaders/ink_sheets.gdshaderinc"
 
 uniform vec3 paper : source_color;
 uniform vec3 ink : source_color;
+uniform vec3 pale : source_color;       // the hero's pale grey
+uniform vec3 robe : source_color;       // and his darker one
 uniform int figure = 111;
 
-// A sheet's channels: red the lines (ink on paper, paper on black), green what is black, alpha the fine marks (short
+// A sheet's channels: red the lines (ink on paper, paper on black), green what is black, blue what is pale grey (green and
+// blue together: the darker grey), alpha the fine marks (short
 // folds in black cloth, the master's pattern and script), left out once a pixel is too big for them: black then stays one shape.
 uniform sampler2D front_sheet : filter_linear, repeat_disable;
 uniform sampler2D back_sheet : filter_linear, repeat_disable;
@@ -28,6 +32,7 @@ uniform float side_from = 0.36;
 const vec2 SIDE_SIZE = vec2(1.20, 1.80), HEAD_SIZE = vec2(0.60, 0.72), HEAD_TILE = vec2(0.30, 0.36);
 const float TOP = 1.80, SIDE_HALF = 0.30;
 const float SIDE_TO = 1.375, SHOE_TO = 0.085, HEAD_FROM = 1.545, HEAD_HALF = 0.14, NECK_FROM = 1.505, NECK_HALF = 0.10;
+const float BEARD_TO = 1.60, BEARD_FROM = 0.07;
 // The fine marks show while a pixel covers less than this of them.
 const float FINE_PX = 0.003;
 const float ARM_OUT = 0.24, ARM_UP = 1.25, SLEEVE_OUT = 0.29, CLOTH_OUT = 0.09;
@@ -35,10 +40,21 @@ const float ARM_OUT = 0.24, ARM_UP = 1.25, SLEEVE_OUT = 0.29, CLOTH_OUT = 0.09;
 // ink_figures.gdshader tells the parts by number: the head, the fingers (122 to 124), black cloth.
 const int HEAD = 10, FINGERS = 11, BLACK = 14;
 
+// The 戒疤: six burn scars on the crown, two columns of three, the same on every enemy and never on the hero (Chan, 2026-12-24; laid
+// out as on the skillful enemy's drawing). In metres at rest: how far each column is from the middle, the rows from front to back,
+// a ring's radius and half its line. From afar a ring would blur away: a dot.
+const float SCAR_OUT = 0.018, SCAR_ROWS[3] = {0.058, 0.033, 0.008}, SCAR = 0.0072, SCAR_LINE = 0.0013, SCAR_FROM = 1.74;
+
 varying vec3 rest;
 varying vec3 rest_normal;
 varying flat int piece;
 varying flat float far;     // 1 once a pixel covers more than FINE_PX of them, decided for the whole fighter at once
+
+float scars() {
+	float d = 1.0;
+	for (int k = 0; k < 3; k++) d = min(d, length(vec2(abs(rest.x) - SCAR_OUT, rest.z - SCAR_ROWS[k])));
+	return far > 0.5 ? SCAR - d : SCAR_LINE - abs(d - SCAR);
+}
 
 void vertex() {
 	rest = CUSTOM0.xyz;
@@ -98,15 +114,19 @@ void fragment() {
 	if (abs(rest.x) > SLEEVE_OUT && abs(n.x) > 0.55) d.ra = vec2(-range);
 	if (seen < 0.45) d.a = -range;
 
-	bool black = d.g > 0.0;
-	float dark = covers(d.g, px);
+	// (a beard's grey, from the front tile, isn't on the neck behind it)
+	if ((head || abs(rest.x) < 0.04) && d.b > -range && rest.y > 1.44 && rest.y < BEARD_TO && rest.z > 0.0 && rest.z < BEARD_FROM) d.gb = vec2(-range);
+	bool black = d.g > 0.0 && d.b <= 0.0;
+	float mid = min(covers(d.g, px), covers(d.b, px)), dark = covers(d.g, px) - mid;
 	if (FRONT_FACING) {
 		float marks = max(lines(d.r + KEEP * px, px), far < 0.5 ? lines(d.a, px) : 0.0);
 		dark = mix(dark, black ? 0.0 : 1.0, marks);
 	}
+	if (FRONT_FACING && rest.y > SCAR_FROM && rest_normal.y > 0.0) dark = max(dark, covers(scars() + KEEP * px, px));
 	// (a crisper edge than one pixel's blend: paper and ink, with as little between as can be)
 	dark = clamp(1.6 * (dark - 0.5) + 0.5, 0.0, 1.0);
-	ALBEDO = mix(paper, ink, dark);
+	vec2 grey = clamp(1.6 * (vec2(covers(d.b, px), mid) - 0.5) + 0.5, 0.0, 1.0);
+	ALBEDO = mix(mix(mix(paper, pale, grey.x), robe, grey.y), ink, dark);
 	vec4 mark = texture(emblem, UV);
 	if (mark.a > 0.5) ALBEDO = mark.r > 0.5 ? emblem_colour : ink;
 

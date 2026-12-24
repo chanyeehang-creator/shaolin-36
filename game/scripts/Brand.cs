@@ -228,14 +228,14 @@ public static class Brand
     /// <summary>
     /// The hero's robe (Chan, 2026-12-19, plan question Q1): one flat mid grey, with no wash, gradient or shading; with
     /// <see cref="HeroPaleGrey"/> the only greys on any fighter. It lives here so it can move toward black or white as the story
-    /// goes. No other fighter and nothing in the scene uses it; scripts/frame_check.py allows exactly this value, on the hero only. Warmed to sit on the cream paper (Chan, 2026-12-22).
+    /// goes. Since 2026-12-24 (Chan) the skillful enemy's sash, shade and beard too, and nothing in the scene; scripts/frame_check.py allows exactly this value, on the fighters only. Warmed to sit on the cream paper (Chan, 2026-12-22).
     /// </summary>
     public static readonly Color HeroRobeGrey = Color.FromHtml("#807767");
 
     /// <summary>
     /// The hero's second flat grey (Chan, 2026-12-21: at most two greys on a fighter, each one value): his shaved head, the
-    /// paler patches of his torn robe, and the few small shade shapes on his cloth. On the hero only, never on skin;
-    /// scripts/frame_check.py allows exactly this value there. Warmed with it (Chan, 2026-12-22).
+    /// paler patches of his torn robe, and the few small shade shapes on his cloth. Since 2026-12-24 (Chan) also the monk's shaved
+    /// head, and the skillful enemy's with the shade in his robe. Never on skin; scripts/frame_check.py allows exactly this value, on the fighters only. Warmed with it (Chan, 2026-12-22).
     /// </summary>
     public static readonly Color HeroPaleGrey = Color.FromHtml("#d0c5ae");
 
@@ -271,9 +271,10 @@ public static class Brand
     /// <summary>智诛: paper skin with its detail in line, the torn robe in four flat tones (scripts/hero_sheets.py).</summary>
     public static readonly FigureInk HeroInk = new("zhizhu");
     /// <summary>The enemies, paper and ink only (Chan's trial, Q3; scripts/enemy_sheets.py): easy mostly black, medium mostly
-    /// white, the mini boss and boss a mix; the thin mob (a second easy enemy) a white tunic over black trousers.</summary>
+    /// white, the mini boss and boss a mix; the thin mob (a second easy enemy) a white tunic over black trousers; the skillful one
+    /// mostly white, shaded in the hero's two greys.</summary>
     public static readonly FigureInk EasyInk = new("enemy_easy", 0.36f), MediumInk = new("enemy_medium", 0.36f), BossInk = new("enemy_boss", 0.24f),
-        ThinInk = new("enemy_thin", 0.36f);
+        ThinInk = new("enemy_thin", 0.36f), SkillfulInk = new("enemy_skillful", 0.36f);
 
     /// <summary>The flat look of a model by its file's name (game/art/characters); any other file is one being tried for the hero.</summary>
     public static FigureInk InkOf(string model) => model switch
@@ -282,6 +283,7 @@ public static class Brand
         "enemy_medium" => MediumInk,
         "enemy_boss" => BossInk,
         "enemy_thin" => ThinInk,
+        "enemy_skillful" => SkillfulInk,
         _ => HeroInk,
     };
 

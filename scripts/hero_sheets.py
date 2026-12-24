@@ -1,19 +1,19 @@
 """Shaolin 36: 智诛's ink sheets: his look drawn flat, as clean line and flat shape, for game/art/shaders/ink_hero.gdshader
 (Chan, 2026-12-21: bring back the detail the one cut-off lost, every mark a deliberate line or shape).
 
-  D:\\Tools\\Blender\\blender.cmd -b -P scripts/hero_sheets.py -- [--preview <folder>]
+  D:\\Tools\\Blender\\blender.cmd -b -P scripts/hero_sheets.py -- [--preview <folder>] [--shaved lines]
 
 The body's painting is cut into thousands of small patches whose dirty edges made specks, and it has almost no lines on the
 back, arms and legs. So the sheets don't use its layout: each is a straight-on picture of the model in its rest pose (front,
 back, his two sides with his toes from above; the head from four sides), and the shader looks a point up by where it sits on him.
 
 Where the drawing comes from (nothing is invented):
-- skin, leg wraps and feet, front and back: the lines of Chan's own concept sheets (art-source/concept/..._base_front.png and
+- his muscles, face, ears and jaw: brush strokes laid by hand after Chan's drawings (hero_strokes.py, 2026-12-24);
+- his scars and nipples, and the leg wraps, front and back: the lines of Chan's own concept sheets (art-source/concept/..._base_front.png and
   _base_back.png), bent onto the model by matching points (FRONT, BACK), their outline left out (the game draws it);
 - the bagua: the back concept, where body_build.py put it (20261208_zhizhu_body_marks.json);
 - the eyes and brows: traced from Chan's front drawing of the face (EYE, below), one side mirrored to the other;
-- the rest of the face, ears, sash, sash tails and ribs: the model's own paintings, seen straight on and smoothed (the left ear, painted
-  fainter, takes the right one's lines);
+- the sash and its tails: the model's own paintings, seen straight on and smoothed;
 - the toes: the foot's own shape;
 - the shaved head: the hairline in the marks file, as one flat shape;
 - the robe: the back concept's cloth, wrapped as body_build.py wrapped it, its strokes brought down to four flat tones (Chan's
@@ -22,7 +22,7 @@ Where the drawing comes from (nothing is invented):
 Every channel of a sheet is a distance to the edge of a shape (0.5 on the edge, more inside; RANGE metres either way), so an
 edge is clean from any distance and a thin line can be kept from vanishing far away:
   R ink · G the trousers' cloth (the robe grey) · B shade shapes · A fine ink, never thickened (the bagua, small marks)
-On the head's sheet G is the iris (the robe grey) and B the shaved hair. The robe's sheet instead holds its four tones' shares at each spot (ink, robe grey, pale grey, paper); the largest is drawn.
+On the head's sheet G is the iris (the robe grey), B the shaved hair and A the nose's line on its other side. The robe's sheet instead holds its four tones' shares at each spot (ink, robe grey, pale grey, paper); the largest is drawn.
 Writes game/art/characters/zhizhu/ink/*.png (the sizes below are repeated at the top of ink_hero.gdshader: change both).
 """
 import json
@@ -38,8 +38,10 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+import hero_strokes  # noqa: E402
+
 HERO = os.path.join(ROOT, "game", "art", "characters", "zhizhu")
-CONCEPT = os.path.join(ROOT, "art-source", "concept")
+CONCEPT = os.path.join(os.environ.get("ART_SOURCE", os.path.join(ROOT, "art-source")), "concept")
 OUT = os.path.join(HERO, "ink")
 
 RES = 1200            # the body sheets' pixels per metre
@@ -468,7 +470,11 @@ def body_sheet(side, body, tone, concept, points, sash, res):
     hand = (cols < 192) | (cols > 1708)                         # his hands are another pair: the game draws their lines
     neck = (rows < (282 if side == "front" else 316)) & (np.abs(cols - 950) < 130)            # the concept's head is turned: its chin's shadow isn't his
     skin = ~cloth & ~wraps & ~hand & ~neck & (rows < 1740) & ~((rows > hem[None] - 8) & (rows < hem[None] + 7))
-    ink = strokes(drawn, skin, mm, 18, *((0.055, 0.18) if side == "front" else (0.035, 0.10)))    # (the back is drawn fainter)
+    marks = strokes(drawn, skin, mm, 18, *((0.055, 0.18) if side == "front" else (0.035, 0.10)))    # (the back is drawn fainter)
+    laid, kept = hero_strokes.body(side, (h, w), mm)
+    # his scars and nipples as the concept draws them; every other line is laid by hand, and stops short of a scar
+    ink = without_bits(marks & kept, 9 * mm)
+    ink |= laid & skin & ~grow(ink, 2.6 * mm)
     # the leg wraps: the bands' edges, and the skin between them as shade
     ink |= strokes(drawn, wraps, mm, 20, faint=0.10)
     shade = without_bits(smooth((np.abs(blur(drawn, 1.2 * mm) - 0.56) < 0.17) & wraps, 1.2 * mm) & ~ink, 12 * mm, 90 * mm * mm)
@@ -514,8 +520,7 @@ def side_sheet(body, tone, side, res):
     hem = hem_of(paint, 1080, 1215, mm)
     cloth = (rows > 634) & (rows < hem[None])
     # his ribs and lats (the legs' lines are on the front and back sheets)
-    ink = thin(blur(paint, 0.5 * mm) < 0.8, 3.5 * mm) & (rows > 335) & (rows < 634)
-    ink = without_bits(smooth(joined(ink, 1.3 * mm), 0.5 * mm), 24 * mm)
+    ink = hero_strokes.flank((h, w), mm, side == "right") & (rows < 634)
     p = blur(paint, 1.1 * mm)
     dark = without_holes(without_bits(smooth((p < 0.36) & cloth, 0.8 * mm), 26 * mm, 60 * mm * mm), 40 * mm * mm)
     trousers = trousers_of(paint, rows, 800, hem, mm)
@@ -583,9 +588,14 @@ def outline(runs, n=12):
 def within(poly, x, y):
     """Which points lie inside an outline."""
     inside = np.zeros(x.shape, bool)
+    (left, low), (right, high) = poly.min(0), poly.max(0)
+    box = (x >= left) & (x <= right) & (y >= low) & (y <= high)  # (only there can any be: the rest needn't be asked)
+    x, y = x[box], y[box]
+    found = np.zeros(x.shape, bool)
     for (x0, y0), (x1, y1) in zip(poly, np.roll(poly, -1, 0)):
         if y0 != y1:
-            inside ^= ((y0 > y) != (y1 > y)) & (x < x0 + (y - y0) * (x1 - x0) / (y1 - y0))
+            found ^= ((y0 > y) != (y1 > y)) & (x < x0 + (y - y0) * (x1 - x0) / (y1 - y0))
+    inside[box] = found
     return inside
 
 
@@ -611,7 +621,7 @@ def eyes(at, on):
     return area, ink, grey
 
 
-def head_sheet(head, tone, view, hairline, centre, res):
+def head_sheet(head, tone, view, hairline, centre, res, shaved):
     """The head from one side: every painted line as ink, the eyes and brows as traced, the shaved hair as one flat shape."""
     mm = res / 1000
     paint, at = seen(head, tone, view, (HX0, HX1, HY0, HY1), res)
@@ -629,29 +639,14 @@ def head_sheet(head, tone, view, hairline, centre, res):
     # (carried on past his edge, so the shape never thins there)
     high = (HY1 - (np.arange(on.shape[0]) + 0.5)[:, None] / res) > 1.70
     scalp = smooth(scalp | (~on & (high | grow(scalp, 5 * mm))), 1.0 * mm)
-    # the painting's lines: anything clearly darker than the skin or the shaved hair round it
-    p = blur(paint, 0.10 * mm)
+    # every line laid by hand (hero_strokes.py), but the eyes and brows
     area, eye_ink, iris = eyes(at, on)
-    ink = (p < 0.70) & (z > 0.035) & ~ear & ~area
-    chin = y < 1.588
-    ink = without_bits(joined(ink & ~chin, 0.6 * mm), 3.0 * mm, 1.0 * mm * mm)
-    ink = without_holes(ink, 5 * mm * mm)
-    # drawn a little bolder than painted (a hair's width was lost in the game)
-    wide = grow(distance(ink, 2 * mm) > 1.0 * mm, 2.0 * mm)
-    ink |= grow(ink & ~wide, 0.22 * mm)
-    # the ears were painted soft: a wider brush, and only its longer strokes
-    soft = blur(paint, 0.4 * mm)
-    curl = ((blur(paint, 2.4 * mm) - soft > 0.045) | (soft < 0.6)) & ear & on
-    ink |= without_bits(smooth(joined(curl, 0.8 * mm), 0.5 * mm), 9 * mm, 5 * mm * mm)
-    # the jaw: the painting lays a black wedge under it; its upper edge is the line
-    jaw = blur(paint, 0.5 * mm) < 0.45
-    jaw = without_bits(jaw & chin | (jaw & (y < 1.60) & (z > -0.01) & (z < 0.035) & ~ear), 12 * mm)
-    up = round(1.3 * mm)
-    edge = jaw & ~np.roll(jaw, up, 0)
-    ink |= without_bits(smooth(edge, 0.4 * mm), 24 * mm)
-    # the eyes and brows last, exactly as traced: none of the cleaning above touches them
-    ink = (ink & ~area) | eye_ink
-    return ink, iris, scalp, np.zeros_like(ink), paint
+    ink = hero_strokes.head(view, on.shape, mm, HX0 * 1000, HY1 * 1000, shaved)
+    if shaved == "lines":
+        scalp = np.zeros_like(scalp)
+    # the eyes and brows exactly as traced (no other line comes near them)
+    ink |= eye_ink
+    return ink, iris, scalp, hero_strokes.other_nose(on.shape, mm, HX0 * 1000, HY1 * 1000) if view == "front" else np.zeros_like(ink), paint
 
 
 def robe_picture(concept, cfg, res):
@@ -682,6 +677,7 @@ def robe_tones(p, mm):
 def main():
     global FINE
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    shaved = argv[argv.index("--shaved") + 1] if "--shaved" in argv else "cap"     # the shaved head: a grey cap, or fine temple lines
     preview = argv[argv.index("--preview") + 1] if "--preview" in argv else None
     cfg = json.load(open(os.path.join(CONCEPT, "20261208_zhizhu_body_marks.json"), encoding="utf-8"))
     hero = Model(os.path.join(HERO, "zhizhu.glb"))
@@ -720,9 +716,6 @@ def main():
         save_png(os.path.join(OUT, f"{side}.png"), sheet((ink, cloth, shade, fine), RES, RANGE))
     if "sides" in only:
         left, right = side_sheet(body, skin_tone, "left", R), side_sheet(body, skin_tone, "right", R)
-        # the painting's right flank is blotched under the long scar: his left one's lines, turned over
-        flank = slice(round(330 * R / 1000), round(634 * R / 1000))
-        right[0][flank] = left[0][flank, ::-1]
         tail, _ = seen(tails, skin_tone, "front", (-0.16, 0.10, 0.57, 0.92), R)
         tail = np.where(np.isnan(tail), 0.94, tail).astype(np.float32)
         m = R / 1000
@@ -745,12 +738,7 @@ def main():
     if "head" in only:
         sc = cfg["scalp"]
         HR = HEAD_RES * FINE
-        tiles = [head_sheet(head, head_tone, v, sc["hairline"], sc["head_centre_y"], HR) for v in ("front", "back", "left", "right")]
-        # his left ear is painted fainter: it takes the right one's lines, turned over
-        h, w = tiles[2][0].shape
-        x, y = HX0 + (np.arange(w) + 0.5)[None] / HR, HY1 - (np.arange(h) + 0.5)[:, None] / HR
-        ear = np.hypot((x - 0.030) / 0.034, (y - 1.648) / 0.040) < 1
-        tiles[2][0][ear] = tiles[3][0][:, ::-1][ear]
+        tiles = [head_sheet(head, head_tone, v, sc["hairline"], sc["head_centre_y"], HR, shaved) for v in ("front", "back", "left", "right")]
         masks = [np.vstack([np.hstack([tiles[0][k], tiles[1][k]]), np.hstack([tiles[2][k], tiles[3][k]])]) for k in range(4)]
         show("head", *masks)
         save_png(os.path.join(OUT, "head.png"), sheet(masks, HEAD_RES, HEAD_RANGE))
