@@ -91,7 +91,7 @@ internal static class Make
                 : key == "run_speed" ? "0" : key == "run_stride" ? "352" : key == "run_stamina" ? "10" : key == "run_stop_frames" ? "30"
                 : key == "run_stop_slide" ? "18" : key == "run_turn" ? "12"
                 : key == "rise_natural_frames" ? RiseFramesOf(overrides)
-                : key == "down_land_frames" ? "0" : key == "down_bounce_height" ? "0" : key == "pushback_min" ? "0"
+                : key == "down_land_frames" ? "0" : key == "down_bounce_height" ? "0" : key == "pushback_min" ? "0" : key == "hit_return_frames" ? "0"
                 // The roll slides its whole length, as the tests were written for.
                 : key == "roll_slide_frames" ? RollFramesOf(overrides)
                 // Qi is written in icons (QiIcons): 10.1 icons reads as 101 tenths, so RuleValue holds for Qi too.

@@ -192,6 +192,13 @@ public partial class Mannequin : Node3D
         set => _tracker.RunStrideCm = value;
     }
 
+    /// <summary>After a hit: frames the body goes on easing into the stance once free (rules.csv hit_return_frames).</summary>
+    public int HitReturnFrames
+    {
+        get => _tracker.HitReturnFrames;
+        set => _tracker.HitReturnFrames = value;
+    }
+
     /// <summary>Braking out of a run: frames the stop keys play over (rules.csv run_stop_frames).</summary>
     public int RunStopFrames
     {

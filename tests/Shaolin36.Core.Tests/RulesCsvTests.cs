@@ -41,7 +41,7 @@ public class RulesCsvTests
             // The run (0 / capped in tests), the natural rise (rise_frames in tests), the landing and the push-back stumble (0).
             ("run_speed", "1501"), ("run_stride", "501"), ("run_stamina", "94"), ("run_stop_frames", "96"), ("run_stop_slide", "93"),
             ("run_turn", "92"), ("rise_natural_frames", "297"), ("down_land_frames", "59"), ("down_bounce_height", "91"),
-            ("pushback_min", "497"), ("roll_slide_frames", "89"))).Rules!;
+            ("pushback_min", "497"), ("hit_return_frames", "58"), ("roll_slide_frames", "89"))).Rules!;
         var values = typeof(Rules).GetProperties()
             .Where(p => p.PropertyType == typeof(int))
             .Select(p => (int)p.GetValue(rules)!)
@@ -99,6 +99,8 @@ public class RulesCsvTests
     [InlineData("rise_natural_frames", "301", "between 1 and 300 frames")]
     [InlineData("roll_slide_frames", "0", "between 1 and 'roll_frames'")]
     [InlineData("down_land_frames", "61", "60 frames (1 s) or fewer")]
+    [InlineData("hit_return_frames", "61", "60 frames (1 s) or fewer")]
+    [InlineData("ko_collapse_frames", "301", "300 frames (5 s) or fewer")]
     [InlineData("down_bounce_height", "101", "100 cm or less")]
     [InlineData("pushback_min", "501", "500 cm or less")]
     [InlineData("min_distance", "0", "must be at least 1")]

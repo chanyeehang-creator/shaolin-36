@@ -649,7 +649,7 @@ namespace Shaolin36.Core.Combat
             if (down == null) return 0;
             // Knocked down, or knocked out (Chan, Dec 2026: the KO falls and lands like a knockdown, counted by KoFrame).
             int p = f.IsDown && f.KoFrame >= 0 ? f.KoFrame : f.State == FighterState.KnockedDown ? f.DownFrame : -1;
-            if (p < 0) return 0;
+            if (p < 0 || f.IsDown && f.Collapses) return 0; // (it gives way where it stands: no flight, no bounce)
             int total = down.FallFrames;
             if (p < total)
             {
@@ -1119,6 +1119,7 @@ namespace Shaolin36.Core.Combat
             {
                 int blocked = defender.DamageTaken(BlockedDamage(striker, move, empowered, defenderMove!));
                 defender.TakeHit(blocked, 0);
+                BlockedKnockout(attacker, defender);
                 // A skill level on the guard can make holding it cheaper, and so can 绝境坚金 (窍门) when low on HP.
                 defender.LoseStamina(defender.GuardStamina((Rules.BlockStamina(move.Weight) * defenderMove!.Level.BlockStaminaPct + 50) / 100));
                 BlockEffects(striker, defender, defenderMove);
@@ -1147,6 +1148,7 @@ namespace Shaolin36.Core.Combat
                     int through = parry == ParryOutcome.Parried ? BlockedDamage(striker, move, empowered, defenderMove) : 0;
                     int blockedDealt = defender.DamageTaken(through);
                     defender.TakeHit(blockedDealt, 0);
+                    BlockedKnockout(attacker, defender);
                     BlockEffects(striker, defender, defenderMove);
                     if (parry == ParryOutcome.Parried) BreakStamina(striker, move, defender);
                     return new HitEvent(Tick, attacker, move, blockedDealt, 0, defender.Hp, defenderMove, defenderFrame, parry, e,
@@ -1209,6 +1211,11 @@ namespace Shaolin36.Core.Combat
             int strikeDamage = StrikeDamage(move, empowered);
             if (wasDown && move.Level.DownDamagePct != 100) strikeDamage = (strikeDamage * move.Level.DownDamagePct + 50) / 100;
             int dealt = defender.DamageTaken(striker.Boost(strikeDamage)) + move.Level.DrainHp;
+            // Chan (2026-12-24): the hit that empties a stun gauge always makes them flinch, poise left or hyper armor, and so does
+            // every hit through the dizzy. With poise left it doesn't push or knock down, like the stumble.
+            bool breaks = !wasDown && defender.HasStunGauge && !defender.IsStunDizzy && dealt < defender.Hp
+                && Rules.StunOf(move) > 0 && Rules.StunOf(move) >= defender.StunGauge;
+            if (breaks || defender.IsStunDizzy) defenderArmored = false;
             // Chan's poise (架势): standing with poise left, a hit wears it down (not on hyper armor: that's lost; pure energy
             // takes none). The hit that takes the last of it is a stumble: its own hitstun, no push or knockdown. Until then
             // a hit deals its damage only. Only once it's gone do hits push and knock down.
@@ -1224,7 +1231,7 @@ namespace Shaolin36.Core.Combat
             bool topples = !wasDown && move.FallForward && !defenderArmored && dealt < defender.Hp;
             bool staggers = move.HitstunFrames > 0 && move.Level.StaggerFrames > 0 && !defenderArmored && !wasDown && !sweeps && !topples
                 && !(!steady && move.Knockdown && dealt < defender.Hp);
-            bool holds = steady && !defenderArmored && !stumbles && !staggers && !sweeps && !topples;
+            bool holds = steady && !breaks && !defenderArmored && !stumbles && !staggers && !sweeps && !topples;
             bool stumbled = stumbles && !staggers && !sweeps && !topples;
             if (wasDown) defender.TakeDownHit();
             else if (!holds && !defenderArmored)
@@ -1232,7 +1239,7 @@ namespace Shaolin36.Core.Combat
                 defender.MarkHitHeight(move.Height, stumbled);
                 // Its reaction (look only): the weight, the hand or foot it came from, and a push of pushback_min or more.
                 defender.MarkHitLook(move.Weight, SideOf(attacker, move),
-                    !stumbled && Rules.PushbackMin > 0 && move.KnockbackCm >= Rules.PushbackMin);
+                    !stumbled && !steady && Rules.PushbackMin > 0 && move.KnockbackCm >= Rules.PushbackMin);
             }
             // Knockdown: on the floor instead of hitstun (not through hyper armor or poise, and not on the KO hit). A sweep goes
             // through poise.
@@ -1253,7 +1260,7 @@ namespace Shaolin36.Core.Combat
             if (dizzy && !defender.IsDown) defender.Stun(FighterState.Dizzy, hitstun);
             if (down) defender.KnockDown(sweeps, topples);
             // Chan's stun gauge: every landed hit wears an enemy's down (poise, hyper armor and the floor don't stop it); a block
-            // or a parry takes none. Its reaction comes first: emptied, the enemy is dizzy once it's over.
+            // or a parry takes none. Its reaction comes first (always, on the hit that empties it): the enemy is dizzy once it's over.
             defender.TakeStunDamage(Rules.StunOf(move));
             int hitQi = striker.GainQi(HitQi(move));
             Drain(move, defender);
@@ -1277,6 +1284,16 @@ namespace Shaolin36.Core.Combat
                 defenderExhausted: exhausted, attackerQiGained: hitQi, empowered: empowered, defenderArmored: defenderArmored,
                 knockbackCm: knockback, sealFrames: sealFrames, knockedDown: down, crippleFrames: crippled, afflictions: afflictions,
                 downHit: wasDown, poiseHeld: holds, stumbled: stumbled, dizzied: dizzy, swept: sweeps, fellForward: topples);
+        }
+
+        /// <summary>
+        /// The damage through a block took the last HP (look only; Chan, 2026-12-24): it staggers back pushback_min over the first third of
+        /// its collapse, so it drops face down clear of the winner.
+        /// </summary>
+        private void BlockedKnockout(Side attacker, Fighter defender)
+        {
+            defender.MarkBlockedKnockout();
+            if (defender.Collapses) StartPush(OtherSide(attacker), Rules.PushbackMin, Math.Max(1, Rules.KoCollapseFrames / 3));
         }
 
         /// <summary>

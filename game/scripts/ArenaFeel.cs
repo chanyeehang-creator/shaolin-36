@@ -172,7 +172,7 @@ public partial class Arena
             var down = f.DownRules;
             if (down == null) continue;
             int i = (int)side;
-            bool ko = f.IsDown && f.KoFrame == down.FallFrames && !_thudKo[i];
+            bool ko = f.IsDown && f.KoFrame == f.KoFallFrames && !_thudKo[i];
             bool knocked = !f.IsDown && f.State == FighterState.KnockedDown && f.DownFrame == down.FallFrames && _thudFor[i] != f.Knockdowns;
             if (!f.IsDown) _thudKo[i] = false;
             if (!ko && !knocked) continue;

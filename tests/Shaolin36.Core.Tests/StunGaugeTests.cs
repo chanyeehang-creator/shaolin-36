@@ -323,11 +323,14 @@ public class StunGaugeTests
     [Fact]
     public void Hits_on_a_dizzy_enemy_react_as_usual_with_the_exhausted_bonus_and_it_comes_back_to_the_dizzy()
     {
-        // Heavy poise: the first hit doesn't make it flinch, but empties the gauge, and the dizzy takes the poise with it.
+        // Heavy poise: the hit that empties the gauge makes it flinch all the same (Chan, 2026-12-24), with no push, and the
+        // dizzy takes the poise with it.
         var d = Fight(stun: 20, poise: Rules.PoiseHeavy);
         var first = YouHit(d, Slot.Square);
-        Assert.True(first.PoiseHeld && first.StunBroke);
-        Assert.Equal(FighterState.Dizzy, d.Two.State); // nothing held it: dizzy at once
+        Assert.True(first.Flinched && first.StunBroke);
+        Assert.False(first.PoiseHeld);
+        Assert.Equal(0, first.KnockbackCm);
+        Assert.Equal(FighterState.Hitstun, d.Two.State); // its reaction first, then dizzy
         Assert.Equal(0, d.Two.Poise);
         Steps(d, 40);
         int left = d.Two.DizzyFramesLeft;
@@ -343,6 +346,34 @@ public class StunGaugeTests
         while (d.Two.State == FighterState.Hitstun) d.Step(None, None);
         Assert.Equal(FighterState.Dizzy, d.Two.State);
         Assert.True(d.Two.IsStunDizzy);
+    }
+
+    [Theory]
+    [InlineData("luohan_quan_1")]
+    [InlineData("luohan_quan_4")] // a push-back blow
+    [InlineData("huxing_quan_1")]
+    public void A_tough_enemy_flinches_only_from_the_hit_that_breaks_its_gauge_and_from_every_hit_while_dizzy(string strike)
+    {
+        int stun = Rules.StunOf(T(strike));
+        var d = new Duel(Rules, With((Slot.Square, strike)), new Loadout(Book), 0, 110, FighterStats.FromRules(Rules), FighterStats.Enemy(900, 900, 2 * stun, 100, 0));
+        d.Two.SetPoise(50, Rules.PoiseRefillFrames);
+        var firm = YouHit(d, Slot.Square); // its normal state: unmoved
+        Assert.True(firm.PoiseHeld);
+        Assert.False(d.Two.State.IsStunned());
+        while (!d.One.CanAct) d.Step(None, None);
+        d.Two.TakeStunDamage(d.Two.StunGauge - stun / 2); // (it comes back a little through the wind-up)
+        var breaks = YouHit(d, Slot.Square);
+        Assert.True(breaks.StunBroke && breaks.Flinched);
+        Assert.Equal(FighterState.Hitstun, d.Two.State);
+        Assert.Equal(T(strike).HitstunFrames, breaks.HitstunFrames);
+        Assert.Equal(T(strike).Weight, d.Two.LastHitWeight); // this hit's own reaction
+        Assert.False(d.Two.LastHitPushedBack);
+        while (!d.One.CanAct) d.Step(None, None);
+        Assert.True(YouHit(d, Slot.Square).Flinched); // dizzy: as any enemy
+        // Over the dizzy, its poise back: unmoved again.
+        while (d.Two.IsStunDizzy || d.Two.Poise == 0) d.Step(None, None);
+        while (d.DistanceCm > 100) d.Step(None, None, MoveInput.WalkForward, MoveInput.None);
+        Assert.True(YouHit(d, Slot.Square).PoiseHeld);
     }
 
     [Fact]

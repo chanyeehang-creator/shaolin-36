@@ -1,5 +1,6 @@
 using Shaolin36.Core.Combat;
 using Shaolin36.Core.Data;
+using Shaolin36.Core.Feel;
 using Shaolin36.Core.Fighters;
 using Shaolin36.Core.Poses;
 using Xunit;
@@ -72,6 +73,7 @@ public class ReactionPoseTests
     [InlineData("pushback@30", true)]
     [InlineData("land@35", true)]
     [InlineData("fall@50", true)]
+    [InlineData("die@52", true)]
     public void The_new_key_names_are_checked(string name, bool ok)
     {
         var sheet = PoseCsv.Parse(Header + $"stance,chest,0,0,0\n{name},chest,10,0,0\nrun@0,chest,5,0,0\n").Sheet!;
@@ -204,6 +206,77 @@ public class ReactionPoseTests
         Assert.Equal(0, d.FallLiftCm(d.Two));
         // At least pushback_min back along the floor, though the jab pushes nothing.
         Assert.InRange(d.Two.XCm - at, 49, 51);
+    }
+
+    /// <summary>The real sheets: One throws <paramref name="strike"/> at Two, who defends with <paramref name="defence"/> on their last HP.</summary>
+    private static (Duel Duel, PoseSheet Sheet, PoseTracker Tracker) BlockedToDeath(string strike, string defence)
+    {
+        var rules = RulesCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("rules.csv"))).Rules!;
+        var book = new TechniqueBook(TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques);
+        var sheet = PoseCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("poses.csv"))).Sheet!;
+        for (int press = 0; press < 90; press++)
+        {
+            var mine = new Loadout(book);
+            mine.Assign(Slot.Triangle, book.Find(strike)!);
+            var theirs = new Loadout(book);
+            theirs.Assign(Slot.R1, book.Find(defence)!);
+            var d = new Duel(rules, mine, theirs, 0, 100);
+            d.Two.TakeHit(d.Two.Hp - 1, 0);
+            var tracker = new PoseTracker();
+            while (!d.IsOver && d.Tick < 120)
+            {
+                d.Step(d.Tick == 0 ? SlotInput.Press(Slot.Triangle) : SlotInput.None,
+                    d.Tick == press ? SlotInput.Press(Slot.R1) : d.Tick > press ? SlotInput.Hold(Slot.R1) : SlotInput.None);
+                tracker.Next(d.Two, sheet);
+            }
+            if (d.Two.IsDown && d.Hits.Any(h => h.Guarded || h.Parry == ParryOutcome.Parried)) return (d, sheet, tracker);
+        }
+        throw new InvalidOperationException($"{defence} never blocked {strike}");
+    }
+
+    [Theory]
+    [InlineData("timed_parry")]
+    [InlineData("yingqi_gong")]
+    public void A_knockout_by_a_blocked_blow_gives_way_where_it_stands_and_drops_face_down(string defence)
+    {
+        // Chan (2026-12-24): blocking, a heavy or energy blow's last damage left them frozen in their guard.
+        var (d, sheet, tracker) = BlockedToDeath("tiesha_zhang", defence);
+        Assert.True(d.Two.Collapses);
+        Assert.Equal(FeelEvent.Ko, FeelCue.Classify(d.Hits[^1])); // the knockout's slowdown, as any other's
+        int at = d.Two.XCm;
+        int frames = d.Two.KoFallFrames;
+        Assert.Equal(d.Rules.KoCollapseFrames, frames);
+        for (int i = 0; i < frames / 2; i++)
+        {
+            d.TickOver();
+            tracker.Next(d.Two, sheet);
+            Assert.Equal(0, d.FallLiftCm(d.Two)); // not thrown off its feet
+        }
+        Assert.True(tracker.Last!.Pitch(Joint.KneeR) > 60, "half-way it is going down on its knee");
+        for (int i = 0; i < frames; i++)
+        {
+            d.TickOver();
+            tracker.Next(d.Two, sheet);
+        }
+        Assert.Equal(90, tracker.Last!.Pitch(Joint.Body)); // face down, and it stays there
+        Assert.InRange(d.Two.XCm - at, d.Rules.PushbackMin - 2, d.Rules.PushbackMin + 2); // staggered back, clear of the winner's feet
+    }
+
+    [Fact]
+    public void No_hit_reaction_flings_the_arms_wide()
+    {
+        // Chan (2026-12-24): "the hit character just open their arms big wide, looks kinda silly".
+        var sheet = PoseCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("poses.csv"))).Sheet!;
+        var names = PoseSheet.ReactHeights.SelectMany(h => PoseSheet.ReactWeights.SelectMany(w => PoseSheet.ReactSides.Select(s => $"react.{h}.{w}.{s}")))
+            .Append("pushback").Append("wall");
+        foreach (var name in names)
+        {
+            var keys = sheet.TimelineKeys(name);
+            Assert.Equal(0, keys[0].Percent); // the snap into the pose on the hit
+            foreach (var key in keys)
+                Assert.False(key.Pose.Roll(Joint.ArmR) > 40 && key.Pose.Pitch(Joint.ElbowR) < 70 || key.Pose.Roll(Joint.ArmL) > 40 && key.Pose.Pitch(Joint.ElbowL) < 70,
+                    $"{name}@{key.Percent} has an arm out wide");
+        }
     }
 
     [Fact]

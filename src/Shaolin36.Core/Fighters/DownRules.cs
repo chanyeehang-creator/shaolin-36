@@ -12,8 +12,9 @@ namespace Shaolin36.Core.Fighters
     public sealed class DownRules
     {
         public DownRules(int minFrames, int maxFrames, int riseFrames, int rollFrames, int rollDistanceCm, int fallFrames = 0,
-            int riseNaturalFrames = 0, int landFrames = 0, int rollSlideFrames = 0)
+            int riseNaturalFrames = 0, int landFrames = 0, int rollSlideFrames = 0, int collapseFrames = 0)
         {
+            if (collapseFrames < 0) throw new ArgumentOutOfRangeException(nameof(collapseFrames), collapseFrames, "cannot be negative (0 = falls as any knockout)");
             if (rollSlideFrames < 0) throw new ArgumentOutOfRangeException(nameof(rollSlideFrames), rollSlideFrames, "cannot be negative (0 = the whole roll)");
             if (riseNaturalFrames < 0) throw new ArgumentOutOfRangeException(nameof(riseNaturalFrames), riseNaturalFrames, "cannot be negative (0 = as the quick rise)");
             if (landFrames < 0) throw new ArgumentOutOfRangeException(nameof(landFrames), landFrames, "cannot be negative");
@@ -32,6 +33,7 @@ namespace Shaolin36.Core.Fighters
             FallFrames = fallFrames;
             RiseNaturalFrames = riseNaturalFrames > 0 ? riseNaturalFrames : riseFrames;
             LandFrames = landFrames;
+            CollapseFrames = collapseFrames;
         }
 
         /// <summary>The rules sheet's down_min, down_max, rise_frames, roll_frames, roll_distance and down_fall_frames.</summary>
@@ -39,7 +41,7 @@ namespace Shaolin36.Core.Fighters
         {
             if (rules == null) throw new ArgumentNullException(nameof(rules));
             return new DownRules(rules.DownMin, rules.DownMax, rules.RiseFrames, rules.RollFrames, rules.RollDistance, rules.DownFallFrames,
-                rules.RiseNaturalFrames, rules.DownLandFrames, rules.RollSlideFrames);
+                rules.RiseNaturalFrames, rules.DownLandFrames, rules.RollSlideFrames, rules.KoCollapseFrames);
         }
 
         /// <summary>Frames on the floor before getting up is possible.</summary>
@@ -56,6 +58,10 @@ namespace Shaolin36.Core.Fighters
 
         /// <summary>Look only: the frames after the fall in which the body lands (the thud and a small bounce), still lying there.</summary>
         public int LandFrames { get; }
+
+        /// <summary>Look only: knocked out by a blow it blocked, the frames it takes to give way and drop face down (0 = it falls as any knockout).</summary>
+        public int CollapseFrames { get; }
+
         public int RollFrames { get; }
         public int RollDistanceCm { get; }
 

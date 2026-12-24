@@ -38,7 +38,7 @@ namespace Shaolin36.Core.Data
             "wall_min_cut", "wall_stamina_pct", "wall_damage", "kneel_frames",
             "swept_fall_height", "head_lock_turn", "head_lock_behind",
             "run_speed", "run_stride", "run_stamina", "run_stop_frames", "run_stop_slide", "run_turn",
-            "rise_natural_frames", "down_land_frames", "down_bounce_height", "pushback_min", "roll_slide_frames",
+            "rise_natural_frames", "down_land_frames", "down_bounce_height", "ko_collapse_frames", "pushback_min", "hit_return_frames", "roll_slide_frames",
             "stun_max", "stun_regen", "stun_dizzy_frames", "stun_light", "stun_medium", "stun_heavy", "stun_energy",
             "stun_perfect_parry", "stun_perfect_clash", "stun_clash_recoil", "stun_clash_lost",
         };
@@ -501,6 +501,17 @@ namespace Shaolin36.Core.Data
         /// <summary>Knocked down (look only): frames the landing takes after the fall: the thud, one small bounce, settling flat.</summary>
         public int DownLandFrames => V("down_land_frames");
 
+        /// <summary>
+        /// Knocked out by a blow it blocked (look only; Chan, 2026-12-24): frames it takes to give way where it stands and drop face down.
+        /// </summary>
+        public int KoCollapseFrames => V("ko_collapse_frames");
+
+        /// <summary>
+        /// Hit reactions (look only; Chan, 2026-12-24): frames the body goes on easing back into the stance after the fighter is
+        /// free again. It can already act: walking, the arms finish while the legs step; a move starts from wherever they are.
+        /// </summary>
+        public int HitReturnFrames => V("hit_return_frames");
+
         /// <summary>Knocked down (look only): how high the body bounces off the floor on landing, in cm.</summary>
         public int DownBounceHeight => V("down_bounce_height");
 
@@ -685,6 +696,8 @@ namespace Shaolin36.Core.Data
                 Check(values["rise_natural_frames"] >= 1 && values["rise_natural_frames"] <= 300, "rise_natural_frames",
                     "must be between 1 and 300 frames (5 s)");
                 Check(values["down_land_frames"] <= 60, "down_land_frames", "must be 60 frames (1 s) or fewer");
+                Check(values["hit_return_frames"] <= 60, "hit_return_frames", "must be 60 frames (1 s) or fewer");
+                Check(values["ko_collapse_frames"] <= 300, "ko_collapse_frames", "must be 300 frames (5 s) or fewer");
                 Check(values["roll_slide_frames"] >= 1 && values["roll_slide_frames"] <= values["roll_frames"], "roll_slide_frames",
                     $"must be between 1 and 'roll_frames' ({values["roll_frames"]})");
                 Check(values["down_bounce_height"] <= 100, "down_bounce_height", "must be 100 cm or less");
