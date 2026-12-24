@@ -484,7 +484,8 @@ public class ChainTests
     {
         var brains = BrainCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("brains.csv"))).Sheet!;
         Assert.Equal((0, 12, 9), (brains.Find("novice")!.CrossChain, brains.Find("novice")!.EscapeHits, brains.Find("novice")!.EscapeHitsFree));
-        Assert.Equal((35, 10, 7), (brains.Find("monk")!.CrossChain, brains.Find("monk")!.EscapeHits, brains.Find("monk")!.EscapeHitsFree));
+        // (No chains across its strings since they are its own: Chan, 2026-12-25.)
+        Assert.Equal((0, 10, 7), (brains.Find("monk")!.CrossChain, brains.Find("monk")!.EscapeHits, brains.Find("monk")!.EscapeHitsFree));
         Assert.Equal((60, 8, 6), (brains.Find("master")!.CrossChain, brains.Find("master")!.EscapeHits, brains.Find("master")!.EscapeHitsFree));
         var run = Runs.RunCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("run.csv"))).Sheet!;
         Assert.Equal((6, 4), (run.BossEscapeHits, run.BossEscapeHitsFree));

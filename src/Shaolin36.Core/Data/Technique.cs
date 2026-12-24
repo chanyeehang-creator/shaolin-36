@@ -109,8 +109,10 @@ namespace Shaolin36.Core.Data
             int dodgeCancelFrom = 0,
             string back = "",
             int strikeGuardAngle = 0,
-            bool fallForward = false)
+            bool fallForward = false,
+            bool enemyOnly = false)
         {
+            EnemyOnly = enemyOnly;
             Back = back ?? "";
             StrikeGuardAngle = strikeGuardAngle;
             FallForward = fallForward;
@@ -468,6 +470,12 @@ namespace Shaolin36.Core.Data
 
         /// <summary>The Qi its landed hit gives, as a % of rules qi_per_hit (techniques.csv qi_gain_pct; 100 = as usual).</summary>
         public int QiGainPct { get; }
+
+        /// <summary>
+        /// A generic punch, kick or headbutt only enemies throw (Chan, 2026-12-25; techniques.csv enemy_only): never learnt or offered.
+        /// An enemy's strings are rolled from these (<see cref="Runs.EnemyStrings"/>).
+        /// </summary>
+        public bool EnemyOnly { get; }
 
         /// <summary>True for a hit only a skill level adds (<see cref="UpgradeOf"/>).</summary>
         public bool IsUpgradeHit => UpgradeOf.Length > 0;

@@ -173,11 +173,26 @@ namespace Shaolin36.Core.Feel
         /// <summary>The opening theme (Chan, 2026-12-22): on the title screen, until a run starts; then <see cref="MusicFight"/>.</summary>
         public const string MusicTitle = "music_title";
 
+        /// <summary>
+        /// The menus' own sounds (Chan's sound brief, picked 2026-12-25): the focus moves, a choice is accepted, back, the confirm step
+        /// comes up, something can't be done, the technique shown changes, the pause opens and closes; then a technique put on its
+        /// button and the chamber card. Not part of the fight: they play whatever the feel kit (F3) is.
+        /// </summary>
+        public const string UiMove = "ui_move", UiConfirm = "ui_confirm", UiBack = "ui_back", UiOpen = "ui_open", UiBlocked = "ui_blocked",
+            UiPage = "ui_page", UiPause = "ui_pause", UiResume = "ui_resume", TechniqueBound = "technique_bound", ChamberCard = "chamber_card";
+
+        /// <summary>Every menu sound.</summary>
+        public static readonly string[] Menus =
+        {
+            UiMove, UiConfirm, UiBack, UiOpen, UiBlocked, UiPage, UiPause, UiResume, TechniqueBound, ChamberCard,
+        };
+
         /// <summary>Every id the game plays by name (besides move ids).</summary>
         public static readonly string[] Named =
         {
             HitLight, HitMedium, HitHeavy, Block, Parry, WhooshLight, WhooshMedium, WhooshHeavy, Finisher, PerfectClash, StunBreak, Grab,
             Lianqi, LianqiBuff, LianqiHeal, JogSteps, RunSteps, QuickStepLead, QuickStepFollow, MusicFight, MusicFightDeep, MusicBoss, MusicTitle,
+            UiMove, UiConfirm, UiBack, UiOpen, UiBlocked, UiPage, UiPause, UiResume, TechniqueBound, ChamberCard,
         };
 
         private readonly List<SoundFile> _all;

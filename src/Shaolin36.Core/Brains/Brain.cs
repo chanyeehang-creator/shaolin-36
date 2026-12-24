@@ -870,6 +870,8 @@ namespace Shaolin36.Core.Brains
         {
             int reach = Fighter.SizedBy(t.FullReachCm, sizePct);
             if (t.IsGrab || beyond <= 0 || book == null || !t.HasNext) return reach;
+            // An enemy's own slow string (Chan, 2026-12-25) starts only where its first hit lands: no swinging at the air.
+            if (t.EnemyOnly || book.NextOf(t)!.EnemyOnly) return reach;
             int travel = 0, best = reach;
             var hit = t;
             for (int i = 0; hit != null && i < 16; i++)

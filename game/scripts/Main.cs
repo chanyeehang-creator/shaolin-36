@@ -204,6 +204,9 @@ public partial class Main : Node3D
             int runHits = arena.SimulateRun(Sim.TicksPerSecond * 20, out var runSummary);
             GD.Print($"Demo run: {runHits} hits in 20 simulated seconds, {runSummary}");
             bool fought = hits > 0 && runHits > 0;
+            AddChild(arena); // the menus need their page
+            var menuSounds = arena.CheckMenuSounds();
+            GD.Print("Menu sounds: " + (menuSounds ?? "each press plays its own"));
             arena.Free();
             // The hero's 3D model loads, with its skeleton and meshes.
             var model = FighterModel.Load(FighterModel.HeroPath, hands.Sheet, face.Sheet, out var modelProblem);
@@ -245,7 +248,7 @@ public partial class Main : Node3D
             var wordProblems = WordCheck.Run(result.Techniques, upgrades.Sheet!, knacks.Sheet!, out var wordNotes);
             foreach (var note in wordNotes) GD.Print("Words: " + note);
             foreach (var problem in wordProblems) GD.Print("Words, PROBLEM: " + problem);
-            bool passed = fought && model != null && faced && enemies && soundsLoad && wordProblems.Count == 0;
+            bool passed = fought && menuSounds == null && model != null && faced && enemies && soundsLoad && wordProblems.Count == 0;
             GD.Print(passed ? "SMOKE OK" : "SMOKE FAIL");
             GetTree().Quit(passed ? 0 : 1);
             return;

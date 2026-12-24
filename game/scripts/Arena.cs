@@ -236,6 +236,15 @@ public partial class Arena : Node3D
     private Technique Find(string id) =>
         _book.Find(id) ?? throw new KeyNotFoundException($"techniques.csv has no '{id}', which the playtest needs");
 
+    private int _practiceBout;
+
+    /// <summary>
+    /// The practice opponent's moves: an ordinary enemy's own strings, rolled afresh every bout (Chan, 2026-12-25); the boss, the
+    /// dummy and a filmed scene keep the set they had.
+    /// </summary>
+    private Loadout PracticeFoe() =>
+        UsingDummy || ShotFilming ? _dummyLoadout : _run.PracticeLoadout(_brains.Styles[_opponentMode].Id, ++_practiceBout) ?? _dummyLoadout;
+
     private void NewDuel()
     {
         _hudView.Fight++;
@@ -252,7 +261,7 @@ public partial class Arena : Node3D
         _cameraPlaced = false;
         _doubleTap?.Reset();
         _overFrames = 0;
-        _duel = RunFighting ? _run.StartFight() : RunRoaming ? RoamDuel() : Duel.Start(_rules, _playerLoadout, _dummyLoadout, twoQi: ShotFoeQi);
+        _duel = RunFighting ? _run.StartFight() : RunRoaming ? RoamDuel() : Duel.Start(_rules, _playerLoadout, PracticeFoe(), twoQi: ShotFoeQi);
         // Chan's stun gauge (Dec 2026): the practice opponent (and the dummy) is an enemy too: no stamina, a stun gauge (rules stun_max).
         if (!RunFighting && !RunRoaming) _duel.Two.UseStunGauge(StunRules.FromRules(_rules));
         // A cleared chamber keeps the floor its fight was on (a mini boss's is bigger); chamber 0 has a normal one.

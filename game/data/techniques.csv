@@ -208,7 +208,7 @@
 #           move carries on into its hit. Grabs, unblockable strikes and anything from behind still get through. Empty = none.
 # fall_forward = Chan's groin jab (2026-12-24, 鹤形拳 4b): a landed 下路 hit doubles them over whatever their poise (it still wears poise down) and
 #           they fall forward, face down: knocked down, through the "front.*" poses. Not through a block or hyper armor. Empty = false.
-id,name,category,weight,weapon,startup,active,recovery,clash_window,perfect_clash,stamina,qi,damage,clashable,hitstun,reach,next,chain_window,perfect_parry,empower_qi,empower_damage_pct,empower_armor,knockback,hit_angle,advance,dash,invincible,escape,seal,heal,lunge,hold,knockdown,hits_down,early_block,hit_recovery,jump,cripple,auto_chain,guard,grab_hits,buff,buff_damage_pct,lunge_stops,recovery_advance,evade_cancel,hold_distance,break_frames,hold_drag,drag_from,dodge_window_pct,double_jump,dive_kick,air,chain,dodge_cancel,height,dizzy,sweep,charge,charge_frames,charge_at,chain_at,head_lock,grip,dash_from,side,stun,upgrade_of,circle,lose_lock,circle_in,ready,hop,hop_from,mix_of,qi_gain_pct,dodge_cancel_from,strike_guard,fall_forward
+id,name,category,weight,weapon,startup,active,recovery,clash_window,perfect_clash,stamina,qi,damage,clashable,hitstun,reach,next,chain_window,perfect_parry,empower_qi,empower_damage_pct,empower_armor,knockback,hit_angle,advance,dash,invincible,escape,seal,heal,lunge,hold,knockdown,hits_down,early_block,hit_recovery,jump,cripple,auto_chain,guard,grab_hits,buff,buff_damage_pct,lunge_stops,recovery_advance,evade_cancel,hold_distance,break_frames,hold_drag,drag_from,dodge_window_pct,double_jump,dive_kick,air,chain,dodge_cancel,height,dizzy,sweep,charge,charge_frames,charge_at,chain_at,head_lock,grip,dash_from,side,stun,upgrade_of,circle,lose_lock,circle_in,ready,hop,hop_from,mix_of,qi_gain_pct,dodge_cancel_from,strike_guard,fall_forward,enemy_only
 luohan_quan_1,罗汉拳 1 冲拳,waigong,light,false,13,3,21,5,2,6,0,6,true,27,125,luohan_quan_2,6,0,0,100,false,4,60,0,,,,,,10,,,,,,,,,,,,,,,,,,,,,,,,1,,中路,,,,,,,,,,r,
 luohan_quan_2,罗汉拳 2 连拳,waigong,light,false,19,3,11,4,2,6,0,6,true,14,120,luohan_quan_3,6,0,0,100,false,4,60,0,,,,,,15,,,,,,,,,,,,,,,,,,,,,,,,2,,中路,,,,,,,,,,r,10
 luohan_quan_3,罗汉拳 3 挑掌,waigong,light,false,6,3,21,4,2,6,0,7,true,27,125,luohan_quan_4,6,0,0,100,false,4,70,0,,,,,,15,,,,,,,,,,,,,,,,,,,,,,,,3,,中路,,,,,,,,,,r,10
@@ -412,3 +412,17 @@ yijinjing,易筋经 (sinew-changing classic),lianqi,light,false,18,36,20,0,0,5,1
 huhe_shuangxing_1,虎鹤双形 1 左挑 (left upper strike),waigong,medium,false,18,3,4,5,2,30,0,10,true,32,130,huhe_shuangxing_2,1,0,,,,60,100,90,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,5,false,上路,,,,,,,,,,l,5,,,,,,,,huxing_quan_1+hexing_quan_1,300
 huhe_shuangxing_2,虎鹤双形 2 右挑 (right upper strike),waigong,medium,false,24,3,4,5,2,0,0,10,true,30,130,huhe_shuangxing_3,1,0,,,,25,100,75,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,5,false,上路,,,,,,,,,,r,5,,,,,,,,,300
 huhe_shuangxing_3,虎鹤双形 3 双推掌 (double palm),waigong,medium,false,20,4,32,5,2,0,0,14,true,36,130,,6,0,,,,250,100,30,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,5,true,中路,,,,,,,,,,m,10,,,,,,,,,300,70
+# ---- the enemies' own attacks (Chan, 2026-12-25): generic punches, kicks and a headbutt only enemies throw (enemy_only true; never
+#           learnt or offered). Against yours: longer wind-ups (0.47 to 0.77 s; run.csv enemy_tell is the least), less damage, less
+#           reach, and at least 28 frames of recovery to punish. run.csv brain_hits says who throws which; the strings are rolled per
+#           fight (no 'next' here). Every wind-up has its own outline in poses.csv.
+npc_punch,直拳,waigong,light,false,28,3,28,6,2,6,0,5,true,22,100,,6,0,,,,8,50,,,,,,,15,,,,,,,,,,,,,,,,,,,,,,,,,,中路,,,,,,,,,,r,,,,,,,,,,,,,,true
+npc_hook,摆拳,waigong,light,false,32,4,30,6,2,6,0,6,true,24,95,,6,0,,,,10,110,,,,,,,10,,,,,,,,,,,,,,,,,,,,,,,,,,上路,,,,,,,,,,l,,,,,,,,,,,,,,true
+npc_headbutt,头槌,waigong,medium,false,36,4,34,6,2,6,0,8,true,28,88,,6,0,,,,40,50,,,,,,,25,,,,,,,,,,,,,,,,,,,,,,,,,,上路,,,,,,,,,,m,,,,,,,,,,,,,,true
+npc_kick,正踹,waigong,medium,false,34,4,34,6,2,6,0,7,true,26,115,,6,0,,,,70,45,,,,,,,10,,,,,,,,,,,,,,,,,,,,,,,,,,中路,,,,,,,,,,r,,,,,,,,,,,,,,true
+npc_low_kick,低扫踢,waigong,light,false,30,4,30,6,2,6,0,5,true,24,108,,6,0,,,,6,80,,,,,,,5,,,,,,,,,,,,,,,,,,,,,,,,,,下路,,,,,,,,,,r,,,,,,,,,,,,,,true
+npc_knee,膝撞,waigong,medium,false,32,4,32,6,2,6,0,7,true,26,88,,6,0,,,,30,50,,,,,,,35,,,,,,,,,,,,,,,,,,,,,,,,,,中路,,,,,,,,,,r,,,,,,,,,,,,,,true
+npc_hammer,双拳砸,waigong,heavy,false,46,4,46,6,2,6,0,11,true,36,100,,6,0,,,,40,60,,,,,,,15,,,,,,,,,,,,,,,,,,,,,,,,,,上路,,,,,,,,,,m,,,,,,,,,,,,,,true
+npc_shoulder,铁肩靠,waigong,heavy,false,42,6,44,6,2,6,0,10,true,34,88,,6,0,,,,120,50,,,,,,,70,,,,,,,,,,,,,,,,,,,,,,,,,,中路,,,,,,,,,,r,,,,,,,,,,,,,,true
+npc_chop,劈掌,waigong,light,false,30,3,28,6,2,6,0,5,true,24,100,,6,0,,,,8,60,,,,,,,10,,,,,,,,,,,,,,,,,,,,,,,,,,上路,,,,,,,,,,r,,,,,,,,,,,,,,true
+npc_palm,推掌,waigong,medium,false,34,3,32,6,2,6,0,7,true,26,98,,6,0,,,,60,50,,,,,,,20,,,,,,,,,,,,,,,,,,,,,,,,,,中路,,,,,,,,,,l,,,,,,,,,,,,,,true

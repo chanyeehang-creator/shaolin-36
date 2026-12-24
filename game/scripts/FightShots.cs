@@ -296,6 +296,28 @@ public partial class FightShots : Node
                     },
                     FilmWhen = (_, frames) => frames >= 25,
                 };
+        // The enemies' own attacks (Chan, 2026-12-25) from the fight's camera: the end of the wind-up and the hit. By name only.
+        foreach (var (type, brain, move) in new[]
+        {
+            ("easy", "novice", "npc_punch"), ("easy", "novice", "npc_headbutt"), ("easy", "novice", "npc_hook"), ("easy", "novice", "npc_knee"),
+            ("thin", "thin", "npc_low_kick"), ("thin", "thin", "npc_chop"), ("thin", "thin", "npc_kick"),
+            ("medium", "monk", "npc_hammer"), ("medium", "monk", "npc_shoulder"), ("medium", "monk", "npc_headbutt"),
+            ("skillful", "skillful", "npc_palm"), ("skillful", "skillful", "npc_chop"),
+        })
+            foreach (bool hit in new[] { false, true })
+                yield return new Scene
+                {
+                    Name = $"{type}_{move}_" + (hit ? "hit" : "tell"), Extra = true, Note = $"the {brain}'s {move}: " + (hit ? "the hit" : "the wind-up"),
+                    Setup = a =>
+                    {
+                        if (type == "skillful") a.ShotFoeTier = type;
+                        a.ShotPractice(brain, foePut: (Slot.Square, move));
+                    },
+                    Script = d => d.DistanceCm > 100 ? new ShotInput(SlotInput.None, MoveInput.WalkForward, SlotInput.None, MoveInput.None)
+                        : new ShotInput(SlotInput.None, MoveInput.None, d.Tick % 90 == 0 ? SlotInput.Press(Slot.Square) : SlotInput.None, MoveInput.None),
+                    FilmWhen = (a, _) => a.ShotDuel.Two.Technique?.Id == move && (hit ? a.ShotDuel.Two.State == FighterState.Active
+                        : a.ShotDuel.Two.State == FighterState.Startup && a.ShotDuel.Two.MoveFrame >= a.ShotDuel.Two.Technique.StartupFrames - 3),
+                };
         // Each enemy type's own idle stance (poses.csv "stance.<type>"), whole and near. By name only.
         foreach (var (type, brain) in new[] { ("easy", "novice"), ("medium", "monk"), ("boss", "master"), ("thin", "thin"), ("skillful", "skillful") })
                 foreach (var (view, degrees, off, high) in new[] { ("front", 25f, 2.4f, 0.95f), ("side", 90f, 2.4f, 0.95f), ("back", 155f, 2.4f, 0.95f), ("near", 25f, 1.1f, 1.25f), ("nearside", -60f, 1.1f, 1.25f) })

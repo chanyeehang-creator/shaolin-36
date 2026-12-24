@@ -381,8 +381,10 @@ public class SaotangTests
         Assert.False(hit.Swept);
         Assert.NotEqual(FighterState.KnockedDown, guarded.Two.State);
 
-        // 铁砂掌 with 30 Qi has hyper armor in its wind-up: damage only.
-        var armored = new Duel(Rules, Sweeper(), With((Slot.Triangle, "tiesha_zhang")), 0, 100, null, 100);
+        // 铁砂掌 with 30 Qi has hyper armor in its wind-up: damage only (without the height triangle: its 中路 would block the sweep).
+        var noTriangle = RulesCsv.Parse(string.Join("\n", File.ReadAllLines(GameDataTests.SheetPath("rules.csv"))
+            .Select(l => l.StartsWith("opponent_ready,") ? "opponent_ready,0,test" : l.StartsWith("height_triangle,") ? "height_triangle,0,test" : l))).Rules!;
+        var armored = new Duel(noTriangle, Sweeper(), With((Slot.Triangle, "tiesha_zhang")), 0, 100, null, 100);
         armored.FavourOne(false);
         int palmAt = Kick1.ChargeAt + Charged.StartupFrames - 10; // the palm's wind-up is still going when the sweep lands
         var armorHit = Sweep(armored, t => t == palmAt ? SlotInput.Press(Slot.Triangle) : None);

@@ -69,7 +69,11 @@ namespace Shaolin36.Core.Data
         /// A copy of <paramref name="t"/> with <paramref name="effects"/> applied in order. Throws ArgumentException for a key not
         /// in <see cref="Keys"/>, or a copy techniques.csv wouldn't accept (a number past its limits, an effect the move can't use).
         /// </summary>
-        public static Technique Apply(Technique t, IEnumerable<UpgradeEffect> effects)
+        public static Technique Apply(Technique t, IEnumerable<UpgradeEffect> effects) =>
+            Apply(t, effects, t?.ClashWindowFrames ?? 0, t?.PerfectClashFrames ?? 0);
+
+        /// <summary>The same, with the copy's clash window and its perfect clash frames given (an ordinary enemy's slow attacks: <see cref="Runs.EnemyStrings"/>).</summary>
+        public static Technique Apply(Technique t, IEnumerable<UpgradeEffect> effects, int clashWindow, int perfectClash)
         {
             if (t == null) throw new ArgumentNullException(nameof(t));
             if (effects == null) throw new ArgumentNullException(nameof(effects));
@@ -170,7 +174,7 @@ namespace Shaolin36.Core.Data
 
             // The same limits techniques.csv puts on a row, for the numbers a level can change, and effects only where they can work.
             void Fail(string why) => throw new ArgumentException($"{t.Id} upgraded: {why}", nameof(effects));
-            if (t.ClashWindowFrames > startup) Fail($"'clash_window' ({t.ClashWindowFrames}) longer than 'startup' ({startup})");
+            if (clashWindow > startup) Fail($"'clash_window' ({clashWindow}) longer than 'startup' ({startup})");
             if (t.EarlyBlockFrames + t.PerfectParryFrames > active)
                 Fail($"'early_block' + 'perfect_parry' ({t.EarlyBlockFrames} + {t.PerfectParryFrames}) longer than 'active' ({active})");
             if (t.HitRecoveryFrames > 0 && t.HitRecoveryFrames >= active + t.RecoveryFrames)
@@ -231,7 +235,7 @@ namespace Shaolin36.Core.Data
 
             var copy = new Technique(
                 t.Id, t.Name, t.Category, t.Weight, t.IsWeapon,
-                startup, active, t.RecoveryFrames, t.ClashWindowFrames, t.PerfectClashFrames,
+                startup, active, t.RecoveryFrames, clashWindow, perfectClash,
                 stamina, qi, damage, t.Clashable,
                 hitstunFrames: t.HitstunFrames,
                 reachCm: reach,
@@ -304,7 +308,8 @@ namespace Shaolin36.Core.Data
                 dodgeCancelFrom: t.DodgeCancelFromPct,
                 back: back,
                 strikeGuardAngle: t.StrikeGuardAngle,
-                fallForward: t.FallForward);
+                fallForward: t.FallForward,
+                enemyOnly: t.EnemyOnly);
             copy.Level = level;
             return copy;
         }

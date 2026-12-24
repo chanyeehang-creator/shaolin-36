@@ -30,7 +30,7 @@ public class KnackTests
         var r = KnackCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("knacks.csv")));
         Assert.True(r.Ok, string.Join("\n", r.Errors));
         Assert.Empty(r.Sheet!.Check());
-        Assert.Equal(12, r.Sheet.All.Count);
+        Assert.Equal(13, r.Sheet.All.Count);
         Assert.Equal(KnackIds.All.OrderBy(i => i), r.Sheet.All.Select(k => k.Id).OrderBy(i => i));
         var wuzhao = r.Sheet.Find(KnackIds.WuzhaoRuyi)!;
         Assert.Equal("无招如意", wuzhao.Name);

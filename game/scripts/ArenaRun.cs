@@ -5,6 +5,7 @@ using Shaolin36.Core;
 using Shaolin36.Core.Brains;
 using Shaolin36.Core.Combat;
 using Shaolin36.Core.Data;
+using Shaolin36.Core.Feel;
 using Shaolin36.Core.Fighters;
 using Shaolin36.Core.Runs;
 
@@ -109,6 +110,7 @@ public partial class Arena
             if (command == Command.Menu)
             {
                 OpenPause();
+                PlayUi(SoundSheet.UiPause);
                 RefreshMenu();
                 return true;
             }
@@ -154,15 +156,18 @@ public partial class Arena
                 if (slot == null)
                 {
                     _runNote = Words.Of("word.press_button");
+                    PlayUi(SoundSheet.UiBlocked);
                     return;
                 }
                 var move = _run.Pending!;
                 if (!_run.Place(slot.Value))
                 {
                     _runNote = Words.Fill("word.button_taken", Words.Move(_run.Player[slot.Value]!));
+                    PlayUi(SoundSheet.UiBlocked);
                     return;
                 }
                 _runNote = $"{Words.Move(move)} is on its button.";
+                PlayUi(SoundSheet.TechniqueBound);
                 break;
             case RunPhase.Fight:
                 StartRunFight();
@@ -226,6 +231,7 @@ public partial class Arena
         if (_room != null && _roomOn) _room.OpenDoor(door);
         _run.EnterDoor(door);
         _runNote = $"Through the {DoorName(d)} door.";
+        PlayUi(SoundSheet.ChamberCard);
         _runRow = 0;
         RefreshDoors();
         RefreshMenu();
@@ -490,6 +496,51 @@ public partial class Arena
             : "";
         if (_run.Phase == RunPhase.Roam) StartRoam();
         else RefreshMenu();
+    }
+
+    /// <summary>
+    /// Headless check of the menus' sounds: presses its way from the title to the first chamber and through the pause, and compares
+    /// what played with what should. Null: right; otherwise what is wrong.
+    /// </summary>
+    public string? CheckMenuSounds()
+    {
+        var wrong = new List<string>();
+        _uiHeard = new List<string>();
+        _titleSeen = true; // so leaving the title here saves nothing
+        void Press(Command command, Slot? slot, params string[] expected)
+        {
+            _uiHeard!.Clear();
+            RunInput(new InputEventKey(), command, slot);
+            if (!_uiHeard.SequenceEqual(expected))
+                wrong.Add($"{command} {slot}: expected [{string.Join(" ", expected)}], heard [{string.Join(" ", _uiHeard)}]");
+        }
+        GoToTitle();
+        Press(Command.MenuDown, null, SoundSheet.UiMove);
+        Press(Command.MenuUp, null, SoundSheet.UiMove);
+        Press(Command.None, Slot.Cross, SoundSheet.UiConfirm);     // New Run
+        Press(Command.MenuDown, null, SoundSheet.UiMove);          // the scrolls
+        Press(Command.None, Slot.Cross, SoundSheet.UiOpen);
+        Press(Command.MenuRight, null, SoundSheet.UiMove);
+        Press(Command.None, Slot.Cross, SoundSheet.UiBack);        // on Back
+        Press(Command.None, Slot.Cross, SoundSheet.UiOpen);
+        Press(Command.None, Slot.Circle, SoundSheet.UiBack);
+        Press(Command.None, Slot.Cross, SoundSheet.UiOpen);
+        Press(Command.None, Slot.Cross, SoundSheet.UiConfirm);
+        Press(Command.Restart, null, SoundSheet.UiBlocked);        // no button named
+        Press(Command.None, Slot.Square, SoundSheet.TechniqueBound);
+        Press(Command.Menu, null, SoundSheet.UiPause);
+        Press(Command.MenuDown, null, SoundSheet.UiMove);
+        Press(Command.None, Slot.Cross, SoundSheet.UiPage);        // Techniques
+        Press(Command.MenuDown, null, SoundSheet.UiPage);
+        Press(Command.None, Slot.Circle, SoundSheet.UiBack);
+        Press(Command.None, Slot.Circle, SoundSheet.UiResume);
+        _uiHeard.Clear();
+        GoThrough(0);
+        if (!_uiHeard.SequenceEqual(new[] { SoundSheet.ChamberCard })) wrong.Add("the chamber card: heard [" + string.Join(" ", _uiHeard) + "]");
+        foreach (var id in SoundSheet.Menus) if (_soundSheet?.Has(id) != true) wrong.Add($"no '{id}' row in sounds.csv");
+        _uiHeard = null;
+        GoToTitle();
+        return wrong.Count == 0 ? null : string.Join("; ", wrong);
     }
 
     /// <summary>

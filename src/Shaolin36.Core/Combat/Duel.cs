@@ -805,7 +805,11 @@ namespace Shaolin36.Core.Combat
             // Find both hits before applying either, so a same-tick trade doesn't depend on order.
             // Strikes pass through a fighter in invincible frames (a 轻功 dash's start), and are spent.
             bool oneReaches = Reaches(One, Two), twoReaches = Reaches(Two, One);
-            bool oneDodged = oneReaches && Two.IsInvincible, twoDodged = twoReaches && One.IsInvincible;
+            // Chan's height triangle: a 下路 strike slips a 上路 one, like invincible frames (no just dodge).
+            bool oneHeld = HeightHolds(Two, One), twoHeld = HeightHolds(One, Two);
+            bool oneExposes = HeightExposes(One, Two), twoExposes = HeightExposes(Two, One);
+            bool oneDodged = oneReaches && (Two.IsInvincible || oneHeld && Two.Technique!.Height == HitHeight.Low);
+            bool twoDodged = twoReaches && (One.IsInvincible || twoHeld && One.Technique!.Height == HitHeight.Low);
             bool oneHits = oneReaches && !oneDodged, twoHits = twoReaches && !twoDodged;
             Technique? oneMove = One.Technique, twoMove = Two.Technique;
             // A strike beats a grab on the same tick, and two grabs cancel out: the grab is spent and catches nothing.
@@ -830,8 +834,8 @@ namespace Shaolin36.Core.Combat
             // Note what each defender was doing before either hit changes it.
             int oneFrame = One.MoveFrame, twoFrame = Two.MoveFrame;
             var landed = dodges;
-            HitEvent? oneLand = oneHits ? Land(Side.One, oneMove!, oneEmpowered, Two, twoMove, twoFrame, twoArmored) : null;
-            HitEvent? twoLand = twoHits ? Land(Side.Two, twoMove!, twoEmpowered, One, oneMove, oneFrame, oneArmored) : null;
+            HitEvent? oneLand = oneHits ? Land(Side.One, oneMove!, oneEmpowered, Two, twoMove, twoFrame, twoArmored, oneHeld, oneExposes) : null;
+            HitEvent? twoLand = twoHits ? Land(Side.Two, twoMove!, twoEmpowered, One, oneMove, oneFrame, oneArmored, twoHeld, twoExposes) : null;
             if (oneLand != null) landed.Add(oneLand);
             if (twoLand != null) landed.Add(twoLand);
             // A hit that lands cuts a hit_recovery move short (点穴 打穴冲指: long recovery only on a miss). After both
@@ -907,6 +911,24 @@ namespace Shaolin36.Core.Combat
         /// </summary>
         public static bool CanBeGrabbed(Fighter f) =>
             f.State != FighterState.Grabbed && !f.State.IsGroundState();
+
+        /// <summary>
+        /// Chan's height triangle: <paramref name="defender"/>, in a strike's wind-up or hit frames, is safe from the strike
+        /// <paramref name="striker"/> is throwing, whose height its own beats. A perfect clash on it goes first; an enemy's lucky one
+        /// on you doesn't (the triangle is there so you can go for yours boldly).
+        /// </summary>
+        private bool HeightHolds(Fighter defender, Fighter striker) =>
+            Rules.HeightTriangleOn == 1 && IsStriking(defender) && IsStriking(striker)
+            && HeightTriangle.Beats(defender.Technique, striker.Technique)
+            && (striker.HasStunGauge && !defender.HasStunGauge
+                || Combat.Clash.Resolve(striker.Technique!, defender.Technique!, defender.MoveFrame, striker.WindowPct) != ClashOutcome.PerfectClash);
+
+        /// <summary>True if <paramref name="striker"/>'s 上路 strike would catch <paramref name="defender"/> in a 中路 one: a quick stagger.</summary>
+        private bool HeightExposes(Fighter striker, Fighter defender) =>
+            Rules.HeightTriangleOn == 1 && IsStriking(defender) && IsStriking(striker)
+            && striker.Technique!.Height == HitHeight.High && HeightTriangle.Beats(striker.Technique, defender.Technique);
+
+        private static bool IsStriking(Fighter f) => f.State == FighterState.Startup || f.State == FighterState.Active;
 
         /// <summary>A grab caught <paramref name="defender"/>: hold them. No damage until the throw.</summary>
         private HitEvent Catch(Side attacker, Technique move, Fighter defender, Technique? defenderMove, int defenderFrame)
@@ -993,7 +1015,7 @@ namespace Shaolin36.Core.Combat
                 else if (move.HitstunFrames > 0) defender.Stun(FighterState.Hitstun, hitstun = move.HitstunFrames);
                 else defender.Release();
             }
-            defender.TakeStunDamage(Rules.StunOf(move));
+            defender.TakeStunDamage(GrabStun(grabber, move));
             int qi = grabber.GainQi(HitQi(move));
             // 龙爪手 Lv2 B: a grab that held to the last strike costs nothing.
             if (last && move.Level.GrabRefund) grabber.GainStamina(move.StaminaCost);
@@ -1028,7 +1050,7 @@ namespace Shaolin36.Core.Combat
             defender.TakeHit(dealt, hitstun);
             BreakQi(grabber, dealt, defender);
             if (down) defender.KnockDown();
-            defender.TakeStunDamage(Rules.StunOf(move));
+            defender.TakeStunDamage(GrabStun(grabber, move));
             int qi = grabber.GainQi(HitQi(move));
             if (move.Level.GrabRefund) grabber.GainStamina(move.StaminaCost);
             StartPush(OtherSide(attacker), move.KnockbackCm, down ? Rules.DownFallFrames : 0, move);
@@ -1083,9 +1105,15 @@ namespace Shaolin36.Core.Combat
             empowered ? (move.Damage * move.EmpowerDamagePct + 50) / 100 : move.Damage;
 
         private HitEvent Land(Side attacker, Technique move, bool empowered, Fighter defender, Technique? defenderMove,
-            int defenderFrame, bool defenderArmored)
+            int defenderFrame, bool defenderArmored, bool held = false, bool exposes = false)
         {
             var striker = this[attacker];
+            // Chan's height triangle: the defender's 上路 strike powers through this 中路 one; its 中路 one blocks this 下路 one from the
+            // front, like 鹤形拳 2A's guard (not an unblockable one).
+            bool powers = held && defenderMove!.Height == HitHeight.High;
+            bool stops = held && defenderMove!.Height == HitHeight.Mid && !move.Level.Unblockable
+                && FloorPoint.Dot(defender.Facing, striker.Position - defender.Position) >= 0;
+            if (powers) defenderArmored = true;
 
             // 擒拿: a grab goes through parries, guards, clashes and hyper armor, but (Chan's poise) it only catches a fighter with
             // no poise left, or a staggered one. Otherwise it's too heavy: a miss.
@@ -1115,7 +1143,7 @@ namespace Shaolin36.Core.Combat
             }
 
             // 硬气功: a strike from inside the guard's arc is blocked (not an unblockable one, Chan).
-            if (inGuard && !move.Level.Unblockable)
+            if ((inGuard || stops) && !move.Level.Unblockable)
             {
                 int blocked = defender.DamageTaken(BlockedDamage(striker, move, empowered, defenderMove!));
                 defender.TakeHit(blocked, 0);
@@ -1156,6 +1184,8 @@ namespace Shaolin36.Core.Combat
                 }
 
                 var clash = Combat.Clash.Resolve(move, defenderMove, defenderFrame, striker.WindowPct);
+                // The height triangle comes before the weights, a perfect clash before the triangle (HeightHolds has seen to the defender's).
+                if (powers || exposes && clash != ClashOutcome.PerfectClash) clash = ClashOutcome.NoClash;
                 if (clash != ClashOutcome.NoClash)
                 {
                     var e = Combat.Clash.Effect(clash, Rules);
@@ -1229,7 +1259,7 @@ namespace Shaolin36.Core.Combat
             // through poise (Chan).
             // 鹤形拳 Lv4 B's groin jab goes through poise like a sweep, and they fall forward, face down.
             bool topples = !wasDown && move.FallForward && !defenderArmored && dealt < defender.Hp;
-            bool staggers = move.HitstunFrames > 0 && move.Level.StaggerFrames > 0 && !defenderArmored && !wasDown && !sweeps && !topples
+            bool staggers = move.HitstunFrames > 0 && (move.Level.StaggerFrames > 0 || exposes) && !defenderArmored && !wasDown && !sweeps && !topples
                 && !(!steady && move.Knockdown && dealt < defender.Hp);
             bool holds = steady && !breaks && !defenderArmored && !stumbles && !staggers && !sweeps && !topples;
             bool stumbled = stumbles && !staggers && !sweeps && !topples;
@@ -1251,7 +1281,9 @@ namespace Shaolin36.Core.Combat
                 && defender.State != FighterState.Dizzy && !defender.HasStunGauge;
             // Hyper armor (and poise left): the damage goes through, but the defender's move isn't interrupted.
             int hitstun = defenderArmored || wasDown || down || holds ? 0 : move.HitstunFrames;
-            if (staggers) hitstun = Math.Max(hitstun, move.Level.StaggerFrames);
+            // The height triangle's stagger is a quick one on a fighter whose poise would have held.
+            if (staggers && exposes && steady && move.Level.StaggerFrames == 0) hitstun = Rules.HeightStagger;
+            else if (staggers) hitstun = Math.Max(hitstun, Math.Max(move.Level.StaggerFrames, exposes ? Rules.HeightStagger : 0));
             if (dizzy) hitstun = Rules.DizzyFrames;
             // Only a hit that makes them reel counts in a combo (Chan).
             if (!holds && !defenderArmored) defender.TakeComboHit();
@@ -1331,6 +1363,10 @@ namespace Shaolin36.Core.Combat
             if (defender.HasStunGauge) defender.TakeStunDamage(Math.Max(1, (defender.MaxStunGauge * pct + 50) / 100));
             else if (defender.MaxStamina > 0) defender.LoseStamina(Math.Max(1, (defender.MaxStamina * pct + 50) / 100));
         }
+
+        /// <summary>The stun a grab's strike or throw takes: none, unless the grabber has 擒龙震魄 (窍门).</summary>
+        private int GrabStun(Fighter grabber, Technique move) =>
+            Rules.StunOf(move, grabber.Loadout.KnackOf(KnackIds.QinlongZhenpo)?.Value("stun_pct"));
 
         /// <summary>
         /// 擒王气崩 (窍门): a grab hit of <paramref name="grabber"/>'s that dealt damage (a throw, a 龙爪手 strike) drains drain_qi_pct of

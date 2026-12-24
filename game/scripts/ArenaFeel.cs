@@ -211,6 +211,24 @@ public partial class Arena
         _ => s,
     };
 
+    // The menus' sounds, each on a voice of its own: pressed again, it starts over instead of piling up on its own tail.
+    private readonly Dictionary<string, AudioStreamPlayer> _uiVoices = new();
+    /// <summary>What <see cref="PlayUi"/> was asked for, while the boot check listens; null otherwise.</summary>
+    private List<string>? _uiHeard;
+
+    /// <summary>A menu sound (sounds.csv ui_... and the two cards'): heard with the feel kit off too.</summary>
+    private void PlayUi(string id)
+    {
+        _uiHeard?.Add(id);
+        if (!IsInsideTree() || !_recorded.ContainsKey(id)) return;
+        if (!_uiVoices.TryGetValue(id, out var voice))
+        {
+            _uiVoices[id] = voice = new AudioStreamPlayer { Name = "Menu_" + id };
+            AddChild(voice);
+        }
+        PlayOn(voice, id);
+    }
+
     private AudioStreamPlayer NextVoice()
     {
         var voice = _voices[_nextVoice];

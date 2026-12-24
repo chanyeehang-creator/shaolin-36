@@ -37,3 +37,6 @@ art-source/
 
 # The visual update's check renders (scripts/fight-shots.bat): made again on every run, only the pictures and reports are kept
 docs/visual-update/**/_check/
+
+# Generated sound takes waiting for a pick (scripts/sfx_generate.py)
+sfx-takes/

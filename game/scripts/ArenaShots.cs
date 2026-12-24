@@ -185,8 +185,12 @@ public partial class Arena
     /// The practice arena against <paramref name="brainId"/> (brains.csv), the 3D models on; <paramref name="put"/>: a move put
     /// on one of your buttons first; <paramref name="foePut"/>: one on the opponent's.
     /// </summary>
+    /// <summary>A scene is being filmed: the practice opponent keeps the moves the scene gives it.</summary>
+    internal bool ShotFilming;
+
     internal void ShotPractice(string brainId, (Slot slot, string id)? put = null, (Slot slot, string id)? foePut = null)
     {
+        ShotFilming = true;
         if (put is { } p) _playerLoadout.Assign(p.slot, Find(p.id));
         if (foePut is { } q) _dummyLoadout.Assign(q.slot, Find(q.id));
         if (_runMode) ToggleRunMode();

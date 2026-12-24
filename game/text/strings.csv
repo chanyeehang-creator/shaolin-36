@@ -60,6 +60,7 @@ knack.shanqiong_xianjing,Second Wind,,sheet
 knack.shenqing_ruyan,Light as a Swallow,,sheet
 knack.pogong_liquan,Breaking Fist,,sheet
 knack.qinwang_qibeng,Seize the King,,sheet
+knack.qinlong_zhenpo,Shake the Dragon,,sheet
 knack.yangqi_shengong,Yang Qi Art,,sheet
 knack.binsi_fengsheng,Back from the Brink,,sheet
 knack.neijin_jingtian,Inner Thunder,,sheet
@@ -73,6 +74,7 @@ knack.shanqiong_xianjing.text,"When you become exhausted with 3 ● or more, you
 knack.shenqing_ruyan.text,The quick step and 轻功 cost half the stamina.,箭步与轻功所耗体力减半。,draft
 knack.pogong_liquan.text,"Every 外功 hit, landed or blocked, drains 2% of your opponent's max stun gauge.",每一记外功，不论命中或被挡，都削去对手晕击槽上限的 2%。,draft
 knack.qinwang_qibeng.text,Every damaging 擒拿 hit drains 30% of your opponent's Qi.,擒拿每次伤到对手，都削去其真气的 30%。,draft
+knack.qinlong_zhenpo.text,Your 擒拿 hits also wear down your opponent's stun gauge.,擒拿每次伤到对手，也会削减其眩晕槽。,draft
 knack.yangqi_shengong.text,Winning a fight heals 10% of your max HP.,每胜一场，回复气血上限的 10%。,draft
 knack.binsi_fengsheng.text,"Once a chamber, at 0 HP: your full ● drain and heal you 5 HP each (you need at least 1 ●).",气血归零时，满格的真气尽数化为气血，每 ● 5 点，至少须有 1 ●。每房一次。,draft
 knack.neijin_jingtian.text,"With your Qi at half or more, 内功 costs no stamina.",真气过半时，内功不耗体力。,draft

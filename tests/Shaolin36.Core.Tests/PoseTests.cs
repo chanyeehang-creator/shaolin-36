@@ -420,6 +420,9 @@ public class PoseTests
             "hexing_quan_1.windup@40", "hexing_quan_1.windup@100", "hexing_quan_1.strike", "hexing_quan_1.recovery@5",
             "hexing_quan_2.windup@30", "hexing_quan_2.windup@65", "hexing_quan_2.windup@100", "hexing_quan_2.strike",
             "hexing_quan_2.strike@100",
+            // The enemies' own kick and knee (Chan 2026-12-25).
+            "npc_kick.windup@60", "npc_kick.windup@100", "npc_kick.strike", "npc_kick.strike@100", "npc_kick.recovery@35",
+            "npc_knee.strike", "npc_knee.strike@100", "npc_knee.recovery@35",
         };
         foreach (var name in sheet.Names)
         {

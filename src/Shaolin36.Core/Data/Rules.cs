@@ -41,6 +41,7 @@ namespace Shaolin36.Core.Data
             "rise_natural_frames", "down_land_frames", "down_bounce_height", "ko_collapse_frames", "pushback_min", "hit_return_frames", "roll_slide_frames",
             "stun_max", "stun_regen", "stun_dizzy_frames", "stun_light", "stun_medium", "stun_heavy", "stun_energy",
             "stun_perfect_parry", "stun_perfect_clash", "stun_clash_recoil", "stun_clash_lost",
+            "stun_grab_pct", "height_triangle", "height_stagger",
         };
 
         private readonly Dictionary<string, int> _values;
@@ -415,16 +416,27 @@ namespace Shaolin36.Core.Data
         /// <summary>Stun an enemy loses when its lighter move loses a clash (instead of clash_lose_stamina).</summary>
         public int StunClashLost => V("stun_clash_lost");
 
+        /// <summary>What a grab's strikes and throw take of the stun their weight would (Chan, 2026-12-25: 0; a 窍门 gives them some).</summary>
+        public int StunGrabPct => V("stun_grab_pct");
+
+        /// <summary>Chan's height triangle (<see cref="HeightTriangle"/>): 1 = on.</summary>
+        public int HeightTriangleOn => V("height_triangle");
+
+        /// <summary>Frames a 上路 strike staggers a fighter caught in a 中路 one, through poise.</summary>
+        public int HeightStagger => V("height_stagger");
+
         /// <summary>
         /// The stun a landed hit of <paramref name="move"/> takes from an enemy's gauge: its techniques.csv stun cell, or by its
         /// weight (stun_light, stun_medium, stun_heavy, stun_energy); times a skill level's stun_pct (rounded half up).
+        /// A grab's takes stun_grab_pct of that, or <paramref name="grabPct"/> (a 窍门).
         /// </summary>
-        public int StunOf(Technique move)
+        public int StunOf(Technique move, int? grabPct = null)
         {
             if (move == null) throw new ArgumentNullException(nameof(move));
             int stun = move.StunOnSheet >= 0 ? move.StunOnSheet
                 : move.Weight == Weight.Energy ? StunEnergy
                 : move.Weight == Weight.Heavy ? StunHeavy : move.Weight == Weight.Medium ? StunMedium : StunLight;
+            if (move.IsGrab) stun = (stun * (grabPct ?? StunGrabPct) + 50) / 100;
             return move.Level.StunPct == 100 ? stun : (stun * move.Level.StunPct + 50) / 100;
         }
 
@@ -707,8 +719,9 @@ namespace Shaolin36.Core.Data
                 Check(values["stun_dizzy_frames"] >= 1 && values["stun_dizzy_frames"] <= 1200, "stun_dizzy_frames",
                     "must be between 1 and 1200 frames (20 s)");
                 foreach (var key in new[] { "stun_light", "stun_medium", "stun_heavy", "stun_energy", "stun_perfect_parry", "stun_perfect_clash",
-                             "stun_clash_recoil", "stun_clash_lost" })
+                             "stun_clash_recoil", "stun_clash_lost", "stun_grab_pct" })
                     Check(values[key] <= 1000, key, "must be 1000 or less");
+                Check(values["height_stagger"] <= 1200, "height_stagger", "must be 1200 frames (20 s) or fewer");
             }
 
             return new Result(errors.Count == 0 ? new Rules(values) : null, errors);
