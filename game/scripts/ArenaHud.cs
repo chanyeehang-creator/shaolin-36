@@ -91,6 +91,7 @@ public partial class Arena
         "novice" => Words.Of("rank.disciple"),
         "thin" => Words.Of("rank.disciple"),              // (the thin mob: his own name is Chan's to give)
         "monk" => Words.Of("rank.monk"),
+        "skillful" => Words.Of("rank.monk"),              // (the skillful enemy: his own name is Chan's to give)
         "master" => Words.Of("rank.abbot"),
         _ => "",
     };

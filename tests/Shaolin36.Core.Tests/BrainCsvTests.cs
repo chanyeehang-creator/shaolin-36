@@ -9,11 +9,11 @@ public class BrainCsvTests
     private const string Header = "id,name,reaction,think_every,aggression,punish,chain,parry,perfect,step,circle,rest_below,heavy,guess,note\n";
 
     [Fact]
-    public void The_real_sheet_passes_and_has_the_four_brains()
+    public void The_real_sheet_passes_and_has_the_five_brains()
     {
         var r = BrainCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("brains.csv")));
         Assert.True(r.Ok, string.Join("\n", r.Errors));
-        Assert.Equal(new[] { "novice", "thin", "monk", "master" }, r.Sheet!.Styles.Select(s => s.Id));
+        Assert.Equal(new[] { "novice", "thin", "monk", "skillful", "master" }, r.Sheet!.Styles.Select(s => s.Id));
         var monk = r.Sheet.Find("monk")!;
         Assert.InRange(monk.Reaction, 15, 20); // reacts like a person
     }
@@ -28,6 +28,20 @@ public class BrainCsvTests
         var differ = typeof(BrainStyle).GetProperties()
             .Where(p => p.Name != nameof(BrainStyle.Id) && p.Name != nameof(BrainStyle.Name) && p.Name != "Note")
             .Where(p => !Equals(p.GetValue(novice), p.GetValue(thin)))
+            .Select(p => p.Name);
+        Assert.Empty(differ);
+    }
+
+    [Fact]
+    public void The_skillful_enemy_plays_as_the_monk_for_now()
+    {
+        // Chan (2026-12-24): a second medium enemy that differs only in his look until Chan designs his moves and numbers.
+        var sheet = BrainCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("brains.csv"))).Sheet!;
+        var monk = sheet.Find("monk")!;
+        var skillful = sheet.Find("skillful")!;
+        var differ = typeof(BrainStyle).GetProperties()
+            .Where(p => p.Name != nameof(BrainStyle.Id) && p.Name != nameof(BrainStyle.Name) && p.Name != "Note")
+            .Where(p => !Equals(p.GetValue(monk), p.GetValue(skillful)))
             .Select(p => p.Name);
         Assert.Empty(differ);
     }
