@@ -411,6 +411,10 @@ public class PoseTests
             "saotang_tui_2.strike@100", // (Chan 2026-12-08: kick 2's turn carries on to its end in the drop, then stops a moment)
             "saotang_tui_2.recovery@14", "saotang_tui_2.recovery@36", "saotang_tui_2.recovery@46",
             "saotang_tui_c.windup@100", "saotang_tui_c.strike", "saotang_tui_c.strike@100", "saotang_tui_c.recovery@50",
+            // Its 3rd kicks (Chan 2026-12-24): the jumping kick till its leg folds, the side kick from the raised knee.
+            "saotang_tui_4a.windup@81", "saotang_tui_4a.windup@100", "saotang_tui_4a.strike", "saotang_tui_4a.strike@100", "saotang_tui_4a.recovery@12",
+            "saotang_tui_4b.windup@74", "saotang_tui_4b.windup@85", "saotang_tui_4b.windup@100", "saotang_tui_4b.strike", "saotang_tui_4b.strike@100",
+            "saotang_tui_4b.recovery@20",
             // 鹤形拳 (Chan 2026-12-17): the crane's ready stance on one leg (the knee rising from windup@40), and the hopping kick
             // until it lands (recovery@25 holds the landing foot up by its knee's roll: it stands here).
             "hexing_quan_1.windup@40", "hexing_quan_1.windup@100", "hexing_quan_1.strike", "hexing_quan_1.recovery@5",

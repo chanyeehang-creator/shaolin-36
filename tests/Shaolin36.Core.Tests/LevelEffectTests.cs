@@ -191,10 +191,10 @@ public class LevelEffectTests
     }
 
     [Fact]
-    public void Saotang_lv3_drains_on_its_charged_sweep_only()
+    public void Drain_stamina_on_one_hit_stays_on_that_hit()
     {
-        // (虎形拳's old Lv2 A drained on its 2nd hit; Chan's 2026-12-17 levels replaced it, so 扫堂腿's charged sweep pins this.)
-        var l = Sheeted(Slot.Square, "saotang_tui_1", 3, 'B');
+        // (虎形拳's old Lv2 A, then 扫堂腿's old Lv3 B drained on one hit only; Chan's later levels replaced both. The key still works.)
+        var l = With(Slot.Square, "saotang_tui_1", "drain_stamina@saotang_tui_c=50");
         Assert.Equal(0, l.Effective(T("saotang_tui_1")).Level.DrainStamina);
         Assert.Equal(0, l.Effective(T("saotang_tui_2")).Level.DrainStamina);
         Assert.Equal(50, l.Effective(T("saotang_tui_c")).Level.DrainStamina);

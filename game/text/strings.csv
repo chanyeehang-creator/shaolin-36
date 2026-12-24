@@ -109,8 +109,10 @@ up.saotang_tui_1.1A,Normal kicks reach 25% further,普通扫腿的距离增加 2
 up.saotang_tui_1.1B,Normal kicks deal double damage to an opponent lying down,普通扫腿对倒地的对手伤害加倍。,draft
 up.saotang_tui_1.2A,The charged sweep has hyper armor,蓄力扫腿时获得霸体。,draft
 up.saotang_tui_1.2B,The charged sweep's wind-up is half as long,蓄力扫腿的起手时间减半。,draft
-up.saotang_tui_1.3A,2nd kick pushes very far (50 -> 200 cm),第二腿将对手远远扫开。,draft
-up.saotang_tui_1.3B,The charged sweep drains 50 of the opponent's stun gauge,蓄力扫腿命中时，削减对手 50 点晕击槽。,draft
+up.saotang_tui_1.3A,Normal kicks deal double stun,普通扫腿的点晕效果加倍。,draft
+up.saotang_tui_1.3B,Normal kicks are unhittable all through their wind-up,普通扫腿起手时无敌。,draft
+up.saotang_tui_1.4A,A 3rd kick: a fast jumping kick that knocks down an enemy whose poise is broken,新增第三腿：腾空摆腿，可将架势已破的对手踢倒。,draft
+up.saotang_tui_1.4B,A 3rd kick: a heavy side kick that pushes very far (less Qi),新增第三腿：重侧踹，将对手远远踢开，但得气较少。,draft
 up.tiesha_zhang.1A,Drains 35 of the opponent's stun gauge on hit,命中时削减对手 35 点晕击槽。,draft
 up.tiesha_zhang.1B,Drains 1.5 ● from the opponent on hit,命中时削减对手 1.5 ●。,draft
 up.tiesha_zhang.2A,Take 50% less damage while doing it,出掌期间所受伤害减半。,draft

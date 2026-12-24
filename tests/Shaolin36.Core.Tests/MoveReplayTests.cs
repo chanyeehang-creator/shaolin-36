@@ -103,7 +103,7 @@ public class HeadLockTests
     [Fact]
     public void OnlyTheSaotangMovesLockTheHead()
     {
-        Assert.Equal(new[] { "saotang_tui_1", "saotang_tui_2", "saotang_tui_c" },
+        Assert.Equal(new[] { "saotang_tui_1", "saotang_tui_2", "saotang_tui_4a", "saotang_tui_c" }, // (not 4b: its posed head is the one shown)
             GameTechniques().Where(t => t.HeadLock).Select(t => t.Id).OrderBy(x => x).ToArray());
         Assert.All(Play("luohan_quan_1"), f => Assert.Equal(0, f.HeadLock));
     }

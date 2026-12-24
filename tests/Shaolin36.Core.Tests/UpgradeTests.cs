@@ -44,16 +44,16 @@ public class UpgradeTests
     // ---------------------------------------------------------------- the sheet
 
     [Fact]
-    public void The_sheet_has_A_and_B_levels_for_all_16_moves_three_each_and_four_for_luohan_quan_huxing_quan_and_hexing_quan_and_passes_the_check()
+    public void The_sheet_has_A_and_B_levels_for_all_16_moves_three_each_and_four_for_the_waigong_and_passes_the_check()
     {
         Assert.True(Sheet.Ok, string.Join("\n", Sheet.Errors));
         var s = Sheet.Sheet!;
         Assert.Empty(s.Check(Book));
         var moves = s.Options.Select(o => o.MoveId).Distinct().ToList();
         Assert.Equal(16, moves.Count); // 鹤形拳 since 2026-12-24
-        // Chan's 罗汉拳 rework (Dec 2026): it levels up four times, and so does 虎形拳 (2026-12-17); the rest three.
-        Assert.All(moves, m => Assert.Equal(m == "luohan_quan_1" || m == "huxing_quan_1" || m == "hexing_quan_1" ? 4 : 3, s.MaxLevel(m)));
-        Assert.Equal(16 * 3 * 2 + 2 + 2 + 2, s.Options.Count);
+        // Chan's 罗汉拳 rework (Dec 2026): it levels up four times, and so do 虎形拳 (2026-12-17), 鹤形拳 and 扫堂腿 (2026-12-24); the rest three.
+        Assert.All(moves, m => Assert.Equal(m == "luohan_quan_1" || m == "huxing_quan_1" || m == "hexing_quan_1" || m == "saotang_tui_1" ? 4 : 3, s.MaxLevel(m)));
+        Assert.Equal(16 * 3 * 2 + 2 + 2 + 2 + 2, s.Options.Count);
         Assert.All(s.Options, o => Assert.False(string.IsNullOrWhiteSpace(o.Text)));
     }
 

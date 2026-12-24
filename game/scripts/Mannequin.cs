@@ -506,6 +506,12 @@ public partial class Mannequin : Node3D
     public float HopUp { get; private set; }
 
     /// <summary>
+    /// In a hop, how far the lower foot itself is held above the hop's height (its knee's roll), metres: tucking the standing leg
+    /// in the air lifts its foot instead of sinking the body (Chan, 2026-12-24, 扫堂腿 4a). 0 on the floor.
+    /// </summary>
+    public float TuckUp { get; private set; }
+
+    /// <summary>
     /// Sets every joint to <paramref name="p"/> (a pose gallery or tool can call this directly). With
     /// <paramref name="plantFeet"/>, the lower foot rests on the floor and the other knee straightens until that foot
     /// reaches it too, so stances stand on both feet (a knee's roll keeps its foot that many cm up instead: a walking step,
@@ -525,6 +531,7 @@ public partial class Mannequin : Node3D
 
     private void ApplyFigure(Pose p, bool plantFeet, bool restOnFloor)
     {
+        TuckUp = 0;
         // The whole figure turns over around the hips (a roll, a flip), then the hips turn it left or right as usual.
         var body = Basis.FromEuler(new Vector3(
             Mathf.DegToRad(-p.Pitch(PoseJoint.Body)), Mathf.DegToRad(p.Yaw(PoseJoint.Body)), Mathf.DegToRad(-p.Roll(PoseJoint.Body))));
@@ -582,6 +589,7 @@ public partial class Mannequin : Node3D
         }
         // The lower foot on the floor: bent knees crouch the body instead of floating the feet.
         float lowest = Mathf.Min(FootY(_legR, _kneeR) - upR, FootY(_legL, _kneeL) - upL);
+        if (HopUp > 0) TuckUp = Mathf.Max(0, Mathf.Min(FootY(_legR, _kneeR), FootY(_legL, _kneeL)) - lowest);
         _hips.Position = new Vector3(0, HipHeight - lowest, 0);
     }
 
