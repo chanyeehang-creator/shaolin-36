@@ -90,9 +90,11 @@ public class SaotangTests
         // lands on frame 12, still sooner than the old 15.
         Assert.Equal(8, Kick1.ChargeAt);
         Assert.Equal(12, Kick1.StartupFrames);
-        // Every kick reaches 30% further than 120 / 120 / 125, and the two tap kicks lunge further (10 to 20 cm).
-        Assert.Equal((156, 156, 163), (Kick1.ReachCm, Kick2.ReachCm, Charged.ReachCm));
-        Assert.Equal((20, 20), (Kick1.LungeCm, Kick2.LungeCm));
+        // Every kick reaches 30% further than 120 / 120 / 125, and the two tap kicks step in further (10 to 20 cm).
+        // Chan, 2026-12-26: the charged sweep doesn't move at all; its old 15 cm step went into its reach (163 to 178).
+        Assert.Equal((156, 156, 178), (Kick1.ReachCm, Kick2.ReachCm, Charged.ReachCm));
+        Assert.Equal((20, 20), (Kick1.AdvanceCm, Kick2.AdvanceCm));
+        Assert.Equal((0, 0, 0, 0), (Kick1.LungeCm, Kick2.LungeCm, Charged.LungeCm, Charged.AdvanceCm));
         // The charge is 30% shorter (30 to 21), and the whole charged sweep about 15% faster (49 to 42 frames from the press).
         Assert.Equal(21, Charged.ChargeFrames);
         Assert.Equal(42, Kick1.ChargeAt + Charged.StartupFrames);

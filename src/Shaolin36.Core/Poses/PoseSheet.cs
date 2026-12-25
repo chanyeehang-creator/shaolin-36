@@ -101,9 +101,10 @@ namespace Shaolin36.Core.Poses
         /// into the stance; "roll.back@p" and "roll.forward@p" rolling away from and toward the opponent (roll_frames) into the
         /// stance, the back (or the front) leading, turned for the other ways; "stop@p" braking out of a run (run_stop_frames);
         /// "pushback@p" a hit's push of pushback_min or more, over the hitstun; "wall@p" slammed into a wall, from that frame.
+        /// "parried@p" staggered by a perfect parry and "clashed@p" by a perfect clash or anything else, waist up only (<see cref="StaggerLine"/>);
         /// "front.&lt;name&gt;" ("front.fall@p", "front.down", ...) = the same for a fighter knocked down face down (鹤形拳 Lv4 B).
         /// </summary>
-        public static readonly string[] Timelines = { "fall", "land", "die", "rise", "kipup", "roll.back", "roll.forward", "stop", "pushback", "wall",
+        public static readonly string[] Timelines = { "fall", "land", "die", "rise", "kipup", "roll.back", "roll.forward", "stop", "pushback", "wall", "parried", "clashed",
             "front.fall", "front.land", "front.rise", "front.kipup", "front.roll.back", "front.roll.forward" };
 
         /// <summary>
@@ -1090,7 +1091,11 @@ namespace Shaolin36.Core.Poses
                     return Reaction(f, entry, hitTail);
                 case FighterState.Recoil:
                     return f.SteppingBack ? StepBack(f, entry) : Base("hitstun");
-                case FighterState.Stagger: return Base("stagger");
+                case FighterState.Stagger:
+                {
+                    var line = StaggerLine(f, entry, hitTail, out var staggerFrom, out int staggerFrame);
+                    return line == null ? Base("stagger") : line.At(staggerFrame, staggerFrom);
+                }
                 case FighterState.Dizzy:
                 {
                     int since = f.StunTotalFrames - f.StunFramesLeft;
@@ -1376,6 +1381,53 @@ namespace Shaolin36.Core.Poses
             if (f.LastHitSide == HitSide.Left) keys = Mirrored(keys);
             frame -= f.WallFrame;
             return MoveTimeline.Segment(Math.Max(1, total - f.WallFrame), keys, end, tail);
+        }
+
+        /// <summary>
+        /// How far into a stagger the feet are back in the stance from the move it broke, in percent: parried (a kick's foot has
+        /// to come down), and clashed (a low stance rises slowly).
+        /// </summary>
+        public const int ParriedFeetPercent = 30, ClashedFeetPercent = 50;
+
+        /// <summary>The most the waist turns to bring the chest round to the front in a stagger, in degrees.</summary>
+        private const int StaggerWaistTurn = 40;
+
+        /// <summary>
+        /// Staggered (Chan, 2026-12-26: perfectly parried or clashed it rocked back and forth like a tumbler): "parried@p" or
+        /// "clashed@p" over the stagger and <paramref name="tail"/> frames on into the stance. Only the waist up reels: the feet
+        /// step from the move that was stopped into the fighter's own stance and stay there. Null without keys for it.
+        /// </summary>
+        public MoveTimeline? StaggerLine(Fighter f, Pose? entry, int tail, out Pose from, out int frame)
+        {
+            from = entry ?? Stance;
+            frame = f.StunTotalFrames - f.StunFramesLeft;
+            var keys = TimelineKeys(f.WasParried ? "parried" : "clashed");
+            if (keys.Count == 0) return null;
+            if (f.StoppedStrikeSide == HitSide.Left) keys = Mirrored(keys);
+            int feet = f.WasParried ? ParriedFeetPercent : ClashedFeetPercent;
+            var own = new MoveKey[keys.Count];
+            for (int i = 0; i < own.Length; i++)
+                own[i] = new MoveKey(OnFeetOf(keys[i].Pose, Pose.Blend(from, Stance, Math.Min(1000, keys[i].Percent * 1000 / feet))), keys[i].Phase, keys[i].Percent);
+            return MoveTimeline.Segment(Math.Max(1, f.StunTotalFrames), own, After(f, f.StunFramesLeft), tail);
+        }
+
+        /// <summary>
+        /// The waist-up <paramref name="p"/> (posed with the hips square to the opponent) on the legs and hips of <paramref name="feet"/>:
+        /// its lean stays toward or away from the opponent however far the hips are turned, the waist turns the chest back to where
+        /// it was posed as far as it can, and the head keeps looking where it did.
+        /// </summary>
+        private static Pose OnFeetOf(Pose p, Pose feet)
+        {
+            int hips = feet.Yaw(Joint.Hips);
+            double a = hips * Math.PI / 180, cos = Math.Cos(a), sin = Math.Sin(a);
+            int pitch = (int)Math.Round(p.Pitch(Joint.Hips) * cos - p.Roll(Joint.Hips) * sin);
+            int roll = (int)Math.Round(p.Pitch(Joint.Hips) * sin + p.Roll(Joint.Hips) * cos);
+            int chest = Math.Max(-StaggerWaistTurn, Math.Min(StaggerWaistTurn, p.Yaw(Joint.Chest) - hips));
+            int head = Math.Max(-70, Math.Min(70, p.Yaw(Joint.Chest) + p.Yaw(Joint.Head) - hips - chest));
+            return p.WithLegsOf(feet).With(Joint.Hips, pitch, hips, roll)
+                .With(Joint.Chest, p.Pitch(Joint.Chest), chest, p.Roll(Joint.Chest))
+                .With(Joint.Head, p.Pitch(Joint.Head), head, p.Roll(Joint.Head))
+                .WithBody(feet.Pitch(Joint.Body), feet.Yaw(Joint.Body), feet.Roll(Joint.Body));
         }
 
         private MoveTimeline? HitLine(Fighter f, int total, int tail, Pose end)

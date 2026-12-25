@@ -51,6 +51,9 @@ const float PAPER_RIM = 0.7;
 // ink.gdshaderinc numbers the hero's head and his bare skin this much higher.
 const int HEAD = 10, SKIN = 4;
 const int WAYS = 16;
+// The ways round, and those half a step on (the graphics card is spared a sine and a cosine for each).
+const vec2 ROUND[16] = { vec2(1.0000, 0.0000), vec2(0.9239, 0.3827), vec2(0.7071, 0.7071), vec2(0.3827, 0.9239), vec2(0.0000, 1.0000), vec2(-0.3827, 0.9239), vec2(-0.7071, 0.7071), vec2(-0.9239, 0.3827), vec2(-1.0000, 0.0000), vec2(-0.9239, -0.3827), vec2(-0.7071, -0.7071), vec2(-0.3827, -0.9239), vec2(-0.0000, -1.0000), vec2(0.3827, -0.9239), vec2(0.7071, -0.7071), vec2(0.9239, -0.3827) };
+const vec2 BETWEEN[16] = { vec2(0.9808, 0.1951), vec2(0.8315, 0.5556), vec2(0.5556, 0.8315), vec2(0.1951, 0.9808), vec2(-0.1951, 0.9808), vec2(-0.5556, 0.8315), vec2(-0.8315, 0.5556), vec2(-0.9808, 0.1951), vec2(-0.9808, -0.1951), vec2(-0.8315, -0.5556), vec2(-0.5556, -0.8315), vec2(-0.1951, -0.9808), vec2(0.1951, -0.9808), vec2(0.5556, -0.8315), vec2(0.8315, -0.5556), vec2(0.9808, -0.1951) };
 const vec2 HEAVY_SIDE = vec2(0.5, 0.866);   // on screen, y down
 // The room just in front of a fighter (the floor before a foot) still takes the contour if it is at most this much nearer.
 const float NEARER_M = 0.35;
@@ -61,7 +64,7 @@ void vertex() {
 }
 
 int figure_at(vec2 uv) {
-	return int(round(texture(normal_tex, uv).a * 127.0));
+	return int(round(textureLod(normal_tex, uv, 0.0).a * 127.0));
 }
 
 bool mine(int is) {
@@ -137,10 +140,15 @@ void fragment() {
 		// half a pixel out from its last pixel's middle, so a contour 6 wide reaches 6 from it, and half of one more.)
 		float wide = max(figure_px * scale, 1.0);
 		vec2 nearest = vec2(0.0);
-		for (int ring = 0; ring < 4 && line < 1.0; ring++) {
+		// Most of the picture is nowhere near the fighter, and close up it is a lot of picture (Chan's PC draws it with the
+		// processor's own graphics): twelve looks round tell, eight as far as the contour can reach and four half way.
+		bool near = false;
+		float far = wide * (1.0 + swell) + 1.0;
+		for (int i = 0; i < 8 && !near; i++) near = mine(figure_at(SCREEN_UV + ROUND[i * 2] * pixel * far));
+		for (int i = 0; i < 4 && !near; i++) near = mine(figure_at(SCREEN_UV + ROUND[i * 4 + 2] * pixel * far * 0.5));
+		for (int ring = 0; ring < 4 && near && line < 1.0; ring++) {
 			for (int i = 0; i < WAYS && line < 1.0; i++) {
-				float turn = TAU * (float(i) + 0.5 * float(ring)) / float(WAYS);
-				vec2 way = vec2(cos(turn), sin(turn));
+				vec2 way = (ring & 1) == 0 ? ROUND[(i + ring / 2) & 15] : BETWEEN[(i + ring / 2) & 15];
 				float reach = wide * (1.0 + swell * dot(-way, HEAVY_SIDE));
 				float out_by = ring == 0 ? reach * 0.33 : ring == 1 ? reach * 0.66 : ring == 2 ? reach : reach + 1.0;
 				vec2 uv = SCREEN_UV + way * pixel * max(out_by, 1.0);
@@ -153,8 +161,7 @@ void fragment() {
 		}
 		if (line < 1.0 && here_is == MARK) {
 			for (int i = 0; i < WAYS; i++) {
-				float turn = TAU * float(i) / float(WAYS);
-				vec2 uv = SCREEN_UV + vec2(cos(turn), sin(turn)) * pixel * wide * (1.0 + PAPER_RIM);
+				vec2 uv = SCREEN_UV + ROUND[i] * pixel * wide * (1.0 + PAPER_RIM);
 				if (!mine(figure_at(uv))) continue;
 				pen = line > 0.0 ? mix(paper, ink, line) : paper;
 				line = 1.0;

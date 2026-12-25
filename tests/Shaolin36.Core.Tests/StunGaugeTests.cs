@@ -87,7 +87,7 @@ public class StunGaugeTests
         Assert.Equal(70, Rules.StunOf(T("shihou_gong")));    // energy
         Assert.Equal(40, Rules.StunOf(T("huxing_quan_1")));  // medium
         Assert.Equal(0, Rules.StunOf(T("qinna_shou")));      // a grab: none (Chan, 2026-12-25)
-        Assert.Equal(40, Rules.StunOf(T("qinna_shou"), 100)); // with 擒龙震魄 (窍门), as a medium hit
+        Assert.Equal(40, Rules.StunOf(T("qinna_shou"), 100)); // with 擒王震魄 (窍门), as a medium hit
     }
 
     [Fact]
@@ -122,7 +122,9 @@ public class StunGaugeTests
     {
         var text = File.ReadAllText(GameDataTests.SheetPath("techniques.csv"));
         var row = text.Split('\n').First(l => l.StartsWith("timed_parry,"));
-        var bad = text.Replace(row, row.TrimEnd('\r') + "15"); // stun is the last column
+        var cells = row.TrimEnd('\r').Split(',');
+        cells[Array.IndexOf(text.Split('\n').First(l => l.StartsWith("id,name")).TrimEnd('\r').Split(','), "stun")] = "15";
+        var bad = text.Replace(row, string.Join(",", cells));
         var r = TechniqueCsv.Parse(bad);
         Assert.Contains(r.Errors, e => e.Contains("timed_parry") && e.Contains("'stun'"));
     }
@@ -409,7 +411,7 @@ public class StunGaugeTests
     [Fact]
     public void Thrown_down_by_the_hit_that_empties_it_the_dizzy_runs_on_the_floor_and_it_rises_by_itself_still_dizzy()
     {
-        // With 擒龙震魄 (窍门) the 小擒拿手 throw takes 40: a gauge of 40 breaks on it, and the throw knocks it down.
+        // With 擒王震魄 (窍门) the 小擒拿手 throw takes 40: a gauge of 40 breaks on it, and the throw knocks it down.
         var d = Fight(apart: 95, stun: 40);
         d.One.Loadout.AddKnack(KnackCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("knacks.csv"))).Sheet!.Find(KnackIds.QinlongZhenpo)!);
         var caught = YouHit(d, Slot.R2);

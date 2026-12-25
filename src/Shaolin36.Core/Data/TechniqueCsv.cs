@@ -20,7 +20,7 @@ namespace Shaolin36.Core.Data
         };
 
         /// <summary>Columns a sheet may leave out; an empty cell means the default (no empowered version).</summary>
-        public static readonly string[] OptionalColumns = { "empower_qi", "empower_damage_pct", "empower_armor", "knockback", "hit_angle", "advance", "dash", "invincible", "escape", "seal", "heal", "lunge", "hold", "knockdown", "hits_down", "early_block", "hit_recovery", "jump", "cripple", "auto_chain", "guard", "grab_hits", "buff", "buff_damage_pct", "lunge_stops", "recovery_advance", "evade_cancel", "hold_distance", "break_frames", "hold_drag", "drag_from", "dodge_window_pct", "double_jump", "dive_kick", "air", "chain", "dodge_cancel", "height", "dizzy", "sweep", "charge", "charge_frames", "charge_at", "chain_at", "head_lock", "grip", "dash_from", "side", "stun", "upgrade_of", "circle", "lose_lock", "circle_in", "ready", "hop", "hop_from", "mix_of", "qi_gain_pct", "dodge_cancel_from", "strike_guard", "fall_forward", "enemy_only" };
+        public static readonly string[] OptionalColumns = { "empower_qi", "empower_damage_pct", "empower_armor", "knockback", "hit_angle", "advance", "dash", "invincible", "escape", "seal", "heal", "lunge", "hold", "knockdown", "hits_down", "early_block", "hit_recovery", "jump", "cripple", "auto_chain", "guard", "grab_hits", "buff", "buff_damage_pct", "lunge_stops", "recovery_advance", "advance_frames", "recovery_advance_frames", "evade_cancel", "hold_distance", "break_frames", "hold_drag", "drag_from", "dodge_window_pct", "double_jump", "dive_kick", "air", "chain", "dodge_cancel", "height", "dizzy", "sweep", "charge", "charge_frames", "charge_at", "chain_at", "head_lock", "grip", "dash_from", "side", "stun", "upgrade_of", "circle", "lose_lock", "circle_in", "ready", "hop", "hop_from", "mix_of", "qi_gain_pct", "dodge_cancel_from", "strike_guard", "fall_forward", "enemy_only" };
 
         /// <summary>Most a hit can push the defender back, in centimetres.</summary>
         public const int MaxKnockback = 500;
@@ -224,6 +224,8 @@ namespace Shaolin36.Core.Data
                 int lunge = Cell("lunge").Length == 0 ? 0 : Int("lunge");
                 bool lungeStops = Cell("lunge_stops").Length != 0 && Bool("lunge_stops");
                 int recoveryAdvance = Cell("recovery_advance").Length == 0 ? 0 : Int("recovery_advance");
+                int advanceFrames = Cell("advance_frames").Length == 0 ? 0 : Int("advance_frames");
+                int recoveryAdvanceFrames = Cell("recovery_advance_frames").Length == 0 ? 0 : Int("recovery_advance_frames");
                 bool evadeCancel = Cell("evade_cancel").Length != 0 && Bool("evade_cancel");
                 bool headLock = Cell("head_lock").Length != 0 && Bool("head_lock");
                 // grip: "r>l" = the grabber's right hand holds the held fighter's left forearm; ";l@15-37" passes it to the left
@@ -414,6 +416,10 @@ namespace Shaolin36.Core.Data
                 if (hold > 0 && lunge > 0) rowErrors.Add("a grab can't have 'lunge' yet (use 'advance' to step in)");
                 if (recoveryAdvance > MaxAdvance) rowErrors.Add($"'recovery_advance' ({recoveryAdvance}) must be {MaxAdvance} cm or less");
                 if (recoveryAdvance > 0 && recovery == 0) rowErrors.Add("'recovery_advance' is set but 'recovery' is 0, so there's no recovery to move in");
+                if (advanceFrames < 0 || advanceFrames > startup) rowErrors.Add($"'advance_frames' ({advanceFrames}) must be 1 to 'startup' ({startup}): the step is part of the wind-up; empty for all of it");
+                if (advanceFrames > 0 && advance == 0) rowErrors.Add("'advance_frames' is set but 'advance' is 0, so there's no step to time");
+                if (recoveryAdvanceFrames < 0 || recoveryAdvanceFrames > recovery) rowErrors.Add($"'recovery_advance_frames' ({recoveryAdvanceFrames}) must be 1 to 'recovery' ({recovery}); empty for all of it");
+                if (recoveryAdvanceFrames > 0 && recoveryAdvance == 0) rowErrors.Add("'recovery_advance_frames' is set but 'recovery_advance' is 0, so there's no slide to time");
                 if (lungeStops && lunge == 0) rowErrors.Add("'lunge_stops' is set but 'lunge' is 0, so there's no lunge to stop");
                 if (evadeCancel && recovery == 0) rowErrors.Add("'evade_cancel' is set but 'recovery' is 0, so there's no recovery to cut short");
                 if (hold > 0 && empowerQi > 0) rowErrors.Add("a grab has no empowered version yet: leave 'empower_qi' 0");
@@ -500,7 +506,7 @@ namespace Shaolin36.Core.Data
                     startup, active, recovery, window, perfect, stamina, qi, damage, clashable,
                     hitstun, reach, next, chain, perfectParry, empowerQi, empowerPct, empowerArmor, knockback, hitAngle, advance, dash, invincible, escape, seal, heal, lunge, hold, knockdown, hitsDown, earlyBlock, hitRecovery,
                     jump, cripple, autoChain, guard, grabHits, buff, buffPct, lungeStops, recoveryAdvance, evadeCancel, holdDistance, breakFrames, holdDrag, dragFrom, dodgeWindowPct,
-                    doubleJump, diveKick, air, chainNumber, dodgeCancel, heights, dizzy, sweep, charge, chargeFrames, chargeAt, chainAt, headLock, gripHand, grippedArm, handoverHand, handoverFrom, handoverTo, dashFrom, sides, stun, upgradeOf, forward: "", sideways: "", circleCm: circle, loseLockFrames: loseLock, circleInCm: circleIn, ready: ready, hopCm: hop, hopFrom: hopFrom, mixOf: mixOf, qiGainPct: qiGain, dodgeCancelFrom: cancelFrom, strikeGuardAngle: strikeGuard, fallForward: fallForward, enemyOnly: enemyOnly));
+                    doubleJump, diveKick, air, chainNumber, dodgeCancel, heights, dizzy, sweep, charge, chargeFrames, chargeAt, chainAt, headLock, gripHand, grippedArm, handoverHand, handoverFrom, handoverTo, dashFrom, sides, stun, upgradeOf, forward: "", sideways: "", circleCm: circle, loseLockFrames: loseLock, circleInCm: circleIn, ready: ready, hopCm: hop, hopFrom: hopFrom, mixOf: mixOf, qiGainPct: qiGain, dodgeCancelFrom: cancelFrom, strikeGuardAngle: strikeGuard, fallForward: fallForward, enemyOnly: enemyOnly, advanceFrames: advanceFrames, recoveryAdvanceFrames: recoveryAdvanceFrames));
             }
 
             foreach (var (line, id, next) in chains)

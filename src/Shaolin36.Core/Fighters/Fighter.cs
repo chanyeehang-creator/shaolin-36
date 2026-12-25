@@ -2245,6 +2245,8 @@ namespace Shaolin36.Core.Fighters
         {
             if (!state.IsStunned()) throw new ArgumentException($"{state} is not a stun state", nameof(state));
             if (frames < 1) throw new ArgumentOutOfRangeException(nameof(frames), frames, "a stun lasts at least 1 frame");
+            WasParried = false;
+            StoppedStrikeSide = Technique?.Side ?? HitSide.Middle;
             EndMove();
             EndQuickStep();
             DownFrame = -1;
@@ -2255,6 +2257,18 @@ namespace Shaolin36.Core.Fighters
             _steppingBack = false;
             WallFrame = -1;
         }
+
+        /// <summary>
+        /// Look only: the current stagger is a perfect parry's (<see cref="MarkParried"/>): its arms are flung open off the parry
+        /// ("parried@p"); any other stagger reels like a perfect clash's ("clashed@p").
+        /// </summary>
+        public bool WasParried { get; private set; }
+
+        /// <summary>Look only: which side the move the current stun stopped was struck with (the arm that is thrown the furthest).</summary>
+        public HitSide StoppedStrikeSide { get; private set; }
+
+        /// <summary>The stagger just set is a perfect parry's (<see cref="WasParried"/>).</summary>
+        public void MarkParried() => WasParried = State == FighterState.Stagger;
 
         /// <summary>How many frames the current stun was set for (<see cref="StunFramesLeft"/> counts them down).</summary>
         public int StunTotalFrames { get; private set; }

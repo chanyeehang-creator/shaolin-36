@@ -281,9 +281,12 @@ namespace Shaolin36.Core.Poses
                 _return = null;
                 return null;
             }
-            if (f.State == FighterState.Hitstun)
+            if (f.State == FighterState.Hitstun || f.State == FighterState.Stagger)
             {
-                _return = sheet.ReactionLine(f, _entry, HitReturnFrames, out var from, out _returnFrame);
+                Pose from;
+                _return = f.State == FighterState.Hitstun
+                    ? sheet.ReactionLine(f, _entry, HitReturnFrames, out from, out _returnFrame)
+                    : sheet.StaggerLine(f, _entry, HitReturnFrames, out from, out _returnFrame);
                 _returnFrom = from;
                 _returned = 0;
                 return null;
@@ -295,7 +298,7 @@ namespace Shaolin36.Core.Poses
                 return null;
             }
             // Let go of by anything that held one pose to its end (a stumble, a stagger, a recoil, a hold, a dizzy).
-            if (free && _state.IsStunned() && (_state != FighterState.Hitstun || _return == null) && Last != null)
+            if (free && _state.IsStunned() && (_state != FighterState.Hitstun && _state != FighterState.Stagger || _return == null) && Last != null)
             {
                 _return = MoveTimeline.Segment(HitReturnFrames, Array.Empty<MoveKey>(), sheet.Stance);
                 _returnFrom = Last;

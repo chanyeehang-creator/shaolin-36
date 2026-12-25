@@ -149,9 +149,9 @@ public class LuohanQuanReworkTests
         Assert.True(T("luohan_quan_5b1").AutoChain && T("luohan_quan_5b2").AutoChain);
         // Chan, 2026-12-15 (third pass), two gap closers: the forward kick slides in over its wind-up, and the triple palm runs
         // 30% further a palm (33 cm, was 25), more than each palm's push, so it chases them.
-        Assert.Equal((80, 20), (f1.AdvanceCm, f1.LungeCm));
-        Assert.All(new[] { "luohan_quan_5b1", "luohan_quan_5b2", "luohan_quan_5b3" }, id => Assert.Equal(33, T(id).LungeCm));
-        Assert.True(T("luohan_quan_5b1").LungeCm > T("luohan_quan_5b1").KnockbackCm && T("luohan_quan_5b2").LungeCm > T("luohan_quan_5b2").KnockbackCm);
+        Assert.Equal((100, 0), (f1.AdvanceCm, f1.LungeCm));
+        Assert.All(new[] { "luohan_quan_5b1", "luohan_quan_5b2", "luohan_quan_5b3" }, id => Assert.Equal((33, 0), (T(id).AdvanceCm, T(id).LungeCm)));
+        Assert.True(T("luohan_quan_5b1").AdvanceCm > T("luohan_quan_5b1").KnockbackCm && T("luohan_quan_5b2").AdvanceCm > T("luohan_quan_5b2").KnockbackCm);
     }
 
     [Fact]
@@ -353,8 +353,8 @@ public class LuohanQuanReworkTests
             if (slid < 0 && x.One.State == FighterState.Active) slid = x.One.XCm - from;
             return x.Hits.Any(h => h.Technique.Id == "luohan_quan_4");
         });
-        // The slide is the wind-up's (all 80 cm by the kick's first frame, which then lunges its first 5).
-        Assert.Equal(f1.AdvanceCm + (f1.LungeCm + f1.ActiveFrames - 1) / f1.ActiveFrames, slid);
+        // The slide is the wind-up's: all of it by the kick's first frame, and it stands still from there (Chan, 2026-12-26).
+        Assert.Equal(f1.AdvanceCm, slid);
         Assert.Equal(new[] { "luohan_quan_f1", "luohan_quan_2", "luohan_quan_3", "luohan_quan_4" }, Mine(hits));
         Assert.All(hits.Where(h => h.Attacker == Side.One), h => Assert.True(h.Landed, h.Technique.Id));
 
@@ -431,8 +431,9 @@ public class LuohanQuanReworkTests
             var d = Fight(Leveled("AAB"), apart);
             var hits = Run(d, s1.StartupFrames + s1.ActiveFrames, t => t == 0 ? Press : None, t => t == 0 ? MoveInput.WalkLeft : MoveInput.None);
             // From far off it closes only its 55 cm (a share a frame), not all the way in.
-            int expected = Math.Max(apart - s1.CircleInCm - s1.LungeCm, Rules.MinDistance);
-            Assert.InRange(d.DistanceCm, expected - 2, expected + 2);
+            int expected = Math.Max(apart - s1.CircleInCm, Rules.MinDistance);
+            // (4: the chop's little push)
+            Assert.InRange(d.DistanceCm, expected - 2, expected + 2 + s1.KnockbackCm);
             return hits;
         }
         Assert.Contains(Chop(185), h => h.Technique.Id == "luohan_quan_s1" && h.Landed);

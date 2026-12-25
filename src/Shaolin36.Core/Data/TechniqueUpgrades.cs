@@ -268,6 +268,8 @@ namespace Shaolin36.Core.Data
                 buffDamagePct: buffDamage,
                 lungeStops: t.LungeStops,
                 recoveryAdvanceCm: t.RecoveryAdvanceCm,
+                advanceFrames: t.AdvanceFramesOnSheet,
+                recoveryAdvanceFrames: t.RecoveryAdvanceFramesOnSheet,
                 evadeCancel: evadeCancel,
                 holdDistanceCm: t.HoldDistanceCm,
                 breakFrames: t.BreakFrames,

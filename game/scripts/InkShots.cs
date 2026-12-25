@@ -66,6 +66,22 @@ public partial class InkShots : Node
             GetTree().Quit(await AfterHit("dizzy") & await AfterHit("tough") & await AfterHit("stand") & await AfterHit("walk") ? 0 : 1);
             return;
         }
+        if (_only.Contains("stagger"))
+        {
+            // (one enemy at a time if named, so a few can be filmed side by side)
+            var foes = new[] { "easy", "thin", "medium", "skillful", "boss" };
+            bool all = true;
+            foreach (var foe in foes.Where(f => !foes.Any(_only.Contains) || _only.Contains(f)))
+                all &= await Staggered(foe, true) & await Staggered(foe, false);
+            GetTree().Quit(all ? 0 : 1);
+            return;
+        }
+        if (_only.Any(o => o.StartsWith("move:")))
+        {
+            foreach (var o in _only.Where(o => o.StartsWith("move:"))) await FilmMove(o.Substring(5));
+            GetTree().Quit();
+            return;
+        }
         if (_only.Contains("last_block"))
         {
             GetTree().Quit(await LastBlock("timed_parry") & await LastBlock("yingqi_gong") ? 0 : 1);
@@ -112,6 +128,7 @@ public partial class InkShots : Node
         };
         _view.AddChild(arena);
         arena.ReduceFlashing = false;
+        arena.DramaticCamera = false;
         arena.ShotSideOn = side;
         arena.ShotPractice(strike.Foe, strike.Parry > 0 ? (Slot.L1, "timed_parry") : null);
         arena.ShotGlyphs ??= GlyphSet.Keyboard;
@@ -295,6 +312,75 @@ public partial class InkShots : Node
         return hit;
     }
 
+    /// <summary>("move:&lt;id&gt;") One move of yours (an enemy's own: npc_) from the side, a picture every 3rd frame: where it moves and where it stands (Chan, 2026-12-26).</summary>
+    private async Task FilmMove(string id)
+    {
+        var arena = _makeArena();
+        bool theirs = id.StartsWith("npc_");
+        var press = SlotInput.Press(Slot.Triangle);
+        arena.Script = d => new ShotInput(!theirs && d.Tick == 20 ? press : SlotInput.None, MoveInput.None, theirs && d.Tick == 20 ? press : SlotInput.None, MoveInput.None);
+        _view.AddChild(arena);
+        arena.ShotSideOn = true;
+        arena.ShotPractice("dummy", theirs ? null : (Slot.Triangle, id), theirs ? (Slot.Triangle, id) : null);
+        arena.ShotStand((-80, 0), (80, 0));
+        var me = arena.ShotDuel[theirs ? Side.Two : Side.One];
+        for (int i = 0; i < 60 && !me.State.IsInMove(); i++) await Frames(1);
+        string folder = System.IO.Path.Combine(_folder, "move_" + id);
+        System.IO.Directory.CreateDirectory(folder);
+        int shown = 0;
+        for (int i = 0; i < 160 && me.State.IsInMove(); i++)
+        {
+            if (me.MoveFrame >= shown)
+            {
+                Grab().SavePng(System.IO.Path.Combine(folder, $"{me.MoveFrame:000}.{me.State}.{me.Position.X / FloorPoint.UnitsPerCm}.png"));
+                shown = me.MoveFrame + 3;
+            }
+            await Frames(1);
+        }
+        GD.Print($"ink-shots: move: {id}: {arena.ShotDuel.Hits.Count} hit(s)");
+        arena.QueueFree();
+        await Frames(2);
+    }
+
+    /// <summary>
+    /// ("stagger" [foe]) A foe's own stance and look, perfectly parried or perfectly clashed (Chan, 2026-12-26), from the side: a picture every
+    /// 4th frame from the moment until it stands in its stance again.
+    /// </summary>
+    private async Task<bool> Staggered(string foe, bool parried)
+    {
+        string mine = parried ? "timed_parry" : "luohan_quan_1", theirs = parried ? "luohan_quan_1" : "tiesha_zhang", what = (parried ? "parried_" : "clashed_") + foe;
+        for (int press = parried ? 0 : 10; press < 30; press++)
+        {
+            var arena = _makeArena();
+            int at = 34 + press;
+            arena.Script = d => new ShotInput(d.Tick == at ? SlotInput.Press(Slot.Triangle) : SlotInput.None, MoveInput.None,
+                d.Tick == 30 ? SlotInput.Press(Slot.Triangle) : SlotInput.None, MoveInput.None);
+            _view.AddChild(arena);
+            arena.ShotFoeTier = foe;
+            arena.ShotSideOn = true;
+            arena.ShotPractice("dummy", (Slot.Triangle, mine), (Slot.Triangle, theirs));
+            arena.ShotStand((-50, 0), (50, 0));
+            for (int i = 0; i < 130 && arena.ShotDuel.Two.State != FighterState.Stagger && arena.ShotDuel.Hits.Count == 0; i++) await Frames(1);
+            bool came = arena.ShotDuel.Two.State == FighterState.Stagger && arena.ShotDuel.Two.WasParried == parried;
+            if (came)
+            {
+                string folder = System.IO.Path.Combine(_folder, what);
+                System.IO.Directory.CreateDirectory(folder);
+                for (int i = 0; i < 76; i++)
+                {
+                    if (i % 4 == 0) Grab().SavePng(System.IO.Path.Combine(folder, $"{i:000}.{arena.ShotDuel.Two.State}.png"));
+                    await Frames(1);
+                }
+                GD.Print($"ink-shots: stagger: {what}: pressed {press} on");
+            }
+            arena.QueueFree();
+            await Frames(2);
+            if (came) return true;
+        }
+        GD.Print($"ink-shots: stagger: {what}: never came");
+        return false;
+    }
+
     /// <summary>("last_block") An opponent on its last HP blocks 铁砂掌 with <paramref name="defence"/>, and the damage that comes through knocks it out: a picture every 8th frame.</summary>
     private async Task<bool> LastBlock(string defence)
     {
@@ -428,6 +514,7 @@ public partial class InkShots : Node
                 };
                 _view.AddChild(arena);
                 arena.ReduceFlashing = false;
+                arena.DramaticCamera = false;
                 arena.ShotSideOn = side;
                 arena.ShotPractice(e.Foe, e.Mine == "" ? null : (mine, e.Mine), e.Theirs == "" ? null : (mine, e.Theirs));
                 // (another room than the practice one, by its name: moongate, buddhahall, summit)

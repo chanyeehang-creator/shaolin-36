@@ -41,6 +41,10 @@ public partial class Arena
     /// <summary>The model the opponent wears whatever style it fights with (a new enemy, before the sheets have his row).</summary>
     internal string? ShotFoeTier { get; set; }
 
+    /// <summary>A camera that follows the fight, for pictures and speed tests: where it is, what it looks at and its field of view,
+    /// from where you stand, where the opponent stands, the way from you to them and your right. Null: the game's.</summary>
+    internal Func<Vector3, Vector3, Vector3, Vector3, (Vector3 Eye, Vector3 Look, float Fov)>? ShotView { get; set; }
+
     /// <summary>The camera beside the two fighters, both whole in the picture, instead of behind you (the line-up shots).</summary>
     internal bool ShotSideOn { get; set; }
 

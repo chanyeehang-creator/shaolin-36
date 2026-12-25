@@ -21,7 +21,7 @@ namespace Shaolin36.Core.Data
         public const string PogongLiquan = "pogong_liquan";
         /// <summary>擒王气崩: every damaging 擒拿 hit drains drain_qi_pct of the opponent's Qi.</summary>
         public const string QinwangQibeng = "qinwang_qibeng";
-        /// <summary>擒龙震魄 (Chan, 2026-12-25; draft name): grabs take stun, stun_pct of what their weight would.</summary>
+        /// <summary>擒王震魄 (Chan, 2026-12-25): grabs take stun, stun_pct of what their weight would.</summary>
         public const string QinlongZhenpo = "qinlong_zhenpo";
         /// <summary>阳气神功: a win heals heal_pct of max HP.</summary>
         public const string YangqiShengong = "yangqi_shengong";

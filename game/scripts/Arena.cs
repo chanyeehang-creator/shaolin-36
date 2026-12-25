@@ -189,8 +189,9 @@ public partial class Arena : Node3D
     /// <param name="hands">The hand forms (hands.csv) the hero's 3D model shapes its fingers from.</param>
     /// <param name="face">The face controls (face.csv) the hero's 3D model shapes its head by.</param>
     public Arena(Rules rules, IReadOnlyList<Technique> techniques, FeelSheet feel, BrainSheet brains, RunSheet runSheet, PoseSheet poses, UpgradeSheet upgrades,
-        KnackSheet knacks, int runSeed, HandSheet? hands = null, FaceSheet? face = null, SoundSheet? sounds = null, InkSheet? ink = null)
+        KnackSheet knacks, int runSeed, HandSheet? hands = null, FaceSheet? face = null, SoundSheet? sounds = null, InkSheet? ink = null, CameraShotSheet? shots = null)
     {
+        _shots = shots;
         _inkSheet = ink;
         _soundSheet = sounds;
         _hands = hands;
@@ -251,6 +252,7 @@ public partial class Arena : Node3D
         _textDue = true;   // the HUD is right on the very next frame, physics step or not
         _voice = "";
         InkFlashReset();
+        ClearShot();
         ClearMarks();
         _lean[0] = _lean[1] = 0;
         // A new fight: the guard hand starts from the stance's own, to be walked in again.
@@ -368,7 +370,7 @@ public partial class Arena : Node3D
         _world = InkPage.World();
         AddChild(new WorldEnvironment { Environment = _world });
         AddChild(InkPage.Sun());
-        _camera = new Camera3D { Fov = 55 };
+        _camera = new Camera3D { Fov = FightFov };
         AddChild(_camera);
         BuildSounds();
         BuildHealSounds();
@@ -799,6 +801,11 @@ public partial class Arena : Node3D
             ToggleReduceFlashing();
             return;
         }
+        if (command == Command.DramaticCamera)
+        {
+            ToggleDramaticCamera();
+            return;
+        }
 
         if (_menuOpen)
         {
@@ -1119,6 +1126,7 @@ public partial class Arena : Node3D
                 _feelSlowGlides = big;
             }
         }
+        foreach (var cue in _clock.Cues) ShotFrom(cue);   // (after the slowdowns: an angle may make one longer)
         EscapeStarted(Side.One, oneWasStunned);
         EscapeStarted(Side.Two, twoWasStunned);
         foreach (var hit in hits)

@@ -279,6 +279,55 @@ public class ReactionPoseTests
         }
     }
 
+    [Theory]
+    [InlineData("stance", true)]
+    [InlineData("stance", false)]
+    [InlineData("stance.easy", true)]
+    [InlineData("stance.thin", true)]
+    [InlineData("stance.thin", false)]
+    [InlineData("stance.medium", false)]
+    [InlineData("stance.skillful", true)]
+    [InlineData("stance.boss", false)]
+    public void Parried_or_clashed_it_reels_from_the_waist_up_and_flows_back_into_its_own_stance(string stance, bool parried)
+    {
+        // Chan (2026-12-26): "looked like a tumbler shaking front and back"; the legs stay, the hands are flung open off a parry,
+        // "not static but flow back to enemy idle stance naturally".
+        var sheet = PoseCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("poses.csv"))).Sheet!.WithStance(stance);
+        var none = new Loadout(new TechniqueBook(new List<Technique>()));
+        var d = new Duel(DuelRules(), none, none, 0, 120);
+        var tracker = new PoseTracker { HitReturnFrames = 20 };
+        tracker.Next(d.Two, sheet);
+        int frames = parried ? 30 : 40;
+        d.Two.Stun(FighterState.Stagger, frames);
+        if (parried) d.Two.MarkParried();
+        Assert.Equal(parried, d.Two.WasParried);
+        Pose last = tracker.Next(d.Two, sheet);
+        int Lean(Pose p) => p.Pitch(Joint.Chest) + p.Pitch(Joint.Hips);
+        int widest = 0, still = 0, leanTurns = 0, way = 0, extreme = Lean(last);
+        for (int i = 1; i < frames + 20; i++)
+        {
+            d.Step(SlotInput.None, SlotInput.None);
+            var p = tracker.Next(d.Two, sheet);
+            foreach (var j in Pose.LegJoints) Assert.Equal((sheet.Stance.Pitch(j), sheet.Stance.Yaw(j)), (p.Pitch(j), p.Yaw(j)));
+            Assert.Equal(sheet.Stance.Yaw(Joint.Hips), p.Yaw(Joint.Hips));
+            if (i < frames && p.SameAngles(last)) still++;
+            // Back, forward again and at rest: a sway of 4 degrees or more the other way counts.
+            int sway = Lean(p) - extreme;
+            if (Math.Sign(sway) == way) extreme = Lean(p);
+            else if (Math.Abs(sway) >= 4) { way = Math.Sign(sway); extreme = Lean(p); leanTurns++; }
+            widest = Math.Max(widest, p.Roll(Joint.ArmR));
+            last = p;
+        }
+        Assert.True(still <= 3, $"{still} frozen frames");
+        Assert.True(leanTurns <= 3, $"rocks {leanTurns} times");
+        if (parried) Assert.True(widest >= 80, $"the hand is flung only {widest} degrees out");
+        for (int i = 0; i < 4; i++) { d.Step(SlotInput.None, SlotInput.None); last = tracker.Next(d.Two, sheet); }
+        Assert.True(last.SameAngles(sheet.Stance), "back in its own stance");
+        // Any other stagger isn't a parry's.
+        d.Two.Stun(FighterState.Stagger, 24);
+        Assert.False(d.Two.WasParried);
+    }
+
     [Fact]
     public void The_landing_bounces_down_bounce_height_off_the_floor()
     {

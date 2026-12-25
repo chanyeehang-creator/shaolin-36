@@ -110,8 +110,12 @@ namespace Shaolin36.Core.Data
             string back = "",
             int strikeGuardAngle = 0,
             bool fallForward = false,
-            bool enemyOnly = false)
+            bool enemyOnly = false,
+            int advanceFrames = 0,
+            int recoveryAdvanceFrames = 0)
         {
+            AdvanceFramesOnSheet = advanceFrames;
+            RecoveryAdvanceFramesOnSheet = recoveryAdvanceFrames;
             EnemyOnly = enemyOnly;
             Back = back ?? "";
             StrikeGuardAngle = strikeGuardAngle;
@@ -269,6 +273,16 @@ namespace Shaolin36.Core.Data
         public int AdvanceCm { get; }
 
         /// <summary>
+        /// The last frames of the wind-up the <see cref="AdvanceCm"/> step takes (Chan, 2026-12-26: a fighter moves only in the
+        /// wind-up and stands still through the hit and the recovery): a quick step into the blow, over as it comes out, instead
+        /// of a creep through a long wind-up. techniques.csv advance_frames; empty (0 here) = the whole wind-up.
+        /// </summary>
+        public int AdvanceFramesOnSheet { get; }
+
+        /// <summary>Frames the <see cref="AdvanceCm"/> step slides over (<see cref="AdvanceFramesOnSheet"/>, at most the wind-up).</summary>
+        public int AdvanceFrames => AdvanceFramesOnSheet <= 0 ? StartupFrames : Math.Min(AdvanceFramesOnSheet, StartupFrames);
+
+        /// <summary>
         /// 轻功 dash: how far the move carries the fighter, in whole centimetres, slid over its startup and active
         /// frames. The way it goes is the stick held on the tick it starts (relative to the lock-on), or straight at
         /// the other fighter when no direction is held. 0 = not a dash.
@@ -357,24 +371,32 @@ namespace Shaolin36.Core.Data
         public int RecoveryAdvanceCm { get; }
 
         /// <summary>
+        /// The first frames of the recovery the <see cref="RecoveryAdvanceCm"/> takes, slowing to a stop (Chan, 2026-12-26: 鹤形拳's
+        /// jumping kick carries on over its landing); techniques.csv recovery_advance_frames. Empty (0) = the whole recovery at one
+        /// speed (虎形拳 1's roll).
+        /// </summary>
+        public int RecoveryAdvanceFramesOnSheet { get; }
+
+        /// <summary>Whole cm of the <see cref="RecoveryAdvanceCm"/> slid once <paramref name="done"/> recovery frames have passed, at <paramref name="cm"/> in all.</summary>
+        public int RecoveryAdvancedCm(int cm, int done)
+        {
+            if (done <= 0 || cm <= 0) return 0;
+            if (RecoveryAdvanceFramesOnSheet > 0)
+            {
+                // Slowing evenly: what is left falls as the square of the frames left.
+                int n = Math.Min(RecoveryAdvanceFramesOnSheet, RecoveryFrames), left = Math.Max(0, n - done);
+                return cm - (int)((long)cm * left * left / ((long)n * n));
+            }
+            int rest = cm;
+            for (int ticks = RecoveryFrames; done > 0 && ticks > 0 && rest > 0; done--, ticks--) rest -= (rest + ticks - 1) / ticks;
+            return cm - rest;
+        }
+
+        /// <summary>
         /// Centimetres of the <see cref="RecoveryAdvanceCm"/> slid before the next hit can start: the first
         /// <see cref="ChainAt"/> recovery frames' shares (whole centimetres, larger steps first, as the duel slides it).
         /// </summary>
-        public int RecoveryAdvanceBeforeChainCm
-        {
-            get
-            {
-                int left = RecoveryAdvanceCm, ticks = RecoveryFrames, done = 0;
-                for (int k = 0; k < ChainAt && ticks > 0 && left > 0; k++)
-                {
-                    int step = (left + ticks - 1) / ticks;
-                    left -= step;
-                    ticks--;
-                    done += step;
-                }
-                return done;
-            }
-        }
+        public int RecoveryAdvanceBeforeChainCm => RecoveryAdvancedCm(RecoveryAdvanceCm, ChainAt);
 
         /// <summary>
         /// 擒拿 grab: how long the attacker holds the defender once the grab catches them, in frames, before the throw

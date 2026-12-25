@@ -1135,6 +1135,7 @@ namespace Shaolin36.Core.Combat
             {
                 var e = Combat.Parry.Effect(ParryOutcome.PerfectParry, defenderMove, Rules);
                 striker.Stun(FighterState.Stagger, e.AttackerStaggerFrames);
+                striker.MarkParried();
                 Wear(striker, e.AttackerStaminaLoss, Rules.StunPerfectParry);
                 int guardQi = defender.GainQi(e.DefenderQiGain);
                 BlockEffects(striker, defender, defenderMove);
@@ -1168,6 +1169,7 @@ namespace Shaolin36.Core.Combat
                     defender.Stun(FighterState.Recoil, e.DefenderRecoveryFrames);
                     defender.MarkParry(parry, defenderMove, parry == ParryOutcome.PerfectParry ? stagger : Rules.ParryGuardHold);
                     if (stagger > 0) striker.Stun(FighterState.Stagger, stagger);
+                    striker.MarkParried();
                     defender.GainStamina(e.DefenderStaminaRefund);
                     Wear(striker, e.AttackerStaminaLoss, parry == ParryOutcome.PerfectParry ? Rules.StunPerfectParry : 0);
                     int parryQi = defender.GainQi(e.DefenderQiGain);
@@ -1364,7 +1366,7 @@ namespace Shaolin36.Core.Combat
             else if (defender.MaxStamina > 0) defender.LoseStamina(Math.Max(1, (defender.MaxStamina * pct + 50) / 100));
         }
 
-        /// <summary>The stun a grab's strike or throw takes: none, unless the grabber has 擒龙震魄 (窍门).</summary>
+        /// <summary>The stun a grab's strike or throw takes: none, unless the grabber has 擒王震魄 (窍门).</summary>
         private int GrabStun(Fighter grabber, Technique move) =>
             Rules.StunOf(move, grabber.Loadout.KnackOf(KnackIds.QinlongZhenpo)?.Value("stun_pct"));
 
@@ -1600,8 +1602,8 @@ namespace Shaolin36.Core.Combat
         public int AdvanceLeftCm(Side side) => _advanceLeft[(int)side];
 
         /// <summary>
-        /// This tick's share of <paramref name="side"/>'s step forward: a move with advance starts it on its first
-        /// frame and slides it over its startup frames (whole centimetres, larger steps first) along its aim.
+        /// This tick's share of <paramref name="side"/>'s step forward: a move with advance slides it over the last
+        /// <see cref="Technique.AdvanceFrames"/> of its startup (all of it by default; whole centimetres, larger steps first) along its aim.
         /// Being knocked out of the move (hitstun, stagger, recoil) stops the step where it is.
         /// </summary>
         private FloorPoint AdvanceStep(Side side)
@@ -1613,10 +1615,12 @@ namespace Shaolin36.Core.Combat
                 _advanceLeft[i] = 0;
                 return FloorPoint.Zero;
             }
-            if (f.MoveFrame == 0)
+            var t = f.Technique!;
+            if (f.MoveFrame == 0) _advanceLeft[i] = 0;
+            if (f.MoveFrame == t.StartupFrames - t.AdvanceFrames)
             {
-                _advanceLeft[i] = f.Sized(f.Technique!.AdvanceCm);
-                _advanceTicks[i] = f.Technique.StartupFrames;
+                _advanceLeft[i] = f.Sized(t.AdvanceCm);
+                _advanceTicks[i] = t.AdvanceFrames;
             }
             if (_advanceLeft[i] <= 0 || _advanceTicks[i] <= 0) return FloorPoint.Zero;
             int step = (_advanceLeft[i] + _advanceTicks[i] - 1) / _advanceTicks[i];
@@ -1678,7 +1682,8 @@ namespace Shaolin36.Core.Combat
                 _recoveryAdvanceTicks[i] = t.RecoveryFrames;
             }
             if (_recoveryAdvanceLeft[i] <= 0 || _recoveryAdvanceTicks[i] <= 0) return FloorPoint.Zero;
-            int step = (_recoveryAdvanceLeft[i] + _recoveryAdvanceTicks[i] - 1) / _recoveryAdvanceTicks[i];
+            int done = t.RecoveryFrames - _recoveryAdvanceTicks[i], all = f.Sized(t.RecoveryAdvanceCm);
+            int step = t.RecoveryAdvancedCm(all, done + 1) - t.RecoveryAdvancedCm(all, done);
             _recoveryAdvanceLeft[i] -= step;
             _recoveryAdvanceTicks[i]--;
             return f.Facing.WithLength(step * FloorPoint.UnitsPerCm);

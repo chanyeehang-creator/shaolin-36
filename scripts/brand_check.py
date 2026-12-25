@@ -28,6 +28,8 @@ EXEMPT = {
     "game/scripts/HandStudio.cs",
     "game/scripts/HandStudioReplay.cs",
     "game/scripts/FaceStudio.cs",
+    "game/scripts/CameraStudio.cs",
+    "game/scripts/CameraStudioPanel.cs",
     "game/scripts/PoseShots.cs",
     "game/scripts/FightShots.cs",
 }

@@ -22,11 +22,12 @@ var handsPath = Path.Combine(dir, "hands.csv");
 var facePath = Path.Combine(dir, "face.csv");
 var soundsPath = Path.Combine(dir, "sounds.csv");
 var inkPath = Path.Combine(dir, "ink.csv");
+var shotsPath = Path.Combine(dir, "shots.csv");
 // The sound files: game/audio/, beside game/data/.
 var audioDir = Path.Combine(dir, "..", "audio");
 int problems = 0;
 
-foreach (var path in new[] { techniquesPath, rulesPath, feelPath, brainsPath, runPath, posesPath, upgradesPath, knacksPath, handsPath, facePath, soundsPath, inkPath })
+foreach (var path in new[] { techniquesPath, rulesPath, feelPath, brainsPath, runPath, posesPath, upgradesPath, knacksPath, handsPath, facePath, soundsPath, inkPath, shotsPath })
 {
     if (File.Exists(path)) continue;
     Console.Error.WriteLine($"FAIL: {path} not found");
@@ -136,6 +137,9 @@ if (sounds.Ok)
 
 var ink = InkCsv.Parse(File.ReadAllText(inkPath));
 foreach (var error in ink.Errors) Console.Error.WriteLine($"{inkPath}: {error}");
+var shots = CameraShotCsv.Parse(File.ReadAllText(shotsPath));
+foreach (var error in shots.Errors) Console.Error.WriteLine($"{shotsPath}: {error}");
+problems += shots.Errors.Count;
 problems += ink.Errors.Count;
 
 if (problems > 0)
@@ -157,6 +161,7 @@ Console.WriteLine($"OK: {knacks.Sheet!.All.Count} 窍门 in {knacksPath} ({knack
 Console.WriteLine($"OK: {brains.Sheet!.Styles.Count} brains in {brainsPath} ({string.Join(", ", brains.Sheet.Styles.Select(b => b.Id))})");
 Console.WriteLine($"OK: {sounds.Sheet!.All.Count} sound files in {soundsPath} ({string.Join(", ", sounds.Sheet.All.Select(f => f.Id).Distinct())})");
 Console.WriteLine($"OK: {ink.Sheet!.Rows.Count} ink marks in {inkPath}");
+Console.WriteLine($"OK: {shots.Sheet!.All.Count} camera angles in {shotsPath}");
 
 // Tuning aid: how forgiving each string is.
 var byId = techniques.Techniques.ToDictionary(t => t.Id);

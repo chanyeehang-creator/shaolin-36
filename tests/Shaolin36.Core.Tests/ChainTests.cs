@@ -56,6 +56,33 @@ public class ChainTests
         return d.One.Technique?.Id ?? "";
     }
 
+    [Theory]
+    [InlineData("luohan_quan_1c")]
+    [InlineData("luohan_quan_f1")]
+    [InlineData("hexing_quan_2a")]
+    public void Wuxiang_zhi_falls_short_after_a_push_but_from_close_its_second_hit_lands(string first)
+    {
+        // Chan, 2026-12-26: standing still, 无相劫指 is "harder to chain combo from other move, but its second hit can still work".
+        var works = new List<int>();
+        for (int apart = Rules.MinDistance; apart <= Book.Find(first)!.FullReachCm; apart++)
+        {
+            var kit = Kit();
+            kit.Assign(Slot.Square, Book.Find(first)!);
+            var d = new Duel(Rules, kit, new Loadout(Book), 0, apart);
+            d.One.GainQi(100);
+            d.Step(P(Slot.Square), None);
+            Assert.Equal("wuxiang_zhi_1", ChainWith(d, Slot.L1));
+            Assert.Equal("wuxiang_zhi_2", ChainWith(d, Slot.L1));
+            for (int g = 0; g < 40; g++) d.Step(None, None);
+            var landed = d.Hits.Where(h => h.Landed).Select(h => h.Technique.Id).ToList();
+            Assert.DoesNotContain("wuxiang_zhi_1", landed);
+            if (landed.Contains("wuxiang_zhi_2")) works.Add(apart);
+        }
+        // Every start from touching out to some distance, and that is no nearer than an arm's length.
+        Assert.Equal(Enumerable.Range(Rules.MinDistance, works.Count), works);
+        Assert.True(works[^1] >= 105, $"{first}: only from {works[^1]} cm");
+    }
+
     private static int[] Numbers(Fighter f) => f.Chain.Select(l => l.Number).ToArray();
 
     // ---------------------------------------------------------------- chain numbers

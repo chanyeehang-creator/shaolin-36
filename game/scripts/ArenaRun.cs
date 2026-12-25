@@ -95,7 +95,7 @@ public partial class Arena
         // The F-key toggles work everywhere.
         if (command == Command.SlowMotion || command == Command.FloatingText || command == Command.FeelKit || command == Command.ModelToggle
             || command == Command.RoomToggle || command == Command.InkToggle || command == Command.HitboxToggle || command == Command.StateColours
-            || command == Command.DebugText || command == Command.ReduceFlashing) return false;
+            || command == Command.DebugText || command == Command.ReduceFlashing || command == Command.DramaticCamera) return false;
 
         if (TitleUp) return TitleInput(e, command, slot);
         if (_runFighting || RunRoaming)

@@ -15,7 +15,7 @@ shanqiong_xianjing,山穷仙境,min_qi=3 stamina_pct=50,,"When you become exhaus
 shenqing_ruyan,身轻如燕,stamina_pct=50,,"The quick step and 轻功 cost half the stamina."
 pogong_liquan,破功厉拳,drain_stamina_pct=2,waigong,"Every 外功 hit, landed or blocked, drains 2% of your opponent's max stun gauge."
 qinwang_qibeng,擒王气崩,drain_qi_pct=30,qinna,"Every damaging 擒拿 hit drains 30% of your opponent's Qi."
-qinlong_zhenpo,擒龙震魄,stun_pct=100,qinna,"Your 擒拿 hits also wear down your opponent's stun gauge."
+qinlong_zhenpo,擒王震魄,stun_pct=100,qinna,"Your 擒拿 hits also wear down your opponent's stun gauge."
 yangqi_shengong,阳气神功,heal_pct=10,,"Winning a fight heals 10% of your max HP."
 binsi_fengsheng,濒死逢生,heal_pct=50,,"Once a chamber, at 0 HP: your full ● drain and heal you 5 HP each (you need at least 1 ●)."
 neijin_jingtian,内劲惊天,qi_pct=50,neigong,"With your Qi at half or more, 内功 costs no stamina."

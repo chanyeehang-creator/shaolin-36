@@ -138,7 +138,7 @@ public class HuxingQuanLevelTests
         // Lv4 A: four light 中路 claws, low stun, moving forward; the 4-hit 虎形拳 out-damages 罗汉拳's four.
         var spin = new[] { "huxing_quan_4a1", "huxing_quan_4a2", "huxing_quan_4a3", "huxing_quan_4a4" }.Select(T).ToList();
         Assert.All(spin, s => Assert.Equal((Weight.Light, HitHeight.Mid, 4), (s.Weight, s.Height, s.ChainNumber)));
-        Assert.All(spin, s => Assert.True(s.LungeCm > 0 && Rules.StunOf(s) < Rules.StunLight, s.Id));
+        Assert.All(spin, s => Assert.True(s.AdvanceCm > 0 && s.LungeCm > 0 == (s.Id != "huxing_quan_4a4") && Rules.StunOf(s) < Rules.StunLight, s.Id));
         Assert.All(spin.Take(3), s => Assert.True(s.AutoChain && !s.EvadeCancel, s.Id));
         int luohan4 = new[] { 1, 2, 3, 4 }.Sum(i => T($"luohan_quan_{i}").Damage);
         int tiger3 = h1.Damage + h2.Damage + h3.Damage;

@@ -1853,3 +1853,27 @@ hexing_quan_4b_windup_30_l,pinky,-15,74,-27,12,,,
 hexing_quan_4b_windup_30_l,thumb1,,,,,0.783,0.515,0.349
 hexing_quan_4b_windup_30_l,thumb2,,,,,0.75,0.62,-0.12
 hexing_quan_4b_windup_30_l,thumb3,,,,,0.55,0.8,0.2
+# hand studio: claw style=dragon knuckles=10 joints=64 spread=100 thumb=50
+longzhua_shou_hit3_l,index,-10,10,64,54,,,
+longzhua_shou_hit3_l,middle,0,10,64,54,,,
+longzhua_shou_hit3_l,ring,8,10,64,54,,,
+longzhua_shou_hit3_l,pinky,16,10,64,54,,,
+longzhua_shou_hit3_l,thumb1,,,,,0.75,0.25,-0.62
+longzhua_shou_hit3_l,thumb2,,,,,0.7,0.55,-0.45
+longzhua_shou_hit3_l,thumb3,,,,,0.45,0.85,-0.25
+# hand studio: claw style=dragon knuckles=10 joints=65 spread=100 thumb=57
+longzhua_shou_hit3_r,index,-10,10,65,55,,,
+longzhua_shou_hit3_r,middle,0,10,65,55,,,
+longzhua_shou_hit3_r,ring,8,10,65,55,,,
+longzhua_shou_hit3_r,pinky,16,10,65,55,,,
+longzhua_shou_hit3_r,thumb1,,,,,0.74,0.274,-0.614
+longzhua_shou_hit3_r,thumb2,,,,,0.677,0.603,-0.422
+longzhua_shou_hit3_r,thumb3,,,,,0.414,0.892,-0.179
+# hand studio: free
+longzhua_shou_hit3_25_r,index,-10,10,65,55,,,
+longzhua_shou_hit3_25_r,middle,0,10,65,55,,,
+longzhua_shou_hit3_25_r,ring,8,10,65,55,,,
+longzhua_shou_hit3_25_r,pinky,16,10,65,55,,,
+longzhua_shou_hit3_25_r,thumb1,,,,,0.74,0.274,-0.614
+longzhua_shou_hit3_25_r,thumb2,,,,,0.677,0.603,-0.422
+longzhua_shou_hit3_25_r,thumb3,,,,,0.414,0.892,-0.179

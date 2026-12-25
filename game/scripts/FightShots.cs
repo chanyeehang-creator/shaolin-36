@@ -68,6 +68,50 @@ public partial class FightShots : Node
     }
 
     /// <summary>
+    /// What the picture costs as the camera comes nearer (Chan, 2026-12-26: the fight camera; a 60th of a second is 16.7 ms): the
+    /// GPU time of a frame against the boss in the Buddha hall, from today's camera, behind the shoulder, beside the two, and close.
+    /// </summary>
+    private static Scene CameraCost()
+    {
+        const int settle = 20, count = 80;
+        int n = -30;
+        var sums = new double[4];
+        int View() => Mathf.Clamp(n / (settle + count), 0, 3);
+        return new Scene
+        {
+            Name = "perf_camera", Extra = true, Note = "the GPU cost of a frame from four cameras, nearer and nearer", MaxFrames = 1200,
+            Setup = a =>
+            {
+                a.ShotPractice("master");
+                a.ShotBuildRoom(ChamberRoom.RoomKind.BuddhaHall, big: true);
+                a.ShotStand((-55, 0), (55, 0));
+                a.ShotView = (me, them, forward, right) =>
+                {
+                    var up = Vector3.Up;
+                    var mid = (me + them) / 2;
+                    return View() switch
+                    {
+                        0 => (me - forward * 4.4f + right * 2.2f + up * 3.5f, them + up * 0.9f, 55f),
+                        1 => (mid - forward * 2.6f + right * 1.2f + up * 1.65f, mid + up, 48f),
+                        2 => (mid + right * 3f + up * 1.1f, mid + up, 45f),
+                        _ => (them - forward * 0.55f + right * 1.25f + up * 1.35f, them - forward * 0.2f + up * 1.25f, 50f),
+                    };
+                };
+                RenderingServer.ViewportSetMeasureRenderTime(a.GetViewport().GetViewportRid(), true);
+            },
+            FilmWhen = (a, _) =>
+            {
+                if (n >= 0 && n % (settle + count) >= settle)
+                    sums[View()] += RenderingServer.ViewportGetMeasuredRenderTimeGpu(a.GetViewport().GetViewportRid());
+                if (++n < 4 * (settle + count)) return false;
+                GD.Print("perf_camera: GPU ms a frame: " + string.Join(", ",
+                    new[] { "now", "shoulder", "side", "close" }.Select((v, i) => $"{v} {sums[i] / count:0.00}")));
+                return true;
+            },
+        };
+    }
+
+    /// <summary>
     /// The gauges through three chambers (Chan, 2026-12-22: they stay up and are never wrong): fight, take damage, gain Qi, win,
     /// practise in the cleared chamber, door, card, next fight. Every frame drawn is checked against the true values; a wrong one
     /// is printed as an error. The picture is the third fight's first moment. By name only.
@@ -296,6 +340,7 @@ public partial class FightShots : Node
                     },
                     FilmWhen = (_, frames) => frames >= 25,
                 };
+        yield return CameraCost();
         // The enemies' own attacks (Chan, 2026-12-25) from the fight's camera: the end of the wind-up and the hit. By name only.
         foreach (var (type, brain, move) in new[]
         {
@@ -1373,6 +1418,7 @@ public partial class FightShots : Node
         arena.Script = script ?? (_ => ShotInput.None);
         _view.AddChild(arena);
         arena.ReduceFlashing = false;
+        arena.DramaticCamera = false;
         scene.Setup(arena);
         // The same glyphs on every machine: the keyboard's unless the scene asks for the pad's.
         arena.ShotGlyphs ??= GlyphSet.Keyboard;

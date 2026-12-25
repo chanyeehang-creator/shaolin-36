@@ -228,28 +228,21 @@ public class IronPalmTests
     }
 
     [Fact]
-    public void Tiesha_zhang_stands_its_ground_through_the_wind_up_and_steps_in_with_the_palm()
+    public void Tiesha_zhang_never_moves_and_reaches_a_little_further_than_when_it_stepped()
     {
         var sheet = TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques;
         var rules = RulesCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("rules.csv"))).Rules!;
         var book = new TechniqueBook(sheet);
         var palm = book.Find("tiesha_zhang")!;
-        Assert.Equal(0, palm.AdvanceCm);
-        Assert.Equal(20, palm.LungeCm);
+        // Chan, 2026-12-26: "stay still the entire windup to execution and recoveries ... give a bit more range" (was 130 + 20).
+        Assert.InRange(palm.FullReachCm, 155, 170);
         var loadout = new Loadout(book);
         loadout.Assign(Slot.Square, palm);
-        var d = new Duel(rules, loadout, new Loadout(book), 0, 300); // out of reach, so nothing stops the step
-        for (int t = 0; t < palm.StartupFrames; t++)
+        var d = new Duel(rules, loadout, new Loadout(book), 0, 300); // out of reach, so nothing would stop a step
+        for (int t = 0; t < palm.TotalFrames; t++)
         {
             d.Step(t == 0 ? Square : None, None);
-            Assert.True(d.One.XCm == 0, $"wind-up frame {t + 1}: moved to {d.One.XCm} cm");
+            Assert.True(d.One.Position.X == 0, $"frame {t + 1}: moved to {d.One.XCm} cm");
         }
-        for (int t = 0; t < palm.ActiveFrames; t++)
-        {
-            int x = d.One.XCm;
-            d.Step(None, None);
-            Assert.True(d.One.XCm > x, $"hit frame {t + 1}: didn't step in");
-        }
-        Assert.Equal(palm.LungeCm, d.One.XCm);
     }
 }

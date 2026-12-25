@@ -126,6 +126,6 @@ stun_perfect_parry,40,Stun an enemy loses when you parry its strike perfectly (�
 stun_perfect_clash,40,Stun an enemy loses when your strike meets its move in a perfect clash (Chan: raised from 30, Dec 2026)
 stun_clash_recoil,10,Stun an enemy loses in a same-weight clash where both bounce off (instead of clash_recoil_stamina; Chan: raised from 5, Dec 2026)
 stun_clash_lost,15,Stun an enemy loses when its lighter move loses a clash (instead of clash_lose_stamina; Chan: raised from 8, Dec 2026). Broken through, it also takes the winning hit's own stun
-stun_grab_pct,0,A grab's stun in % of what its weight would take (Chan 2026-12-25: 0. A grab is strong enough already; the 窍门 擒龙震魄 gives it stun)
+stun_grab_pct,0,A grab's stun in % of what its weight would take (Chan 2026-12-25: 0. A grab is strong enough already; the 窍门 擒王震魄 gives it stun)
 height_triangle,1,Chan's height triangle (2026-12-25): from the wind-up to the last hit frame a 下路 strike slips a 上路 one (no Qi for it); a 中路 strike blocks a 下路 one from the front; a 上路 strike has hyper armor against a 中路 one. Never in recovery. Everyone's physical strikes; not grabs or pure energy. 1 = on; 0 = off
 height_stagger,24,Frames (0.4 s) a 上路 strike staggers a fighter caught in the wind-up or hit frames of a 中路 one: through poise; not through hyper armor
