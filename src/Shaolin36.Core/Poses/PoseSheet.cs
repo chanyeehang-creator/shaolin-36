@@ -104,7 +104,7 @@ namespace Shaolin36.Core.Poses
         /// "parried@p" staggered by a perfect parry and "clashed@p" by a perfect clash or anything else, waist up only (<see cref="StaggerLine"/>);
         /// "front.&lt;name&gt;" ("front.fall@p", "front.down", ...) = the same for a fighter knocked down face down (鹤形拳 Lv4 B).
         /// </summary>
-        public static readonly string[] Timelines = { "fall", "land", "die", "rise", "kipup", "roll.back", "roll.forward", "stop", "pushback", "wall", "parried", "clashed",
+        public static readonly string[] Timelines = { "fall", "land", "die", "rise", "kipup", "roll.back", "roll.forward", "stop", "pushback", "wall", "parried", "clashed", "stunbreak",
             "front.fall", "front.land", "front.rise", "front.kipup", "front.roll.back", "front.roll.forward" };
 
         /// <summary>
@@ -1428,6 +1428,26 @@ namespace Shaolin36.Core.Poses
                 .With(Joint.Chest, p.Pitch(Joint.Chest), chest, p.Roll(Joint.Chest))
                 .With(Joint.Head, p.Pitch(Joint.Head), head, p.Roll(Joint.Head))
                 .WithBody(feet.Pitch(Joint.Body), feet.Yaw(Joint.Body), feet.Roll(Joint.Body));
+        }
+
+        /// <summary>
+        /// The blow that breaks a stun gauge (Chan, 2026-12-26; look only): the frames its own reel ("stunbreak@p") takes before the head shake.
+        /// The rules' ticks: the slowdown (feel.csv stun_break) plays the first of them slowed.
+        /// </summary>
+        public const int StunBreakFrames = 38;
+
+        /// <summary>True if the sheet has the stun break's own reel, and the head shake it runs into.</summary>
+        public bool HasStunBreak => HasDizzy && HasTimeline("stunbreak");
+
+        /// <summary>
+        /// <paramref name="since"/> frames after the blow that broke the stun gauge: from pose <paramref name="from"/> through the
+        /// "stunbreak@p" keys (<paramref name="mirrored"/> for a blow from the attacker's left) into the dizzy's slump, then the head shake.
+        /// </summary>
+        public Pose StunBreak(Pose from, int since, bool mirrored)
+        {
+            if (since >= StunBreakFrames) return Cycle(_dizzy, ((since - StunBreakFrames) * 1000 / DizzyCycleFrames + SlumpPermille) % 1000)!;
+            var keys = TimelineKeys("stunbreak");
+            return MoveTimeline.Segment(StunBreakFrames, mirrored ? Mirrored(keys) : keys, Slump).At(since, from);
         }
 
         private MoveTimeline? HitLine(Fighter f, int total, int tail, Pose end)

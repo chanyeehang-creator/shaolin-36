@@ -519,7 +519,7 @@ namespace Shaolin36.Core.Combat
         /// (<see cref="Fighter.CanLoseLock"/>, set by the game, also needed). Only a boss (<paramref name="twoIsBoss"/>) may raise its
         /// 防身 out of hitstun. Both may quick-step out of hitstun: the opponent's brain does as a mini boss or the boss
         /// (<see cref="Brains.Brain.StepEscapePct"/>), and any opponent once a combo runs too long (<see cref="Brains.Brain.EscapeHits"/>).
-        /// Only you dodge-cancel (<see cref="Fighter.DodgeCancels"/>) and link two moves into the finisher they share (<see cref="Fighter.MixesMoves"/>). The opponent's charge shows from its first frame
+        /// Only you act at once out of a perfect parry or clash (<see cref="Fighter.CancelsPerfect"/>), dodge-cancel (<see cref="Fighter.DodgeCancels"/>) and link two moves into the finisher they share (<see cref="Fighter.MixesMoves"/>). The opponent's charge shows from its first frame
         /// (<see cref="Fighter.ShowsChargeEarly"/>, Chan's tell). Out of breath you still walk at full speed; the opponent slows to exhausted_walk_pct.
         /// </summary>
         public void FavourOne(bool twoIsBoss)
@@ -528,6 +528,7 @@ namespace Shaolin36.Core.Combat
             One.JumpsInHitstun = true;
             One.StepsInHitstun = true;
             One.DodgeCancels = true;
+            One.CancelsPerfect = true;
             One.MixesMoves = true;
             One.FacesOnConnect = true;
             One.WalkBackPct = 100;
@@ -536,6 +537,7 @@ namespace Shaolin36.Core.Combat
             Two.JumpsInHitstun = false;
             Two.StepsInHitstun = true;
             Two.DodgeCancels = false;
+            Two.CancelsPerfect = false;
             Two.MixesMoves = false;
             Two.FacesOnConnect = false;
             Two.WalkBackPct = Rules.CpuWalkBackPct;
@@ -1166,7 +1168,8 @@ namespace Shaolin36.Core.Combat
                 {
                     var e = Combat.Parry.Effect(parry, defenderMove, Rules);
                     int stagger = e.AttackerStaggerFrames > 0 ? e.AttackerStaggerFrames + defenderMove.Level.ParryStaggerAdd : 0;
-                    defender.Stun(FighterState.Recoil, e.DefenderRecoveryFrames);
+                    bool atOnce = parry == ParryOutcome.PerfectParry && defender.CancelsPerfect;
+                    defender.Stun(FighterState.Recoil, atOnce ? 1 : e.DefenderRecoveryFrames);
                     defender.MarkParry(parry, defenderMove, parry == ParryOutcome.PerfectParry ? stagger : Rules.ParryGuardHold);
                     if (stagger > 0) striker.Stun(FighterState.Stagger, stagger);
                     striker.MarkParried();
@@ -1222,6 +1225,7 @@ namespace Shaolin36.Core.Combat
                             knockbackCm: clashPush, sealFrames: sealedFor, crippleFrames: locked, afflictions: broke);
                     }
                     ApplyClashSide(striker, e.Striker, clash == ClashOutcome.TargetWins ? FighterState.Stagger : FighterState.Recoil);
+                    if (clash == ClashOutcome.PerfectClash) striker.MarkPerfectClash();
                     ApplyClashSide(defender, e.Target, clash == ClashOutcome.PerfectClash ? FighterState.Stagger : FighterState.Recoil);
                     Wear(defender, e.Target.StaminaLoss, e.Target.StunLoss);
                     int strikerQi = striker.GainQi(e.Striker.QiGain);

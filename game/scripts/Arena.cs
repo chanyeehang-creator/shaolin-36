@@ -189,9 +189,10 @@ public partial class Arena : Node3D
     /// <param name="hands">The hand forms (hands.csv) the hero's 3D model shapes its fingers from.</param>
     /// <param name="face">The face controls (face.csv) the hero's 3D model shapes its head by.</param>
     public Arena(Rules rules, IReadOnlyList<Technique> techniques, FeelSheet feel, BrainSheet brains, RunSheet runSheet, PoseSheet poses, UpgradeSheet upgrades,
-        KnackSheet knacks, int runSeed, HandSheet? hands = null, FaceSheet? face = null, SoundSheet? sounds = null, InkSheet? ink = null, CameraShotSheet? shots = null)
+        KnackSheet knacks, int runSeed, HandSheet? hands = null, FaceSheet? face = null, SoundSheet? sounds = null, InkSheet? ink = null, CameraShotSheet? shots = null, DuelCamera? duelCamera = null)
     {
         _shots = shots;
+        _duelCamera = duelCamera;
         _inkSheet = ink;
         _soundSheet = sounds;
         _hands = hands;
@@ -268,6 +269,7 @@ public partial class Arena : Node3D
         if (!RunFighting && !RunRoaming) _duel.Two.UseStunGauge(StunRules.FromRules(_rules));
         // A cleared chamber keeps the floor its fight was on (a mini boss's is bigger); chamber 0 has a normal one.
         if (_runMode) _duel.ArenaWidthCm = RunFloorCm;
+        else if (PracticeBoss) _duel.ArenaWidthCm = _rules.BossArenaWidth;
         if (IsInsideTree()) BuildFloor(_duel.ArenaWidthCm);
         _healSeenTick[0] = _healSeenTick[1] = -1;
         PickOpponentModel();
@@ -543,6 +545,8 @@ public partial class Arena : Node3D
         EnemyTier.Rare => ChamberRoom.RoomKind.MoonGate,
         EnemyTier.Miniboss => ChamberRoom.RoomKind.BuddhaHall,
         EnemyTier.Boss => ChamberRoom.RoomKind.Summit,
+        // (practice against the 方丈: the mini boss's hall and the boss's courtyard, bout by bout)
+        null when PracticeBoss => _practiceBout % 2 == 1 ? ChamberRoom.RoomKind.BuddhaHall : ChamberRoom.RoomKind.Summit,
         _ => ChamberRoom.RoomKind.ScriptureHall,
     };
 
@@ -803,7 +807,7 @@ public partial class Arena : Node3D
         }
         if (command == Command.DramaticCamera)
         {
-            ToggleDramaticCamera();
+            StepCameras();
             return;
         }
 

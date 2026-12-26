@@ -260,6 +260,8 @@ public partial class FighterModel : Node3D
     // turned over or off its feet (a roll, a dive, lying down) the model keeps all of them out of the floor, not just the soles.
     private (int bone, Vector3 local)[] _bodyPoints = System.Array.Empty<(int, Vector3)>();
     private const int BodyPointEvery = 5;
+    // The head's skin points, likewise (to find the forehead).
+    private (int bone, Vector3 local)[] _headPoints = System.Array.Empty<(int, Vector3)>();
 
     /// <summary>A foot this close to the floor (its ankle, metres) lies flat; from here up to <see cref="FlatUntil"/> it follows the shin more and more.</summary>
     private const float FlatBelow = 0.16f, FlatUntil = 0.30f;
@@ -331,6 +333,11 @@ public partial class FighterModel : Node3D
             problem = $"{path}: {problem}";
             model.Free();
             return null;
+        }
+        if (hands != null)
+        {
+            model.MeasureArms(path);
+            if (!model._isHero) HeroArms(hands);
         }
         // face.csv's areas were measured on the game's own head: a model being tried is shown as it was made.
         if (face != null && face.Edited > 0 && path == DefaultHeroPath && !model.ShapeFace(new FaceShape(face.Controls), out problem))
@@ -469,6 +476,7 @@ public partial class FighterModel : Node3D
         }
         var sole = new List<(int, Vector3)>();
         var body = new List<(int, Vector3)>();
+        var head = new List<(int, Vector3)>();
         foreach (var m in Meshes)
         {
             bool main = IsMainMesh(m);
@@ -497,6 +505,7 @@ public partial class FighterModel : Node3D
                     // Cloth on its own chains (a robe's hem, a sleeve) doesn't hold the body up off the floor.
                     bool cloth = name.StartsWith("Robe") || name.StartsWith("Sleeve");
                     if (main && !cloth && i % BodyPointEvery == 0) body.Add((boneOf[bind], skin.GetBindPose(bind) * verts[i]));
+                    if (name.EndsWith("Head")) head.Add((boneOf[bind], skin.GetBindPose(bind) * verts[i]));
                     if (!name.Contains("Foot") && !name.Contains("Toe")) continue;
                     sole.Add((boneOf[bind], skin.GetBindPose(bind) * verts[i]));
                 }
@@ -504,6 +513,7 @@ public partial class FighterModel : Node3D
         }
         _sole = sole.ToArray();
         _bodyPoints = body.ToArray();
+        _headPoints = head.ToArray();
     }
 
     /// <summary>Each foot's ankle height in the world now, metres (right, left), for checks.</summary>
@@ -595,11 +605,9 @@ public partial class FighterModel : Node3D
         BodyHeight = bodyLow + lift;
     }
 
-    /// <summary>The wrist's turn for bone <paramref name="b"/> if it is a hand or forearm bone (a forearm takes part of the twist).</summary>
+    /// <summary>The forearm bones' share of the wrist's twist (the hands' own turns are <see cref="PlaceHands"/>'s).</summary>
     private Basis WristOf(int b, Pose pose)
     {
-        if (b == _handR) return Wrist(+1, pose.Pitch(PoseJoint.HandR), pose.Yaw(PoseJoint.HandR), pose.Roll(PoseJoint.HandR));
-        if (b == _handL) return Wrist(-1, pose.Pitch(PoseJoint.HandL), pose.Yaw(PoseJoint.HandL), pose.Roll(PoseJoint.HandL));
         if (b == _foreArmR) return Twist(+1, pose.Yaw(PoseJoint.HandR) * ForeArmTwistShare);
         if (b == _foreArmL) return Twist(-1, pose.Yaw(PoseJoint.HandL) * ForeArmTwistShare);
         return Basis.Identity;
@@ -1165,6 +1173,7 @@ public partial class FighterModel : Node3D
         _joint[(int)Source.LegL] = m.Orientation(Mannequin.Segment.LegL);
         _joint[(int)Source.ShinL] = m.Orientation(Mannequin.Segment.KneeL);
 
+        PlaceHands(pose);
         var rightTurns = Shaped(0, pose.Hand(PoseJoint.HandR));
         var leftTurns = Shaped(1, pose.Hand(PoseJoint.HandL));
         // The world's down in the skeleton's space, for the sleeves and the robe to hang toward.
@@ -1183,6 +1192,8 @@ public partial class FighterModel : Node3D
                 g = p < 0 ? _restLocal[b] : _global[p] * _restLocal[b];
                 if (_isSleeveRoot[b]) g = Hang(b, g, p, down);
             }
+            else if (b == _handR || b == _handL)
+                g = _toSkeleton * _handTurn[b == _handR ? 0 : 1] * _rest[b];
             else
                 g = _toSkeleton * _joint[(int)_source[b]] * WristOf(b, pose) * _rest[b];
             _global[b] = g;

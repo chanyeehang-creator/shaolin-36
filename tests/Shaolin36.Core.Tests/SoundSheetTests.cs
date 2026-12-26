@@ -100,8 +100,9 @@ public class SoundSheetTests
         Assert.Equal("sfx/perfect_clash.mp3", sheet.Of(SoundSheet.PerfectClash).Single().File);
         // (Chan's playtest, 2026-12-23: the stun break and the finisher swapped recordings.)
         Assert.Equal("sfx/finisher.mp3", sheet.Of(SoundSheet.StunBreak).Single().File);
-        // The stun break's quick slowdown: 12 ticks at a third of the speed (0.6 s), after its freeze.
-        Assert.Equal((12, 33), (feel[FeelEvent.StunBreak].SlowFrames, feel[FeelEvent.StunBreak].SlowPct));
+        // The stun break's slowdown (Chan, 2026-12-26: the reel moves through it, so hardly a freeze): 20 ticks at a third of the speed.
+        Assert.True(feel[FeelEvent.StunBreak].HitStopFrames <= 5);
+        Assert.Equal((20, 33), (feel[FeelEvent.StunBreak].SlowFrames, feel[FeelEvent.StunBreak].SlowPct));
     }
 
     [Fact]

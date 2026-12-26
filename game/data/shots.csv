@@ -19,14 +19,14 @@ perfect_dodge,低角 Low,true,-93,45,541,23,110,0,5,55,20,6,55,0,76,5,6
 perfect_parry,侧面 Side,true,90,130,463,50,115,20,0,46,0,12,28,20,36,5,6
 perfect_parry,肩后 Over your shoulder,true,35,112,405,0,109,30,0,45,20,10,25,20,36,4,6
 perfect_parry,仰视 Looking up,true,-72,72,312,55,125,0,-5,55,20,6,27,20,30,5,6
-perfect_clash,侧面特写 Close from the side,true,90,120,190,51,98,13,3,72,0,5,42,169,1,4,8
-perfect_clash,低角 Low and tilted,true,65,35,220,50,115,0,-8,60,0,5,42,168,1,5,8
-perfect_clash,俯视 From above,true,-75,83,227,68,91,20,-8,54,0,9,42,167,1,8,8
-stun_break,敌人特写 Close on the enemy,true,55,130,170,55,108,0,6,50,0,4,44,0,35,5,0
-stun_break,侧面 Side,true,-54,100,176,60,105,0,0,50,0,7,44,0,35,5,0
-stun_break,仰视 Looking up at the enemy,true,33,100,190,33,101,34,-11,65,0,6,44,0,35,5,0
-defeat,越过敌人 Past the enemy at you,true,128,150,250,45,73,0,0,58,40,35,99,167,149,5,0
-defeat,低角侧面 Low side,true,21,162,312,33,84,0,-6,52,5,30,100,170,147,5,0
+perfect_clash,侧面特写 Close from the side,true,90,120,190,51,98,13,3,72,0,5,42,52,1,4,8
+perfect_clash,低角 Low and tilted,true,65,35,220,50,115,0,-8,60,0,5,42,44,1,5,8
+perfect_clash,俯视 From above,true,-75,83,227,68,91,20,-8,54,0,9,42,46,1,8,8
+stun_break,敌人特写 Close on the enemy,true,55,130,499,55,108,0,6,50,0,4,44,0,35,5,0
+stun_break,侧面 Side,true,-54,100,427,60,105,0,0,50,0,7,44,0,35,5,0
+stun_break,仰视 Looking up at the enemy,true,129,100,428,33,101,34,-11,65,0,6,44,0,35,5,0
+defeat,越过敌人 Past the enemy at you,true,128,150,250,45,73,0,0,58,40,13,99,167,149,5,0
+defeat,低角侧面 Low side,true,21,162,312,33,84,0,-6,52,5,15,100,170,147,5,0
 defeat,特写 Close on the blow,true,60,140,170,80,90,0,8,48,-60,16,100,119,137,5,0
 your_defeat,越过你 Past you at the enemy,true,-52,70,270,45,110,0,0,60,-40,0,100,0,45,5,0
 your_defeat,侧面 Side,true,90,90,300,40,95,0,0,50,30,0,100,0,45,5,0

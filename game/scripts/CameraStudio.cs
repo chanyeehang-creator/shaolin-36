@@ -97,7 +97,7 @@ public partial class CameraStudio : Node
         _view.AddChild(_arena = _makeArena());
         _arena.SetProcessInput(false);
         _arena.ReduceFlashing = false;
-        _arena.DramaticCamera = true;
+        _arena.DramaticCamera = _arena.BossCamera = true;
         _arena.ShotGlyphs = GlyphSet.Keyboard;
         _arena.Ticked = AfterTick;
         Stage();

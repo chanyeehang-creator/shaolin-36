@@ -154,22 +154,62 @@ public class HitReturnTests
     {
         var d = Fight("luohan_quan_4", stun: 1);
         var t = Tracker();
-        while (d.Hits.Count == 0)
+        // (The blow that breaks the gauge has its own reel, Chan 2026-12-26: this is the next one, on the dizzy enemy.)
+        for (int blow = 1; blow <= 2; blow++)
         {
-            d.Step(d.Tick == 0 ? SlotInput.Press(Slot.Triangle) : SlotInput.None, SlotInput.None);
-            t.Next(d.Two, Sheet);
+            while (d.Hits.Count < blow)
+            {
+                Assert.True(d.Tick < 400);
+                bool near = d.DistanceCm <= 100;
+                d.Step(near && d.One.CanAct ? SlotInput.Press(Slot.Triangle) : SlotInput.None, SlotInput.None,
+                    near ? MoveInput.None : MoveInput.WalkForward, MoveInput.None);
+                t.Next(d.Two, Sheet);
+            }
         }
         Assert.True(d.Two.LastHitPushedBack);
-        static int Guard(Pose p) => Math.Max(p.Pitch(Joint.ArmL), p.Pitch(Joint.ArmR)); // the higher arm
-        int arm = Guard(t.Last!);
-        for (int i = 0; i < 70; i++)
+        Assert.Equal(-1, d.Two.StunBreakFrame);
+        static int Guard(Pose p) => p.Pitch(Joint.ArmL); // the guard's arm (the right hand goes to the brow)
+        int arm = Guard(t.Last!), hangs = Guard(Sheet.Find("dizzy@25")!);
+        for (int i = 0; i < 70 && d.Two.DizzyFramesLeft > 1; i++)
         {
             d.Step(SlotInput.None, SlotInput.None);
             int now = Guard(t.Next(d.Two, Sheet));
-            // A degree or two while the arms swap which one is higher; raising the guard again would be 14.
-            Assert.True(now <= arm + 3, $"frame {i}: the arms lift again, {arm} to {now}");
+            // It may swing back to where it hangs while dizzy; raising the guard again would go well past that.
+            Assert.True(now <= Math.Max(arm, hangs) + 3, $"frame {i}: the arms lift again, {arm} to {now}");
             arm = Math.Min(arm, now);
         }
         Assert.Equal(FighterState.Dizzy, d.Two.State);
+    }
+
+    [Fact]
+    public void The_blow_that_breaks_the_stun_gauge_folds_it_over_with_the_arms_flung_out_then_a_hand_goes_to_the_brow()
+    {
+        var d = Fight("luohan_quan_1", stun: 1);
+        var t = Tracker();
+        int most = 0, bow = 0, brow = -1;
+        for (int i = 0; i < 100; i++)
+        {
+            d.Step(i == 0 ? SlotInput.Press(Slot.Triangle) : SlotInput.None, SlotInput.None);
+            var p = t.Next(d.Two, Sheet);
+            int since = d.Two.StunBreakFrame;
+            if (since < 0) continue;
+            most = Math.Max(most, Math.Min(p.Pitch(Joint.ArmR), p.Pitch(Joint.ArmL)));
+            bow = Math.Max(bow, p.Pitch(Joint.Hips) + p.Pitch(Joint.Chest));
+            if (brow < 0 && p.Hand(Joint.HandR).ShareOf("brow") == 1000) brow = since;
+        }
+        Assert.True(most >= 100, $"both arms out in front, past level: {most}");
+        Assert.True(bow >= 70, $"folded over: {bow}");
+        Assert.InRange(brow, PoseSheet.StunBreakFrames - 2, PoseSheet.StunBreakFrames);
+        Assert.Equal(FighterState.Dizzy, d.Two.State);
+    }
+
+    [Fact]
+    public void The_stun_break_never_stands_still_through_its_slowdown()
+    {
+        // Chan (2026-12-26): "instead of a freeze pose it should be a slowed down motion".
+        var from = Sheet.Stance;
+        int slow = Shaolin36.Core.Feel.FeelCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("feel.csv"))).Sheet![Shaolin36.Core.Feel.FeelEvent.StunBreak].SlowFrames;
+        for (int i = 1; i <= slow; i++)
+            Assert.True(Apart(Sheet.StunBreak(from, i - 1, false), Sheet.StunBreak(from, i, false), Upper) > 0, $"still on frame {i}");
     }
 }

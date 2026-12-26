@@ -35,6 +35,15 @@ fist,pinky,-6,88,95,45,,,
 fist,thumb1,,,,,0.85,0.47,-0.19
 fist,thumb2,,,,,0.81,0.33,0.48
 fist,thumb3,,,,,0.35,0.25,0.90
+# brow: the hand holding the forehead (Chan, 2026-12-26, the dizzy): the fingers a little spread and laid over it. A hand in this form
+# is put on the model's own forehead and follows the head, whatever the pose's arm angles.
+brow,index,-8,8,14,8,,,
+brow,middle,-1,8,16,8,,,
+brow,ring,6,10,18,8,,,
+brow,pinky,14,12,20,10,,,
+brow,thumb1,,,,,0.70,0.35,-0.62
+brow,thumb2,,,,,0.80,0.35,-0.48
+brow,thumb3,,,,,0.85,0.40,-0.34
 # palm 柳叶掌: four fingers straight and together, the thumb bent and tucked against the index finger's base.
 palm,index,2,0,0,0,,,
 palm,middle,0,0,0,0,,,

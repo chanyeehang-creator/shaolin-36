@@ -643,7 +643,9 @@ public partial class Arena
     {
         if (RunRoaming)
         {
+            _duelCameraUp = false;
             RoamCamera(delta);
+            _fightFov = Mathf.Lerp(_fightFov, FightFov, 1 - Mathf.Exp(-CameraFollowPerSecond * delta));
             return;
         }
         var me = Floor(_duel.One.Position);
@@ -658,6 +660,17 @@ public partial class Arena
         var look = them + Vector3.Up * CameraLookHeight;
 
         float k = _cameraPlaced ? 1 - Mathf.Exp(-CameraFollowPerSecond * delta) : 1;
+        float opening = FightFov, eased = k;
+        if (!DuelCameraWanted) _duelCameraUp = false;
+        else
+        {
+            if (!_duelCameraUp) _duelAge = _cameraPlaced ? 0 : DuelSettleSeconds;
+            _duelAge += delta;
+            opening = DuelView(me, them, forward, delta, out spot, out look);
+            // It eases by itself; turned on in the middle of a fight, the picture glides over to it first.
+            k = Mathf.Lerp(k, 1, Mathf.Min(1, _duelAge / DuelSettleSeconds));
+        }
+        _fightFov = Mathf.Lerp(_fightFov, opening, Mathf.Max(k, eased));
         if (ShotSideOn) SideOn(me, them, right, out spot, out look);
         if (ShotFromAhead) FromAhead(me, ref spot, ref look);
         if (ShotRoundFoe is { } round) RoundFoe(round, me, them, out spot, out look);
@@ -666,7 +679,7 @@ public partial class Arena
         if (ShotView != null)
         {
             (spot, look, float fov) = ShotView(me, them, forward, right);
-            _camera.Fov = fov;
+            _fightFov = fov;
             k = 1;
         }
         if (TitleUp)
@@ -687,6 +700,7 @@ public partial class Arena
         FollowCamera(delta);
         _camera.Position = _cameraBase;
         _camera.LookAt(_cameraLook, Vector3.Up);
+        _camera.Fov = _fightFov;
         bool dramatic = ShotCamera(delta);
 
         var offset = Vector3.Zero;
@@ -697,7 +711,7 @@ public partial class Arena
             float amp = _shakeCm / 100f * left * left;
             float t = _shakeAge;
             var b = _camera.Basis;
-            offset += (b.X * (Mathf.Sin(t * 83f) + 0.5f * Mathf.Sin(t * 147f)) + b.Y * Mathf.Sin(t * 61f + 1.3f)) * amp;
+            offset += (b.X * (Mathf.Sin(t * 83f) + 0.5f * Mathf.Sin(t * 147f)) + b.Y * Mathf.Sin(t * 61f + 1.3f)) * amp * ShakeShare;
         }
 
         _pushAge += delta;

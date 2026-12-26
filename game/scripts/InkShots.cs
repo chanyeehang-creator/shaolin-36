@@ -76,6 +76,17 @@ public partial class InkShots : Node
             GetTree().Quit(all ? 0 : 1);
             return;
         }
+        if (_only.Contains("boss_camera"))
+        {
+            if (_only.Contains("run") || _only.Contains("practice"))
+            {
+                try { await FilmBossRun(_only.Contains("run")); }
+                catch (Exception e) { GD.PushError($"boss_camera: {e}"); }
+            }
+            else await FilmBossCamera(_only.Contains("summit"), _only.Contains("fight"), _only.Contains("perf"));
+            GetTree().Quit();
+            return;
+        }
         if (_only.Any(o => o.StartsWith("move:")))
         {
             foreach (var o in _only.Where(o => o.StartsWith("move:"))) await FilmMove(o.Substring(5));
@@ -128,7 +139,7 @@ public partial class InkShots : Node
         };
         _view.AddChild(arena);
         arena.ReduceFlashing = false;
-        arena.DramaticCamera = false;
+        arena.DramaticCamera = arena.BossCamera = false;
         arena.ShotSideOn = side;
         arena.ShotPractice(strike.Foe, strike.Parry > 0 ? (Slot.L1, "timed_parry") : null);
         arena.ShotGlyphs ??= GlyphSet.Keyboard;
@@ -310,6 +321,138 @@ public partial class InkShots : Node
         arena.QueueFree();
         await Frames(2);
         return hit;
+    }
+
+    /// <summary>("boss_camera" run | practice) The boss camera where the game turns it on and off: a run's mini boss and boss, won and walked out of, F12, and practice by hand.</summary>
+    private async Task FilmBossRun(bool run)
+    {
+        string folder = System.IO.Path.Combine(_folder, "boss_run");
+        System.IO.Directory.CreateDirectory(folder);
+        var arena = _makeArena();
+        arena.Script = _ => ShotInput.None;
+        _view.AddChild(arena);
+        arena.DramaticCamera = false;
+        arena.BossCamera = true;
+        void Shot(string name)
+        {
+            GD.Print($"boss_camera: {name}: {arena.ShotCameraNow}");
+            Grab().SavePng(System.IO.Path.Combine(folder, name + ".png"));
+        }
+        arena.ShotRun();
+        bool common = false, trial = false;
+        for (int i = 0; i < 5000 && run; i++)
+        {
+            await Frames(1);
+            bool fight = arena.ShotRunFighting && !arena.ShotDuel.IsOver;
+            var tier = arena.ShotRunPhase == Shaolin36.Core.Runs.RunPhase.Fight ? arena.ShotChamber().Tier : null;
+            if (fight && !common && tier == Shaolin36.Core.Runs.EnemyTier.Common) { common = true; await Frames(60); Shot("1_common"); }
+            else if (fight && !trial && tier == Shaolin36.Core.Runs.EnemyTier.Miniboss)
+            {
+                trial = true;
+                await Frames(60);
+                Shot("2_miniboss");
+                arena.ShotRunOn(Array.Empty<Shaolin36.Core.Runs.DoorKind>());
+                // The widest step of the camera in a frame on the way back to the camera from above.
+                float jump = 0;
+                var was = arena.ShotCameraAt;
+                for (int n = 0; n < 90; n++)
+                {
+                    await Frames(1);
+                    jump = Math.Max(jump, arena.ShotCameraAt.DistanceTo(was));
+                    was = arena.ShotCameraAt;
+                }
+                GD.Print($"boss_camera: won, {arena.ShotRunPhase}: the camera moved {jump * 100:0} cm in a frame at the most");
+                Shot("3_after_it");
+            }
+            else if (fight && tier == Shaolin36.Core.Runs.EnemyTier.Boss)
+            {
+                await Frames(60);
+                Shot("4_boss");
+                foreach (var name in new[] { "5_f12_dramatic", "6_f12_above", "7_f12_boss" }) { arena.ShotStepCameras(); await Frames(90); Shot(name); }
+                break;
+            }
+            if (i % 8 == 0) arena.ShotRunOn(Array.Empty<Shaolin36.Core.Runs.DoorKind>());
+        }
+        if (run) return;
+        for (int bout = 1; bout <= 2; bout++) { arena.ShotHandPractice(); await Frames(60); Shot($"8_practice_{bout}"); }
+    }
+
+    /// <summary>
+    /// ("boss_camera" [summit] [fight | perf]) The boss camera (Chan, 2026-12-26): pictures with the two apart by less and less and by the walls;
+    /// "fight": a fight between two 方丈 brains, a picture every 40 frames, and every frame checked: both in the picture, how fast it
+    /// swings; "perf": what a frame costs the graphics chip, from above, far and near.
+    /// </summary>
+    private async Task FilmBossCamera(bool summit, bool fight, bool perf)
+    {
+        var arena = _makeArena();
+        arena.Script = _ => ShotInput.None;
+        _view.AddChild(arena);
+        arena.ReduceFlashing = false;
+        arena.DramaticCamera = false;
+        arena.BossCamera = true;
+        arena.ShotPractice("master");
+        arena.ShotGlyphs ??= GlyphSet.Keyboard;
+        arena.ShotBuildRoom(summit ? ChamberRoom.RoomKind.Summit : ChamberRoom.RoomKind.BuddhaHall, big: true);
+        string folder = System.IO.Path.Combine(_folder, "boss_" + (summit ? "summit" : "hall") + (fight ? "_fight" : ""));
+        System.IO.Directory.CreateDirectory(folder);
+        if (perf)
+        {
+            var rid = arena.GetViewport().GetViewportRid();
+            RenderingServer.ViewportSetMeasureRenderTime(rid, true);
+            var costs = new List<string>();
+            foreach (var (name, gap, boss) in new[] { ("above", 110, false), ("far", 450, true), ("near", 110, true) })
+            {
+                arena.BossCamera = boss;
+                arena.ShotStand((-gap / 2, 0), (gap - gap / 2, 0));
+                await Frames(40);
+                double sum = 0;
+                for (int i = 0; i < 60; i++)
+                {
+                    await Frames(1);
+                    sum += RenderingServer.ViewportGetMeasuredRenderTimeGpu(rid);
+                }
+                costs.Add($"{name} {sum / 60:0.0}");
+            }
+            GD.Print($"boss_camera: GPU ms a frame at {arena.GetViewport().GetVisibleRect().Size}: {string.Join(", ", costs)}");
+            return;
+        }
+        if (!fight)
+        {
+            foreach (var (name, you, foe) in new[]
+            {
+                ("1_600", (-300, 0), (300, 0)), ("2_300_start", (-150, 0), (150, 0)), ("3_200", (-100, 0), (100, 0)), ("4_100", (-50, 0), (50, 0)),
+                ("5_back_to_wall", (-690, 0), (-590, 0)), ("6_boss_to_wall", (590, 0), (690, 0)), ("7_wall_at_the_camera", (-50, 680), (50, 680)),
+                ("8_corner", (-690, 690), (-600, 600)), ("9_across", (-690, -690), (690, 690)),
+            })
+            {
+                arena.ShotStand(you, foe);
+                await Frames(20);
+                Grab().SavePng(System.IO.Path.Combine(folder, name + ".png"));
+            }
+            return;
+        }
+        arena.ShotBrainFight(7);
+        int frames = 0, lost = 0, edge = 0;
+        float fastest = 0;
+        var last = Vector3.Zero;
+        var worst = "";
+        for (; frames < 2400 && !arena.ShotDuel.IsOver; frames++)
+        {
+            await Frames(1);
+            foreach (var side in new[] { Core.Combat.Side.One, Core.Combat.Side.Two })
+            {
+                var chest = arena.ShotInPicture(side, 1.2f);
+                var head = arena.ShotInPicture(side, 1.75f);
+                bool Out(Vector2? p) => p is not { } q || q.X < 0 || q.X > 1 || q.Y < 0 || q.Y > 1;
+                if (Out(chest)) { lost++; if (worst == "") worst = $"frame {frames} {side} {chest}, {arena.ShotDuel.DistanceCm} cm apart"; }
+                else if (Out(head)) edge++;
+            }
+            var way = (arena.ShotCameraAt - (arena.ShotFloor(Core.Combat.Side.One) + arena.ShotFloor(Core.Combat.Side.Two)) / 2) with { Y = 0 };
+            if (frames > 0) fastest = Math.Max(fastest, Mathf.RadToDeg(way.AngleTo(last)) * 60);
+            last = way;
+            if (frames % 40 == 0) Grab().SavePng(System.IO.Path.Combine(folder, $"{frames:0000}_{arena.ShotDuel.DistanceCm}cm.png"));
+        }
+        GD.Print($"boss_camera: {(summit ? "summit" : "hall")}: {frames} frames, chest out of the picture {lost} times ({worst}), head cut {edge}, fastest swing {fastest:0} degrees a second");
     }
 
     /// <summary>("move:&lt;id&gt;") One move of yours (an enemy's own: npc_) from the side, a picture every 3rd frame: where it moves and where it stands (Chan, 2026-12-26).</summary>
@@ -514,7 +657,7 @@ public partial class InkShots : Node
                 };
                 _view.AddChild(arena);
                 arena.ReduceFlashing = false;
-                arena.DramaticCamera = false;
+                arena.DramaticCamera = arena.BossCamera = false;
                 arena.ShotSideOn = side;
                 arena.ShotPractice(e.Foe, e.Mine == "" ? null : (mine, e.Mine), e.Theirs == "" ? null : (mine, e.Theirs));
                 // (another room than the practice one, by its name: moongate, buddhahall, summit)

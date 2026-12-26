@@ -351,8 +351,9 @@ say.knack_spent,{0}. {1} spent.,{0}，耗 {1}。,draft
 say.choose_door,Choose a door.,择一门而入。,draft
 say.flashing_less,Reduce flashing on. F11 turns it off.,已减少闪光，按 F11 恢复。,draft
 say.flashing_more,Reduce flashing off. F11 turns it on.,已恢复闪光，按 F11 减少。,draft
-say.dramatic_on,Dramatic camera on. F12 turns it off.,已开启戏剧镜头，按 F12 关闭。,draft
-say.dramatic_off,Dramatic camera off. F12 turns it on.,已关闭戏剧镜头，按 F12 开启。,draft
+say.camera_boss,Camera: boss camera. F12 adds the dramatic angles.,镜头：首领近景。按 F12 加上戏剧镜头。,draft
+say.camera_full,Camera: boss camera and dramatic angles. F12 turns both off.,镜头：首领近景与戏剧镜头。按 F12 全部关闭。,draft
+say.camera_plain,Camera: from above in every fight. F12 turns the boss camera on.,镜头：全程俯视。按 F12 开启首领近景。,draft
 say.playtest_on,Playtest text on. F9 hides it.,测试文字已开，按 F9 关闭。,draft
 say.playtest_off,Playtest text off. F9 shows it.,测试文字已关，按 F9 打开。,draft
 say.floats_on,Floating text on. F2 hides it.,飘字已开，按 F2 关闭。,draft

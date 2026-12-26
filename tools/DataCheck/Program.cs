@@ -23,6 +23,7 @@ var facePath = Path.Combine(dir, "face.csv");
 var soundsPath = Path.Combine(dir, "sounds.csv");
 var inkPath = Path.Combine(dir, "ink.csv");
 var shotsPath = Path.Combine(dir, "shots.csv");
+var duelCameraPath = Path.Combine(dir, "duel_camera.csv");
 // The sound files: game/audio/, beside game/data/.
 var audioDir = Path.Combine(dir, "..", "audio");
 int problems = 0;
@@ -140,6 +141,9 @@ foreach (var error in ink.Errors) Console.Error.WriteLine($"{inkPath}: {error}")
 var shots = CameraShotCsv.Parse(File.ReadAllText(shotsPath));
 foreach (var error in shots.Errors) Console.Error.WriteLine($"{shotsPath}: {error}");
 problems += shots.Errors.Count;
+var duelCamera = DuelCameraCsv.Parse(File.ReadAllText(duelCameraPath));
+foreach (var error in duelCamera.Errors) Console.Error.WriteLine($"{duelCameraPath}: {error}");
+problems += duelCamera.Errors.Count;
 problems += ink.Errors.Count;
 
 if (problems > 0)

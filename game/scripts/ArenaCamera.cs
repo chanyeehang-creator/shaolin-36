@@ -8,14 +8,15 @@ namespace Shaolin36.Game;
 
 /// <summary>
 /// The dramatic camera (Chan, 2026-12-26): at a big moment the picture goes to one of the moment's angles (shots.csv, tuned in the
-/// camera studio), stays through the freeze and the slow motion, and glides back to the fight's own camera. Look only. Off in the
-/// game until Chan has tuned the angles: F12 turns it on and off.
+/// camera studio), stays through the freeze and the slow motion, and glides back to the fight's own camera. Look only. Off at first:
+/// F12 steps through the boss camera alone (as the game starts), with the dramatic angles too, and neither.
 /// </summary>
 public partial class Arena
 {
     /// <summary>The fight camera's field of view (degrees).</summary>
     private const float FightFov = 55;
-    private const string DramaticKey = "dramatic_camera";
+    private float _fightFov = FightFov;     // the fight camera's now (the boss camera has its own)
+    private const string DramaticKey = "dramatic_camera", BossKey = "boss_camera";
     // The slow motion an angle asks for, where the moment has none of its own: a third of the speed.
     private const int ShotSlowEvery = 3;
     // The camera follows the fighters at this pace while it holds an angle; the walls are this far past the floor's edge at the nearest (metres).
@@ -114,7 +115,6 @@ public partial class Arena
         if (share <= 0 && _shotAge >= _shot.TotalFrames)
         {
             _shot = null;
-            _camera.Fov = FightFov;
             return false;
         }
         float k = 1 - Mathf.Exp(-ShotFollowPerSecond * (HoldStill ? 0 : delta));
@@ -130,31 +130,35 @@ public partial class Arena
         _camera.Position = at.Y < 0.05f ? at with { Y = 0.05f } : at;
         _camera.LookAt(_cameraLook.Lerp(look, share), Vector3.Up);
         _camera.RotateObjectLocal(Vector3.Forward, Mathf.DegToRad(_shot[CameraShot.Tilt] * _shotSide * share));
-        _camera.Fov = Mathf.Lerp(FightFov, _shot[CameraShot.Lens], share);
+        _camera.Fov = Mathf.Lerp(_fightFov, _shot[CameraShot.Lens], share);
         return true;
     }
 
     /// <summary>A new fight: the fight's own camera.</summary>
     private void ClearShot()
     {
-        if (_shot != null && _camera != null) _camera.Fov = FightFov;
         _shot = null;
         _sinceShot = 1000;
     }
 
-    private void ToggleDramaticCamera()
+    /// <summary>F12: the boss camera, then the dramatic angles with it, then neither (the camera from above in every fight).</summary>
+    private void StepCameras(bool save = true)
     {
-        DramaticCamera = !DramaticCamera;
+        (BossCamera, DramaticCamera) = !BossCamera ? (true, false) : !DramaticCamera ? (true, true) : (false, false);
+        Say(Words.Of(DramaticCamera ? "say.camera_full" : BossCamera ? "say.camera_boss" : "say.camera_plain"));
+        if (!save) return;
         var config = new ConfigFile();
         config.Load(SettingsPath);   // keep anything else saved there
         config.SetValue(SettingsSection, DramaticKey, DramaticCamera);
+        config.SetValue(SettingsSection, BossKey, BossCamera);
         config.Save(SettingsPath);
-        Say(Words.Of(DramaticCamera ? "say.dramatic_on" : "say.dramatic_off"));
     }
 
-    private static bool LoadDramaticCamera()
+    private void LoadCameras()
     {
         var config = new ConfigFile();
-        return config.Load(SettingsPath) == Error.Ok && (bool)config.GetValue(SettingsSection, DramaticKey, false);
+        bool saved = config.Load(SettingsPath) == Error.Ok;
+        DramaticCamera = !saved || (bool)config.GetValue(SettingsSection, DramaticKey, true);
+        BossCamera = !saved || (bool)config.GetValue(SettingsSection, BossKey, true);
     }
 }

@@ -1,0 +1,13 @@
+# The camera of a mini boss's and the boss's fight (Chan, 2026-12-26). Look only. Every other fight keeps its own camera from above.
+# Two pictures, and the camera goes smoothly between them as the two fighters close in or part:
+#   far  = behind your shoulder, near = round beside the two and closer, almost like a 2D fighting game.
+# gap    = how far apart the two are (cm) for that picture. Between the two gaps it is part of the way.
+# turn   = degrees round the fight: 0 behind you, 90 fully side on. (Pushing forward always walks toward the enemy: past about 60 that is
+#          sideways on the screen, which feels odd.)
+# height = how high the camera is, distance = how far from the middle of the two (cm). It backs off by itself when one of them wouldn't fit.
+# look_height = how high the spot it looks at is (cm). lens = the camera's opening (degrees): small is zoomed in; the other fights' is 55.
+# pace   = how quickly it goes toward that picture: the % of the way left it covers in a tenth of a second. Near is quicker, so a boss that
+#          rushes in is seen from the side in time; far is slow, so a push or a hop back doesn't swing the camera.
+view,gap,turn,height,distance,look_height,lens,pace
+far,450,24,178,600,100,48,8
+near,180,50,130,396,100,48,18
