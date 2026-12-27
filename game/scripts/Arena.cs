@@ -136,6 +136,12 @@ public partial class Arena : Node3D
     private int _feelSlowEvery = 1;
     /// <summary>The slowdown is a big moment's (the knockout, a stun gauge broken): the bodies glide between ticks.</summary>
     private bool _feelSlowGlides;
+    /// <summary>The frames that slowdown takes to come back up to full speed (feel.csv slow_out).</summary>
+    private int _slowOut;
+    /// <summary>Coming back up: frames left of how many, from what speed, and how far between two ticks the picture is (0-1).</summary>
+    private int _slowOutLeft, _slowOutLength;
+    private float _slowOutFrom, _slowOutPhase;
+    private const float CatchUpSpeed = 1.1f;
     private int _physicsFrame;
     /// <summary>Ticks shown so far, and frames since the last: in the knockout's slowdown the bodies glide between ticks.</summary>
     private int _stepStamp, _framesSinceStep;
@@ -261,6 +267,8 @@ public partial class Arena : Node3D
         _opponent?.NewFight();
         _feelSlowTicks = 0;
         _feelSlowGlides = false;
+        _slowOutLeft = 0;
+        ClearKick();
         _cameraPlaced = false;
         _doubleTap?.Reset();
         _overFrames = 0;
@@ -1043,11 +1051,32 @@ public partial class Arena : Node3D
         bool slowNow = _feelSlowTicks > 0 && !(_clock.IsFrozen && !_duel.IsOver);
         int every = slowNow ? _feelSlowEvery : _slowMotion ? 2 : 1;
         if (_duel.IsOver) _overFrames++;
+        // A slowdown over: back up to full speed over its slow_out frames, the bodies gliding between ticks.
+        bool easing = _slowOutLeft > 0 && _feelSlowTicks == 0 && !_slowMotion && !(_clock.IsFrozen && !_duel.IsOver)
+            && !_menuOpen && !RunScreenUp && !HoldStill;
+        float easeSpeed = 1f;
+        bool due = _framesSinceStep + 1 >= every;
+        if (easing)
+        {
+            float t = (_slowOutLength - _slowOutLeft + 1f) / (_slowOutLength + 1f);
+            easeSpeed = Mathf.Lerp(_slowOutFrom, 1f, t * t * (3 - 2 * t));
+            // (at the end a touch over full speed until the picture has caught up with the latest tick, so nothing skips)
+            if (_slowOutLeft > 1) _slowOutLeft--;
+            else easeSpeed = CatchUpSpeed;
+            _slowOutPhase += easeSpeed;
+            due = _slowOutPhase > 1.0001f;
+            if (due) _slowOutPhase -= 1f;
+            if (_slowOutLeft == 1 && _slowOutPhase >= 2f - CatchUpSpeed) _slowOutLeft = 0;
+        }
         // The ink marks' time: the fight's on screen, held in hit-stop, a part of a frame at a time in slow motion.
         bool paused = _menuOpen || RunScreenUp || HoldStill, held = _clock.IsFrozen && !_duel.IsOver, stepped = false;
-        if (!_menuOpen && !RunScreenUp && !HoldStill && _framesSinceStep + 1 >= every)
+        if (!_menuOpen && !RunScreenUp && !HoldStill && due)
         {
-            if (slowNow) _feelSlowTicks--;
+            if (slowNow && --_feelSlowTicks == 0)
+            {
+                _slowOutLeft = _slowOutLength = _slowOut;
+                _slowOutFrom = _slowOutPhase = 1f / _feelSlowEvery;
+            }
             stepped = true;
             Step();
             LandingThuds();
@@ -1058,15 +1087,16 @@ public partial class Arena : Node3D
         if (!_menuOpen && !RunScreenUp && !HoldStill) InkFlashTick();
         // The knockout's slowdown: each body glides from what it showed toward the latest tick (look only), so a quarter
         // speed plays smoothly instead of in jumps. Otherwise each frame shows the latest tick as it is.
-        bool glide = (_duel.IsOver || _feelSlowGlides) && slowNow && _feelSlowEvery > 1;
-        float tween = glide ? System.Math.Min(1f, (_framesSinceStep + 1f) / _feelSlowEvery) : 1f;
+        bool glide = easing || (_duel.IsOver || _feelSlowGlides) && slowNow && _feelSlowEvery > 1;
+        float tween = easing ? System.Math.Min(1f, _slowOutPhase) : glide ? System.Math.Min(1f, (_framesSinceStep + 1f) / _feelSlowEvery) : 1f;
         foreach (var body in new[] { _player, _opponent })
         {
             body.StepStamp = glide ? _stepStamp : -1;
             body.Tween = tween;
         }
         Draw();
-        MarksThisFrame(paused || held ? 0f : 1f / every, stepped && !held);
+        MarksThisFrame(paused || held ? 0f : easing ? easeSpeed : 1f / every, stepped && !held);
+        if (stepped) KickThisTick();
         _textDue = true;
         Ticked?.Invoke();
     }
@@ -1128,6 +1158,7 @@ public partial class Arena : Node3D
                 _feelSlowTicks = System.Math.Max(_feelSlowTicks, cue.Row.SlowFrames);
                 _feelSlowEvery = System.Math.Max(1, (int)System.Math.Round(100.0 / cue.Row.SlowPct));
                 _feelSlowGlides = big;
+                _slowOut = cue.Row.SlowOutFrames;
             }
         }
         foreach (var cue in _clock.Cues) ShotFrom(cue);   // (after the slowdowns: an angle may make one longer)

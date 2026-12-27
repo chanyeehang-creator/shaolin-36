@@ -374,4 +374,59 @@ public class FeelTests
         Assert.True(ko.SlowPct < 50, "slower than the just dodge's half speed");
         Assert.InRange(ko.SlowFrames * 100 / ko.SlowPct, 55, 65);
     }
+
+    // ---------- Combat polish, step 1 (Chan, 2026-12-26) ----------
+
+    private const string NewHeader = "event,hitstop,shake,push,spark,sound,kick,hurt_pct,slow_out,hush\n";
+
+    private static string NewSheet(string more = "", string hit = "hit,5,2,0,25,smack,,,,") => NewHeader
+        + string.Concat(FeelSheet.EventNames.Keys.Select(n => (n == "hit" ? hit : $"{n},4,2,0,20,smack,,,,") + "\n")) + more;
+
+    [Fact]
+    public void A_light_hit_has_its_own_row_unless_it_knocks_down()
+    {
+        var light = Make.Move("light", Weight.Light);
+        var medium = Make.Move("medium", Weight.Medium);
+        var r = FeelCsv.Parse(NewSheet("light_hit,3,1,0,25,smack,2,50,,\n"));
+        Assert.True(r.Ok, string.Join("\n", r.Errors));
+        Assert.Equal(3, r.Sheet!.For(Strike(light)).HitStopFrames);
+        Assert.Equal(FeelEvent.Hit, r.Sheet.For(Strike(light)).Event);   // its ink is still a hit's
+        Assert.Equal(5, r.Sheet.For(Strike(medium)).HitStopFrames);
+        Assert.Equal(5, r.Sheet.For(new HitEvent(0, Side.One, light, 5, 10, 50, knockedDown: true)).HitStopFrames);
+        Assert.Equal(4, r.Sheet.For(Strike(light, parry: ParryOutcome.Parried)).HitStopFrames);   // a block is a block
+        // Without the row, a light hit is a hit.
+        Assert.Equal(5, FeelCsv.Parse(NewSheet()).Sheet!.For(Strike(light)).HitStopFrames);
+    }
+
+    [Fact]
+    public void The_polish_columns_are_optional_and_checked()
+    {
+        var empty = FeelCsv.Parse(NewSheet()).Sheet![FeelEvent.Hit];
+        Assert.Equal((0, 100, 0, 0), (empty.KickCm, empty.HurtPct, empty.SlowOutFrames, empty.HushFrames));
+        var full = FeelCsv.Parse(NewSheet(hit: "hit,5,2,0,25,smack,4,50,10,30")).Sheet![FeelEvent.Hit];
+        Assert.Equal((4, 50, 10, 30), (full.KickCm, full.HurtPct, full.SlowOutFrames, full.HushFrames));
+        foreach (var (row, column) in new[] { ("51,,,", "kick"), (",101,,", "hurt_pct"), (",,61,", "slow_out"), (",,,301", "hush") })
+            Assert.Contains(FeelCsv.Parse(NewSheet(hit: "hit,5,2,0,25,smack," + row)).Errors, e => e.Contains(column));
+        Assert.Contains(FeelCsv.Parse(NewSheet("light_hit,3,1,0,25,smack,,,,\nlight_hit,3,1,0,25,smack,,,,\n")).Errors, e => e.Contains("duplicate event 'light_hit'"));
+    }
+
+    [Fact]
+    public void Light_medium_and_heavy_hits_step_up_and_your_own_hurt_moves_the_picture_less()
+    {
+        var s = RealSheet();
+        var rows = new[] { s.For(Strike(Make.Move("l", Weight.Light))), s.For(Strike(Make.Move("m", Weight.Medium))), s.For(Strike(Heavy)) };
+        for (int i = 1; i < rows.Length; i++)
+        {
+            Assert.True(rows[i - 1].HitStopFrames < rows[i].HitStopFrames);
+            Assert.True(rows[i - 1].ShakeCm < rows[i].ShakeCm);
+            Assert.True(rows[i - 1].KickCm < rows[i].KickCm);
+        }
+        Assert.All(rows, r => Assert.True(r.HurtPct < 100));
+        Assert.Equal(100, s[FeelEvent.PerfectParry].HurtPct);   // (you are the one struck at in your own parry)
+        foreach (var e in new[] { FeelEvent.PerfectClash, FeelEvent.StunBreak, FeelEvent.Ko })
+        {
+            Assert.True(s[e].HushFrames > 0);
+            Assert.InRange(s[e].HushPct, 60, 99);   // (Chan: the music is only lowered, always still heard)
+        }
+    }
 }

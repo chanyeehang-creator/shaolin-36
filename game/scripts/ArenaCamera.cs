@@ -82,6 +82,7 @@ public partial class Arena
         if (_feelSlowTicks == 0) _feelSlowEvery = ShotSlowEvery;
         _feelSlowTicks = Mathf.CeilToInt(shot[CameraShot.Slow] / (float)_feelSlowEvery);
         _feelSlowGlides = true;
+        _slowOut = cue.Row.SlowOutFrames;
     }
 
     /// <summary>How far <paramref name="eye"/> is behind the room's nearest wall, or 0.</summary>

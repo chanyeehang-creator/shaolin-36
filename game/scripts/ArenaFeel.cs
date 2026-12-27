@@ -103,9 +103,12 @@ public partial class Arena
         Kick(cue.Hit.Defender, defenderLean);
         Kick(cue.Hit.Attacker, attackerLean);
 
-        if (row.ShakeCm > 0 && row.ShakeCm >= _shakeCm * Remaining(_shakeAge, _shakeLength))
+        // Struck yourself, the picture moves less (feel.csv hurt_pct), so you can still read the enemy.
+        float share = cue.Hit.Defender == Side.One ? row.HurtPct / 100f : 1f;
+        float shakeCm = row.ShakeCm * share;
+        if (shakeCm > 0 && shakeCm >= _shakeCm * Remaining(_shakeAge, _shakeLength))
         {
-            _shakeCm = row.ShakeCm;
+            _shakeCm = shakeCm;
             _shakeAge = 0;
             _shakeLength = freezeSeconds + ShakeTailSeconds;
         }
@@ -116,6 +119,13 @@ public partial class Arena
             _pushAge = 0;
             _pushHold = freezeSeconds;
             _pushDir = (at - _cameraBase).Normalized();
+        }
+
+        if (row.KickCm > 0) _kickDue = (cue.Hit, row.KickCm * share, freezeSeconds);
+        if (row.HushFrames > 0)
+        {
+            _hush = Mathf.Max(_hush, row.HushFrames / 60f);
+            _hushLevel = row.HushPct / 100f;
         }
 
         if (row.Sound == FeelSound.Hits)
@@ -720,6 +730,13 @@ public partial class Arena
             : Mathf.Max(0, 1 - (_pushAge - PushInSeconds - _pushHold) / PushOutSeconds);
         push = push * push * (3 - 2 * push); // ease in and out
         if (!dramatic) offset += _pushDir * (_pushCm / 100f * push);   // (an angle has its own way in)
+
+        _kickAge += delta;
+        float kick = _kickAge < KickOutSeconds ? _kickAge / KickOutSeconds
+            : _kickAge < KickOutSeconds + _kickHold ? 1f
+            : Mathf.Max(0, 1 - (_kickAge - KickOutSeconds - _kickHold) / KickBackSeconds);
+        if (!dramatic) offset += _kickDir * (_kickCm / 100f * kick * kick * (3 - 2 * kick) * ShakeShare);
+        HushMusic(delta);
 
         _camera.Position += offset;
 

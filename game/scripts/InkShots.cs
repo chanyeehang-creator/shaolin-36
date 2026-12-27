@@ -16,7 +16,7 @@ namespace Shaolin36.Game;
 /// every frame from its frozen one until the mark is gone, and what it covers of the screen. scripts/ink_strips.py makes the strips and
 /// GIFs. A film's name: strike_place, and _ink (the page held inverted) or _side (seen from the side); a part of a name films all it is in.
 /// "--ink-shots &lt;folder&gt; repeat" lands one move on the training dummy over and over instead: every hit must show as much ink as the first.
-/// A developer tool.
+/// Each film also keeps a frame-by-frame trace.csv. A developer tool.
 /// </summary>
 public partial class InkShots : Node
 {
@@ -172,13 +172,16 @@ public partial class InkShots : Node
         var shots = new List<Image> { Grab() };
         double covered = await Covers(arena);
         int frozen = arena.ShotClock.FrozenFor;
+        var trace = new List<string> { "tick,frozen,shown,cam_x,cam_y,cam_z,music,foe_x,foe_z", arena.ShotTrace };
         for (int i = 0; i < frozen + tail; i++)
         {
             await Frames(1);
             shots.Add(Grab());
+            trace.Add(arena.ShotTrace);
         }
         var folder = System.IO.Path.Combine(_folder, name);
         System.IO.Directory.CreateDirectory(folder);
+        System.IO.File.WriteAllLines(System.IO.Path.Combine(folder, "trace.csv"), trace);
         await Task.Run(() => Parallel.For(0, shots.Count, new ParallelOptions { MaxDegreeOfParallelism = 3 }, i => shots[i].SavePng(System.IO.Path.Combine(folder, $"{i:000}.png"))));
         System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "film.json"), $"{{\"event\": \"{was}\", \"frozen\": {frozen}, \"tail\": {tail}, \"covered\": {covered.ToString(System.Globalization.CultureInfo.InvariantCulture)}}}");
         GD.Print($"ink-shots: {name}: {was}, {frozen} frozen frames, {covered:0.00}% of the screen");
