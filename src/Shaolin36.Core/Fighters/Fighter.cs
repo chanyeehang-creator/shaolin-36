@@ -2406,7 +2406,11 @@ namespace Shaolin36.Core.Fighters
             AirParent = null;
             MoveTicks = 0;
             // The hit as this fighter's skill levels made it (cheaper, harder, longer reach ...).
+            var before = chained ? Technique : null;
             technique = Loadout.Effective(technique);
+            // 通背拳 1a (Chan, 2026-12-28): the hit after the block winds up quicker than in the usual string.
+            if (before != null && before.NextStartupPct != 100 && before.Next == technique.Id)
+                technique = TechniqueUpgrades.Apply(technique, new[] { new UpgradeEffect("startup_pct", before.NextStartupPct) });
             // The stamina is worked out first (内劲惊天 looks at the Qi before the move pays its own) and paid last (山穷仙境 then
             // turns only the Qi left over into stamina).
             int stamina = StaminaCostOf(technique);

@@ -330,7 +330,8 @@ namespace Shaolin36.Core.Data
                 strikeGuardAngle: t.StrikeGuardAngle,
                 fallForward: t.FallForward,
                 enemyOnly: t.EnemyOnly,
-                blockTouch: t.BlockTouch);
+                blockTouch: t.BlockTouch,
+                nextStartupPct: t.NextStartupPct);
             copy.Level = level;
             return copy;
         }

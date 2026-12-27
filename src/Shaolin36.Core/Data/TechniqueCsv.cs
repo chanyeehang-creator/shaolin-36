@@ -20,7 +20,7 @@ namespace Shaolin36.Core.Data
         };
 
         /// <summary>Columns a sheet may leave out; an empty cell means the default (no empowered version).</summary>
-        public static readonly string[] OptionalColumns = { "empower_qi", "empower_damage_pct", "empower_armor", "knockback", "hit_angle", "advance", "dash", "invincible", "escape", "seal", "heal", "lunge", "hold", "knockdown", "hits_down", "early_block", "hit_recovery", "jump", "cripple", "auto_chain", "guard", "grab_hits", "buff", "buff_damage_pct", "lunge_stops", "recovery_advance", "advance_frames", "recovery_advance_frames", "evade_cancel", "hold_distance", "break_frames", "hold_drag", "drag_from", "dodge_window_pct", "double_jump", "dive_kick", "air", "chain", "dodge_cancel", "height", "dizzy", "sweep", "charge", "charge_frames", "charge_at", "chain_at", "head_lock", "grip", "dash_from", "side", "stun", "upgrade_of", "circle", "lose_lock", "circle_in", "ready", "hop", "hop_from", "mix_of", "qi_gain_pct", "dodge_cancel_from", "strike_guard", "fall_forward", "enemy_only", "block_touch" };
+        public static readonly string[] OptionalColumns = { "empower_qi", "empower_damage_pct", "empower_armor", "knockback", "hit_angle", "advance", "dash", "invincible", "escape", "seal", "heal", "lunge", "hold", "knockdown", "hits_down", "early_block", "hit_recovery", "jump", "cripple", "auto_chain", "guard", "grab_hits", "buff", "buff_damage_pct", "lunge_stops", "recovery_advance", "advance_frames", "recovery_advance_frames", "evade_cancel", "hold_distance", "break_frames", "hold_drag", "drag_from", "dodge_window_pct", "double_jump", "dive_kick", "air", "chain", "dodge_cancel", "height", "dizzy", "sweep", "charge", "charge_frames", "charge_at", "chain_at", "head_lock", "grip", "dash_from", "side", "stun", "upgrade_of", "circle", "lose_lock", "circle_in", "ready", "hop", "hop_from", "mix_of", "qi_gain_pct", "dodge_cancel_from", "strike_guard", "fall_forward", "enemy_only", "block_touch", "next_startup_pct" };
 
         /// <summary>Most a hit can push the defender back, in centimetres.</summary>
         public const int MaxKnockback = 500;
@@ -270,6 +270,9 @@ namespace Shaolin36.Core.Data
                 bool sweep = Cell("sweep").Length != 0 && Bool("sweep");
                 bool fallForward = Cell("fall_forward").Length != 0 && Bool("fall_forward");
                 bool blockTouch = Cell("block_touch").Length != 0 && Bool("block_touch");
+                int nextStartup = Cell("next_startup_pct").Length == 0 ? 100 : Int("next_startup_pct");
+                if (Cell("next_startup_pct").Length > 0 && (nextStartup < 10 || nextStartup > 200 || Cell("next").Length == 0))
+                    rowErrors.Add($"'next_startup_pct' ({nextStartup}) must be 10 to 200, on a hit with a 'next'");
                 bool enemyOnly = Cell("enemy_only").Length != 0 && Bool("enemy_only");
                 int stun = Cell("stun").Length == 0 ? -1 : Int("stun");
                 // Chan's 罗汉拳 rework: a hit a skill level adds, the side attack's circle, and the lock it takes off them.
@@ -508,7 +511,7 @@ namespace Shaolin36.Core.Data
                     startup, active, recovery, window, perfect, stamina, qi, damage, clashable,
                     hitstun, reach, next, chain, perfectParry, empowerQi, empowerPct, empowerArmor, knockback, hitAngle, advance, dash, invincible, escape, seal, heal, lunge, hold, knockdown, hitsDown, earlyBlock, hitRecovery,
                     jump, cripple, autoChain, guard, grabHits, buff, buffPct, lungeStops, recoveryAdvance, evadeCancel, holdDistance, breakFrames, holdDrag, dragFrom, dodgeWindowPct,
-                    doubleJump, diveKick, air, chainNumber, dodgeCancel, heights, dizzy, sweep, charge, chargeFrames, chargeAt, chainAt, headLock, gripHand, grippedArm, handoverHand, handoverFrom, handoverTo, dashFrom, sides, stun, upgradeOf, forward: "", sideways: "", circleCm: circle, loseLockFrames: loseLock, circleInCm: circleIn, ready: ready, hopCm: hop, hopFrom: hopFrom, mixOf: mixOf, qiGainPct: qiGain, dodgeCancelFrom: cancelFrom, strikeGuardAngle: strikeGuard, fallForward: fallForward, enemyOnly: enemyOnly, advanceFrames: advanceFrames, recoveryAdvanceFrames: recoveryAdvanceFrames, blockTouch: blockTouch));
+                    doubleJump, diveKick, air, chainNumber, dodgeCancel, heights, dizzy, sweep, charge, chargeFrames, chargeAt, chainAt, headLock, gripHand, grippedArm, handoverHand, handoverFrom, handoverTo, dashFrom, sides, stun, upgradeOf, forward: "", sideways: "", circleCm: circle, loseLockFrames: loseLock, circleInCm: circleIn, ready: ready, hopCm: hop, hopFrom: hopFrom, mixOf: mixOf, qiGainPct: qiGain, dodgeCancelFrom: cancelFrom, strikeGuardAngle: strikeGuard, fallForward: fallForward, enemyOnly: enemyOnly, advanceFrames: advanceFrames, recoveryAdvanceFrames: recoveryAdvanceFrames, blockTouch: blockTouch, nextStartupPct: nextStartup));
             }
 
             foreach (var (line, id, next) in chains)

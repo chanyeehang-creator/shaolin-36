@@ -216,12 +216,13 @@
 # strike_guard = block and attack (Chan 2026-12-24, 鹤形拳 2a): a strike that is also a guard this many degrees wide in front, from its
 #           first frame to its last active one: a strike met on the way is blocked as 硬气功 blocks it (block_stamina_*), and the
 #           move carries on into its hit. Grabs, unblockable strikes and anything from behind still get through. Empty = none.
-# block_touch = a block that moves (Chan 2026-12-28, 通背拳 1a): with strike_guard, it guards in its hit frames only, and its hit does nothing (no
+# block_touch = a block that moves (Chan 2026-12-28, 通背拳 1a): with strike_guard, it guards from its first frame like the rest, and its hit does nothing (no
 #           flinch) unless it is a perfect clash.
+# next_startup_pct = the wind-up of 'next' when it follows this hit, as a % of its own (Chan 2026-12-28: 通背拳 2 straight after the block). Empty = 100.
 # buff also works on a 外功 row (通背拳 1b), and leaves a longer or stronger buff running.
 # fall_forward = Chan's groin jab (2026-12-24, 鹤形拳 4b) and 通背拳's 4b: a landed hit doubles them over whatever their poise (it still wears poise down) and
 #           they fall forward, face down: knocked down, through the "front.*" poses. Not through a block or hyper armor. Empty = false.
-id,name,category,weight,weapon,startup,active,recovery,clash_window,perfect_clash,stamina,qi,damage,clashable,hitstun,reach,next,chain_window,perfect_parry,empower_qi,empower_damage_pct,empower_armor,knockback,hit_angle,advance,dash,invincible,escape,seal,heal,lunge,hold,knockdown,hits_down,early_block,hit_recovery,jump,cripple,auto_chain,guard,grab_hits,buff,buff_damage_pct,lunge_stops,recovery_advance,evade_cancel,hold_distance,break_frames,hold_drag,drag_from,dodge_window_pct,double_jump,dive_kick,air,chain,dodge_cancel,height,dizzy,sweep,charge,charge_frames,charge_at,chain_at,head_lock,grip,dash_from,side,stun,upgrade_of,circle,lose_lock,circle_in,ready,hop,hop_from,mix_of,qi_gain_pct,dodge_cancel_from,strike_guard,fall_forward,enemy_only,advance_frames,recovery_advance_frames,block_touch
+id,name,category,weight,weapon,startup,active,recovery,clash_window,perfect_clash,stamina,qi,damage,clashable,hitstun,reach,next,chain_window,perfect_parry,empower_qi,empower_damage_pct,empower_armor,knockback,hit_angle,advance,dash,invincible,escape,seal,heal,lunge,hold,knockdown,hits_down,early_block,hit_recovery,jump,cripple,auto_chain,guard,grab_hits,buff,buff_damage_pct,lunge_stops,recovery_advance,evade_cancel,hold_distance,break_frames,hold_drag,drag_from,dodge_window_pct,double_jump,dive_kick,air,chain,dodge_cancel,height,dizzy,sweep,charge,charge_frames,charge_at,chain_at,head_lock,grip,dash_from,side,stun,upgrade_of,circle,lose_lock,circle_in,ready,hop,hop_from,mix_of,qi_gain_pct,dodge_cancel_from,strike_guard,fall_forward,enemy_only,advance_frames,recovery_advance_frames,block_touch,next_startup_pct
 luohan_quan_1,罗汉拳 1 冲拳,waigong,light,false,13,3,21,5,2,6,0,6,true,27,125,luohan_quan_2,6,0,0,100,false,4,60,10,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,1,,中路,,,,,,,,,,r,,,,,,,,,,,,,,,4,
 luohan_quan_2,罗汉拳 2 连拳,waigong,light,false,19,3,11,4,2,6,0,6,true,14,135,luohan_quan_3,6,0,0,100,false,4,60,0,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,2,,中路,,,,,,,,,,r,10,,,,,,,,,,,,,,,
 luohan_quan_3,罗汉拳 3 挑掌,waigong,light,false,6,3,21,4,2,6,0,7,true,27,125,luohan_quan_4,6,0,0,100,false,4,70,15,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,3,,中路,,,,,,,,,,r,10,,,,,,,,,,,,,,,
@@ -430,10 +431,11 @@ tongbei_quan_3,通背拳 3 架打 (punch under the guard),waigong,medium,false,2
 tongbei_quan_4,通背拳 4 冲天炮 (rising punch),waigong,medium,false,26,4,30,6,2,14,0,14,true,34,130,,6,0,,,,80,60,60,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,4,,上路,,,,,,,,,,r,30,,,,,,,,,75,,,,,,
 # 通背拳's skill levels (Chan, 2026-12-28; references in Downloads\通背拳 variations and finishers, Chan's words over the sheets' labels):
 #   Lv1 A, stick toward them + the button: 1a, a block that moves forward (block_touch): it takes 1 hit's place, as quick to start:
-#           14 to coil, 16 as the block, 14 to recover (20 at first). 110 cm forward like 鹤形拳 2b: 65 in the wind-up, 45 (the left foot stepping through) behind the raised forearm. It blocks
-#           from the front (180 degrees) in its 16 hit frames only. No damage, stun, poise damage or Qi, and they don't flinch: all its
+#           14 to coil, 16 as the block, 7 to recover (20, then 14 at first: Chan wanted it faster twice). 110 cm forward like 鹤形拳 2b: 65 in the wind-up, 45 (the left foot stepping through) behind the raised forearm. It blocks
+#           from the front (180 degrees) from the press to the end of the block (30 frames; Chan 12-28: too hard to use when only the last 16 blocked). No damage, stun, poise damage or Qi, and they don't flinch: all its
 #           touch can do is a perfect clash, on the usual timing (its first contact in the first perfect_clash frames of their window). Hit 2
-#           starts right after the block (chain_at 1; 8 at first: Chan wanted it faster), a press during the block kept for it.
+#           starts right after the block (chain_at 1; 8 at first: Chan wanted it faster), a press during the block kept for it. After the
+#           block its wind-up is 16 frames, not 24 (next_startup_pct 67); in the usual string it stays 24.
 #   Lv1 B, stick away + the button: 1b, a power-up, as quick as hit 1: as it ends (frame 26) all your damage is 1.4x for 2 s (罗汉拳's
 #           four hits take about 1.7), whatever move follows. A longer or stronger 易筋经 is never cut short by it.
 #   Lv2 A 30% less stamina, B 30% faster (speed_pct); Lv3 A light hits never stop it, B grabs never catch it: from the first frame of
@@ -443,7 +445,7 @@ tongbei_quan_4,通背拳 4 冲天炮 (rising punch),waigong,medium,false,26,4,30
 #   Lv4 B, 4b: a jumping, turning kick that comes down on them, heavy, 上路, chain 5: 30 damage, 24 stamina, half Qi, and they fall
 #           forward, face down, whatever their poise. A little slower than 4a (27 against 22), so hit 4's hitstun is 20% longer with it. The
 #           landing is held: no quick step or 轻功 before the last 30% of its recovery, as he goes back into his stance.
-tongbei_quan_1a,通背拳 1甲 进步架 (advancing block),waigong,light,false,14,16,14,6,2,8,0,0,true,0,125,tongbei_quan_2,12,0,,,,,60,65,,,,,,45,,,,,,,,,,,,,,,,,,,,,,,,1,,中路,,,,,,1,,,,l,0,tongbei_quan_1,,,,,,,,,,180,,,9,,true
+tongbei_quan_1a,通背拳 1甲 进步架 (advancing block),waigong,light,false,14,16,7,6,2,8,0,0,true,0,125,tongbei_quan_2,7,0,,,,,60,65,,,,,,45,,,,,,,,,,,,,,,,,,,,,,,,1,,中路,,,,,,1,,,,l,0,tongbei_quan_1,,,,,,,,,,180,,,9,,true,67
 tongbei_quan_1b,通背拳 1乙 蓄劲 (power-up),waigong,medium,false,22,4,24,0,0,8,0,0,false,0,0,tongbei_quan_2,6,0,,,,,,,,,,,,,,,,,,,,,,,120,140,,,,,,,,,,,,1,,,,,,,,,,,,,,tongbei_quan_1,,,,,,,,,,,,,,,
 tongbei_quan_4a1,通背拳 5甲 右冲 (right punch),waigong,medium,false,22,4,4,6,2,18,0,10,true,36,135,tongbei_quan_4a2,1,0,,,,5,60,90,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,5,false,中路,,,,,,,,,,r,20,tongbei_quan_1,,,,,,,,,,,,,,,
 tongbei_quan_4a2,通背拳 5甲 左弓 (left punch),waigong,medium,false,22,4,34,6,2,0,0,14,true,36,145,,6,0,,,,150,60,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,5,,中路,,,,,,,,,,l,30,tongbei_quan_1,,,,,,,,,,,,,,,

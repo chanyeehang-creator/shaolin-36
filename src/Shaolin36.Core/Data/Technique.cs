@@ -113,8 +113,10 @@ namespace Shaolin36.Core.Data
             bool enemyOnly = false,
             int advanceFrames = 0,
             int recoveryAdvanceFrames = 0,
-            bool blockTouch = false)
+            bool blockTouch = false,
+            int nextStartupPct = 100)
         {
+            NextStartupPct = nextStartupPct;
             BlockTouch = blockTouch;
             AdvanceFramesOnSheet = advanceFrames;
             RecoveryAdvanceFramesOnSheet = recoveryAdvanceFrames;
@@ -496,10 +498,16 @@ namespace Shaolin36.Core.Data
         public int QiGainPct { get; }
 
         /// <summary>
-        /// A block that moves (通背拳 1a, Chan 2026-12-28; techniques.csv block_touch): it guards through its active frames only (not the
-        /// wind-up or the recovery), and its hit does nothing at all unless it meets a wind-up in the frames of a perfect clash.
+        /// A block that moves (通背拳 1a, Chan 2026-12-28; techniques.csv block_touch): it guards from the press to its last active frame (not the
+        /// recovery), and its hit does nothing at all unless it meets a wind-up in the frames of a perfect clash.
         /// </summary>
         public bool BlockTouch { get; }
+
+        /// <summary>
+        /// The wind-up of <see cref="Next"/> when it is chained straight from this hit, as a % of its own (techniques.csv
+        /// next_startup_pct; 100 = as usual). 通背拳 1a (Chan, 2026-12-28): hit 2 comes out quicker after the block, and only then.
+        /// </summary>
+        public int NextStartupPct { get; }
 
         /// <summary>
         /// A generic punch, kick or headbutt only enemies throw (Chan, 2026-12-25; techniques.csv enemy_only): never learnt or offered.
@@ -750,7 +758,7 @@ namespace Shaolin36.Core.Data
         public bool IsGuard => Guard && Category == Category.Fangshen;
 
         /// <summary>True on the frames this guard blocks: from frame 0 to the end of its active frames.</summary>
-        public bool IsGuarding(int frame) => (IsGuard || StrikeGuardAngle > 0) && frame >= (BlockTouch ? StartupFrames : 0) && frame < StartupFrames + ActiveFrames;
+        public bool IsGuarding(int frame) => (IsGuard || StrikeGuardAngle > 0) && frame >= 0 && frame < StartupFrames + ActiveFrames;
 
         /// <summary>
         /// Block and attack (techniques.csv strike_guard; Chan 2026-12-24, 鹤形拳 2A): a strike that is also a guard this many degrees

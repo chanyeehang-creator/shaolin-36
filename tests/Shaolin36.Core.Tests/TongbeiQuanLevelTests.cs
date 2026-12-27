@@ -74,26 +74,61 @@ public class TongbeiQuanLevelTests
         Assert.InRange(at, a.StartupFrames + a.ActiveFrames + 1, a.StartupFrames + a.ActiveFrames + 3);
     }
 
-    [Fact]
-    public void It_blocks_while_it_goes_but_not_in_its_wind_up_or_recovery()
+    [Theory]
+    [InlineData("A", 16)]
+    [InlineData("AA", 16)]
+    [InlineData("AB", 12)]
+    public void Hit_2_winds_up_quicker_after_the_block_and_only_then(string picks, int quick)
     {
-        var a = T("tongbei_quan_1a");
-        // 狮吼功 is energy (a guard stops half of it); use a plain medium kick, whose wind-up ends on each frame in turn.
-        var kick = T("npc_kick");
-        int blocked = 0, struck = 0;
-        for (int hitsOn = 1; hitsOn < 43; hitsOn++)
+        // Chan (2026-12-28): "shorten hit 2's wind-up after the block". The usual string keeps its weight.
+        Technique HitTwo(bool block, out Technique three)
         {
-            int start = hitsOn - kick.StartupFrames;
-            var (_, hits) = Block(Math.Max(0, start), 100, "npc_kick", Math.Max(0, -start));
-            var met = hits.FirstOrDefault(h => h.Attacker == Side.Two);
-            if (met == null) { Assert.Contains(hits, h => h.Clash != ClashOutcome.NoClash); continue; }
-            if (met.Clash != ClashOutcome.NoClash) continue;
-            bool guarding = a.IsGuarding(met.DefenderMoveFrame);
-            Assert.Equal(met.DefenderMoveFrame >= a.StartupFrames && met.DefenderMoveFrame < a.StartupFrames + a.ActiveFrames, guarding);
-            Assert.True(met.Guarded == guarding && met.Damage > 0 != guarding, $"their hit on your frame {met.DefenderMoveFrame}");
-            if (guarding) blocked++; else struck++;
+            var d = Fight(picks, 250);
+            Technique? two = null;
+            for (int i = 0; i < 160; i++)
+            {
+                d.Step(i % 2 == 0 ? Fist : None, None, block && i == 0 ? MoveInput.WalkForward : MoveInput.None, MoveInput.None);
+                if (d.One.Technique?.Id == "tongbei_quan_2") two = d.One.Technique;
+                if (d.One.Technique?.Id == "tongbei_quan_3") { three = d.One.Technique; return two!; }
+            }
+            throw new InvalidOperationException("never came to hit 3");
         }
-        Assert.True(blocked >= 12 && struck >= 8, $"{blocked} blocked, {struck} struck");
+        var kit = Leveled(picks);
+        Technique usual = kit.Effective(T("tongbei_quan_2")), after = HitTwo(true, out var three), plain = HitTwo(false, out _);
+        Assert.Equal(quick, after.StartupFrames);
+        Assert.Equal(usual.StartupFrames, plain.StartupFrames);
+        Assert.Equal((usual.ActiveFrames, usual.RecoveryFrames, usual.Damage, usual.StaminaCost, usual.AdvanceCm),
+            (after.ActiveFrames, after.RecoveryFrames, after.Damage, after.StaminaCost, after.AdvanceCm));
+        Assert.Equal(kit.Effective(T("tongbei_quan_3")).StartupFrames, three.StartupFrames);
+    }
+
+    [Theory]
+    [InlineData("npc_chop")]
+    [InlineData("npc_kick")]
+    [InlineData("npc_hammer")]
+    public void It_blocks_from_the_press_to_the_end_of_the_block_but_not_in_its_recovery(string foe)
+    {
+        // Chan (2026-12-28): "the move immediately gain block when press and windup". Their hit lands on each frame of it in turn.
+        var a = T("tongbei_quan_1a");
+        int guardEnds = a.StartupFrames + a.ActiveFrames, startup = T(foe).StartupFrames, struck = 0;
+        var blocked = new HashSet<int>();
+        for (int hitsOn = 0; hitsOn < guardEnds + a.RecoveryFrames - 1; hitsOn++)
+        {
+            int start = hitsOn - startup;
+            var (d, hits) = Block(Math.Max(0, start), 90, foe, Math.Max(0, -start));
+            var met = hits.FirstOrDefault(h => h.Attacker == Side.Two && h.Clash == ClashOutcome.NoClash);
+            if (met == null)
+            {
+                Assert.Contains(hits, h => h.Clash == ClashOutcome.PerfectClash); // the only other way it can go
+                Assert.Equal(d.One.MaxHp, d.One.Hp);
+                continue;
+            }
+            bool guarding = met.DefenderMoveFrame < guardEnds;
+            Assert.True(met.Guarded == guarding, $"their hit on your frame {met.DefenderMoveFrame}");
+            if (guarding) blocked.Add(met.DefenderMoveFrame); else struck++;
+        }
+        Assert.Superset(Enumerable.Range(1, a.StartupFrames - 1).ToHashSet(), blocked); // every frame of the wind-up
+        Assert.True(struck >= 4, $"{struck} struck");
     }
 
     [Fact]
