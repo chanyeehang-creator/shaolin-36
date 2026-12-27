@@ -26,7 +26,7 @@ namespace Shaolin36.Core.Data
             "startup_pct", "active_pct", "heal_pct", "seal_pct", "invincible_pct", "invincible_startup", "knockdown",
             "evade_cancel", "buff_damage_add", "buff_frames_add",
             // the move itself (LevelEffects)
-            "armor", "unblockable", "damage_taken_pct", "empowered_reach_pct",
+            "armor", "light_armor", "ignore_grab", "speed_pct", "hitstun_pct", "unblockable", "damage_taken_pct", "empowered_reach_pct",
             // when it lands
             "qi_gain_pct", "hit_qi", "drain_stamina", "drain_qi", "drain_hp", "stagger_frames", "empowered_heal", "grab_refund",
             "down_damage_pct",
@@ -60,7 +60,7 @@ namespace Shaolin36.Core.Data
         /// <summary>The keys that switch something on (1) or off (0).</summary>
         public static readonly IReadOnlyCollection<string> Switches = new HashSet<string>(StringComparer.Ordinal)
         {
-            "invincible_startup", "knockdown", "evade_cancel", "armor", "unblockable", "grab_refund", "just_dodge",
+            "invincible_startup", "knockdown", "evade_cancel", "armor", "light_armor", "ignore_grab", "unblockable", "grab_refund", "just_dodge",
             "petrify", "heal_cleanse", "exhausted_use",
             "dash_twice", "double_jump", "dive_kick", "guard_walk", "guard_parry", "channel_cancel", "buff_wave",
         };
@@ -80,6 +80,8 @@ namespace Shaolin36.Core.Data
             int damage = t.Damage, stamina = t.StaminaCost, qi = t.QiCost, reach = t.ReachCm, knockback = t.KnockbackCm;
             int lunge = t.LungeCm, advance = t.AdvanceCm, dash = t.DashCm, startup = t.StartupFrames, active = t.ActiveFrames;
             int heal = t.Heal, seal = t.SealFrames, invincible = t.InvincibleFrames, buffDamage = t.BuffDamagePct, buffFrames = t.BuffFrames;
+            int recovery = t.RecoveryFrames, hitstun = t.HitstunFrames, chainWindow = t.ChainWindowFrames, hopFrom = t.HopFromFrame;
+            int advanceFrames = t.AdvanceFramesOnSheet, slideFrames = t.RecoveryAdvanceFramesOnSheet;
             bool knockdown = t.Knockdown, evadeCancel = t.EvadeCancel;
             int chargeFrames = t.ChargeFrames, chargeAt = t.ChargeAtOnSheet;
             string next = t.Next, charge = t.Charge, forward = t.Forward, sideways = t.Sideways, back = t.Back;
@@ -105,6 +107,20 @@ namespace Shaolin36.Core.Data
                         if (chargeFrames > 0) chargeFrames = Math.Max(1, Math.Min(startup - 1, Pct(chargeFrames, v)));
                         if (chargeAt > 0) chargeAt = Math.Max(1, Math.Min(startup, Pct(chargeAt, v)));
                         break;
+                    // The whole move played faster (通背拳 Lv2 B, Chan: 30% faster = 130): every phase, its step and its leap with it. What it
+                    // does to them (hitstun) and the clash and chain windows stay as long.
+                    case "speed_pct":
+                        startup = Faster(startup, v);
+                        active = Faster(active, v);
+                        if (recovery > 0) recovery = Faster(recovery, v);
+                        if (hopFrom > 0) hopFrom = Faster(hopFrom, v);
+                        if (advanceFrames > 0) advanceFrames = Math.Min(startup, Faster(advanceFrames, v));
+                        if (slideFrames > 0) slideFrames = Math.Min(recovery, Faster(slideFrames, v));
+                        if (chargeFrames > 0) chargeFrames = Math.Min(startup - 1, Faster(chargeFrames, v));
+                        if (chargeAt > 0) chargeAt = Math.Min(startup, Faster(chargeAt, v));
+                        chainWindow = Math.Min(chainWindow, recovery);
+                        break;
+                    case "hitstun_pct": hitstun = Pct(hitstun, v); break;
                     case "active_pct": active = Math.Max(1, Pct(active, v)); break;
                     case "heal_pct": heal = Pct(heal, v); break;
                     case "seal_pct": seal = Pct(seal, v); break;
@@ -116,6 +132,8 @@ namespace Shaolin36.Core.Data
                     case "buff_damage_add": buffDamage += v; break;
                     case "buff_frames_add": buffFrames += v; break;
                     case "armor": level.Armor = on; break;
+                    case "light_armor": level.LightArmor = on; break;
+                    case "ignore_grab": level.IgnoreGrabs = on; break;
                     case "unblockable": level.Unblockable = on; break;
                     case "damage_taken_pct": level.DamageTakenPct = Pct(level.DamageTakenPct, v); break;
                     case "empowered_reach_pct": level.EmpoweredReachPct = Pct(level.EmpoweredReachPct, v); break;
@@ -179,7 +197,7 @@ namespace Shaolin36.Core.Data
                 Fail($"'early_block' + 'perfect_parry' ({t.EarlyBlockFrames} + {t.PerfectParryFrames}) longer than 'active' ({active})");
             if (t.HitRecoveryFrames > 0 && t.HitRecoveryFrames >= active + t.RecoveryFrames)
                 Fail($"'hit_recovery' ({t.HitRecoveryFrames}) not shorter than 'active' + 'recovery' ({active + t.RecoveryFrames})");
-            if (invincible > startup + active + t.RecoveryFrames) Fail($"'invincible' ({invincible}) longer than the whole move");
+            if (invincible > startup + active + recovery) Fail($"'invincible' ({invincible}) longer than the whole move");
             if (knockback > TechniqueCsv.MaxKnockback) Fail($"'knockback' ({knockback}) over {TechniqueCsv.MaxKnockback} cm");
             if (advance > TechniqueCsv.MaxAdvance) Fail($"'advance' ({advance}) over {TechniqueCsv.MaxAdvance} cm");
             if (dash > TechniqueCsv.MaxDash || lunge > TechniqueCsv.MaxDash) Fail($"'dash' or 'lunge' over {TechniqueCsv.MaxDash} cm");
@@ -235,12 +253,12 @@ namespace Shaolin36.Core.Data
 
             var copy = new Technique(
                 t.Id, t.Name, t.Category, t.Weight, t.IsWeapon,
-                startup, active, t.RecoveryFrames, clashWindow, perfectClash,
+                startup, active, recovery, clashWindow, perfectClash,
                 stamina, qi, damage, t.Clashable,
-                hitstunFrames: t.HitstunFrames,
+                hitstunFrames: hitstun,
                 reachCm: reach,
                 next: next,
-                chainWindowFrames: t.ChainWindowFrames,
+                chainWindowFrames: chainWindow,
                 perfectParryFrames: t.PerfectParryFrames,
                 empowerQi: t.EmpowerQi,
                 empowerDamagePct: t.EmpowerDamagePct,
@@ -268,8 +286,8 @@ namespace Shaolin36.Core.Data
                 buffDamagePct: buffDamage,
                 lungeStops: t.LungeStops,
                 recoveryAdvanceCm: t.RecoveryAdvanceCm,
-                advanceFrames: t.AdvanceFramesOnSheet,
-                recoveryAdvanceFrames: t.RecoveryAdvanceFramesOnSheet,
+                advanceFrames: advanceFrames,
+                recoveryAdvanceFrames: slideFrames,
                 evadeCancel: evadeCancel,
                 holdDistanceCm: t.HoldDistanceCm,
                 breakFrames: t.BreakFrames,
@@ -304,17 +322,20 @@ namespace Shaolin36.Core.Data
                 circleInCm: t.CircleInCm,
                 ready: t.Ready,
                 hopCm: t.HopCm,
-                hopFrom: t.HopFromFrame,
+                hopFrom: hopFrom,
                 mixOf: t.MixOf,
                 qiGainPct: t.QiGainPct,
                 dodgeCancelFrom: t.DodgeCancelFromPct,
                 back: back,
                 strikeGuardAngle: t.StrikeGuardAngle,
                 fallForward: t.FallForward,
-                enemyOnly: t.EnemyOnly);
+                enemyOnly: t.EnemyOnly,
+                blockTouch: t.BlockTouch);
             copy.Level = level;
             return copy;
         }
+
+        private static int Faster(int frames, int speedPct) => Math.Max(1, (frames * 100 + speedPct / 2) / Math.Max(1, speedPct));
 
         private static int Pct(int value, int pct) => (value * pct + 50) / 100;
     }

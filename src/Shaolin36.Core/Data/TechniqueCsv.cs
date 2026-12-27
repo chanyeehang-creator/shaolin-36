@@ -20,7 +20,7 @@ namespace Shaolin36.Core.Data
         };
 
         /// <summary>Columns a sheet may leave out; an empty cell means the default (no empowered version).</summary>
-        public static readonly string[] OptionalColumns = { "empower_qi", "empower_damage_pct", "empower_armor", "knockback", "hit_angle", "advance", "dash", "invincible", "escape", "seal", "heal", "lunge", "hold", "knockdown", "hits_down", "early_block", "hit_recovery", "jump", "cripple", "auto_chain", "guard", "grab_hits", "buff", "buff_damage_pct", "lunge_stops", "recovery_advance", "advance_frames", "recovery_advance_frames", "evade_cancel", "hold_distance", "break_frames", "hold_drag", "drag_from", "dodge_window_pct", "double_jump", "dive_kick", "air", "chain", "dodge_cancel", "height", "dizzy", "sweep", "charge", "charge_frames", "charge_at", "chain_at", "head_lock", "grip", "dash_from", "side", "stun", "upgrade_of", "circle", "lose_lock", "circle_in", "ready", "hop", "hop_from", "mix_of", "qi_gain_pct", "dodge_cancel_from", "strike_guard", "fall_forward", "enemy_only" };
+        public static readonly string[] OptionalColumns = { "empower_qi", "empower_damage_pct", "empower_armor", "knockback", "hit_angle", "advance", "dash", "invincible", "escape", "seal", "heal", "lunge", "hold", "knockdown", "hits_down", "early_block", "hit_recovery", "jump", "cripple", "auto_chain", "guard", "grab_hits", "buff", "buff_damage_pct", "lunge_stops", "recovery_advance", "advance_frames", "recovery_advance_frames", "evade_cancel", "hold_distance", "break_frames", "hold_drag", "drag_from", "dodge_window_pct", "double_jump", "dive_kick", "air", "chain", "dodge_cancel", "height", "dizzy", "sweep", "charge", "charge_frames", "charge_at", "chain_at", "head_lock", "grip", "dash_from", "side", "stun", "upgrade_of", "circle", "lose_lock", "circle_in", "ready", "hop", "hop_from", "mix_of", "qi_gain_pct", "dodge_cancel_from", "strike_guard", "fall_forward", "enemy_only", "block_touch" };
 
         /// <summary>Most a hit can push the defender back, in centimetres.</summary>
         public const int MaxKnockback = 500;
@@ -269,6 +269,7 @@ namespace Shaolin36.Core.Data
                 bool dizzy = Cell("dizzy").Length != 0 && Bool("dizzy");
                 bool sweep = Cell("sweep").Length != 0 && Bool("sweep");
                 bool fallForward = Cell("fall_forward").Length != 0 && Bool("fall_forward");
+                bool blockTouch = Cell("block_touch").Length != 0 && Bool("block_touch");
                 bool enemyOnly = Cell("enemy_only").Length != 0 && Bool("enemy_only");
                 int stun = Cell("stun").Length == 0 ? -1 : Int("stun");
                 // Chan's 罗汉拳 rework: a hit a skill level adds, the side attack's circle, and the lock it takes off them.
@@ -288,6 +289,8 @@ namespace Shaolin36.Core.Data
                 if (strikeGuard > Technique.FullCircle) rowErrors.Add($"'strike_guard' ({strikeGuard}) must be {Technique.FullCircle} degrees or less");
                 if (strikeGuard > 0 && (reach == 0 || Cell("hold").Length > 0 && Cell("hold") != "0"))
                     rowErrors.Add("only a strike ('reach', not a grab) can block as it attacks ('strike_guard')");
+                if (blockTouch && (strikeGuard == 0 || !clashable || damage != 0 || hitstun != 0 || knockback != 0 || knockdown || sweep || dizzy || fallForward))
+                    rowErrors.Add("a 'block_touch' only blocks and clashes: it needs 'strike_guard' and 'clashable' true, and no 'damage', 'hitstun', 'knockback' or knockdown");
                 if (cancelFrom > 99) rowErrors.Add($"'dodge_cancel_from' must be 99 or less (a % of the recovery), got {cancelFrom}");
                 if (cancelFrom > 0 && !dodgeCancel) rowErrors.Add("'dodge_cancel_from' is set, but this move can't be dodge-cancelled ('dodge_cancel')");
                 if (mixOf.Count > 0 && (mixOf.Count != 2 || mixOf[0].Length == 0 || mixOf[1].Length == 0 || mixOf[0] == mixOf[1]))
@@ -391,7 +394,6 @@ namespace Shaolin36.Core.Data
                 if (stun >= 0 && reach == 0) rowErrors.Add("'stun' is set but 'reach' is 0, so the move never hits");
                 if (fallForward && (reach == 0 || hold > 0)) rowErrors.Add("'fall_forward' needs a strike with a 'reach', not a grab");
                 if (fallForward && (knockdown || dizzy || sweep)) rowErrors.Add("'fall_forward' already knocks down: leave 'knockdown', 'dizzy' and 'sweep' false");
-                if (fallForward && (heights.Count != 1 || heights[0] != HitHeight.Low)) rowErrors.Add("only a 下路 (low) hit can 'fall_forward' (Chan): set 'height' to 下路");
                 if (sweep && (knockdown || dizzy)) rowErrors.Add("a sweep already knocks down: leave 'knockdown' and 'dizzy' false");
                 if (sweep && hold > 0) rowErrors.Add("a grab can't 'sweep': leave it false");
                 if (sweep && (heights.Count != 1 || heights[0] != HitHeight.Low))
@@ -453,7 +455,7 @@ namespace Shaolin36.Core.Data
                     rowErrors.Add("'dodge_window_pct' is set but the move is no strike (a grab or 'reach' 0), so nothing can just-dodge it early");
                 if (holdDrag > MaxKnockback) rowErrors.Add($"'hold_drag' ({holdDrag}) must be {MaxKnockback} cm or less");
                 if (buff > MaxSeal) rowErrors.Add($"'buff' ({buff}) must be {MaxSeal} frames or less");
-                if (buff > 0 && category != Category.Lianqi) rowErrors.Add("only 炼气 (lianqi) techniques can have 'buff'");
+                if (buff > 0 && category != Category.Lianqi && category != Category.Waigong) rowErrors.Add("only 炼气 (lianqi) and 外功 (waigong) techniques can have 'buff'");
                 if (buff > 0 && recovery == 0) rowErrors.Add("a buff lands on its first recovery frame, so it needs 'recovery' 1 or more");
                 if (buff > 0 && reach > 0) rowErrors.Add("a buff can't also be a strike: 'buff' needs 'reach' 0");
                 if (buff == 0 && buffPct != 100) rowErrors.Add("'buff_damage_pct' is set but 'buff' is 0, so the buff never happens");
@@ -461,7 +463,7 @@ namespace Shaolin36.Core.Data
                 if (weight == Weight.Energy && weapon) rowErrors.Add("a pure energy move can't be a weapon");
                 if (chainNumber < 0 || chainNumber > Technique.MaxChainNumber)
                     rowErrors.Add($"'chain' ({chainNumber}) must be from 1 (a starter) to {Technique.MaxChainNumber} (a finisher), or empty");
-                if (chainNumber > 0 && (reach == 0 || air || category == Category.Qinggong || category == Category.Fangshen || category == Category.Lianqi))
+                if (chainNumber > 0 && (reach == 0 && buff == 0 || air || category == Category.Qinggong || category == Category.Fangshen || category == Category.Lianqi))
                     rowErrors.Add("only an attack (外功, 内功, 点穴 or 擒拿 with a 'reach') can have a 'chain' number");
                 if (heights.Count > 0 && reach == 0) rowErrors.Add("'height' is set but 'reach' is 0, so the move never hits");
                 if (sides.Count > 0 && reach == 0) rowErrors.Add("'side' is set but 'reach' is 0, so the move never hits");
@@ -506,7 +508,7 @@ namespace Shaolin36.Core.Data
                     startup, active, recovery, window, perfect, stamina, qi, damage, clashable,
                     hitstun, reach, next, chain, perfectParry, empowerQi, empowerPct, empowerArmor, knockback, hitAngle, advance, dash, invincible, escape, seal, heal, lunge, hold, knockdown, hitsDown, earlyBlock, hitRecovery,
                     jump, cripple, autoChain, guard, grabHits, buff, buffPct, lungeStops, recoveryAdvance, evadeCancel, holdDistance, breakFrames, holdDrag, dragFrom, dodgeWindowPct,
-                    doubleJump, diveKick, air, chainNumber, dodgeCancel, heights, dizzy, sweep, charge, chargeFrames, chargeAt, chainAt, headLock, gripHand, grippedArm, handoverHand, handoverFrom, handoverTo, dashFrom, sides, stun, upgradeOf, forward: "", sideways: "", circleCm: circle, loseLockFrames: loseLock, circleInCm: circleIn, ready: ready, hopCm: hop, hopFrom: hopFrom, mixOf: mixOf, qiGainPct: qiGain, dodgeCancelFrom: cancelFrom, strikeGuardAngle: strikeGuard, fallForward: fallForward, enemyOnly: enemyOnly, advanceFrames: advanceFrames, recoveryAdvanceFrames: recoveryAdvanceFrames));
+                    doubleJump, diveKick, air, chainNumber, dodgeCancel, heights, dizzy, sweep, charge, chargeFrames, chargeAt, chainAt, headLock, gripHand, grippedArm, handoverHand, handoverFrom, handoverTo, dashFrom, sides, stun, upgradeOf, forward: "", sideways: "", circleCm: circle, loseLockFrames: loseLock, circleInCm: circleIn, ready: ready, hopCm: hop, hopFrom: hopFrom, mixOf: mixOf, qiGainPct: qiGain, dodgeCancelFrom: cancelFrom, strikeGuardAngle: strikeGuard, fallForward: fallForward, enemyOnly: enemyOnly, advanceFrames: advanceFrames, recoveryAdvanceFrames: recoveryAdvanceFrames, blockTouch: blockTouch));
             }
 
             foreach (var (line, id, next) in chains)

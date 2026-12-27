@@ -329,7 +329,7 @@ public class ChainTests
             Assert.False(Book.Find(id)!.DodgeCancel, id);
         foreach (var t in Book.All.Where(t => t.Category is Category.Waigong or Category.Dianxue or Category.Qinna or Category.Fangshen))
             // (虎鹤双形, Chan 2026-12-23: only late in its last hit's recovery, its weakness.)
-            Assert.True(t.DodgeCancel == (t.Id is not ("huhe_shuangxing_1" or "huhe_shuangxing_2")), t.Id);
+            Assert.True(t.DodgeCancel == (t.Id is not ("huhe_shuangxing_1" or "huhe_shuangxing_2" or "tongbei_quan_4a1")), t.Id);
         // A dash's recovery: no quick step out of it.
         Assert.False(CancelsAt(Slot.Cross, Book.Find("qinggong_dash")!.RecoveryFrames - 1));
     }
@@ -465,6 +465,8 @@ public class ChainTests
             ["huxing_quan_4b"] = 4,
             // 鹤形拳 (Chan): the ready stance has none; the count starts at the kick it unleashes.
             ["hexing_quan_2"] = 1, ["hexing_quan_3"] = 2, ["hexing_quan_4"] = 3, ["hexing_quan_2a"] = 1, ["hexing_quan_2b"] = 1, ["hexing_quan_4a"] = 4, ["hexing_quan_4b"] = 4,
+            ["tongbei_quan_1"] = 1, ["tongbei_quan_2"] = 2, ["tongbei_quan_3"] = 3, ["tongbei_quan_4"] = 4,
+            ["tongbei_quan_1a"] = 1, ["tongbei_quan_1b"] = 1, ["tongbei_quan_4a1"] = 5, ["tongbei_quan_4a2"] = 5, ["tongbei_quan_4b"] = 5, // 通背拳 (Chan, 2026-12-26)
             // 虎鹤双形 (Chan, 2026-12-23): the finisher the two share, all three hits of its one press 5.
             ["huhe_shuangxing_1"] = 5, ["huhe_shuangxing_2"] = 5, ["huhe_shuangxing_3"] = 5,
             ["saotang_tui_1"] = 1, ["saotang_tui_2"] = 2, ["saotang_tui_c"] = 5,

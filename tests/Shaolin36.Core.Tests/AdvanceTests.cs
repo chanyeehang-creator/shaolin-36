@@ -197,8 +197,9 @@ public class AdvanceTests
         Technique T(string id) => sheet.Single(t => t.Id == id);
         // The ones that go on through the hit and the recovery: 虎形拳's dive, charged too, and the jumping kicks.
         var dives = new[] { "huxing_quan_1", "huxing_quan_1c", "huxing_quan_1h", "hexing_quan_2", "saotang_tui_4a" };
-        // Through the hit only (Chan's second look, 2026-12-26): the two that fly in with it, and the spinning claws but the last.
-        var through = new[] { "fengxue", "npc_shoulder", "huxing_quan_4a1", "huxing_quan_4a2", "huxing_quan_4a3" };
+        // Through the hit only (Chan's second look, 2026-12-26): the two that fly in with it, the spinning claws but the last,
+        // and (2026-12-28) 通背拳's moving block and its jumping kick.
+        var through = new[] { "fengxue", "npc_shoulder", "tongbei_quan_1a", "tongbei_quan_4b", "huxing_quan_4a1", "huxing_quan_4a2", "huxing_quan_4a3" };
         foreach (var t in sheet)
         {
             bool dive = dives.Contains(t.Id);
@@ -209,7 +210,7 @@ public class AdvanceTests
         (int, int, int, int) Moves(string id) => (T(id).AdvanceCm, T(id).LungeCm, T(id).RecoveryAdvanceCm, T(id).RecoveryAdvanceFramesOnSheet);
         Assert.Equal(Moves("hexing_quan_2"), Moves("saotang_tui_4a"));
         // The claws spin forward at one pace.
-        foreach (var id in through.Skip(2))
+        foreach (var id in through.Skip(4))
         {
             var t = T(id);
             Assert.InRange((t.AdvanceCm + t.LungeCm) / (double)(t.StartupFrames + t.ActiveFrames), 1.6, 2.5);

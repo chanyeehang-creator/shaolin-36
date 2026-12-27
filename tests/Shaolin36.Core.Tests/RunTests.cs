@@ -317,7 +317,7 @@ public class RunTests
     {
         var run = NewRun();
         Assert.Equal(RunPhase.ChooseStarter, run.Phase);
-        Assert.Equal(new[] { "luohan_quan_1", "huxing_quan_1", "saotang_tui_1" }, run.Starters.Select(t => t.Id));
+        Assert.Equal(new[] { "luohan_quan_1", "huxing_quan_1", "saotang_tui_1", "hexing_quan_1", "tongbei_quan_1" }, run.Starters.Select(t => t.Id));
         run.ChooseStarter(1);
         Assert.Equal(RunPhase.PlaceMove, run.Phase);
         Assert.True(run.Place(Slot.R2));

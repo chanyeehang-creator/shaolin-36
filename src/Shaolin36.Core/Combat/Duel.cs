@@ -826,7 +826,7 @@ namespace Shaolin36.Core.Combat
             if (oneDodged) { One.MarkHitLanded(); JustDodge(Side.One, oneMove!, One.Empowered, Two, dodges); }
             if (twoDodged) { Two.MarkHitLanded(); JustDodge(Side.Two, twoMove!, Two.Empowered, One, dodges); }
             bool oneEmpowered = One.Empowered, twoEmpowered = Two.Empowered;
-            bool oneArmored = One.HasArmor, twoArmored = Two.HasArmor;
+            bool oneArmored = One.HasArmor || One.ShrugsOff(twoMove), twoArmored = Two.HasArmor || Two.ShrugsOff(oneMove);
             if (oneHits) One.MarkHitLanded();
             if (twoHits) Two.MarkHitLanded();
             // A lunge_stops lunge ends where its hit connects (a dodged hit carries on through).
@@ -1018,7 +1018,7 @@ namespace Shaolin36.Core.Combat
                 else defender.Release();
             }
             defender.TakeStunDamage(GrabStun(grabber, move));
-            int qi = grabber.GainQi(HitQi(move));
+            int qi = grabber.GainQi(HitQi(grabber, move));
             // 龙爪手 Lv2 B: a grab that held to the last strike costs nothing.
             if (last && move.Level.GrabRefund) grabber.GainStamina(move.StaminaCost);
             int knockback = last ? move.KnockbackCm : 0;
@@ -1053,7 +1053,7 @@ namespace Shaolin36.Core.Combat
             BreakQi(grabber, dealt, defender);
             if (down) defender.KnockDown();
             defender.TakeStunDamage(GrabStun(grabber, move));
-            int qi = grabber.GainQi(HitQi(move));
+            int qi = grabber.GainQi(HitQi(grabber, move));
             if (move.Level.GrabRefund) grabber.GainStamina(move.StaminaCost);
             StartPush(OtherSide(attacker), move.KnockbackCm, down ? Rules.DownFallFrames : 0, move);
             // 小擒拿手 Lv3 A: the throw stops their grabs.
@@ -1106,7 +1106,7 @@ namespace Shaolin36.Core.Combat
         public static int StrikeDamage(Technique move, bool empowered) =>
             empowered ? (move.Damage * move.EmpowerDamagePct + 50) / 100 : move.Damage;
 
-        private HitEvent Land(Side attacker, Technique move, bool empowered, Fighter defender, Technique? defenderMove,
+        private HitEvent? Land(Side attacker, Technique move, bool empowered, Fighter defender, Technique? defenderMove,
             int defenderFrame, bool defenderArmored, bool held = false, bool exposes = false)
         {
             var striker = this[attacker];
@@ -1120,13 +1120,19 @@ namespace Shaolin36.Core.Combat
             // 擒拿: a grab goes through parries, guards, clashes and hyper armor, but (Chan's poise) it only catches a fighter with
             // no poise left, or a staggered one. Otherwise it's too heavy: a miss.
             if (move.IsGrab)
-                return defender.Poise > 0 && defender.State != FighterState.Stagger
+                return defender.IgnoresGrabs || defender.Poise > 0 && defender.State != FighterState.Stagger
                     ? new HitEvent(Tick, attacker, move, 0, 0, defender.Hp, defenderMove, defenderFrame, grab: GrabPhase.TooHeavy)
                     : Catch(attacker, move, defender, defenderMove, defenderFrame);
 
             // A 外功 or 点穴 strike connected (whatever happens next: landed, blocked, parried or clashed): with FacesOnConnect, the
             // rest of the string turns to face the defender.
             if (striker.Technique == move) striker.MarkConnected();
+
+            // 通背拳 1a's moving block (Chan, 2026-12-28): its touch does nothing, not even a flinch, unless it meets their wind-up in the
+            // frames of a perfect clash. Too early or too late it is only a block.
+            if (move.BlockTouch && (defenderMove == null
+                    || Combat.Clash.Resolve(move, defenderMove, defenderFrame, striker.WindowPct) != ClashOutcome.PerfectClash))
+                return null;
 
             // 硬气功 Lv3 B: a strike from inside the guard's arc within guard_parry_frames of pressing it is a perfect parry, like
             // 少林柔掌's (an unblockable one too; a pure energy one is only blocked). The guard stays up.
@@ -1191,6 +1197,8 @@ namespace Shaolin36.Core.Combat
                 var clash = Combat.Clash.Resolve(move, defenderMove, defenderFrame, striker.WindowPct);
                 // The height triangle comes before the weights, a perfect clash before the triangle (HeightHolds has seen to the defender's).
                 if (powers || exposes && clash != ClashOutcome.PerfectClash) clash = ClashOutcome.NoClash;
+                // 通背拳 Lv3 A: a light strike can't stop it in a clash either, not even a perfect one.
+                if (clash != ClashOutcome.TargetWins && defender.ShrugsOff(move)) clash = ClashOutcome.NoClash;
                 if (clash != ClashOutcome.NoClash)
                 {
                     var e = Combat.Clash.Effect(clash, Rules);
@@ -1211,7 +1219,7 @@ namespace Shaolin36.Core.Combat
                         // Chan's stun gauge: the clash it lost and the hit that broke through both wear an enemy's down.
                         Wear(defender, e.Target.StaminaLoss, e.Target.StunLoss);
                         defender.TakeStunDamage(Rules.StunOf(move));
-                        int breakQi = striker.GainQi(HitQi(move));
+                        int breakQi = striker.GainQi(HitQi(striker, move));
                         Drain(move, defender);
                         BreakStamina(striker, move, defender);
                         if (empowered && move.Level.EmpoweredHeal > 0) striker.RestoreHp(move.Level.EmpoweredHeal);
@@ -1300,7 +1308,7 @@ namespace Shaolin36.Core.Combat
             // Chan's stun gauge: every landed hit wears an enemy's down (poise, hyper armor and the floor don't stop it); a block
             // or a parry takes none. Its reaction comes first (always, on the hit that empties it): the enemy is dizzy once it's over.
             defender.TakeStunDamage(Rules.StunOf(move));
-            int hitQi = striker.GainQi(HitQi(move));
+            int hitQi = striker.GainQi(HitQi(striker, move));
             Drain(move, defender);
             BreakStamina(striker, move, defender);
             if (move.Level.DrainHp > 0) striker.RestoreHp(move.Level.DrainHp);
@@ -1347,11 +1355,12 @@ namespace Shaolin36.Core.Combat
             return pct == 100 ? through : (through * pct + 50) / 100;
         }
 
-        /// <summary>The Qi a landed hit of <paramref name="move"/> gives the striker: qi_per_hit, at its own qi_gain_pct, with its skill levels' bonus.</summary>
-        private int HitQi(Technique move)
+        /// <summary>The Qi a landed hit of <paramref name="move"/> gives the striker: qi_per_hit, at its own qi_gain_pct, with its skill levels' bonus.
+        /// A share that isn't a whole point (通背拳: 1.5) gives the left-over half on a later hit.</summary>
+        private int HitQi(Fighter striker, Technique move)
         {
             var level = move.Level;
-            int perHit = move.QiGainPct == 100 ? Rules.QiPerHit : (Rules.QiPerHit * move.QiGainPct + 50) / 100;
+            int perHit = move.QiGainPct == 100 ? Rules.QiPerHit : striker.WholeQi(Rules.QiPerHit * move.QiGainPct);
             int qi = level.QiGainPct == 100 ? perHit : (perHit * level.QiGainPct + 50) / 100;
             return qi + level.HitQi;
         }

@@ -61,7 +61,7 @@ boss_stun,720,The boss's max stun gauge (Chan: 3 times the base)
 enemy_qi,10,Every enemy's max Qi in icons (at most rules.csv qi_max)
 enemy_qi_start,0,Qi icons every enemy starts a fight with (Chan: 0)
 enemy_tiger_from,3,From this fight on the enemy's 外功 can be any of enemy_waigong; before it always enemy_first
-starters,luohan_quan_1 huxing_quan_1 saotang_tui_1,The 外功 scrolls you choose between at the start (Chan: all three 外功)
+starters,luohan_quan_1 huxing_quan_1 saotang_tui_1 hexing_quan_1 tongbei_quan_1,The 外功 scrolls you choose between at the start (Chan 2026-12-28: all five for the demo)
 enemy_first,luohan_quan_1,The early enemies' 外功
 enemy_waigong,luohan_quan_1 huxing_quan_1 saotang_tui_1,The 外功 later enemies pick from
 first_doors_a,qinggong fangshen lianqi,Chamber 1's first door teaches one move from one of these categories (Chan: the defensive one). The door names the move

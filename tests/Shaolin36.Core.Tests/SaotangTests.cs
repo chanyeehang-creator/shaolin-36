@@ -127,7 +127,7 @@ public class SaotangTests
     }
 
     [Fact]
-    public void Only_kick_1_is_ever_on_a_button_the_start_offers_all_three_waigong_and_its_levels_reach_the_charged_hit()
+    public void Only_kick_1_is_ever_on_a_button_the_start_offers_all_five_waigong_and_its_levels_reach_the_charged_hit()
     {
         var learnable = Book.Learnable.Select(t => t.Id).ToList();
         Assert.Contains("saotang_tui_1", learnable);
@@ -136,7 +136,7 @@ public class SaotangTests
         Assert.True(Book.IsFollowUp("saotang_tui_c"));
         Assert.Equal(new[] { "saotang_tui_1", "saotang_tui_c", "saotang_tui_2", "saotang_tui_4a", "saotang_tui_4b" }, Book.HitsOf(Kick1).Select(t => t.Id));
         var run = RunCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("run.csv"))).Sheet!;
-        Assert.Equal(new[] { "luohan_quan_1", "huxing_quan_1", "saotang_tui_1" }, run.Starters);
+        Assert.Equal(new[] { "luohan_quan_1", "huxing_quan_1", "saotang_tui_1", "hexing_quan_1", "tongbei_quan_1" }, run.Starters);
         Assert.Contains("saotang_tui_1", run.EnemyWaigong);
     }
 

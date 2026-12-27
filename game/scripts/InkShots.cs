@@ -455,27 +455,37 @@ public partial class InkShots : Node
         GD.Print($"boss_camera: {(summit ? "summit" : "hall")}: {frames} frames, chest out of the picture {lost} times ({worst}), head cut {edge}, fastest swing {fastest:0} degrees a second");
     }
 
-    /// <summary>("move:&lt;id&gt;") One move of yours (an enemy's own: npc_) from the side, a picture every 3rd frame: where it moves and where it stands (Chan, 2026-12-26).</summary>
+    /// <summary>("move:&lt;id&gt;") One move of yours (an enemy's own: npc_) from the side, a picture every 3rd frame: where it moves and where it stands (Chan, 2026-12-26).
+    /// "move:&lt;id&gt;:&lt;cm&gt;" starts that far apart (160) and keeps pressing, so the whole string plays; ":AABA" adds those levels, ":forward" or ":back" holds the stick for the first press.</summary>
     private async Task FilmMove(string id)
     {
+        var parts = id.Split(':');
+        id = parts[0];
+        bool mash = parts.Length > 1;
+        int half = mash ? int.Parse(parts[1]) / 2 : 80;
         var arena = _makeArena();
         bool theirs = id.StartsWith("npc_");
         var press = SlotInput.Press(Slot.Triangle);
-        arena.Script = d => new ShotInput(!theirs && d.Tick == 20 ? press : SlotInput.None, MoveInput.None, theirs && d.Tick == 20 ? press : SlotInput.None, MoveInput.None);
+        var stick = parts.Length < 4 ? MoveInput.None : parts[3] == "forward" ? MoveInput.WalkForward : MoveInput.WalkBack;
+        string levels = parts.Length > 2 ? parts[2] : "";
+        arena.Script = d => new ShotInput(!theirs && (d.Tick == 20 || (mash && d.Tick > 20 && d.Tick < (levels.Length > 3 ? 160 : 110) && d.Tick % 2 == 0)) ? press : SlotInput.None, d.Tick == 20 ? stick : MoveInput.None, theirs && d.Tick == 20 ? press : SlotInput.None, MoveInput.None);
         _view.AddChild(arena);
         arena.ShotSideOn = true;
         arena.ShotPractice("dummy", theirs ? null : (Slot.Triangle, id), theirs ? (Slot.Triangle, id) : null);
-        arena.ShotStand((-80, 0), (80, 0));
+        if (levels.Length > 0) { arena.ShotLevels(id, levels); arena.ShotPractice("dummy", (Slot.Triangle, id)); }
+        arena.ShotStand((-half, 0), (half, 0));
         var me = arena.ShotDuel[theirs ? Side.Two : Side.One];
         for (int i = 0; i < 60 && !me.State.IsInMove(); i++) await Frames(1);
-        string folder = System.IO.Path.Combine(_folder, "move_" + id);
+        string folder = System.IO.Path.Combine(_folder, "move_" + id + (levels.Length > 0 ? "_" + levels + (parts.Length > 3 ? "_" + parts[3] : "") : ""));
         System.IO.Directory.CreateDirectory(folder);
         int shown = 0;
-        for (int i = 0; i < 160 && me.State.IsInMove(); i++)
+        string playing = "";
+        for (int i = 0; i < (mash ? 600 : 160) && me.State.IsInMove(); i++)
         {
+            if (me.Technique!.Id != playing) (playing, shown) = (me.Technique.Id, 0);
             if (me.MoveFrame >= shown)
             {
-                Grab().SavePng(System.IO.Path.Combine(folder, $"{me.MoveFrame:000}.{me.State}.{me.Position.X / FloorPoint.UnitsPerCm}.png"));
+                Grab().SavePng(System.IO.Path.Combine(folder, $"{(mash ? playing + "." : "")}{me.MoveFrame:000}.{me.State}.{me.Position.X / FloorPoint.UnitsPerCm}.png"));
                 shown = me.MoveFrame + 3;
             }
             await Frames(1);

@@ -9,6 +9,7 @@ move.luohan_quan_1,LuoHan Fist,,sheet
 move.huxing_quan_1,Tiger Fist,,sheet
 move.hexing_quan_1,Crane Fist,,sheet
 move.saotang_tui_1,Sweeping Leg,,sheet
+move.tongbei_quan_1,Through-Back Fist,,sheet
 move.tiesha_zhang,Iron Palm,,sheet
 move.shihou_gong,Lion's Roar,,sheet
 move.qinggong_dash,Flash Step,,sheet
@@ -26,6 +27,7 @@ move.luohan_quan_1.text,"The basic Shaolin form. Plain, direct moves with nothin
 move.huxing_quan_1.text,"A tiger on its prey. The opening pounce closes the distance, the claws follow. It stuns well and costs a lot of stamina.",形如猛虎扑食，起手一扑便能欺近，爪势紧随其后。晕击高，也颇耗体力。,draft
 move.hexing_quan_1.text,"Spread the wings and wait, then press again for a flying kick. The wing and the beak follow quickly.",先亮翅待机，再按便是一记飞踢，随后挑翅、鹤嘴，接连而出。,draft
 move.saotang_tui_1.text,"Two low sweeps that reach an opponent on the floor. Charged, one sweep takes the legs away.",俯身连扫两腿，专攻下路，倒地的对手也躲不开。蓄力一扫，可将人扫倒。,draft
+move.tongbei_quan_1.text,"Four heavy punches, each thrown with the whole back behind it. Slow and tiring, but no fist style hits harder.",四记重拳，劲由背发，直贯拳端。出招较慢，颇耗体力，但威力冠绝诸拳。,draft
 move.tiesha_zhang.text,"All your strength in one palm: slow and heavy. With enough Qi, no hit stops it.",全身劲力聚于一掌，出手虽慢，势大力沉。真气充足时，出掌不会被打断。,draft
 move.shihou_gong.text,"A deep breath, then a roar that strikes all round you. It costs Qi.",深吸一口气，一声狮吼震荡四周，不必对准方向。须耗真气。,draft
 move.qinggong_dash.text,Gone in a blink and out of reach. It also breaks you out of a combo.,身形一闪，倏忽已远。身陷连招时，也能借它脱身。,draft
@@ -115,6 +117,14 @@ up.saotang_tui_1.3A,Normal kicks deal double stun,普通扫腿的点晕效果加
 up.saotang_tui_1.3B,Normal kicks are unhittable all through their wind-up,普通扫腿起手时无敌。,draft
 up.saotang_tui_1.4A,A 3rd kick: a fast jumping kick that knocks down an enemy whose poise is broken,新增第三腿：腾空摆腿，可将架势已破的对手踢倒。,draft
 up.saotang_tui_1.4B,A 3rd kick: a heavy side kick that pushes very far (less Qi),新增第三腿：重侧踹，将对手远远踢开，但得气较少。,draft
+up.tongbei_quan_1.1A,1st hit with the stick toward the enemy: a block that moves forward and can clash perfectly (no damage),首招向前推杆：进步架挡，边挡边进；时机得当可触发完美对招，但不造成伤害。,draft
+up.tongbei_quan_1.1B,1st hit with the stick away from the enemy: a quick power-up; all your damage is 40% higher for 2 s,首招向后拉杆：迅速蓄劲，2 秒内所有伤害提高 40%。,draft
+up.tongbei_quan_1.2A,Costs 30% less stamina,体力消耗减少 30%。,draft
+up.tongbei_quan_1.2B,30% faster,出招速度提高 30%。,draft
+up.tongbei_quan_1.3A,Light hits can't make you flinch during it,出招期间，轻击无法打断。,draft
+up.tongbei_quan_1.3B,Grabs can't catch you during it,出招期间，不会被擒拿。,draft
+up.tongbei_quan_1.4A,A 5th hit: a right and a left punch from one press that push far,新增第五招：右拳接左拳，将对手推远。,draft
+up.tongbei_quan_1.4B,A 5th hit: a heavy jumping kick; the enemy falls forward onto its face (less Qi),新增第五招：腾空劈腿，重击对手，使其向前扑倒，但得气较少。,draft
 up.tiesha_zhang.1A,Drains 35 of the opponent's stun gauge on hit,命中时削减对手 35 点晕击槽。,draft
 up.tiesha_zhang.1B,Drains 1.5 ● from the opponent on hit,命中时削减对手 1.5 ●。,draft
 up.tiesha_zhang.2A,Take 50% less damage while doing it,出掌期间所受伤害减半。,draft

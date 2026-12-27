@@ -44,16 +44,16 @@ public class UpgradeTests
     // ---------------------------------------------------------------- the sheet
 
     [Fact]
-    public void The_sheet_has_A_and_B_levels_for_all_16_moves_three_each_and_four_for_the_waigong_and_passes_the_check()
+    public void The_sheet_has_A_and_B_levels_for_all_17_moves_three_each_and_four_for_the_waigong_and_passes_the_check()
     {
         Assert.True(Sheet.Ok, string.Join("\n", Sheet.Errors));
         var s = Sheet.Sheet!;
         Assert.Empty(s.Check(Book));
         var moves = s.Options.Select(o => o.MoveId).Distinct().ToList();
-        Assert.Equal(16, moves.Count); // 鹤形拳 since 2026-12-24
+        Assert.Equal(17, moves.Count); // 鹤形拳 since 2026-12-24, 通背拳 2026-12-28
         // Chan's 罗汉拳 rework (Dec 2026): it levels up four times, and so do 虎形拳 (2026-12-17), 鹤形拳 and 扫堂腿 (2026-12-24); the rest three.
-        Assert.All(moves, m => Assert.Equal(m == "luohan_quan_1" || m == "huxing_quan_1" || m == "hexing_quan_1" || m == "saotang_tui_1" ? 4 : 3, s.MaxLevel(m)));
-        Assert.Equal(16 * 3 * 2 + 2 + 2 + 2 + 2, s.Options.Count);
+        Assert.All(moves, m => Assert.Equal(m == "luohan_quan_1" || m == "huxing_quan_1" || m == "hexing_quan_1" || m == "saotang_tui_1" || m == "tongbei_quan_1" ? 4 : 3, s.MaxLevel(m)));
+        Assert.Equal(17 * 3 * 2 + 5 * 2, s.Options.Count);
         Assert.All(s.Options, o => Assert.False(string.IsNullOrWhiteSpace(o.Text)));
     }
 
@@ -82,7 +82,7 @@ public class UpgradeTests
             Assert.False(r.Ok);
             Assert.Contains(r.Errors, e => e.StartsWith("line 2") && e.Contains(expected));
         }
-        Bad("fengxue,1,A,x,speed_pct=120", "'speed_pct' is not an effect");
+        Bad("fengxue,1,A,x,speediness=120", "'speediness' is not an effect");
         Bad("fengxue,1,A,x,damage_pct=0", "percentage of 0");
         Bad("fengxue,1,A,x,knockdown=2", "1 to switch it on");
         Bad("fengxue,1,A,x,damage_pct=lots", "whole number");
@@ -141,7 +141,7 @@ public class UpgradeTests
         Assert.Equal(338, TechniqueUpgrades.Apply(T("qinggong_dash"), new[] { E("dash_pct=130") }).DashCm);
         Assert.Equal(48, TechniqueUpgrades.Apply(T("xianliao_shu"), new[] { E("active_pct=80") }).ActiveFrames);
         Assert.Equal(24, TechniqueUpgrades.Apply(T("xianliao_shu"), new[] { E("heal_pct=120") }).Heal);
-        Assert.Throws<ArgumentException>(() => TechniqueUpgrades.Apply(finger, new[] { new UpgradeEffect("speed_pct", 120) }));
+        Assert.Throws<ArgumentException>(() => TechniqueUpgrades.Apply(finger, new[] { new UpgradeEffect("speediness", 120) }));
     }
 
     // ---------------------------------------------------------------- a loadout's levels

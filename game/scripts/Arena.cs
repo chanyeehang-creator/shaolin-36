@@ -80,12 +80,12 @@ public partial class Arena : Node3D
 
     /// <summary>
     /// The moves of each category, as the pause menu switches them (Chan's brief: a second move for every category; 外功 has a
-    /// third, 扫堂腿, and a fourth, 鹤形拳: Chan 2026-12-17, to try on □ like the others, not on a button of its own). The first is
+    /// third, 扫堂腿, a fourth, 鹤形拳: Chan 2026-12-17, to try on □ like the others, not on a button of its own, and a fifth, 通背拳). The first is
     /// the starting set; switching swaps it for the next on whatever button it sits on, round and round.
     /// </summary>
     private static readonly (string category, string[] moves)[] MoveSets =
     {
-        ("外功", new[] { "luohan_quan_1", "huxing_quan_1", "saotang_tui_1", "hexing_quan_1" }),
+        ("外功", new[] { "luohan_quan_1", "huxing_quan_1", "saotang_tui_1", "hexing_quan_1", "tongbei_quan_1" }),
         ("内功", new[] { "tiesha_zhang", "shihou_gong" }),
         ("轻功", new[] { "qinggong_dash", "zongyun_ti" }),
         ("点穴", new[] { "fengxue", "wuxiang_zhi_1" }),
@@ -1259,6 +1259,9 @@ public partial class Arena : Node3D
     /// <summary>Say so when a 炼气 heal lands, or when a hit cancels one before it does.</summary>
     private readonly int[] _healSeenTick = { -1, -1 };
 
+    /// <summary>A 炼气 channel (its hum, and what breaking it says), not 通背拳's quick power-up.</summary>
+    private static bool IsChannel(Technique t) => t.IsHeal || t.IsBuff && t.Category == Category.Lianqi;
+
     private void HealsThisTick(Side side, Technique? before, IReadOnlyList<HitEvent> hits)
     {
         var f = _duel[side];
@@ -1266,12 +1269,12 @@ public partial class Arena : Node3D
         // During hit-stop the duel doesn't tick, so only act on a tick the duel actually ran.
         if (_healSeenTick[(int)side] == _duel.Tick) return;
         _healSeenTick[(int)side] = _duel.Tick;
-        if (f.Technique != before && f.Technique != null && (f.Technique.IsHeal || f.Technique.IsBuff)) PlayHealChannel(side);
+        if (f.Technique != before && f.Technique != null && IsChannel(f.Technique)) PlayHealChannel(side);
         if (f.BuffedThisTick)
         {
             PlayHealDone(side, buff: true);
             _event.Text = $"[color=#ffd640][b]{f.Technique!.Name}[/b][/color] {(you ? "Your" : "Your opponent's")} damage is x{f.BuffDamagePct / 100.0:0.0#} for {Seconds(f.BuffFramesLeft)}.";
-            if (_floatingText) Float(side, $"易筋经 x{f.BuffDamagePct / 100.0:0.0#}!", QiColor);
+            if (_floatingText) Float(side, $"{f.Technique!.Name.Split(' ')[0]} x{f.BuffDamagePct / 100.0:0.0#}!", QiColor);
             return;
         }
         if (f.HealedThisTick > 0 || f.CleansedThisTick)
@@ -1285,7 +1288,7 @@ public partial class Arena : Node3D
             if (_floatingText && f.CleansedThisTick) Float(side, "Debuffs cleared!", HealColor);
             return;
         }
-        if (before == null || !(before.IsHeal || before.IsBuff) || f.Technique == before) return;
+        if (before == null || !IsChannel(before) || f.Technique == before) return;
         // Interrupted any way (a hit, a parry stagger, a clash): cut the hum.
         if (f.Technique != before) StopHealChannel(side);
         foreach (var hit in hits)

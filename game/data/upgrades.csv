@@ -82,6 +82,16 @@ saotang_tui_1,3,A,Normal kicks deal double stun,stun_pct@saotang_tui_1=200 stun_
 saotang_tui_1,3,B,Normal kicks are unhittable all through their wind-up,invincible_startup@saotang_tui_1=1 invincible_startup@saotang_tui_2=1
 saotang_tui_1,4,A,A 3rd kick: a fast jumping kick that knocks down an enemy whose poise is broken,next@saotang_tui_2=saotang_tui_4a
 saotang_tui_1,4,B,A 3rd kick: a heavy side kick that pushes very far (less Qi),next@saotang_tui_2=saotang_tui_4b
+# 通背拳 (Chan, 2026-12-28; the hits are in techniques.csv under 通背拳's skill levels). light_armor=1: a light hit never interrupts the move,
+#   first frame to last (medium, heavy and energy do); ignore_grab=1: no grab catches it; speed_pct=130: every phase 30% faster; hitstun_pct.
+tongbei_quan_1,1,A,1st hit with the stick toward the enemy: a block that moves forward and can clash perfectly (no damage),forward@tongbei_quan_1=tongbei_quan_1a
+tongbei_quan_1,1,B,1st hit with the stick away from the enemy: a quick power-up; all your damage is 40% higher for 2 s,back@tongbei_quan_1=tongbei_quan_1b
+tongbei_quan_1,2,A,Costs 30% less stamina,stamina_pct=70
+tongbei_quan_1,2,B,30% faster,speed_pct=130
+tongbei_quan_1,3,A,Light hits can't make you flinch during it,light_armor=1
+tongbei_quan_1,3,B,Grabs can't catch you during it,ignore_grab=1
+tongbei_quan_1,4,A,A 5th hit: a right and a left punch from one press that push far,next@tongbei_quan_4=tongbei_quan_4a1
+tongbei_quan_1,4,B,A 5th hit: a heavy jumping kick; the enemy falls forward onto its face (less Qi),next@tongbei_quan_4=tongbei_quan_4b hitstun_pct@tongbei_quan_4=120
 # ---- 内功
 tiesha_zhang,1,A,Drains 35 of the opponent's stun gauge on hit,drain_stamina=35
 tiesha_zhang,1,B,Drains 1.5 ● from the opponent on hit,drain_qi=1.5

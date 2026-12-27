@@ -15,6 +15,12 @@ namespace Shaolin36.Core.Data
         /// <summary>Hyper armor in its startup and active frames: hits deal damage but don't interrupt it (罗汉拳 Lv1 A, 狮吼功 Lv2 A, 易筋经 Lv2 A).</summary>
         public bool Armor { get; internal set; }
 
+        /// <summary>From its first frame to its last, light hits deal damage but don't interrupt it; heavier ones and energy do (通背拳 Lv3 A).</summary>
+        public bool LightArmor { get; internal set; }
+
+        /// <summary>From its first frame to its last, a grab can't catch this fighter (通背拳 Lv3 B).</summary>
+        public bool IgnoreGrabs { get; internal set; }
+
         /// <summary>
         /// Goes through a 硬气功 guard and a 少林柔掌 plain block; only a perfect parry still deflects it (Chan). Clashes still
         /// happen (罗汉拳 Lv1 B, 打穴冲指 Lv2 B, 狮吼功 Lv3 A).

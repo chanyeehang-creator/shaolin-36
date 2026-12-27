@@ -216,9 +216,12 @@
 # strike_guard = block and attack (Chan 2026-12-24, 鹤形拳 2a): a strike that is also a guard this many degrees wide in front, from its
 #           first frame to its last active one: a strike met on the way is blocked as 硬气功 blocks it (block_stamina_*), and the
 #           move carries on into its hit. Grabs, unblockable strikes and anything from behind still get through. Empty = none.
-# fall_forward = Chan's groin jab (2026-12-24, 鹤形拳 4b): a landed 下路 hit doubles them over whatever their poise (it still wears poise down) and
+# block_touch = a block that moves (Chan 2026-12-28, 通背拳 1a): with strike_guard, it guards in its hit frames only, and its hit does nothing (no
+#           flinch) unless it is a perfect clash.
+# buff also works on a 外功 row (通背拳 1b), and leaves a longer or stronger buff running.
+# fall_forward = Chan's groin jab (2026-12-24, 鹤形拳 4b) and 通背拳's 4b: a landed hit doubles them over whatever their poise (it still wears poise down) and
 #           they fall forward, face down: knocked down, through the "front.*" poses. Not through a block or hyper armor. Empty = false.
-id,name,category,weight,weapon,startup,active,recovery,clash_window,perfect_clash,stamina,qi,damage,clashable,hitstun,reach,next,chain_window,perfect_parry,empower_qi,empower_damage_pct,empower_armor,knockback,hit_angle,advance,dash,invincible,escape,seal,heal,lunge,hold,knockdown,hits_down,early_block,hit_recovery,jump,cripple,auto_chain,guard,grab_hits,buff,buff_damage_pct,lunge_stops,recovery_advance,evade_cancel,hold_distance,break_frames,hold_drag,drag_from,dodge_window_pct,double_jump,dive_kick,air,chain,dodge_cancel,height,dizzy,sweep,charge,charge_frames,charge_at,chain_at,head_lock,grip,dash_from,side,stun,upgrade_of,circle,lose_lock,circle_in,ready,hop,hop_from,mix_of,qi_gain_pct,dodge_cancel_from,strike_guard,fall_forward,enemy_only,advance_frames,recovery_advance_frames
+id,name,category,weight,weapon,startup,active,recovery,clash_window,perfect_clash,stamina,qi,damage,clashable,hitstun,reach,next,chain_window,perfect_parry,empower_qi,empower_damage_pct,empower_armor,knockback,hit_angle,advance,dash,invincible,escape,seal,heal,lunge,hold,knockdown,hits_down,early_block,hit_recovery,jump,cripple,auto_chain,guard,grab_hits,buff,buff_damage_pct,lunge_stops,recovery_advance,evade_cancel,hold_distance,break_frames,hold_drag,drag_from,dodge_window_pct,double_jump,dive_kick,air,chain,dodge_cancel,height,dizzy,sweep,charge,charge_frames,charge_at,chain_at,head_lock,grip,dash_from,side,stun,upgrade_of,circle,lose_lock,circle_in,ready,hop,hop_from,mix_of,qi_gain_pct,dodge_cancel_from,strike_guard,fall_forward,enemy_only,advance_frames,recovery_advance_frames,block_touch
 luohan_quan_1,罗汉拳 1 冲拳,waigong,light,false,13,3,21,5,2,6,0,6,true,27,125,luohan_quan_2,6,0,0,100,false,4,60,10,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,1,,中路,,,,,,,,,,r,,,,,,,,,,,,,,,4,
 luohan_quan_2,罗汉拳 2 连拳,waigong,light,false,19,3,11,4,2,6,0,6,true,14,135,luohan_quan_3,6,0,0,100,false,4,60,0,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,2,,中路,,,,,,,,,,r,10,,,,,,,,,,,,,,,
 luohan_quan_3,罗汉拳 3 挑掌,waigong,light,false,6,3,21,4,2,6,0,7,true,27,125,luohan_quan_4,6,0,0,100,false,4,70,15,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,3,,中路,,,,,,,,,,r,10,,,,,,,,,,,,,,,
@@ -414,6 +417,37 @@ longzhua_shou,龙爪手 (dragon claw),qinna,light,false,12,4,30,0,0,18,0,7,false
 # 易筋经 (炼气): 0.3 s wind-up and 0.6 s channel (Chan: 40% quicker to power up than 佛心法's 0.5 s + 1 s), 0.33 s finish, for 1 Qi icon;
 #           when the channel ends, all your damage is 1.5x for 10 s (Chan: was 1.2x for 5 s). Hit before then: lost.
 yijinjing,易筋经 (sinew-changing classic),lianqi,light,false,18,36,20,0,0,5,1,0,false,0,0,,0,0,,,,,,,,,,,,,,,,,,,,,,,600,150,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+# ---- 通背拳 (外功, Chan 2026-12-26): the fifth and last 外功 of the demo. The slow, heavy one: four medium punches (left, right, left,
+#           right), 中路 中路 上路 上路, regular range. Chan's brief: slower than 罗汉拳, the
+#           most stamina and the most damage of any 外功's default moves, stun a little over 罗汉拳's, the lowest Qi a hit (not by much).
+#           Numbers are Claude's first guess, for Chan to tune: chained at once the hits land on frames 22, 50, 74, 104 (罗汉拳 13, 35, 44,
+#           66). Damage 10 + 10 + 10 + 14 = 44 (罗汉拳 31, 鹤形拳 31, 虎形拳 26). Stamina 10 + 10 + 10 + 14 = 44 (罗汉拳 28, 鹤形拳 30). Stun
+#           20 + 20 + 20 + 30 = 90 (80), written out because a medium hit's own is 40. Qi 75% of the usual a hit: 0.6 icon for all four
+#           (扫堂腿 0.4, 罗汉拳 0.8). It steps in the wind-ups only, 38, 60, 0 and 60 cm (Chan, 2026-12-28: 50% further than the first 25, 40, 40); hit 3 stands where it is (its reach 135 like 罗汉拳 2's).
+tongbei_quan_1,通背拳 1 左冲拳 (left straight punch),waigong,medium,false,22,4,24,6,2,10,0,10,true,34,125,tongbei_quan_2,6,0,,,,10,60,38,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,1,,中路,,,,,,,,,,l,20,,,,,,,,,75,,,,,10,
+tongbei_quan_2,通背拳 2 劈打 (split punch),waigong,medium,false,24,4,24,6,2,10,0,10,true,32,125,tongbei_quan_3,6,0,,,,5,60,60,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,2,,中路,,,,,,,,,,r,20,,,,,,,,,75,,,,,,
+tongbei_quan_3,通背拳 3 架打 (punch under the guard),waigong,medium,false,20,4,24,6,2,10,0,10,true,36,135,tongbei_quan_4,6,0,,,,10,60,0,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,3,,上路,,,,,,,,,,l,20,,,,,,,,,75,,,,,,
+tongbei_quan_4,通背拳 4 冲天炮 (rising punch),waigong,medium,false,26,4,30,6,2,14,0,14,true,34,130,,6,0,,,,80,60,60,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,4,,上路,,,,,,,,,,r,30,,,,,,,,,75,,,,,,
+# 通背拳's skill levels (Chan, 2026-12-28; references in Downloads\通背拳 variations and finishers, Chan's words over the sheets' labels):
+#   Lv1 A, stick toward them + the button: 1a, a block that moves forward (block_touch): it takes 1 hit's place, as quick to start:
+#           14 to coil, 16 as the block, 14 to recover (20 at first). 110 cm forward like 鹤形拳 2b: 65 in the wind-up, 45 (the left foot stepping through) behind the raised forearm. It blocks
+#           from the front (180 degrees) in its 16 hit frames only. No damage, stun, poise damage or Qi, and they don't flinch: all its
+#           touch can do is a perfect clash, on the usual timing (its first contact in the first perfect_clash frames of their window). Hit 2
+#           starts right after the block (chain_at 1; 8 at first: Chan wanted it faster), a press during the block kept for it.
+#   Lv1 B, stick away + the button: 1b, a power-up, as quick as hit 1: as it ends (frame 26) all your damage is 1.4x for 2 s (罗汉拳's
+#           four hits take about 1.7), whatever move follows. A longer or stronger 易筋经 is never cut short by it.
+#   Lv2 A 30% less stamina, B 30% faster (speed_pct); Lv3 A light hits never stop it, B grabs never catch it: from the first frame of
+#           each move to its last, 1a, 1b and the finishers too (upgrades.csv).
+#   Lv4 A, 4a: a right then a left punch from one press, medium, 中路, chain 5. 24 damage (扫堂腿's side kick 18, 虎鹤双形 34), 18 stamina
+#           (12, 30), pushes 150 cm (200, 250), the usual Qi. The feet stay down between the two.
+#   Lv4 B, 4b: a jumping, turning kick that comes down on them, heavy, 上路, chain 5: 30 damage, 24 stamina, half Qi, and they fall
+#           forward, face down, whatever their poise. A little slower than 4a (27 against 22), so hit 4's hitstun is 20% longer with it. The
+#           landing is held: no quick step or 轻功 before the last 30% of its recovery, as he goes back into his stance.
+tongbei_quan_1a,通背拳 1甲 进步架 (advancing block),waigong,light,false,14,16,14,6,2,8,0,0,true,0,125,tongbei_quan_2,12,0,,,,,60,65,,,,,,45,,,,,,,,,,,,,,,,,,,,,,,,1,,中路,,,,,,1,,,,l,0,tongbei_quan_1,,,,,,,,,,180,,,9,,true
+tongbei_quan_1b,通背拳 1乙 蓄劲 (power-up),waigong,medium,false,22,4,24,0,0,8,0,0,false,0,0,tongbei_quan_2,6,0,,,,,,,,,,,,,,,,,,,,,,,120,140,,,,,,,,,,,,1,,,,,,,,,,,,,,tongbei_quan_1,,,,,,,,,,,,,,,
+tongbei_quan_4a1,通背拳 5甲 右冲 (right punch),waigong,medium,false,22,4,4,6,2,18,0,10,true,36,135,tongbei_quan_4a2,1,0,,,,5,60,90,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,5,false,中路,,,,,,,,,,r,20,tongbei_quan_1,,,,,,,,,,,,,,,
+tongbei_quan_4a2,通背拳 5甲 左弓 (left punch),waigong,medium,false,22,4,34,6,2,0,0,14,true,36,145,,6,0,,,,150,60,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,5,,中路,,,,,,,,,,l,30,tongbei_quan_1,,,,,,,,,,,,,,,
+tongbei_quan_4b,通背拳 5乙 腾空劈腿 (jumping downward kick),waigong,heavy,false,27,4,42,6,2,24,0,30,true,34,150,,6,0,,,,90,60,95,,,,,,20,,,,,,,,,,,,,,,,,,,,,,,,5,,上路,,,,,,,,,,r,50,tongbei_quan_1,,,,,45,11,,50,70,,true,,,,
 # ---- 虎鹤双形 (Chan, 2026-12-23): the finisher 虎形拳 and 鹤形拳 share, one press, three medium hits: a left upper strike, a right upper
 #           strike, a double palm that pushes them very far. High damage (34) and Qi (3 x qi_per_hit a hit), low stun (20). Its whole
 #           stamina (30) is paid as it starts, so running dry never cuts it short, and no quick step or 轻功 cuts it before its

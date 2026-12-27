@@ -1493,6 +1493,16 @@ namespace Shaolin36.Core.Fighters
             || (State == FighterState.Startup || State == FighterState.Active)
             && (Empowered && Technique!.EmpowerArmor || Technique!.Level.Armor);
 
+        /// <summary>
+        /// 通背拳 Lv3 A (Chan, 2026-12-28): in a move whose level shrugs off light hits, from its first frame to its last, a light
+        /// <paramref name="strike"/> deals its damage and nothing else. A medium, heavy or energy one works as always.
+        /// </summary>
+        public bool ShrugsOff(Technique? strike) =>
+            strike != null && strike.Weight == Weight.Light && State.IsInMove() && Technique!.Level.LightArmor;
+
+        /// <summary>通背拳 Lv3 B (Chan, 2026-12-28): in a move whose level can't be grabbed, from its first frame to its last.</summary>
+        public bool IgnoresGrabs => State.IsInMove() && Technique!.Level.IgnoreGrabs;
+
         /// <summary>Which hit of the current string this is: 1 for a fresh start, 2 after one chain, and so on. 0 when not in a move.</summary>
         public int StringHit { get; private set; }
 
@@ -2124,6 +2134,20 @@ namespace Shaolin36.Core.Fighters
                 && Qi >= technique.QiCost;
         }
 
+        /// <summary>Hundredths of a Qi point left over from hits that earn a share of one. Starts at half a point, so the first rounds half up.</summary>
+        private int _qiHundredths = 50;
+
+        /// <summary>
+        /// The whole Qi points in <paramref name="hundredths"/> of a point; what is left over counts toward the next hit, so a
+        /// string of 1.5-point hits (通背拳) gives 2, 1, 2, 1.
+        /// </summary>
+        internal int WholeQi(int hundredths)
+        {
+            int all = _qiHundredths + hundredths;
+            _qiHundredths = all % 100;
+            return all / 100;
+        }
+
         /// <summary>
         /// Gain <paramref name="amount"/> Qi, never above <see cref="MaxQi"/>. Returns how much was
         /// actually gained (less than asked when the bar fills; 0 when Qi is off).
@@ -2509,9 +2533,14 @@ namespace Shaolin36.Core.Fighters
                     // A 易筋经 buff takes hold as its channel ends.
                     if (t.IsBuff && MoveFrame == t.StartupFrames + t.ActiveFrames && !IsDown)
                     {
-                        BuffFramesLeft = t.BuffFrames;
-                        BuffDamagePct = t.BuffDamagePct;
-                        BuffedThisTick = true;
+                        // 通背拳's quick power-up (Chan, 2026-12-28) never cuts a longer or stronger buff short.
+                        if (t.Category == Category.Waigong) StartBuff(t.BuffFrames, t.BuffDamagePct);
+                        else
+                        {
+                            BuffFramesLeft = t.BuffFrames;
+                            BuffDamagePct = t.BuffDamagePct;
+                            BuffedThisTick = true;
+                        }
                         // 易筋经 Lv3 A: stamina back.
                         if (t.Level.BuffStaminaPct > 0) GainStamina((MaxStamina * t.Level.BuffStaminaPct + 50) / 100);
                     }

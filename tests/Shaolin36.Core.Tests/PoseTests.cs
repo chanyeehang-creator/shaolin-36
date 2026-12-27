@@ -420,6 +420,9 @@ public class PoseTests
             "hexing_quan_1.windup@40", "hexing_quan_1.windup@100", "hexing_quan_1.strike", "hexing_quan_1.recovery@5",
             "hexing_quan_2.windup@30", "hexing_quan_2.windup@65", "hexing_quan_2.windup@100", "hexing_quan_2.strike",
             "hexing_quan_2.strike@100",
+            "tongbei_quan_1.windup@32", // 通背拳 (Chan 2026-12-26): the left knee high at its start.
+            // Its Lv4 B kick (2026-12-28): off the floor, one leg up, till it comes down.
+            "tongbei_quan_4b.windup@52", "tongbei_quan_4b.windup@100", "tongbei_quan_4b.strike", "tongbei_quan_4b.strike@100",
             // The enemies' own kick and knee (Chan 2026-12-25).
             "npc_kick.windup@60", "npc_kick.windup@100", "npc_kick.strike", "npc_kick.strike@100", "npc_kick.recovery@35",
             "npc_knee.strike", "npc_knee.strike@100", "npc_knee.recovery@35",
