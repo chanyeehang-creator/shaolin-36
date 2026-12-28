@@ -28,6 +28,19 @@ enemy_moves_miniboss,4 5 6 7,Moves a mini boss knows per band
 boss_moves,8,Moves the boss knows (Chan: every button)
 brain_common,novice thin,The brains of a common door's enemy (Chan: lowest difficulty / 弟子 and the thin mob, 2026-12-21): each chamber's enemy is one of them
 brain_uncommon,novice thin,The brains of an uncommon enemy (Chan: lowest difficulty; one of them)
+brain_hp_pct,thin:75 novice:100 skillful:120 monk:150,Chan (2026-12-24): each ordinary enemy's HP in % of its chamber's / 鼠头僧 least then 莽僧 then 修行僧 and 巨僧 most
+brain_damage_pct,thin:80,Chan (2026-12-24): the damage of its moves in % (鼠头僧 hits weaker). Not named = 100
+brain_poise,novice:light thin:light skillful:light monk:medium,Chan (2026-12-24): its poise instead of its door's (修行僧 flinches like a common enemy / 巨僧 holds)
+brain_moves,monk:qinna skillful:dianxue+fangshen+lianqi,Chan (2026-12-24): what its other moves come from / the categories it may use besides its own strings. 莽僧 and 鼠头僧 have strings only. None has 轻功
+brain_hits,novice:npc_punch+npc_hook+npc_headbutt+npc_kick+npc_knee+luohan_quan_f1 thin:npc_punch+npc_low_kick+npc_kick+npc_chop+npc_hook+saotang_tui_1 monk:npc_punch+npc_hook+npc_headbutt+npc_knee+npc_kick+npc_hammer+npc_shoulder+npc_low_kick+npc_palm skillful:npc_punch+npc_chop+npc_palm+npc_kick+npc_low_kick+npc_knee+luohan_quan_4+saotang_tui_1,Chan (2026-12-25): the hits each enemy's own strings are rolled from: npc_ ones are enemy-only / the rest are single hits taken from your moves. A hit comes in one string at most; the heaviest comes last
+brain_strings,novice:3 thin:3 monk:3 skillful:2,The most strings each knows (fewer if the enemy_moves table says fewer); the rest of its moves are of brain_moves
+brain_string_hits,novice:1-2 thin:1-2 monk:2-3 skillful:3-4,Hits in a string: shortest-longest (Chan: weak enemies about 2 / harder ones longer)
+enemy_tell,28,The fewest wind-up frames any attack of an ordinary enemy has (28 = 0.47 s). Moves it borrows from you are slowed to this
+borrowed_damage_pct,70,Damage of a move an ordinary enemy borrows from you in % of yours
+borrowed_reach_pct,90,Reach of a move an ordinary enemy borrows from you in % of yours
+enemy_clash_window,14,Your strike landing in the last this many wind-up frames of an ordinary enemy's attack clashes (6 before 2026-12-25)
+enemy_high_hits,1,The most 上路 (high) hits an ordinary enemy has in a fight / rolled from its brain_hits (Chan 2026-12-25: rare; they power through your 中路 罗汉拳)
+enemy_perfect_clash,8,The first this many of those are a perfect clash: 0.13 s (was 2 = 0.03 s: too hard even against slow attacks). Yours and the bosses' moves keep techniques.csv perfect_clash
 brain_rare,monk skillful,The brains of a rare door's enemy (Chan: medium difficulty / 武僧 and the skillful enemy, 2026-12-24): each is one of them
 miniboss_brain,master,The mini boss's brain (Chan: highest difficulty / 方丈)
 boss_brain,master,The boss's brain (Chan: highest difficulty)
@@ -48,7 +61,7 @@ boss_stun,720,The boss's max stun gauge (Chan: 3 times the base)
 enemy_qi,10,Every enemy's max Qi in icons (at most rules.csv qi_max)
 enemy_qi_start,0,Qi icons every enemy starts a fight with (Chan: 0)
 enemy_tiger_from,3,From this fight on the enemy's 外功 can be any of enemy_waigong; before it always enemy_first
-starters,luohan_quan_1 huxing_quan_1 saotang_tui_1,The 外功 scrolls you choose between at the start (Chan: all three 外功)
+starters,luohan_quan_1 huxing_quan_1 saotang_tui_1 hexing_quan_1 tongbei_quan_1,The 外功 scrolls you choose between at the start (Chan 2026-12-28: all five for the demo)
 enemy_first,luohan_quan_1,The early enemies' 外功
 enemy_waigong,luohan_quan_1 huxing_quan_1 saotang_tui_1,The 外功 later enemies pick from
 first_doors_a,qinggong fangshen lianqi,Chamber 1's first door teaches one move from one of these categories (Chan: the defensive one). The door names the move

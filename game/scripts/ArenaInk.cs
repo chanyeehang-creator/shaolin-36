@@ -72,6 +72,7 @@ public partial class Arena
         _inkPass.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         layer.AddChild(_inkPass);
         ReduceFlashing = LoadReduceFlashing();
+        LoadCameras();
     }
 
     private static Vector3 Rgb(Color c) => new(c.R, c.G, c.B);

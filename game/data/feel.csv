@@ -14,23 +14,30 @@
 #           the freeze (hitstop) is over.
 # slow_pct = how fast the slowdown plays, % of normal speed (10-100; empty = 50, half speed). It lasts slow x 100 / slow_pct
 #           frames: the knockout's 15 ticks at 25% are 60 frames, Chan's one second (2026-12-14), then normal speed again.
-event,hitstop,shake,push,spark,sound,slow,slow_pct,note
-hit,5,2,0,25,hit,0,,A light or medium hit lands (罗汉拳 hits 1-3)
-heavy_hit,8,5,0,45,hit,0,,A heavy hit lands (罗汉拳 finisher; plain 铁砂掌)
-empowered_hit,12,9,20,80,heavy,0,,A Qi-empowered hit lands (Qi 铁砂掌)
-armor_hit,4,3,0,30,hit,0,,A hit lands on hyper armor: damage but no flinch
-block,3,1,0,20,block,0,,少林柔掌 or 硬气功 blocks a hit (string carries on)
-perfect_parry,10,4,25,60,parry,0,,少林柔掌 perfect parry: the attacker is staggered
-clash_recoil,8,5,15,70,hits,0,,Same-weight clash: both bounce off (Chan: no clash sound of its own; both moves' hit sounds)
-clash_break,9,6,15,70,hits,0,,Heavier move wins its clash and lands its hit (Chan: no clash sound of its own; both moves' hit sounds)
-clash_lost,6,4,10,50,hits,0,,Lighter move is knocked aside in a clash (Chan: no clash sound of its own; both moves' hit sounds)
-perfect_clash,14,8,35,110,perfect_clash,0,,Perfect clash: the showpiece film beat. Chan's perfect clash recording (Dec 2026)
-ko,26,10,40,90,finisher,15,25,The finishing hit (HP reaches 0), you or the enemy, whatever the hit: Chan's finisher recording, then one second at quarter speed as the winner plays its move out (2026-12-14). The page stays inverted for the hitstop's frames (26: Chan, 2026-12-24)
-just_dodge,0,0,0,0,whoosh,30,,A strike passes through your 轻功 dash's invincible frames: 0.5 s of half speed and a light whoosh (+just_dodge_qi Qi)
-grab,4,2,0,0,grab,0,,A 擒拿 grab catches: a short grip beat while the hold starts. Chan's grab recording (2026-12-23)
-throw,10,7,20,50,heavy,0,,The 擒拿 throw lands (the hold ran out)
-energy_cancel,10,6,20,90,gong,0,,Two pure energy moves meet and cancel out (狮吼功 into 狮吼功)
-grab_break,5,3,0,30,block,0,,A held fighter breaks out with a grab of their own (or slips a 龙爪手 that ran out of taps), or a grab touches a foe still too firm to catch: the block sound (Chan)
-wall,7,6,0,40,heavy,0,,Chan's walls: a fighter pushed by an attack slams into the edge of the floor (high stamina damage)
-land,0,4,0,40,thud,0,,A body knocked down or out hits the floor at the end of its fall (Chan: impact and weight; look only: the spark is ink dust, no freeze)
-stun_break,12,8,20,90,stun_break,12,33,Chan's stun gauge (Dec 2026): the hit that empties an enemy's stun gauge, so it's dizzy for rules.csv stun_dizzy_frames (not the KO hit). Chan's stun broken recording instead of the hit's own sound, then a quick slowdown for the moment (12 ticks at a third of the speed, 0.6 s, after the freeze). Freezes a little less than a perfect clash (Chan: the clash is the showpiece)
+# kick    = how far the camera is knocked along the blow, in centimetres (0-50, empty = none): out at once, held through the freeze, then back.
+# hurt_pct = the share of the shake and the kick left when YOU are the one struck, % (0-100, empty = 100): less, so you can still read the enemy.
+# slow_out = after a slowdown, the frames the game takes to come back up to full speed (0-60, empty = at once).
+# hush    = frames the music is lowered from the strike on, before it comes back (0-300, empty = it plays on). The practice arena has no music.
+# hush_pct = how loud the music stays while lowered, % (0-100, empty = 70; 0 = silent).
+# light_hit = a light strike's hit (a medium one's is hit; a light strike that knocks down uses hit too). Its ink is ink.csv's hit, light row.
+event,hitstop,shake,push,spark,sound,slow,slow_pct,kick,hurt_pct,slow_out,hush,hush_pct,note
+light_hit,3,1,0,25,hit,0,,2,50,,,,A light hit lands: shorter and stiller than a medium one, so quick strings stay quick
+hit,5,2,0,25,hit,0,,4,50,,,,A medium hit lands
+heavy_hit,8,5,0,45,hit,0,,8,50,,,,A heavy hit lands (罗汉拳 finisher)
+empowered_hit,12,9,20,80,heavy,0,,10,60,,,,A Qi-empowered hit lands (铁砂掌)
+armor_hit,4,3,0,30,hit,0,,2,50,,,,A hit lands on hyper armor: damage but no flinch
+block,3,1,0,20,block,0,,,,,,,少林柔掌 or 硬气功 blocks a hit (string carries on)
+perfect_parry,10,4,25,60,parry,0,,,,10,,,少林柔掌 perfect parry: the attacker is staggered
+clash_recoil,8,5,15,70,hits,0,,,,,,,Same-weight clash: both bounce off (Chan: no clash sound of its own; both moves' hit sounds)
+clash_break,9,6,15,70,hits,0,,6,60,,,,Heavier move wins its clash and lands its hit (Chan: no clash sound of its own; both moves' hit sounds)
+clash_lost,6,4,10,50,hits,0,,,,,,,Lighter move is knocked aside in a clash (Chan: no clash sound of its own; both moves' hit sounds)
+perfect_clash,14,8,35,110,perfect_clash,0,,,,10,24,70,Perfect clash: the showpiece film beat. Chan's perfect clash recording (Dec 2026)
+ko,26,10,40,90,finisher,15,25,12,,14,75,70,The finishing hit (HP reaches 0), you or the enemy, whatever the hit: Chan's finisher recording, then one second at quarter speed as the winner plays its move out (2026-12-14). The page stays inverted for the hitstop's frames (26: Chan, 2026-12-24)
+just_dodge,0,0,0,0,whoosh,30,,,,10,,,A strike passes through your 轻功 dash's invincible frames: 0.5 s of half speed and a light whoosh (+just_dodge_qi Qi)
+grab,4,2,0,0,grab,0,,,,,,,A 擒拿 grab catches: a short grip beat while the hold starts. Chan's grab recording (2026-12-23)
+throw,10,7,20,50,heavy,0,,8,60,,,,The 擒拿 throw lands (the hold ran out)
+energy_cancel,10,6,20,90,gong,0,,,,,,,Two pure energy moves meet and cancel out (狮吼功 into 狮吼功)
+grab_break,5,3,0,30,block,0,,,,,,,A held fighter breaks out with a grab of their own (or slips a 龙爪手 that ran out of taps), or a grab touches a foe still too firm to catch: the block sound (Chan)
+wall,7,6,0,40,heavy,0,,8,60,,,,Chan's walls: a fighter pushed by an attack slams into the edge of the floor (high stamina damage)
+land,0,4,0,40,thud,0,,,,,,,A body knocked down or out hits the floor at the end of its fall (Chan: impact and weight; look only: the spark is ink dust, no freeze)
+stun_break,4,8,20,90,stun_break,20,33,10,,12,45,70,Chan's stun gauge (Dec 2026): the hit that empties an enemy's stun gauge, so it's dizzy for rules.csv stun_dizzy_frames (not the KO hit). Chan's stun broken recording instead of the hit's own sound, then a slowdown (20 ticks at a third of the speed, 1 s) in which the blow's reel plays on (poses.csv stunbreak@p; Chan 2026-12-26: moving slowly, not frozen: the freeze was 12 frames)

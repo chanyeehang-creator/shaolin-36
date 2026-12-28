@@ -267,7 +267,7 @@ public class DianxueHealTests
         Assert.Same(Jab, f.Technique);
 
         // 铁砂掌 is 内功 (Chan: a heavy strike), so the seal doesn't stop it.
-        var g = new Fighter(Full(), 120);
+        var g = new Fighter(Full(), 120, maxQi: 100, qi: 20);
         g.Seal(100);
         g.Tick(SlotInput.Press(Slot.Triangle));
         Assert.Equal("tiesha_zhang", g.Technique!.Id);

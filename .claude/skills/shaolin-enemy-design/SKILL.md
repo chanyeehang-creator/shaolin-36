@@ -41,6 +41,28 @@ Where they disagree with this skill, this skill and Chan win.
    - These still telegraph: a long, loud wind-up and a safe answer (a dodge, a jump, or a gap in the wave).
    - Ask Chan before designing one.
 
+## The common attack kit (Chan, 25 Dec 2026)
+
+Ordinary enemies never throw the player's moves as they are. They throw simple attacks of their own: `enemy_only` rows in techniques.csv (`npc_...`: punch, hook, headbutt, kick, low kick, knee, hammer, shoulder charge, chop, palm). Mini bosses and the boss still use the player's moves until Chan designs theirs. Against the player's moves, every one has:
+
+- **a longer wind-up:** at least `enemy_tell` frames (run.csv, 28 = 0.47 s); light 28-32, medium 32-36, heavy 42 or more. The player's own opener has 13;
+- **less damage and less reach** than the player's move of the same weight, and at least 28 frames of recovery to punish;
+- **a wind-up outline of its own**, read from the front (poses.csv, "the enemies' own attacks").
+
+Strings are rolled per fight by `Runs/EnemyStrings.cs` from the kind's hits (run.csv `brain_hits`, `brain_strings`, `brain_string_hits`): weak enemies 1-2 hits, the giant 2-3, the ascetic 3-4, the heaviest hit always last. Single hits borrowed from the player (扫堂腿 1) are slowed to the tell and weakened (`borrowed_damage_pct`, `borrowed_reach_pct`). A new attack needs a row, its poses and a place in `brain_hits`; `EnemyStringTests` checks the rest.
+
+## The height triangle (Chan, 25 Dec 2026)
+
+An expert layer, for everyone's physical strikes (not grabs or pure energy), from the wind-up to the last hit frame and never in recovery; meant above all for bosses built around it. Against ordinary enemies dodging stays the simple answer.
+
+- **下路 beats 上路:** the low strike slips the high one (i-frames, no just-dodge Qi).
+- **中路 beats 下路:** the mid strike blocks the low one from the front (like 鹤形拳 2A) and carries on. Unblockable strikes go through.
+- **上路 beats 中路:** the high strike has hyper armor against the mid one, and staggers a fighter caught in it for `height_stagger` frames (rules.csv), through poise.
+- **Order:** the player's perfect clash first, then the triangle, then the weight clash. An enemy's lucky perfect clash doesn't break the player's protection. Moves with i-frames, armor or a block of their own keep them.
+- **Few high hits:** an ordinary enemy has at most `enemy_high_hits` (run.csv, 1) in a fight, as they power through 罗汉拳.
+
+`height_triangle,0` in rules.csv turns it off. Code: `HeightTriangle`, `Duel.HeightHolds`, `Duel.HeightExposes`.
+
 ## Where things live
 
 - **Brains:** `src/Shaolin36.Core/Brains/` (`Brain.cs`, `BrainStyle.cs`, `Dice.cs`).

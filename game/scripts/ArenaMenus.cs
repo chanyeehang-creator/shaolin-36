@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Shaolin36.Core.Data;
+using Shaolin36.Core.Feel;
 using Shaolin36.Core.Fighters;
 using Shaolin36.Core.Runs;
 
@@ -59,7 +60,11 @@ public partial class Arena
     /// <summary>The title: ↑/↓ and choose. True: used.</summary>
     private bool TitleInput(InputEvent e, Command command, Slot? slot)
     {
-        if (command == Command.MenuUp || command == Command.MenuDown) _titleRow = 1 - _titleRow;
+        if (command == Command.MenuUp || command == Command.MenuDown) 
+        {
+            _titleRow = 1 - _titleRow;
+            PlayUi(SoundSheet.UiMove);
+        }
         else if (IsChoose(e, command, slot) || slot == Slot.Circle)
         {
             if (_titleRow == TitleQuit)
@@ -67,6 +72,7 @@ public partial class Arena
                 GetTree().Quit();
                 return true;
             }
+            PlayUi(SoundSheet.UiConfirm);
             LeaveTitle();
         }
         RefreshMenu();
@@ -120,13 +126,14 @@ public partial class Arena
         bool back = IsBack(e, command, slot) || command == Command.Menu, choose = IsChoose(e, command, slot) && command != Command.Menu;
         if (_asking)
         {
-            if (command == Command.MenuLeft || command == Command.MenuRight) _askBack = !_askBack;
-            else if (back) _asking = false;
+            if (command == Command.MenuLeft || command == Command.MenuRight) TurnAsk();
+            else if (back) LeaveAsk();
             else if (choose)
             {
-                if (_askBack) _asking = false;
+                if (_askBack) LeaveAsk();
                 else
                 {
+                    PlayUi(SoundSheet.UiConfirm);
                     GoToTitle();
                     return true;
                 }
@@ -138,22 +145,64 @@ public partial class Arena
             if (command == Command.MenuUp) _listRow = (_listRow + n - 1) % n;
             else if (command == Command.MenuDown) _listRow = (_listRow + 1) % n;
             else if (back) _listRow = -1;
+            if (command == Command.MenuUp || command == Command.MenuDown) PlayUi(SoundSheet.UiPage);
+            else if (back) PlayUi(SoundSheet.UiBack);
         }
-        else if (command == Command.MenuUp) _pauseRow = (_pauseRow + PauseRows - 1) % PauseRows;
-        else if (command == Command.MenuDown) _pauseRow = (_pauseRow + 1) % PauseRows;
-        else if (back) _menuOpen = false;
+        else if (command == Command.MenuUp) MovePause(PauseRows - 1);
+        else if (command == Command.MenuDown) MovePause(1);
+        else if (back) Resume();
         else if (choose)
         {
             switch (_pauseRow)
             {
-                case PauseResume: _menuOpen = false; break;
-                case PauseTechniques: _listRow = 0; break;
-                case PauseFlashing: ToggleReduceFlashing(); break;
-                case PauseAbandon: _asking = true; _askBack = false; break;
+                case PauseResume: Resume(); break;
+                case PauseTechniques:
+                    _listRow = 0;
+                    PlayUi(SoundSheet.UiPage);
+                    break;
+                case PauseFlashing:
+                    ToggleReduceFlashing();
+                    PlayUi(SoundSheet.UiConfirm);
+                    break;
+                case PauseAbandon: Ask(); break;
             }
         }
         RefreshMenu();
         return true;
+    }
+
+    private void MovePause(int by)
+    {
+        _pauseRow = (_pauseRow + by) % PauseRows;
+        PlayUi(SoundSheet.UiMove);
+    }
+
+    private void Resume()
+    {
+        _menuOpen = false;
+        PlayUi(SoundSheet.UiResume);
+    }
+
+    /// <summary>The confirm step comes up, on Confirm.</summary>
+    private void Ask()
+    {
+        _asking = true;
+        _askBack = false;
+        PlayUi(SoundSheet.UiOpen);
+    }
+
+    /// <summary>The confirm step's focus goes to its other button.</summary>
+    private void TurnAsk()
+    {
+        _askBack = !_askBack;
+        PlayUi(SoundSheet.UiMove);
+    }
+
+    /// <summary>"No": back from the confirm step.</summary>
+    private void LeaveAsk()
+    {
+        _asking = false;
+        PlayUi(SoundSheet.UiBack);
     }
 
     /// <summary>A run screen (not the title, not the pause): rows, the confirm step, a button, or a press to go on.</summary>
@@ -169,30 +218,36 @@ public partial class Arena
             case RunPhase.Reward:
                 if (_asking)
                 {
-                    if (command == Command.MenuLeft || command == Command.MenuRight) _askBack = !_askBack;
-                    else if (IsBack(e, command, slot)) _asking = false;
+                    if (command == Command.MenuLeft || command == Command.MenuRight) TurnAsk();
+                    else if (IsBack(e, command, slot) || choose && _askBack) LeaveAsk();
                     else if (choose)
                     {
                         _asking = false;
-                        if (!_askBack) Confirm(slot);
+                        PlayUi(SoundSheet.UiConfirm);
+                        Confirm(slot);
                     }
                     break;
                 }
                 int rows = RunRows();
                 if (command == Command.MenuUp && rows > 0) _runRow = (_runRow + rows - 1) % rows;
                 else if (command == Command.MenuDown && rows > 0) _runRow = (_runRow + 1) % rows;
-                else if (choose && rows > 0)
-                {
-                    _asking = true;
-                    _askBack = false;
-                }
+                else if (choose && rows > 0) Ask();
+                if ((command == Command.MenuUp || command == Command.MenuDown) && rows > 1) PlayUi(SoundSheet.UiMove);
                 break;
             case RunPhase.Victory:
             case RunPhase.Defeat:
-                if (choose || slot != null) GoToTitle();
+                if (choose || slot != null)
+                {
+                    PlayUi(SoundSheet.UiConfirm);
+                    GoToTitle();
+                }
                 break;
             default:
-                if (choose || slot != null) Confirm(slot);
+                if (choose || slot != null)
+                {
+                    PlayUi(SoundSheet.UiConfirm);
+                    Confirm(slot);
+                }
                 break;
         }
         RefreshMenu();

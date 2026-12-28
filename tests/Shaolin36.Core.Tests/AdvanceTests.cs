@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Shaolin36.Core.Combat;
 using Shaolin36.Core.Data;
 using Shaolin36.Core.Fighters;
@@ -115,7 +116,7 @@ public class AdvanceTests
     }
 
     [Fact]
-    public void The_dummy_holds_its_ground_in_the_wind_up_and_lunges_on_the_hit()
+    public void The_dummy_steps_in_at_the_end_of_its_wind_up_and_stands_still_from_the_hit_on()
     {
         var sheet = TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques;
         var rules = RulesCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("rules.csv"))).Rules!;
@@ -125,13 +126,19 @@ public class AdvanceTests
         var d = new Duel(rules, new Loadout(book), dummyLoadout, -55, 55); // 110 cm apart, in 罗汉拳 reach
         var dummy = TrainingDummy.FromRules(rules, Slot.Square);
         int start = d.Two.XCm;
-        // 罗汉拳 holds its ground through the wind-up (Chan: the punch drives the body forward, not the wind-up)...
-        for (int t = 0; t < rules.DummyPause + 13; t++) d.Step(None, dummy.Think(d.Two));
+        // 罗汉拳 1 holds its ground until it knows it isn't charged (its 8th frame), then steps in, toward the player at -X...
+        for (int t = 0; t < rules.DummyPause + 9; t++) d.Step(None, dummy.Think(d.Two));
         Assert.Equal(start, d.Two.XCm);
+        for (int t = 0; t < 4; t++) d.Step(None, dummy.Think(d.Two));
+        int stepped = start - book.Find("luohan_quan_1")!.AdvanceCm;
+        Assert.Equal(stepped, d.Two.XCm);
         Assert.Empty(d.Hits);
-        // ...then lunges over its 3 active frames, toward the player at -X.
-        for (int t = 0; t < 3; t++) d.Step(None, dummy.Think(d.Two));
-        Assert.Equal(start - book.Find("luohan_quan_1")!.LungeCm, d.Two.XCm);
+        // ...and stands still through its hit and its recovery (Chan, 2026-12-26).
+        for (int t = 0; t < 3 + 12; t++)
+        {
+            d.Step(None, dummy.Think(d.Two));
+            Assert.Equal(stepped, d.Two.XCm);
+        }
         Assert.Single(d.Hits);
     }
 
@@ -183,45 +190,103 @@ public class AdvanceTests
     }
 
     [Fact]
-    public void Every_waigong_strike_on_the_sheet_steps_in_a_little()
+    public void Fighters_move_in_the_wind_up_only_and_stand_still_through_the_hit_and_the_recovery()
     {
+        // Chan, 2026-12-26, watching the finisher up close: "you can see the player's character body slowly crept in".
         var sheet = TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques;
-        // 虎形拳 leaps (Chan: each hit a leap forward, farther than 罗汉拳), so up to 50; its first hit pounces almost as far
-        // as 打穴冲指's lunge, a little less (Chan), and hit 2's wind-up rolls after the opponent that pounce knocked back.
-        int lunge = sheet.Single(t => t.Id == "fengxue").LungeCm;
-        // Chan's two 罗汉拳 gap closers (2026-12-15): the forward kick slides in over its wind-up (80 cm, then its lunge) and the
-        // triple palm runs 33 cm a palm; both still go less far than 打穴冲指's lunge.
-        // 鹤形拳's kick hops in about as far as f1's slide (Chan 2026-12-17); its ready stance is no strike.
-        var gapClosers = new[] { "luohan_quan_f1", "luohan_quan_5b1", "luohan_quan_5b2", "luohan_quan_5b3", "hexing_quan_2", "hexing_quan_2b",
-            // 虎鹤双形 (Chan 2026-12-23) steps through after each push, so its three hits connect.
-            "huhe_shuangxing_1", "huhe_shuangxing_2",
-            // 扫堂腿's 3rd kicks (Chan 2026-12-24) go after the opponent kick 2 pushed off: a jump, and a step onto the front leg.
-            "saotang_tui_4a", "saotang_tui_4b" };
-        // 虎形拳 Lv1 A (Chan, 2026-12-17): the charged pounce leaps twice as far as the tap's ("greatly increase lunge distance").
-        Assert.Equal(2 * sheet.Single(t => t.Id == "huxing_quan_1").LungeCm, sheet.Single(t => t.Id == "huxing_quan_1c").LungeCm);
-        foreach (var t in sheet.Where(t => t.Category == Category.Waigong && !t.Ready && t.Id != "huxing_quan_1c"))
-            Assert.InRange(t.AdvanceCm + t.LungeCm, 5,
-                t.Id == "huxing_quan_1" || t.Id == "huxing_quan_1h" || gapClosers.Contains(t.Id) ? lunge - 1 : t.Id.StartsWith("huxing") ? 50 : 30);
-        // 罗汉拳 steps on the hit, not in the wind-up (Chan: the punch or kick drives the body forward), except the forward
-        // kick's slide in.
-        foreach (var t in sheet.Where(t => t.Id.StartsWith("luohan_quan_")))
+        Technique T(string id) => sheet.Single(t => t.Id == id);
+        // The ones that go on through the hit and the recovery: 虎形拳's dive, charged too, and the jumping kicks.
+        var dives = new[] { "huxing_quan_1", "huxing_quan_1c", "huxing_quan_1h", "hexing_quan_2", "saotang_tui_4a" };
+        // Through the hit only (Chan's second look, 2026-12-26): the two that fly in with it, the spinning claws but the last,
+        // and (2026-12-28) 通背拳's moving block and its jumping kick.
+        var through = new[] { "fengxue", "npc_shoulder", "tongbei_quan_1a", "tongbei_quan_4b", "huxing_quan_4a1", "huxing_quan_4a2", "huxing_quan_4a3" };
+        foreach (var t in sheet)
         {
-            Assert.Equal(t.Id == "luohan_quan_f1" ? 80 : 0, t.AdvanceCm);
-            Assert.True(t.LungeCm > 0, t.Id);
+            bool dive = dives.Contains(t.Id);
+            Assert.True((dive || through.Contains(t.Id)) == t.LungeCm > 0, t.Id);
+            Assert.True(dive == t.RecoveryAdvanceCm > 0, t.Id);
         }
-        // 虎形拳 (Chan, from the reference footage): hit 1 stands in the tiger pose, then pounces on the hit; hit 2 rolls forward
-        // in its wind-up; hit 3 stands on one leg charging, then stomps forward on the hit.
-        var hu = new[] { 1, 2, 3 }.Select(i => sheet.Single(t => t.Id == $"huxing_quan_{i}")).ToArray();
-        Assert.Equal(0, hu[0].AdvanceCm);
-        Assert.Equal(0, hu[2].AdvanceCm);
-        // The pounce stops where it lands and knocks the opponent back; the roll, hit 1's recovery (Chan 2026-12-10), covers
-        // that ground, and hit 2 steps on the hit.
-        Assert.True(hu[0].LungeStops);
-        Assert.InRange(hu[0].RecoveryAdvanceCm, hu[0].KnockbackCm, hu[0].KnockbackCm + 10);
-        Assert.Equal(0, hu[1].AdvanceCm);
-        Assert.True(hu[1].LungeCm > 0);
-        Assert.InRange(hu[0].LungeCm, lunge * 3 / 4, lunge - 1);
-        Assert.Equal(45, hu[2].LungeCm);
+        // 扫堂腿's jumping kick moves just like 鹤形拳's.
+        (int, int, int, int) Moves(string id) => (T(id).AdvanceCm, T(id).LungeCm, T(id).RecoveryAdvanceCm, T(id).RecoveryAdvanceFramesOnSheet);
+        Assert.Equal(Moves("hexing_quan_2"), Moves("saotang_tui_4a"));
+        // The claws spin forward at one pace.
+        foreach (var id in through.Skip(4))
+        {
+            var t = T(id);
+            Assert.InRange((t.AdvanceCm + t.LungeCm) / (double)(t.StartupFrames + t.ActiveFrames), 1.6, 2.5);
+        }
+        // The ones that don't move at all.
+        foreach (var id in new[] { "tiesha_zhang", "shihou_gong", "luohan_quan_2", "saotang_tui_c", "wuxiang_zhi_1", "hexing_quan_1", "hexing_quan_1a",
+            "hexing_quan_1b", "qinna_shou", "longzhua_shou" })
+            Assert.True(T(id).AdvanceCm == 0, id);
+        // 无相劫指 1 keeps its short reach (its speed is its strength); the rest reach at least as far as when they stepped.
+        Assert.Equal(95, T("wuxiang_zhi_1").FullReachCm);
+        Assert.Equal((135, 178, 115, 115), (T("luohan_quan_2").FullReachCm, T("saotang_tui_c").FullReachCm, T("qinna_shou").FullReachCm, T("longzhua_shou").FullReachCm));
+        // 虎形拳 Lv1 A (Chan, 2026-12-17): the charged pounce leaps twice as far as the tap's ("greatly increase lunge distance").
+        Assert.Equal(2 * T("huxing_quan_1").LungeCm, T("huxing_quan_1c").LungeCm);
+        Assert.True(T("huxing_quan_1").LungeStops);
+        Assert.InRange(T("huxing_quan_1").RecoveryAdvanceCm, T("huxing_quan_1").KnockbackCm, T("huxing_quan_1").KnockbackCm + 10);
+        // Nothing goes as far as 打穴冲指's lunge but the charged pounce.
+        Assert.All(sheet.Where(t => t.Id != "huxing_quan_1c" && t.Id != "fengxue"), t => Assert.True(t.AdvanceCm + t.LungeCm < T("fengxue").LungeCm, t.Id));
+    }
+
+    [Fact]
+    public void A_hit_that_can_be_charged_steps_only_once_it_knows_it_isnt()
+    {
+        // Held on, 罗汉拳 1 turns into the charged palm on its 8th frame, 扫堂腿 1 into the charged sweep, which never moves.
+        var sheet = TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques;
+        foreach (var (id, at) in new[] { ("luohan_quan_1", 8), ("luohan_quan_4", 8), ("huxing_quan_1", 9), ("saotang_tui_1", 8) })
+        {
+            var t = sheet.Single(x => x.Id == id);
+            Assert.True(t.AdvanceCm == 0 || t.StartupFrames - t.AdvanceFrames >= at, id);
+        }
+        foreach (var t in sheet.Where(t => t.ChargeFrames > 0 && t.AdvanceCm > 0)) Assert.True(t.StartupFrames - t.AdvanceFrames >= t.ChargeFrames, t.Id);
+    }
+
+    [Theory]
+    [InlineData(10, 4)]
+    [InlineData(33, 8)]
+    [InlineData(20, 0)]
+    public void Advance_frames_slides_the_step_over_the_last_frames_of_the_wind_up(int cm, int frames)
+    {
+        var step = new Technique("step", "step", Category.Waigong, Weight.Medium, false, 12, 3, 12, 0, 0, 0, 0, 5, true, 20, 100, advanceCm: cm, advanceFrames: frames);
+        var d = new Duel(RulesWith(), Holding(step), Holding(Lunge()), 0, 400);
+        int still = 12 - (frames == 0 ? 12 : frames);
+        for (int t = 0; t < step.TotalFrames; t++)
+        {
+            d.Step(t == 0 ? Square : None, None);
+            if (t < still) Assert.Equal(0, d.One.XCm);
+            else if (t < 12) Assert.True(d.One.XCm > 0);
+            else Assert.Equal(cm, d.One.XCm);
+        }
+    }
+
+    [Fact]
+    public void Recovery_advance_frames_slows_to_a_stop_within_them()
+    {
+        var jump = new Technique("jump", "jump", Category.Waigong, Weight.Medium, false, 6, 3, 20, 0, 0, 0, 0, 5, true, 20, 100, recoveryAdvanceCm: 24, recoveryAdvanceFrames: 10);
+        var d = new Duel(RulesWith(), Holding(jump), Holding(Lunge()), 0, 400);
+        var steps = new List<int>();
+        for (int t = 0; t < jump.TotalFrames; t++)
+        {
+            int x = d.One.XCm;
+            d.Step(t == 0 ? Square : None, None);
+            steps.Add(d.One.XCm - x);
+        }
+        Assert.Equal(24, d.One.XCm);
+        Assert.Equal(24, steps.Skip(9).Take(10).Sum());
+        Assert.All(steps.Skip(19), s => Assert.Equal(0, s));
+        Assert.True(steps[9] >= 4 && steps[18] <= 1, string.Join(",", steps));
+    }
+
+    [Theory]
+    [InlineData("0,0,0,4", "'advance_frames' is set but 'advance' is 0")]
+    [InlineData("0,20,0,99", "'advance_frames' (99)")]
+    public void Bad_advance_frames_are_reported(string cells, string expected)
+    {
+        var c = cells.Split(',');
+        var r = TechniqueCsv.Parse(Header + ",advance,advance_frames\n" + Row + "," + c[1] + "," + c[3] + "\n");
+        Assert.Contains(r.Errors, e => e.Contains(expected));
     }
 
     // ---------- A lunge that stops where it hits (虎形拳 1's pounce) ----------

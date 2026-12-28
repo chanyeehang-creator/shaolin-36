@@ -20,6 +20,10 @@
 #          music_fight = the room climb's music, from the start of a run, looped, every fight (music_boss later, for the boss)
 #          music_fight_deep = the same from chamber run.csv deep_music_from (11) up to the last (Chan, 2026-12-22)
 #          music_title = the opening theme (Chan, 2026-12-22): the title screen's music, looped, until a run starts
+#          ui_move / ui_confirm / ui_back / ui_open / ui_blocked / ui_page / ui_pause / ui_resume = the run's menus (Chan's picks,
+#            2026-12-25, made with ElevenLabs from docs/sound-effects-brief.md): the focus moves; a choice is accepted; back or "no";
+#            the confirm step comes up; a taken button; the technique shown changes; the pause opens; it closes
+#          technique_bound = a technique goes on its button; chamber_card = the chamber card comes up
 # file   = under game/audio/ (Chan's originals are named in each note).
 # start  = ms into the file it starts: the silence before the sound is skipped, so a hit is heard on the frame it lands.
 # lead   = ms of the sound (from start) before its moment: a move's sound starts this long before the move's first active frame,
@@ -62,3 +66,13 @@ jog_steps,sfx/jog.mp3,0,25,0,0,,40;450;910;1270;1760;2170;2595;2950,jogging sfx.
 run_steps,sfx/sprint.mp3,0,25,0,0,,30;275;540;825;1095;1355;1620;1880;2150;2395;2655;2900,sprinting sfx.mp3: 12 footfalls (about 0.26 s apart; the run lands a foot every 0.27 s)
 quick_step_lead,sfx/quick_step.mp3,120,140,0,2,600,,quick step sfx.mp3: the first foot (its movement from 0.12 s; it lands at 0.26 s)
 quick_step_follow,sfx/quick_step.mp3,600,10,0,2,,,quick step sfx.mp3: the second foot (lands at 0.61 s) and the settle after
+ui_move,sfx/ui_move.wav,0,0,-7,1,,,focus moves: felt tap on bamboo (Chan 2026-12-25)
+ui_confirm,sfx/ui_confirm.wav,0,0,-9,0,,,a choice accepted: woodblock and bronze chime in a stone hall (Chan 2026-12-25)
+ui_back,sfx/ui_back.wav,0,0,-9,1,,,back: muffled wooden fish (Chan 2026-12-25)
+ui_open,sfx/ui_open.wav,0,0,-2,0,,,the confirm step: two bamboo strips (Chan 2026-12-25)
+ui_blocked,sfx/ui_blocked.wav,0,0,-9,0,,,can't: a door bar jolting in its bracket (Chan 2026-12-25)
+ui_page,sfx/ui_page.wav,0,0,-7,1,,,the technique shown changes: a rice-paper page (Chan 2026-12-25)
+ui_pause,sfx/ui_pause.wav,0,0,-7,0,,,pause opens: bamboo tap and a bronze hum (Chan 2026-12-25)
+ui_resume,sfx/ui_resume.wav,0,0,-3,0,,,pause closes: the same cut short (Chan 2026-12-25)
+technique_bound,sfx/technique_bound.wav,0,0,-2,0,,,a seal stamped and a tiny bell (Chan 2026-12-25)
+chamber_card,sfx/chamber_card.wav,0,0,2,0,,,a hanging silk scroll let down (recorded quietly) (Chan 2026-12-25)

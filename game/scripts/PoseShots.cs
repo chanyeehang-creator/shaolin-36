@@ -743,8 +743,8 @@ public partial class PoseShots : Node3D
             if (t == null) continue;
             var mine = new Loadout(book);
             mine.Assign(Slot.Square, t);
-            // Qi only for the energy move, which needs it: a full bar would empower the others (铁砂掌 armoured: amber).
-            var duel = new Duel(_rules, mine, new Loadout(book), 0, 400, cue == WindUpCue.Energy ? _rules.QiMax : null, null);
+            // Qi only for a move that needs it (狮吼功, 铁砂掌).
+            var duel = new Duel(_rules, mine, new Loadout(book), 0, 400, t.QiCost > 0 ? t.QiCost : null, null);
             var me = duel.One;
             me.SetSize(FilmSizePct);
         me.SetSize(FilmSizePct);

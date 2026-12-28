@@ -66,10 +66,14 @@ public class HexingQuanTests
         Assert.Equal(18, Stance.StartupFrames);
         Assert.True(Stance.EvadeCancel);
         Assert.Equal("hexing_quan_2", Stance.Next);
-        // The kick: heavy, high, chain 1, hops in 80 cm (罗汉拳 f1's slide) off the floor.
+        // The kick: heavy, high, chain 1, hops in 80 cm, 20 more on the kick (罗汉拳 f1's slide in all), off the floor;
+        // a jump, so it carries on over its landing too, slowing to a stop (Chan, 2026-12-26).
         Assert.Equal(Weight.Heavy, Kick.Weight);
         Assert.Equal(1, Kick.ChainNumber);
-        Assert.Equal(T("luohan_quan_f1").AdvanceCm, Kick.AdvanceCm);
+        Assert.Equal(T("luohan_quan_f1").AdvanceCm, Kick.AdvanceCm + Kick.LungeCm);
+        Assert.True(Kick.RecoveryAdvanceCm > 0 && Kick.RecoveryAdvanceFramesOnSheet > 0);
+        // The ready stances stand where they are.
+        Assert.All(new[] { "hexing_quan_1", "hexing_quan_1a", "hexing_quan_1b" }, id => Assert.Equal(0, T(id).AdvanceCm));
         Assert.True(Kick.HopCm > 0);
         // 3 and 4: light and quick (扫堂腿's 12- and 10-frame wind-ups), chains 2 and 3; every hit 上路.
         var three = T("hexing_quan_3");

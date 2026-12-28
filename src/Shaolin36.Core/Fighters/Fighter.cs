@@ -766,6 +766,7 @@ namespace Shaolin36.Core.Fighters
             EndMove();
             EndQuickStep();
             StunFramesLeft = 0;
+            StunBreakFrame = -1;
             State = FighterState.KnockedDown;
             DownFrame = 0;
             GetUpFrame = -1;
@@ -904,6 +905,20 @@ namespace Shaolin36.Core.Fighters
             if (pct < MinSizePct || pct > MaxSizePct)
                 throw new ArgumentOutOfRangeException(nameof(pct), pct, $"a body size is {MinSizePct}-{MaxSizePct}%");
             SizePct = pct;
+        }
+
+        /// <summary>The slowest and fastest a fighter can walk, percent (see <see cref="WalkPct"/>).</summary>
+        public const int MinWalkPct = 30, MaxWalkPct = 200;
+
+        /// <summary>Walking speed in a fight, percent of the rules' (brains.csv walk; 100 for you).</summary>
+        public int WalkPct { get; private set; } = 100;
+
+        /// <summary>Gives this fighter a walking speed (see <see cref="WalkPct"/>).</summary>
+        public void SetWalk(int pct)
+        {
+            if (pct < MinWalkPct || pct > MaxWalkPct)
+                throw new ArgumentOutOfRangeException(nameof(pct), pct, $"a walking speed is {MinWalkPct}-{MaxWalkPct}%");
+            WalkPct = pct;
         }
 
         /// <summary>
@@ -1282,6 +1297,12 @@ namespace Shaolin36.Core.Fighters
         /// <summary>True on the tick the stun gauge reached 0 (the dizzy started), for the screen and the feel.</summary>
         public bool StunBrokeThisTick { get; private set; }
 
+        /// <summary>
+        /// Look only: frames since the blow that broke the stun gauge (0 on its tick), through its reel and the dizzy after it; -1 when
+        /// not dizzy, or once something else has struck, held or felled the fighter since.
+        /// </summary>
+        public int StunBreakFrame { get; private set; } = -1;
+
         /// <summary>True on the tick a stun break's dizzy ran out (the gauge is full again).</summary>
         public bool DizzyEndedThisTick { get; private set; }
 
@@ -1299,6 +1320,7 @@ namespace Shaolin36.Core.Fighters
             IsExhausted = false;
             StunGauge = rules.Max;
             DizzyFramesLeft = 0;
+            StunBreakFrame = -1;
             _stunSixtieths = 0;
         }
 
@@ -1318,6 +1340,7 @@ namespace Shaolin36.Core.Fighters
             if (StunGauge > 0) return taken;
             DizzyFramesLeft = StunRules!.DizzyFrames;
             StunBrokeThisTick = true;
+            StunBreakFrame = State.IsGroundState() || State == FighterState.Grabbed ? -1 : 0;
             _stunSixtieths = 0;
             if (MaxPoise > 0)
             {
@@ -1337,8 +1360,10 @@ namespace Shaolin36.Core.Fighters
         private void TickDizzy()
         {
             if (DizzyFramesLeft <= 0) return;
+            if (StunBreakFrame >= 0) StunBreakFrame++;
             if (--DizzyFramesLeft == 0)
             {
+                StunBreakFrame = -1;
                 StunGauge = MaxStunGauge;
                 DizzyEndedThisTick = true;
                 if (State == FighterState.Dizzy)
@@ -1468,6 +1493,16 @@ namespace Shaolin36.Core.Fighters
             || (State == FighterState.Startup || State == FighterState.Active)
             && (Empowered && Technique!.EmpowerArmor || Technique!.Level.Armor);
 
+        /// <summary>
+        /// 通背拳 Lv3 A (Chan, 2026-12-28): in a move whose level shrugs off light hits, from its first frame to its last, a light
+        /// <paramref name="strike"/> deals its damage and nothing else. A medium, heavy or energy one works as always.
+        /// </summary>
+        public bool ShrugsOff(Technique? strike) =>
+            strike != null && strike.Weight == Weight.Light && State.IsInMove() && Technique!.Level.LightArmor;
+
+        /// <summary>通背拳 Lv3 B (Chan, 2026-12-28): in a move whose level can't be grabbed, from its first frame to its last.</summary>
+        public bool IgnoresGrabs => State.IsInMove() && Technique!.Level.IgnoreGrabs;
+
         /// <summary>Which hit of the current string this is: 1 for a fresh start, 2 after one chain, and so on. 0 when not in a move.</summary>
         public int StringHit { get; private set; }
 
@@ -1476,9 +1511,26 @@ namespace Shaolin36.Core.Fighters
         /// slot chains into that move (<see cref="ChainInto"/>). Never after a 擒拿 grab: a grab ends the chain.
         /// </summary>
         public bool InChainWindow =>
-            State == FighterState.Recovery
+            (State == FighterState.Recovery || PerfectOpen)
             && (Technique!.HasNext || Technique.Chains && !Technique.IsGrab)
-            && MoveFrame - Technique.StartupFrames - Technique.ActiveFrames < Technique.ChainWindowFrames;
+            && (PerfectOpen || MoveFrame - Technique.StartupFrames - Technique.ActiveFrames < Technique.ChainWindowFrames);
+
+        /// <summary>
+        /// Chan (2026-12-26): a perfect parry or a perfect clash lets this fighter act at once: the parry's own recovery is cut to a
+        /// frame, and the clashing move can be cut into anything from the clash on (<see cref="PerfectOpen"/>). The player only; set by the game.
+        /// </summary>
+        public bool CancelsPerfect { get; set; }
+
+        /// <summary>
+        /// True from a perfect clash won with <see cref="CancelsPerfect"/> until its move is over: any press cuts the rest short, the
+        /// string's next hit, another attack (from its first hit where it doesn't chain), a guard, a step or a 轻功. With no press it plays out as always.
+        /// </summary>
+        public bool PerfectOpen => _perfectOpen && State.IsInMove();
+
+        private bool _perfectOpen;
+
+        /// <summary>This fighter's strike just won a perfect clash (<see cref="PerfectOpen"/>).</summary>
+        public void MarkPerfectClash() => _perfectOpen = CancelsPerfect && State.IsInMove();
 
         /// <summary>
         /// The hit pressing <paramref name="slot"/> would chain into on this tick, or null: in the chain window, the string's own
@@ -1692,7 +1744,7 @@ namespace Shaolin36.Core.Fighters
         /// <summary>True while an attack pressed now is kept for the chain (<see cref="Technique.ChainAt"/>): from the hit's first
         /// hit frame until ChainAt recovery frames have played.</summary>
         public bool KeepsChainPress =>
-            State.IsInMove() && Technique!.ChainAt > 0
+            State.IsInMove() && !PerfectOpen && Technique!.ChainAt > 0
             && (State == FighterState.Active || State == FighterState.Recovery && RecoveryFrame < Technique.ChainAt);
 
         /// <summary>The frame of the recovery the current move is on (0 = its first), or -1 before it.</summary>
@@ -1806,7 +1858,7 @@ namespace Shaolin36.Core.Fighters
         /// level lets you cut (<see cref="LevelEffects.ChannelCancel"/>, 佛心法 Lv2 A: cut before the heal lands, it heals nothing).
         /// </summary>
         public bool InEvadeCancel =>
-            State == FighterState.Recovery && (Technique!.EvadeCancel || InDodgeCancel)
+            PerfectOpen || State == FighterState.Recovery && (Technique!.EvadeCancel || InDodgeCancel)
             || State.IsInMove() && Technique!.Level.ChannelCancel;
 
         /// <summary>
@@ -1985,8 +2037,11 @@ namespace Shaolin36.Core.Fighters
                     return true;
                 }
                 // The string's own button with nothing to chain into waits (its next hit can't be paid for, or it chains by itself).
-                if (input.IsPressed(Slot.Value)) return false;
+                if (input.IsPressed(Slot.Value) && !PerfectOpen) return false;
             }
+
+            // A perfect clash won (Chan, 2026-12-26): whatever didn't chain starts afresh, cutting the move short.
+            if (PerfectOpen && TryFresh(input)) return true;
 
             // 纵云梯 Lv3: a fresh tap of the jump's button in the air starts its double jump (A) or its dive kick (B), once a jump.
             if (IsAirborne && !Technique!.Air && Slot != null && input.IsPressed(Slot.Value))
@@ -2042,7 +2097,12 @@ namespace Shaolin36.Core.Fighters
                 return false;
             }
 
-            if (!CanAct) return false;
+            return CanAct && TryFresh(input);
+        }
+
+        /// <summary>Starts the first pressed button's move that can be used now, from its first hit.</summary>
+        private bool TryFresh(SlotInput input)
+        {
             foreach (var slot in Slots.All)
             {
                 if (!input.IsPressed(slot)) continue;
@@ -2072,6 +2132,20 @@ namespace Shaolin36.Core.Fighters
             // A free move works out of breath, but not a guard nor a ready stance: you'd stand in it with no stamina to get out.
             return (!IsExhausted || technique.StaminaCost == 0 && !technique.IsGuard && !technique.Ready || technique.Level.UsableExhausted)
                 && Qi >= technique.QiCost;
+        }
+
+        /// <summary>Hundredths of a Qi point left over from hits that earn a share of one. Starts at half a point, so the first rounds half up.</summary>
+        private int _qiHundredths = 50;
+
+        /// <summary>
+        /// The whole Qi points in <paramref name="hundredths"/> of a point; what is left over counts toward the next hit, so a
+        /// string of 1.5-point hits (通背拳) gives 2, 1, 2, 1.
+        /// </summary>
+        internal int WholeQi(int hundredths)
+        {
+            int all = _qiHundredths + hundredths;
+            _qiHundredths = all % 100;
+            return all / 100;
         }
 
         /// <summary>
@@ -2231,6 +2305,9 @@ namespace Shaolin36.Core.Fighters
         {
             if (!state.IsStunned()) throw new ArgumentException($"{state} is not a stun state", nameof(state));
             if (frames < 1) throw new ArgumentOutOfRangeException(nameof(frames), frames, "a stun lasts at least 1 frame");
+            WasParried = false;
+            if (state != FighterState.Dizzy) StunBreakFrame = -1;
+            StoppedStrikeSide = Technique?.Side ?? HitSide.Middle;
             EndMove();
             EndQuickStep();
             DownFrame = -1;
@@ -2241,6 +2318,18 @@ namespace Shaolin36.Core.Fighters
             _steppingBack = false;
             WallFrame = -1;
         }
+
+        /// <summary>
+        /// Look only: the current stagger is a perfect parry's (<see cref="MarkParried"/>): its arms are flung open off the parry
+        /// ("parried@p"); any other stagger reels like a perfect clash's ("clashed@p").
+        /// </summary>
+        public bool WasParried { get; private set; }
+
+        /// <summary>Look only: which side the move the current stun stopped was struck with (the arm that is thrown the furthest).</summary>
+        public HitSide StoppedStrikeSide { get; private set; }
+
+        /// <summary>The stagger just set is a perfect parry's (<see cref="WasParried"/>).</summary>
+        public void MarkParried() => WasParried = State == FighterState.Stagger;
 
         /// <summary>How many frames the current stun was set for (<see cref="StunFramesLeft"/> counts them down).</summary>
         public int StunTotalFrames { get; private set; }
@@ -2317,12 +2406,16 @@ namespace Shaolin36.Core.Fighters
             AirParent = null;
             MoveTicks = 0;
             // The hit as this fighter's skill levels made it (cheaper, harder, longer reach ...).
+            var before = chained ? Technique : null;
             technique = Loadout.Effective(technique);
+            // 通背拳 1a (Chan, 2026-12-28): the hit after the block winds up quicker than in the usual string.
+            if (before != null && before.NextStartupPct != 100 && before.Next == technique.Id)
+                technique = TechniqueUpgrades.Apply(technique, new[] { new UpgradeEffect("startup_pct", before.NextStartupPct) });
             // The stamina is worked out first (内劲惊天 looks at the Qi before the move pays its own) and paid last (山穷仙境 then
             // turns only the Qi left over into stamina).
             int stamina = StaminaCostOf(technique);
             Qi -= technique.QiCost;
-            Empowered = technique.CanEmpower && Qi >= technique.EmpowerQi;
+            Empowered = technique.AlwaysEmpowered || technique.CanEmpower && Qi >= technique.EmpowerQi;
             if (Empowered) Qi -= technique.EmpowerQi;
             LoseStamina(stamina);
             Technique = technique;
@@ -2330,6 +2423,7 @@ namespace Shaolin36.Core.Fighters
             MoveFrame = 0;
             MoveEndFrame = technique.TotalFrames;
             HitLanded = false;
+            _perfectOpen = false;
             StringHit = 1;
             StringHitsLanded = 0;
             StringConnected = false;
@@ -2443,9 +2537,14 @@ namespace Shaolin36.Core.Fighters
                     // A 易筋经 buff takes hold as its channel ends.
                     if (t.IsBuff && MoveFrame == t.StartupFrames + t.ActiveFrames && !IsDown)
                     {
-                        BuffFramesLeft = t.BuffFrames;
-                        BuffDamagePct = t.BuffDamagePct;
-                        BuffedThisTick = true;
+                        // 通背拳's quick power-up (Chan, 2026-12-28) never cuts a longer or stronger buff short.
+                        if (t.Category == Category.Waigong) StartBuff(t.BuffFrames, t.BuffDamagePct);
+                        else
+                        {
+                            BuffFramesLeft = t.BuffFrames;
+                            BuffDamagePct = t.BuffDamagePct;
+                            BuffedThisTick = true;
+                        }
                         // 易筋经 Lv3 A: stamina back.
                         if (t.Level.BuffStaminaPct > 0) GainStamina((MaxStamina * t.Level.BuffStaminaPct + 50) / 100);
                     }
@@ -2527,6 +2626,7 @@ namespace Shaolin36.Core.Fighters
             MoveFrame = -1;
             MoveEndFrame = -1;
             HitLanded = false;
+            _perfectOpen = false;
             StringHit = 0;
             Empowered = false;
             EscapedHitstun = false;

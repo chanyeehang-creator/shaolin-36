@@ -83,9 +83,9 @@ public class QiIconTests
     {
         // A hit 0.2, a perfect parry or clash 1, a just dodge 0.5; everyone stops at 10.
         Assert.Equal((100, 2, 10, 10, 5), (Rules.QiMax, Rules.QiPerHit, Rules.ParryPerfectQi, Rules.ClashPerfectQi, Rules.JustDodgeQi));
-        // 佛心法 2, 狮吼功 2 (1.5 rounded up), the dive kick 1 (0.5 rounded up), 易筋经 1, 铁砂掌 with Qi 3.
-        Assert.Equal((20, 20, 10, 10, 30), (Book.Find("xianliao_shu")!.QiCost, Book.Find("shihou_gong")!.QiCost,
-            Book.Find("zongyun_ti_dive")!.QiCost, Book.Find("yijinjing")!.QiCost, Book.Find("tiesha_zhang")!.EmpowerQi));
+        // 佛心法 2, 狮吼功 2 (1.5 rounded up), the dive kick 1 (0.5 rounded up), 易筋经 1, 铁砂掌 2.
+        Assert.Equal((20, 20, 10, 10, 20), (Book.Find("xianliao_shu")!.QiCost, Book.Find("shihou_gong")!.QiCost,
+            Book.Find("zongyun_ti_dive")!.QiCost, Book.Find("yijinjing")!.QiCost, Book.Find("tiesha_zhang")!.QiCost));
         // Every cost is whole icons: only full icons are spent.
         Assert.All(Book.All, t => Assert.Equal(0, t.QiCost % QiIcons.Tenths));
         Assert.All(Book.All, t => Assert.Equal(0, t.EmpowerQi % QiIcons.Tenths));

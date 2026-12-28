@@ -341,6 +341,7 @@ public partial class Mannequin : Node3D
         AimGuard(lockOn);
         AimHead(lookAt, _tracker.HeadLock);
         ApplyGrip(pose);
+        if (Model != null) Model.MatchHero = f.State.IsInMove() && !f.IsDown && !f.Technique!.EnemyOnly;
         if (Model != null && Model.Visible) Model.Follow(this, pose, LastFooting.plantFeet, LastFooting.restOnFloor);
     }
 

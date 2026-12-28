@@ -38,8 +38,16 @@ public partial class Arena
     /// <summary>The practice opponent's Qi at the start (null: the rules' own), for a shot of a Qi strike.</summary>
     internal int? ShotFoeQi { get; set; }
 
+    /// <summary>A film's or the camera studio's fighters start with the Qi their given move costs (铁砂掌), so it comes out.</summary>
+    internal int? ShotQi { get; private set; }
+    internal int? ShotFoeMoveQi { get; private set; }
+
     /// <summary>The model the opponent wears whatever style it fights with (a new enemy, before the sheets have his row).</summary>
     internal string? ShotFoeTier { get; set; }
+
+    /// <summary>A camera that follows the fight, for pictures and speed tests: where it is, what it looks at and its field of view,
+    /// from where you stand, where the opponent stands, the way from you to them and your right. Null: the game's.</summary>
+    internal Func<Vector3, Vector3, Vector3, Vector3, (Vector3 Eye, Vector3 Look, float Fov)>? ShotView { get; set; }
 
     /// <summary>The camera beside the two fighters, both whole in the picture, instead of behind you (the line-up shots).</summary>
     internal bool ShotSideOn { get; set; }
@@ -156,6 +164,7 @@ public partial class Arena
         if (staminaLost > 0) you.LoseStamina(staminaLost);
         // Run dry, some breath is back but not enough: the stroke shows hollow, as while exhausted in play.
         if (you.IsExhausted) you.GainStamina(you.MaxStamina / 4);
+        you.LoseQi(you.Qi);
         if (qi > 0) you.GainQi(qi);
         if (foeHpLost > 0) foe.TakeHit(foeHpLost, 0);
         if (foeStunLost > 0) foe.TakeStunDamage(foeStunLost);
@@ -185,10 +194,17 @@ public partial class Arena
     /// The practice arena against <paramref name="brainId"/> (brains.csv), the 3D models on; <paramref name="put"/>: a move put
     /// on one of your buttons first; <paramref name="foePut"/>: one on the opponent's.
     /// </summary>
+    /// <summary>A scene is being filmed: the practice opponent keeps the moves the scene gives it.</summary>
+    internal bool ShotFilming;
+
     internal void ShotPractice(string brainId, (Slot slot, string id)? put = null, (Slot slot, string id)? foePut = null)
     {
+        ShotFilming = true;
         if (put is { } p) _playerLoadout.Assign(p.slot, Find(p.id));
         if (foePut is { } q) _dummyLoadout.Assign(q.slot, Find(q.id));
+        static int? Needed(int cost) => cost > 0 ? cost : null;
+        ShotQi = put is { } mine ? Needed(Find(mine.id).QiCost) : null;
+        ShotFoeMoveQi = foePut is { } its ? Needed(Find(its.id).QiCost) : null;
         if (_runMode) ToggleRunMode();
         int at = -1;
         for (int i = 0; i < _brains.Styles.Count; i++)

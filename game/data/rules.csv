@@ -17,12 +17,12 @@ clash_recoil_frames,14,Same weight: both recoil this long
 clash_recoil_stamina,5,Same weight: both lose this much stamina
 clash_lose_stagger,24,Lighter move: its owner is staggered this long
 clash_lose_stamina,8,Lighter move: its owner loses this much stamina
-clash_perfect_stagger,40,Perfect clash: the target is staggered this long. The striker doesn't flinch (Chan): its move carries on through its hit and recovery (no damage) and can chain its string's next hit
+clash_perfect_stagger,40,Perfect clash: the target is staggered this long. The striker doesn't flinch (Chan): its move carries on through its hit and recovery (no damage); the player can cut it into anything at once (Chan 2026-12-26)
 clash_perfect_qi,1,Perfect clash: the striker gains this many Qi icons
 clash_recoil_push,25,Same weight: each fighter is pushed back this many cm (a real reset: 110 cm apart becomes 160)
 parry_recovery,5,Parry: after a block the defender recovers in this many frames (Chan's balance patch: was 8)
-parry_perfect_recovery,4,Perfect parry: the defender recovers in this many frames
-parry_perfect_stagger,30,Perfect parry: the attacker is staggered this long
+parry_perfect_recovery,4,Perfect parry: the defender recovers in this many frames (the player can act at once: Chan 2026-12-26)
+parry_perfect_stagger,40,Perfect parry: the attacker is staggered this long (Chan 2026-12-26: as long as a perfect clash's so a follow-up lands; was 30)
 parry_perfect_drain,15,Perfect parry: the attacker loses this much stamina (the defender's parry cost is refunded). An enemy has no stamina: it loses stun_perfect_parry stun instead
 parry_perfect_qi,1,Perfect parry: the defender gains this many Qi icons
 parry_guard_hold,30,少林柔掌 (look only): after a plain block the guard holds with its hands swapped this many frames (0.5 s) unless you walk or act; press it again meanwhile and it keeps the hands as they are, and the next block swaps them back (Chan)
@@ -126,3 +126,6 @@ stun_perfect_parry,40,Stun an enemy loses when you parry its strike perfectly (�
 stun_perfect_clash,40,Stun an enemy loses when your strike meets its move in a perfect clash (Chan: raised from 30, Dec 2026)
 stun_clash_recoil,10,Stun an enemy loses in a same-weight clash where both bounce off (instead of clash_recoil_stamina; Chan: raised from 5, Dec 2026)
 stun_clash_lost,15,Stun an enemy loses when its lighter move loses a clash (instead of clash_lose_stamina; Chan: raised from 8, Dec 2026). Broken through, it also takes the winning hit's own stun
+stun_grab_pct,0,A grab's stun in % of what its weight would take (Chan 2026-12-25: 0. A grab is strong enough already; the 窍门 擒王震魄 gives it stun)
+height_triangle,1,Chan's height triangle (2026-12-25): from the wind-up to the last hit frame a 下路 strike slips a 上路 one (no Qi for it); a 中路 strike blocks a 下路 one from the front; a 上路 strike has hyper armor against a 中路 one. Never in recovery. Everyone's physical strikes; not grabs or pure energy. 1 = on; 0 = off
+height_stagger,24,Frames (0.4 s) a 上路 strike staggers a fighter caught in the wind-up or hit frames of a 中路 one: through poise; not through hyper armor

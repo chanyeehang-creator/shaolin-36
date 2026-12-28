@@ -55,11 +55,13 @@ public class SoundSheetTests
         var sheet = RealSheet();
         var asRecorded = new[] { "finisher", "lianqi", "lianqi_buff", "lianqi_heal", "shihou_gong", "jog_steps", "run_steps",
             "perfect_clash", "stun_break" }; // and (Chan, Dec 2026) the perfect clash and the stun break
-        Assert.All(sheet.All.Where(f => !f.Id.StartsWith("music_") && !asRecorded.Contains(f.Id)), f => Assert.Equal(2, f.PitchSemitones));
+        Assert.All(sheet.All.Where(f => !f.Id.StartsWith("music_") && !asRecorded.Contains(f.Id) && !SoundSheet.Menus.Contains(f.Id)), f => Assert.Equal(2, f.PitchSemitones));
         Assert.All(asRecorded, id => Assert.Equal(0, sheet.Of(id).Single().PitchSemitones));
         Assert.Equal(0, sheet.Of(SoundSheet.MusicFight).Single().PitchSemitones);
         Assert.Equal(0, sheet.Of(SoundSheet.MusicFightDeep).Single().PitchSemitones);
         Assert.Equal(0, sheet.Of(SoundSheet.MusicTitle).Single().PitchSemitones);   // the opening theme (Chan, 2026-12-22)
+        // The menus' (Chan's sound brief, 2026-12-25): each has its row; the ones heard most vary by 1, the others not at all.
+        Assert.All(SoundSheet.Menus, id => Assert.Equal(id is "ui_move" or "ui_back" or "ui_page" ? 1 : 0, sheet.Of(id).Single().PitchSemitones));
         Assert.Equal(1.0, SoundFile.SpeedOf(0), 6);
         Assert.Equal(2.0, SoundFile.SpeedOf(12), 6);   // an octave up: twice as fast
         Assert.InRange(SoundFile.SpeedOf(2), 1.12, 1.123);
@@ -98,8 +100,9 @@ public class SoundSheetTests
         Assert.Equal("sfx/perfect_clash.mp3", sheet.Of(SoundSheet.PerfectClash).Single().File);
         // (Chan's playtest, 2026-12-23: the stun break and the finisher swapped recordings.)
         Assert.Equal("sfx/finisher.mp3", sheet.Of(SoundSheet.StunBreak).Single().File);
-        // The stun break's quick slowdown: 12 ticks at a third of the speed (0.6 s), after its freeze.
-        Assert.Equal((12, 33), (feel[FeelEvent.StunBreak].SlowFrames, feel[FeelEvent.StunBreak].SlowPct));
+        // The stun break's slowdown (Chan, 2026-12-26: the reel moves through it, so hardly a freeze): 20 ticks at a third of the speed.
+        Assert.True(feel[FeelEvent.StunBreak].HitStopFrames <= 5);
+        Assert.Equal((20, 33), (feel[FeelEvent.StunBreak].SlowFrames, feel[FeelEvent.StunBreak].SlowPct));
     }
 
     [Fact]

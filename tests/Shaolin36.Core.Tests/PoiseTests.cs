@@ -120,12 +120,12 @@ public class PoiseTests
     [Fact]
     public void A_hit_that_leaves_poise_doesnt_interrupt_their_move()
     {
-        // Their 铁砂掌 winds up 36 frames; your jab lands on its frame 13, before its clash window.
-        var d = Vs(2, 110, With((Slot.Square, "luohan_quan_1")), With((Slot.Triangle, "tiesha_zhang")));
+        // Their 打穴冲指 winds up 30 frames; your jab lands on its frame 13, before its clash window.
+        var d = Vs(2, 110, With((Slot.Square, "luohan_quan_1")), With((Slot.Triangle, "fengxue")));
         var hits = Run(d, 14, At(0, Slot.Square), At(0, Slot.Triangle));
         var jab = Assert.Single(hits);
         Assert.True(jab.PoiseHeld);
-        Assert.Equal("tiesha_zhang", d.Two.Technique?.Id);
+        Assert.Equal("fengxue", d.Two.Technique?.Id);
         Assert.Equal(FighterState.Startup, d.Two.State);
     }
 
@@ -165,7 +165,7 @@ public class PoiseTests
     [Fact]
     public void The_stumble_puts_them_in_hitstun_with_the_stumble_pose_flag()
     {
-        var d = Vs(2, 110, With((Slot.Triangle, "tiesha_zhang"))); // heavy: 4 poise in one hit
+        var d = Vs(2, 110, With((Slot.Triangle, "tiesha_zhang")), oneQi: 20); // heavy: 4 poise in one hit
         var hit = Assert.Single(Run(d, 40, At(0, Slot.Triangle)));
         Assert.True(hit.Stumbled);
         Assert.Equal(FighterState.Hitstun, d.Two.State);
@@ -178,7 +178,7 @@ public class PoiseTests
     [Fact]
     public void A_heavy_hit_breaks_a_heavy_enemys_poise_at_once()
     {
-        var d = Vs(4, 110, With((Slot.Triangle, "tiesha_zhang")));
+        var d = Vs(4, 110, With((Slot.Triangle, "tiesha_zhang")), oneQi: 20);
         var hit = Assert.Single(Run(d, 40, At(0, Slot.Triangle)));
         Assert.True(hit.Stumbled);
         Assert.Equal(0, hit.KnockbackCm);
@@ -187,7 +187,7 @@ public class PoiseTests
     [Fact]
     public void With_no_poise_every_hit_reacts_as_before()
     {
-        var d = Vs(0, 110, With((Slot.Triangle, "tiesha_zhang")));
+        var d = Vs(0, 110, With((Slot.Triangle, "tiesha_zhang")), oneQi: 20);
         var hit = Assert.Single(Run(d, 40, At(0, Slot.Triangle)));
         Assert.False(hit.PoiseHeld);
         Assert.False(hit.Stumbled);
@@ -201,7 +201,7 @@ public class PoiseTests
     [Fact]
     public void Broken_poise_fills_up_after_thirty_free_frames()
     {
-        var d = Vs(2, 110, With((Slot.Triangle, "tiesha_zhang")));
+        var d = Vs(2, 110, With((Slot.Triangle, "tiesha_zhang")), oneQi: 20);
         Run(d, 40, At(0, Slot.Triangle));
         Assert.True(d.Two.PoiseBroken);
         // Still reeling: nothing counts yet.
@@ -241,9 +241,9 @@ public class PoiseTests
     [Fact]
     public void Hits_on_hyper_armor_take_no_poise()
     {
-        // Their Qi 铁砂掌 has hyper armor through its wind-up.
+        // Their 铁砂掌 has hyper armor through its wind-up.
         var palm = T("tiesha_zhang");
-        var d = Vs(2, 110, With((Slot.Square, "luohan_quan_1")), With((Slot.Triangle, "tiesha_zhang")), twoQi: palm.EmpowerQi);
+        var d = Vs(2, 110, With((Slot.Square, "luohan_quan_1")), With((Slot.Triangle, "tiesha_zhang")), twoQi: palm.QiCost);
         var jab = Assert.Single(Run(d, 14, At(0, Slot.Square), At(0, Slot.Triangle)));
         Assert.True(jab.DefenderArmored);
         Assert.False(jab.PoiseHeld); // the armor held it, not the poise

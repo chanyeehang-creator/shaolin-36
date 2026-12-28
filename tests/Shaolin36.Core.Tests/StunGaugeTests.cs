@@ -86,7 +86,8 @@ public class StunGaugeTests
         Assert.Equal(70, Rules.StunOf(T("tiesha_zhang")));   // heavy
         Assert.Equal(70, Rules.StunOf(T("shihou_gong")));    // energy
         Assert.Equal(40, Rules.StunOf(T("huxing_quan_1")));  // medium
-        Assert.Equal(40, Rules.StunOf(T("qinna_shou")));     // the throw, medium
+        Assert.Equal(0, Rules.StunOf(T("qinna_shou")));      // a grab: none (Chan, 2026-12-25)
+        Assert.Equal(40, Rules.StunOf(T("qinna_shou"), 100)); // with 擒王震魄 (窍门), as a medium hit
     }
 
     [Fact]
@@ -121,7 +122,9 @@ public class StunGaugeTests
     {
         var text = File.ReadAllText(GameDataTests.SheetPath("techniques.csv"));
         var row = text.Split('\n').First(l => l.StartsWith("timed_parry,"));
-        var bad = text.Replace(row, row.TrimEnd('\r') + "15"); // stun is the last column
+        var cells = row.TrimEnd('\r').Split(',');
+        cells[Array.IndexOf(text.Split('\n').First(l => l.StartsWith("id,name")).TrimEnd('\r').Split(','), "stun")] = "15";
+        var bad = text.Replace(row, string.Join(",", cells));
         var r = TechniqueCsv.Parse(bad);
         Assert.Contains(r.Errors, e => e.Contains("timed_parry") && e.Contains("'stun'"));
     }
@@ -131,12 +134,12 @@ public class StunGaugeTests
     [Fact]
     public void An_enemy_has_no_stamina_its_moves_are_free_and_it_never_tires()
     {
-        var palm = With((Slot.Square, "tiesha_zhang"));
+        var palm = With((Slot.Square, "fengxue"));
         var d = Fight(apart: 600, enemy: palm); // out of reach: every palm misses
         Assert.True(d.Two.HasStunGauge);
         Assert.False(d.Two.UsesStamina);
         Assert.Equal(100, d.Two.StunGauge);
-        // Ten 铁砂掌 in a row (20 stamina each, more than any stamina bar holds without a rest): all of them start.
+        // Ten 打穴冲指 in a row (25 stamina each, more than any stamina bar holds without a rest): all of them start.
         int palms = 0;
         for (int i = 0; i < 2000 && palms < 10; i++)
         {
@@ -394,10 +397,23 @@ public class StunGaugeTests
     }
 
     [Fact]
+    public void A_grab_takes_no_stun_without_the_knack()
+    {
+        foreach (var grab in new[] { "qinna_shou", "longzhua_shou" })
+        {
+            var d = new Duel(Rules, With((Slot.R2, grab)), new Loadout(Book), 0, 95, FighterStats.FromRules(Rules, 0), FighterStats.Enemy(300, 300, 100, 100, 0));
+            for (int i = 0; i < 160; i++) d.Step(i == 0 || i % 12 == 0 && d.One.IsHolding ? P(Slot.R2) : None, None);
+            Assert.True(d.Two.Hp < 300, grab);
+            Assert.Equal(100, d.Two.StunGauge);
+        }
+    }
+
+    [Fact]
     public void Thrown_down_by_the_hit_that_empties_it_the_dizzy_runs_on_the_floor_and_it_rises_by_itself_still_dizzy()
     {
-        // The 小擒拿手 throw takes 40: a gauge of 40 breaks on it, and the throw knocks it down.
+        // With 擒王震魄 (窍门) the 小擒拿手 throw takes 40: a gauge of 40 breaks on it, and the throw knocks it down.
         var d = Fight(apart: 95, stun: 40);
+        d.One.Loadout.AddKnack(KnackCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("knacks.csv"))).Sheet!.Find(KnackIds.QinlongZhenpo)!);
         var caught = YouHit(d, Slot.R2);
         Assert.Equal(GrabPhase.Caught, caught.Grab);
         while (d.Two.State == FighterState.Grabbed) d.Step(None, P(Slot.Square));

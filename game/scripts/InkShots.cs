@@ -16,7 +16,7 @@ namespace Shaolin36.Game;
 /// every frame from its frozen one until the mark is gone, and what it covers of the screen. scripts/ink_strips.py makes the strips and
 /// GIFs. A film's name: strike_place, and _ink (the page held inverted) or _side (seen from the side); a part of a name films all it is in.
 /// "--ink-shots &lt;folder&gt; repeat" lands one move on the training dummy over and over instead: every hit must show as much ink as the first.
-/// A developer tool.
+/// Each film also keeps a frame-by-frame trace.csv. A developer tool.
 /// </summary>
 public partial class InkShots : Node
 {
@@ -66,6 +66,33 @@ public partial class InkShots : Node
             GetTree().Quit(await AfterHit("dizzy") & await AfterHit("tough") & await AfterHit("stand") & await AfterHit("walk") ? 0 : 1);
             return;
         }
+        if (_only.Contains("stagger"))
+        {
+            // (one enemy at a time if named, so a few can be filmed side by side)
+            var foes = new[] { "easy", "thin", "medium", "skillful", "boss" };
+            bool all = true;
+            foreach (var foe in foes.Where(f => !foes.Any(_only.Contains) || _only.Contains(f)))
+                all &= await Staggered(foe, true) & await Staggered(foe, false);
+            GetTree().Quit(all ? 0 : 1);
+            return;
+        }
+        if (_only.Contains("boss_camera"))
+        {
+            if (_only.Contains("run") || _only.Contains("practice"))
+            {
+                try { await FilmBossRun(_only.Contains("run")); }
+                catch (Exception e) { GD.PushError($"boss_camera: {e}"); }
+            }
+            else await FilmBossCamera(_only.Contains("summit"), _only.Contains("fight"), _only.Contains("perf"));
+            GetTree().Quit();
+            return;
+        }
+        if (_only.Any(o => o.StartsWith("move:")))
+        {
+            foreach (var o in _only.Where(o => o.StartsWith("move:"))) await FilmMove(o.Substring(5));
+            GetTree().Quit();
+            return;
+        }
         if (_only.Contains("last_block"))
         {
             GetTree().Quit(await LastBlock("timed_parry") & await LastBlock("yingqi_gong") ? 0 : 1);
@@ -112,6 +139,7 @@ public partial class InkShots : Node
         };
         _view.AddChild(arena);
         arena.ReduceFlashing = false;
+        arena.DramaticCamera = arena.BossCamera = false;
         arena.ShotSideOn = side;
         arena.ShotPractice(strike.Foe, strike.Parry > 0 ? (Slot.L1, "timed_parry") : null);
         arena.ShotGlyphs ??= GlyphSet.Keyboard;
@@ -144,13 +172,16 @@ public partial class InkShots : Node
         var shots = new List<Image> { Grab() };
         double covered = await Covers(arena);
         int frozen = arena.ShotClock.FrozenFor;
+        var trace = new List<string> { "tick,frozen,shown,cam_x,cam_y,cam_z,music,foe_x,foe_z", arena.ShotTrace };
         for (int i = 0; i < frozen + tail; i++)
         {
             await Frames(1);
             shots.Add(Grab());
+            trace.Add(arena.ShotTrace);
         }
         var folder = System.IO.Path.Combine(_folder, name);
         System.IO.Directory.CreateDirectory(folder);
+        System.IO.File.WriteAllLines(System.IO.Path.Combine(folder, "trace.csv"), trace);
         await Task.Run(() => Parallel.For(0, shots.Count, new ParallelOptions { MaxDegreeOfParallelism = 3 }, i => shots[i].SavePng(System.IO.Path.Combine(folder, $"{i:000}.png"))));
         System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "film.json"), $"{{\"event\": \"{was}\", \"frozen\": {frozen}, \"tail\": {tail}, \"covered\": {covered.ToString(System.Globalization.CultureInfo.InvariantCulture)}}}");
         GD.Print($"ink-shots: {name}: {was}, {frozen} frozen frames, {covered:0.00}% of the screen");
@@ -182,9 +213,9 @@ public partial class InkShots : Node
         ("dodge_side", FeelEvent.JustDodge, "novice", "qinggong_dash", "luohan_quan_1", -8, 105, 0),
         ("wall", FeelEvent.Wall, "novice", "huxing_quan_1", "", 0, 105, 0),
         ("wall_you", FeelEvent.Wall, "monk", "", "huxing_quan_1", 0, 105, 0),
-        ("near_back", FeelEvent.HeavyHit, "novice", "tiesha_zhang", "", 0, 100, 0),
-        ("near_side", FeelEvent.HeavyHit, "novice", "tiesha_zhang", "", 0, 100, 0),
-        ("near_corner", FeelEvent.HeavyHit, "novice", "tiesha_zhang", "", 0, 100, 0),
+        ("near_back", FeelEvent.EmpoweredHit, "novice", "tiesha_zhang", "", 0, 100, 0),
+        ("near_side", FeelEvent.EmpoweredHit, "novice", "tiesha_zhang", "", 0, 100, 0),
+        ("near_corner", FeelEvent.EmpoweredHit, "novice", "tiesha_zhang", "", 0, 100, 0),
         ("stun_corner", FeelEvent.StunBreak, "novice", "luohan_quan_1", "", 0, 100, 0),
         ("energy", FeelEvent.EnergyCancel, "monk", "shihou_gong", "shihou_gong", 0, 190, 100),
     };
@@ -293,6 +324,217 @@ public partial class InkShots : Node
         arena.QueueFree();
         await Frames(2);
         return hit;
+    }
+
+    /// <summary>("boss_camera" run | practice) The boss camera where the game turns it on and off: a run's mini boss and boss, won and walked out of, F12, and practice by hand.</summary>
+    private async Task FilmBossRun(bool run)
+    {
+        string folder = System.IO.Path.Combine(_folder, "boss_run");
+        System.IO.Directory.CreateDirectory(folder);
+        var arena = _makeArena();
+        arena.Script = _ => ShotInput.None;
+        _view.AddChild(arena);
+        arena.DramaticCamera = false;
+        arena.BossCamera = true;
+        void Shot(string name)
+        {
+            GD.Print($"boss_camera: {name}: {arena.ShotCameraNow}");
+            Grab().SavePng(System.IO.Path.Combine(folder, name + ".png"));
+        }
+        arena.ShotRun();
+        bool common = false, trial = false;
+        for (int i = 0; i < 5000 && run; i++)
+        {
+            await Frames(1);
+            bool fight = arena.ShotRunFighting && !arena.ShotDuel.IsOver;
+            var tier = arena.ShotRunPhase == Shaolin36.Core.Runs.RunPhase.Fight ? arena.ShotChamber().Tier : null;
+            if (fight && !common && tier == Shaolin36.Core.Runs.EnemyTier.Common) { common = true; await Frames(60); Shot("1_common"); }
+            else if (fight && !trial && tier == Shaolin36.Core.Runs.EnemyTier.Miniboss)
+            {
+                trial = true;
+                await Frames(60);
+                Shot("2_miniboss");
+                arena.ShotRunOn(Array.Empty<Shaolin36.Core.Runs.DoorKind>());
+                // The widest step of the camera in a frame on the way back to the camera from above.
+                float jump = 0;
+                var was = arena.ShotCameraAt;
+                for (int n = 0; n < 90; n++)
+                {
+                    await Frames(1);
+                    jump = Math.Max(jump, arena.ShotCameraAt.DistanceTo(was));
+                    was = arena.ShotCameraAt;
+                }
+                GD.Print($"boss_camera: won, {arena.ShotRunPhase}: the camera moved {jump * 100:0} cm in a frame at the most");
+                Shot("3_after_it");
+            }
+            else if (fight && tier == Shaolin36.Core.Runs.EnemyTier.Boss)
+            {
+                await Frames(60);
+                Shot("4_boss");
+                foreach (var name in new[] { "5_f12_dramatic", "6_f12_above", "7_f12_boss" }) { arena.ShotStepCameras(); await Frames(90); Shot(name); }
+                break;
+            }
+            if (i % 8 == 0) arena.ShotRunOn(Array.Empty<Shaolin36.Core.Runs.DoorKind>());
+        }
+        if (run) return;
+        for (int bout = 1; bout <= 2; bout++) { arena.ShotHandPractice(); await Frames(60); Shot($"8_practice_{bout}"); }
+    }
+
+    /// <summary>
+    /// ("boss_camera" [summit] [fight | perf]) The boss camera (Chan, 2026-12-26): pictures with the two apart by less and less and by the walls;
+    /// "fight": a fight between two 方丈 brains, a picture every 40 frames, and every frame checked: both in the picture, how fast it
+    /// swings; "perf": what a frame costs the graphics chip, from above, far and near.
+    /// </summary>
+    private async Task FilmBossCamera(bool summit, bool fight, bool perf)
+    {
+        var arena = _makeArena();
+        arena.Script = _ => ShotInput.None;
+        _view.AddChild(arena);
+        arena.ReduceFlashing = false;
+        arena.DramaticCamera = false;
+        arena.BossCamera = true;
+        arena.ShotPractice("master");
+        arena.ShotGlyphs ??= GlyphSet.Keyboard;
+        arena.ShotBuildRoom(summit ? ChamberRoom.RoomKind.Summit : ChamberRoom.RoomKind.BuddhaHall, big: true);
+        string folder = System.IO.Path.Combine(_folder, "boss_" + (summit ? "summit" : "hall") + (fight ? "_fight" : ""));
+        System.IO.Directory.CreateDirectory(folder);
+        if (perf)
+        {
+            var rid = arena.GetViewport().GetViewportRid();
+            RenderingServer.ViewportSetMeasureRenderTime(rid, true);
+            var costs = new List<string>();
+            foreach (var (name, gap, boss) in new[] { ("above", 110, false), ("far", 450, true), ("near", 110, true) })
+            {
+                arena.BossCamera = boss;
+                arena.ShotStand((-gap / 2, 0), (gap - gap / 2, 0));
+                await Frames(40);
+                double sum = 0;
+                for (int i = 0; i < 60; i++)
+                {
+                    await Frames(1);
+                    sum += RenderingServer.ViewportGetMeasuredRenderTimeGpu(rid);
+                }
+                costs.Add($"{name} {sum / 60:0.0}");
+            }
+            GD.Print($"boss_camera: GPU ms a frame at {arena.GetViewport().GetVisibleRect().Size}: {string.Join(", ", costs)}");
+            return;
+        }
+        if (!fight)
+        {
+            foreach (var (name, you, foe) in new[]
+            {
+                ("1_600", (-300, 0), (300, 0)), ("2_300_start", (-150, 0), (150, 0)), ("3_200", (-100, 0), (100, 0)), ("4_100", (-50, 0), (50, 0)),
+                ("5_back_to_wall", (-690, 0), (-590, 0)), ("6_boss_to_wall", (590, 0), (690, 0)), ("7_wall_at_the_camera", (-50, 680), (50, 680)),
+                ("8_corner", (-690, 690), (-600, 600)), ("9_across", (-690, -690), (690, 690)),
+            })
+            {
+                arena.ShotStand(you, foe);
+                await Frames(20);
+                Grab().SavePng(System.IO.Path.Combine(folder, name + ".png"));
+            }
+            return;
+        }
+        arena.ShotBrainFight(7);
+        int frames = 0, lost = 0, edge = 0;
+        float fastest = 0;
+        var last = Vector3.Zero;
+        var worst = "";
+        for (; frames < 2400 && !arena.ShotDuel.IsOver; frames++)
+        {
+            await Frames(1);
+            foreach (var side in new[] { Core.Combat.Side.One, Core.Combat.Side.Two })
+            {
+                var chest = arena.ShotInPicture(side, 1.2f);
+                var head = arena.ShotInPicture(side, 1.75f);
+                bool Out(Vector2? p) => p is not { } q || q.X < 0 || q.X > 1 || q.Y < 0 || q.Y > 1;
+                if (Out(chest)) { lost++; if (worst == "") worst = $"frame {frames} {side} {chest}, {arena.ShotDuel.DistanceCm} cm apart"; }
+                else if (Out(head)) edge++;
+            }
+            var way = (arena.ShotCameraAt - (arena.ShotFloor(Core.Combat.Side.One) + arena.ShotFloor(Core.Combat.Side.Two)) / 2) with { Y = 0 };
+            if (frames > 0) fastest = Math.Max(fastest, Mathf.RadToDeg(way.AngleTo(last)) * 60);
+            last = way;
+            if (frames % 40 == 0) Grab().SavePng(System.IO.Path.Combine(folder, $"{frames:0000}_{arena.ShotDuel.DistanceCm}cm.png"));
+        }
+        GD.Print($"boss_camera: {(summit ? "summit" : "hall")}: {frames} frames, chest out of the picture {lost} times ({worst}), head cut {edge}, fastest swing {fastest:0} degrees a second");
+    }
+
+    /// <summary>("move:&lt;id&gt;") One move of yours (an enemy's own: npc_) from the side, a picture every 3rd frame: where it moves and where it stands (Chan, 2026-12-26).
+    /// "move:&lt;id&gt;:&lt;cm&gt;" starts that far apart (160) and keeps pressing, so the whole string plays; ":AABA" adds those levels, ":forward" or ":back" holds the stick for the first press.</summary>
+    private async Task FilmMove(string id)
+    {
+        var parts = id.Split(':');
+        id = parts[0];
+        bool mash = parts.Length > 1;
+        int half = mash ? int.Parse(parts[1]) / 2 : 80;
+        var arena = _makeArena();
+        bool theirs = id.StartsWith("npc_");
+        var press = SlotInput.Press(Slot.Triangle);
+        var stick = parts.Length < 4 ? MoveInput.None : parts[3] == "forward" ? MoveInput.WalkForward : MoveInput.WalkBack;
+        string levels = parts.Length > 2 ? parts[2] : "";
+        arena.Script = d => new ShotInput(!theirs && (d.Tick == 20 || (mash && d.Tick > 20 && d.Tick < (levels.Length > 3 ? 160 : 110) && d.Tick % 2 == 0)) ? press : SlotInput.None, d.Tick == 20 ? stick : MoveInput.None, theirs && d.Tick == 20 ? press : SlotInput.None, MoveInput.None);
+        _view.AddChild(arena);
+        arena.ShotSideOn = true;
+        arena.ShotPractice("dummy", theirs ? null : (Slot.Triangle, id), theirs ? (Slot.Triangle, id) : null);
+        if (levels.Length > 0) { arena.ShotLevels(id, levels); arena.ShotPractice("dummy", (Slot.Triangle, id)); }
+        arena.ShotStand((-half, 0), (half, 0));
+        var me = arena.ShotDuel[theirs ? Side.Two : Side.One];
+        for (int i = 0; i < 60 && !me.State.IsInMove(); i++) await Frames(1);
+        string folder = System.IO.Path.Combine(_folder, "move_" + id + (levels.Length > 0 ? "_" + levels + (parts.Length > 3 ? "_" + parts[3] : "") : ""));
+        System.IO.Directory.CreateDirectory(folder);
+        int shown = 0;
+        string playing = "";
+        for (int i = 0; i < (mash ? 600 : 160) && me.State.IsInMove(); i++)
+        {
+            if (me.Technique!.Id != playing) (playing, shown) = (me.Technique.Id, 0);
+            if (me.MoveFrame >= shown)
+            {
+                Grab().SavePng(System.IO.Path.Combine(folder, $"{(mash ? playing + "." : "")}{me.MoveFrame:000}.{me.State}.{me.Position.X / FloorPoint.UnitsPerCm}.png"));
+                shown = me.MoveFrame + 3;
+            }
+            await Frames(1);
+        }
+        GD.Print($"ink-shots: move: {id}: {arena.ShotDuel.Hits.Count} hit(s)");
+        arena.QueueFree();
+        await Frames(2);
+    }
+
+    /// <summary>
+    /// ("stagger" [foe]) A foe's own stance and look, perfectly parried or perfectly clashed (Chan, 2026-12-26), from the side: a picture every
+    /// 4th frame from the moment until it stands in its stance again.
+    /// </summary>
+    private async Task<bool> Staggered(string foe, bool parried)
+    {
+        string mine = parried ? "timed_parry" : "luohan_quan_1", theirs = parried ? "luohan_quan_1" : "tiesha_zhang", what = (parried ? "parried_" : "clashed_") + foe;
+        for (int press = parried ? 0 : 10; press < 30; press++)
+        {
+            var arena = _makeArena();
+            int at = 34 + press;
+            arena.Script = d => new ShotInput(d.Tick == at ? SlotInput.Press(Slot.Triangle) : SlotInput.None, MoveInput.None,
+                d.Tick == 30 ? SlotInput.Press(Slot.Triangle) : SlotInput.None, MoveInput.None);
+            _view.AddChild(arena);
+            arena.ShotFoeTier = foe;
+            arena.ShotSideOn = true;
+            arena.ShotPractice("dummy", (Slot.Triangle, mine), (Slot.Triangle, theirs));
+            arena.ShotStand((-50, 0), (50, 0));
+            for (int i = 0; i < 130 && arena.ShotDuel.Two.State != FighterState.Stagger && arena.ShotDuel.Hits.Count == 0; i++) await Frames(1);
+            bool came = arena.ShotDuel.Two.State == FighterState.Stagger && arena.ShotDuel.Two.WasParried == parried;
+            if (came)
+            {
+                string folder = System.IO.Path.Combine(_folder, what);
+                System.IO.Directory.CreateDirectory(folder);
+                for (int i = 0; i < 76; i++)
+                {
+                    if (i % 4 == 0) Grab().SavePng(System.IO.Path.Combine(folder, $"{i:000}.{arena.ShotDuel.Two.State}.png"));
+                    await Frames(1);
+                }
+                GD.Print($"ink-shots: stagger: {what}: pressed {press} on");
+            }
+            arena.QueueFree();
+            await Frames(2);
+            if (came) return true;
+        }
+        GD.Print($"ink-shots: stagger: {what}: never came");
+        return false;
     }
 
     /// <summary>("last_block") An opponent on its last HP blocks 铁砂掌 with <paramref name="defence"/>, and the damage that comes through knocks it out: a picture every 8th frame.</summary>
@@ -428,6 +670,7 @@ public partial class InkShots : Node
                 };
                 _view.AddChild(arena);
                 arena.ReduceFlashing = false;
+                arena.DramaticCamera = arena.BossCamera = false;
                 arena.ShotSideOn = side;
                 arena.ShotPractice(e.Foe, e.Mine == "" ? null : (mine, e.Mine), e.Theirs == "" ? null : (mine, e.Theirs));
                 // (another room than the practice one, by its name: moongate, buddhahall, summit)

@@ -169,6 +169,7 @@ namespace Shaolin36.Core.Brains
         private Slot? _planned;                    // the attack (or grab) it decided to go in with, or null while it watches
         private bool _resetting;                   // its own attack is over: backing off to its watch distance before it watches
         private int _backOffFor = int.MinValue;   // the attack (its first tick) the back-off below was decided for
+        private bool _fleeRolled;                  // backing off, it has decided whether to run (BrainStyle.Flee)
         private bool _backingOff;                  // after that attack it backs off (BrainStyle.BackOff)
         private FloorPoint? _foeLastPosition;      // where the other fighter stood on the tick before
         private bool _pauseArmed = true;           // the next time you come in on it in its reach, it pauses
@@ -750,9 +751,16 @@ namespace Shaolin36.Core.Brains
                 if (watch > 0 && distance < watch)
                 {
                     Intent = BrainIntent.BackingOff;
+                    // 鼠头僧 (Chan): runs for it with a quick step back, decided once each time it backs off.
+                    if (Style.Flee > 0 && !_fleeRolled && me.CanQuickStep)
+                    {
+                        _fleeRolled = true;
+                        if (_dice.Chance(Style.Flee)) return new BrainInput(SlotInput.None, MoveInput.Step(StepDirection.Back));
+                    }
                     return Walk(MoveInput.WalkBack);
                 }
                 _resetting = false;
+                _fleeRolled = false;
             }
             if (_circle != 0)
             {
@@ -862,6 +870,8 @@ namespace Shaolin36.Core.Brains
         {
             int reach = Fighter.SizedBy(t.FullReachCm, sizePct);
             if (t.IsGrab || beyond <= 0 || book == null || !t.HasNext) return reach;
+            // An enemy's own slow string (Chan, 2026-12-25) starts only where its first hit lands: no swinging at the air.
+            if (t.EnemyOnly || book.NextOf(t)!.EnemyOnly) return reach;
             int travel = 0, best = reach;
             var hit = t;
             for (int i = 0; hit != null && i < 16; i++)
@@ -1096,11 +1106,12 @@ namespace Shaolin36.Core.Brains
             me.SetPoise(rules.PoiseOf(Style.Poise), rules.PoiseRefillFrames);
         }
 
-        /// <summary>Gives <paramref name="me"/> (this brain's fighter) its style's body size (see <see cref="BrainStyle.Size"/>), at the start of a fight.</summary>
+        /// <summary>Gives <paramref name="me"/> (this brain's fighter) its style's body size and walking speed (see <see cref="BrainStyle.Size"/>, <see cref="BrainStyle.Walk"/>), at the start of a fight.</summary>
         public void SetUpSize(Fighter me)
         {
             if (me == null) throw new ArgumentNullException(nameof(me));
             me.SetSize(Style.Size);
+            me.SetWalk(Style.Walk);
         }
 
         /// <summary>
@@ -1330,7 +1341,7 @@ namespace Shaolin36.Core.Brains
                 if ((beyond >= 0 ? PressReach(t, me.Loadout.Book, beyond, me.SizePct) : me.FullReachCm(t)) < distance) continue;
                 if (t.SealFrames > 0 && foe.IsSealed) continue;
                 if (t.HasNext && me.Loadout.Book?.Find(t.Next)?.CrippleFrames > 0 && foe.IsCrippled) continue;
-                if (empowered == null && t.CanEmpower && me.Qi - t.QiCost >= t.EmpowerQi) empowered = s;
+                if (empowered == null && (t.AlwaysEmpowered || t.CanEmpower && me.Qi - t.QiCost >= t.EmpowerQi)) empowered = s;
                 if (t.Weight >= Weight.Heavy) heavy[heavyCount++] = s;
                 else light[lightCount++] = s;
             }

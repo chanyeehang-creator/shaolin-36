@@ -66,6 +66,9 @@ namespace Shaolin36.Core.Poses
         private Pose? _easeFrom;       // easing back into the stance from this, after a hold
         private int _easeFrame;
 
+        private Pose? _breakFrom;      // the pose the blow that broke the stun gauge caught it in
+        private int _breakFrame = -1;  // the fighter's StunBreakFrame last frame
+
         private MoveTimeline? _return; // still easing back from a hit: the reaction (or the way back from a pose it was held in)
         private Pose? _returnFrom;     // the pose that started from
         private int _returnFrame;      // the frame of it shown last
@@ -248,6 +251,8 @@ namespace Shaolin36.Core.Poses
                 // the new one carries on from the pose shown, as if it had been reached on the frame before.
                 _joinedAt = inMove && _move != null && !ReferenceEquals(f.Technique, _move) && f.MoveFrame > 0 ? f.MoveFrame : 0;
             }
+            if (f.StunBreakFrame >= 0 && (_breakFrame < 0 || f.StunBreakFrame < _breakFrame)) _breakFrom = Last ?? sheet.Stance;
+            _breakFrame = f.StunBreakFrame;
             var guard = GuardPose(f, sheet, fresh);
             var back = Return(f, sheet, guard != null);
             _move = inMove ? f.Technique : null;
@@ -263,6 +268,12 @@ namespace Shaolin36.Core.Poses
         /// <summary>The fighter's pose, the way back from a hit (<paramref name="back"/>) going on under it.</summary>
         private Pose Body(Fighter f, PoseSheet sheet, Pose? back)
         {
+            // The blow that broke its stun gauge has its own reel, on into the head shake (Chan, 2026-12-26).
+            if (f.StunBreakFrame >= 0 && f.State.IsStunned() && f.State != FighterState.Grabbed && !f.IsDown && sheet.HasStunBreak)
+            {
+                _return = null;
+                return sheet.StunBreak(_breakFrom!, f.StunBreakFrame, f.LastHitSide == HitSide.Left);
+            }
             if (back == null) return sheet.PoseAt(f, _entry, _joinedAt, HitReturnFrames);
             // Dizzy next: the reaction sinks on into the slump while the head shake comes in over it.
             if (f.State == FighterState.Dizzy) return sheet.PoseAt(f, back);
@@ -281,9 +292,12 @@ namespace Shaolin36.Core.Poses
                 _return = null;
                 return null;
             }
-            if (f.State == FighterState.Hitstun)
+            if (f.State == FighterState.Hitstun || f.State == FighterState.Stagger)
             {
-                _return = sheet.ReactionLine(f, _entry, HitReturnFrames, out var from, out _returnFrame);
+                Pose from;
+                _return = f.State == FighterState.Hitstun
+                    ? sheet.ReactionLine(f, _entry, HitReturnFrames, out from, out _returnFrame)
+                    : sheet.StaggerLine(f, _entry, HitReturnFrames, out from, out _returnFrame);
                 _returnFrom = from;
                 _returned = 0;
                 return null;
@@ -295,7 +309,7 @@ namespace Shaolin36.Core.Poses
                 return null;
             }
             // Let go of by anything that held one pose to its end (a stumble, a stagger, a recoil, a hold, a dizzy).
-            if (free && _state.IsStunned() && (_state != FighterState.Hitstun || _return == null) && Last != null)
+            if (free && _state.IsStunned() && (_state != FighterState.Hitstun && _state != FighterState.Stagger || _return == null) && Last != null)
             {
                 _return = MoveTimeline.Segment(HitReturnFrames, Array.Empty<MoveKey>(), sheet.Stance);
                 _returnFrom = Last;

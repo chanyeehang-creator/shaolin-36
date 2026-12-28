@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Shaolin36.Core.Combat;
 using Shaolin36.Core.Data;
 
 namespace Shaolin36.Core.Feel
@@ -100,8 +101,14 @@ namespace Shaolin36.Core.Feel
     public sealed class FeelRow
     {
         public FeelRow(FeelEvent @event, int hitStopFrames, int shakeCm, int pushCm, int sparkCm, FeelSound sound, int slowFrames = 0,
-            int slowPct = FeelSheet.DefaultSlowPct)
+            int slowPct = FeelSheet.DefaultSlowPct, int kickCm = 0, int hurtPct = 100, int slowOutFrames = 0, int hushFrames = 0,
+            int hushPct = FeelSheet.DefaultHushPct)
         {
+            KickCm = kickCm;
+            HurtPct = hurtPct;
+            SlowOutFrames = slowOutFrames;
+            HushFrames = hushFrames;
+            HushPct = hushPct;
             SlowFrames = slowFrames;
             SlowPct = slowPct;
             Event = @event;
@@ -139,6 +146,21 @@ namespace Shaolin36.Core.Feel
         /// <see cref="SlowFrames"/> x 100 / SlowPct frames is how long it lasts (15 ticks at 25 = 60 frames, a second).
         /// </summary>
         public int SlowPct { get; }
+
+        /// <summary>How far the camera is knocked along the blow, in centimetres (0 = not at all).</summary>
+        public int KickCm { get; }
+
+        /// <summary>The share of the shake and the kick left when you are the one struck, %.</summary>
+        public int HurtPct { get; }
+
+        /// <summary>Screen frames the game takes to come back up to full speed after a slowdown (0 = at once).</summary>
+        public int SlowOutFrames { get; }
+
+        /// <summary>Screen frames the music is lowered from the strike on, before it comes back (0 = plays on).</summary>
+        public int HushFrames { get; }
+
+        /// <summary>How loud the music stays while it is lowered, % of its own level.</summary>
+        public int HushPct { get; }
     }
 
     /// <summary>The feel sheet (game/data/feel.csv): one row per <see cref="FeelEvent"/>.</summary>
@@ -150,6 +172,13 @@ namespace Shaolin36.Core.Feel
         public const int MaxSpark = 200;
         public const int MaxSlow = 120;
         public const int DefaultSlowPct = 50;
+        public const int MaxKick = 50;
+        public const int MaxSlowOut = 60;
+        public const int MaxHush = 300;
+        public const int DefaultHushPct = 70;
+
+        /// <summary>The optional row for a light strike's hit; without it, it has the "hit" row like a medium one.</summary>
+        public const string LightHitName = "light_hit";
 
         /// <summary>The sheet name of every event, in sheet order.</summary>
         public static readonly IReadOnlyDictionary<string, FeelEvent> EventNames = new Dictionary<string, FeelEvent>(StringComparer.Ordinal)
@@ -179,9 +208,25 @@ namespace Shaolin36.Core.Feel
 
         private readonly Dictionary<FeelEvent, FeelRow> _rows;
 
-        internal FeelSheet(Dictionary<FeelEvent, FeelRow> rows) => _rows = rows;
+        private readonly FeelRow? _lightHit;
+
+        internal FeelSheet(Dictionary<FeelEvent, FeelRow> rows, FeelRow? lightHit = null)
+        {
+            _rows = rows;
+            _lightHit = lightHit;
+        }
 
         public FeelRow this[FeelEvent e] => _rows[e];
+
+        /// <summary>
+        /// The row for <paramref name="hit"/>: its event's, or the light_hit row for a light strike that lands without knocking
+        /// down. (That row's event is still <see cref="FeelEvent.Hit"/>, so its ink and its lean are a hit's.)
+        /// </summary>
+        public FeelRow For(HitEvent hit)
+        {
+            var e = FeelCue.Classify(hit);
+            return e == FeelEvent.Hit && _lightHit != null && hit.Technique.Weight == Weight.Light && !hit.KnockedDown ? _lightHit : _rows[e];
+        }
 
         /// <summary>A sheet with every event at zero: no hit-stop, no effects. Handy for tests and for turning the kit off.</summary>
         public static FeelSheet Silent()
@@ -217,6 +262,8 @@ namespace Shaolin36.Core.Feel
             var errors = new List<string>();
             var rows = new Dictionary<FeelEvent, FeelRow>();
             var lineOf = new Dictionary<FeelEvent, int>();
+            FeelRow? lightHit = null;
+            int lightLine = 0;
             var lines = CsvText.SplitLines(text);
 
             int headerIndex = lines.FindIndex(l => !CsvText.IsBlankOrComment(l));
@@ -243,17 +290,21 @@ namespace Shaolin36.Core.Feel
                 string Cell(string name) => !col.ContainsKey(name) ? string.Empty : col[name] < cells.Count ? cells[col[name]].Trim() : string.Empty;
 
                 var eventName = Cell("event");
-                if (!FeelSheet.EventNames.TryGetValue(eventName, out var e))
+                bool light = eventName == FeelSheet.LightHitName;
+                var e = FeelEvent.Hit;
+                if (!light && !FeelSheet.EventNames.TryGetValue(eventName, out e))
                 {
                     errors.Add($"line {lineNo}: unknown event '{eventName}' (expected one of {string.Join(", ", FeelSheet.EventNames.Keys)})");
                     continue;
                 }
-                if (lineOf.TryGetValue(e, out var first))
+                int first = light ? lightLine : lineOf.TryGetValue(e, out var line) ? line : 0;
+                if (first > 0)
                 {
                     errors.Add($"line {lineNo}: duplicate event '{eventName}' (first on line {first})");
                     continue;
                 }
-                lineOf[e] = lineNo;
+                if (light) lightLine = lineNo;
+                else lineOf[e] = lineNo;
 
                 bool ok = true;
                 int Number(string name, int max)
@@ -281,6 +332,13 @@ namespace Shaolin36.Core.Feel
                     }
                 }
 
+                int Optional(string name, int max, int empty) => Cell(name).Length > 0 ? Number(name, max) : empty;
+                int kick = Optional("kick", FeelSheet.MaxKick, 0);
+                int hurtPct = Optional("hurt_pct", 100, 100);
+                int slowOut = Optional("slow_out", FeelSheet.MaxSlowOut, 0);
+                int hush = Optional("hush", FeelSheet.MaxHush, 0);
+                int hushPct = Optional("hush_pct", 100, FeelSheet.DefaultHushPct);
+
                 var soundRaw = Cell("sound");
                 // perfect_clash, stun_break: the sheet's words may have underscores between them.
                 if (!Enum.TryParse<FeelSound>(soundRaw.Replace("_", ""), true, out var sound) || !Enum.IsDefined(typeof(FeelSound), sound)
@@ -290,7 +348,10 @@ namespace Shaolin36.Core.Feel
                     ok = false;
                 }
 
-                if (ok) rows[e] = new FeelRow(e, hitStop, shake, push, spark, sound, slow, slowPct);
+                if (!ok) continue;
+                var row = new FeelRow(e, hitStop, shake, push, spark, sound, slow, slowPct, kick, hurtPct, slowOut, hush, hushPct);
+                if (light) lightHit = row;
+                else rows[e] = row;
             }
 
             foreach (var pair in FeelSheet.EventNames)
@@ -298,7 +359,7 @@ namespace Shaolin36.Core.Feel
                 if (!lineOf.ContainsKey(pair.Value)) errors.Add($"line {lines.Count}: missing event '{pair.Key}'");
             }
 
-            return new Result(errors.Count == 0 ? new FeelSheet(rows) : null, errors);
+            return new Result(errors.Count == 0 ? new FeelSheet(rows, lightHit) : null, errors);
         }
     }
 }

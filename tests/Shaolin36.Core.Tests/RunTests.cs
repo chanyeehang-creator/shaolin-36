@@ -92,7 +92,7 @@ public class RunTests
         }
         Assert.Equal(new[] { "novice", "thin" }, met.OrderBy(b => b));
 
-        // The pick has dice of its own: with the novice alone at those doors, a run is the same in everything but the brain.
+        // The pick has dice of its own: with the novice alone at those doors, a run is the same in everything but the brain (and its HP).
         var text = File.ReadAllText(GameDataTests.SheetPath("run.csv"))
             .Replace("brain_common,novice thin,", "brain_common,novice,").Replace("brain_uncommon,novice thin,", "brain_uncommon,novice,");
         var alone = RunCsv.Parse(text).Sheet!;
@@ -109,8 +109,9 @@ public class RunTests
                 int door = a.Doors.Count - 1;
                 a.EnterDoor(door);
                 b.EnterDoor(door);
-                Assert.Equal(Slots.All.Select(s => a.Enemy!.Loadout[s]?.Id), Slots.All.Select(s => b.Enemy!.Loadout[s]?.Id));
-                Assert.Equal(a.Enemy!.Stats.MaxHp, b.Enemy!.Stats.MaxHp);
+                // (Its attacks are its own kind's, so only the same brain has the same ones.)
+                if (a.Enemy!.BrainId == b.Enemy!.BrainId)
+                    Assert.Equal(Slots.All.Select(s => a.Enemy!.Loadout[s]?.Id), Slots.All.Select(s => b.Enemy!.Loadout[s]?.Id));
                 foreach (var r in new[] { a, b })
                 {
                     var duel = r.StartFight();
@@ -232,7 +233,9 @@ public class RunTests
                 run.EnterDoor(Math.Max(pick, 0));
                 var duel = run.StartFight();
                 var e = run.Enemy!;
-                Assert.Equal(Sheet.PoiseOf(e.Tier, e.Number), e.Poise);
+                // An ordinary enemy's poise is its own kind's (Chan, 2026-12-24): 巨僧 holds, 修行僧 flinches like a common one.
+                bool ordinary = !e.IsBoss && !e.IsMiniboss;
+                Assert.Equal(ordinary ? (e.BrainId == "monk" ? Weight.Medium : Weight.Light) : Sheet.PoiseOf(e.Tier, e.Number), e.Poise);
                 Assert.Equal(Rules.PoiseOf(e.Poise), duel.Two.Poise);
                 Assert.Equal(Rules.PoiseOf(e.Poise), duel.Two.MaxPoise);
                 Assert.Equal(0, duel.One.Poise); // you have none
@@ -314,7 +317,7 @@ public class RunTests
     {
         var run = NewRun();
         Assert.Equal(RunPhase.ChooseStarter, run.Phase);
-        Assert.Equal(new[] { "luohan_quan_1", "huxing_quan_1", "saotang_tui_1" }, run.Starters.Select(t => t.Id));
+        Assert.Equal(new[] { "luohan_quan_1", "huxing_quan_1", "saotang_tui_1", "hexing_quan_1", "tongbei_quan_1" }, run.Starters.Select(t => t.Id));
         run.ChooseStarter(1);
         Assert.Equal(RunPhase.PlaceMove, run.Phase);
         Assert.True(run.Place(Slot.R2));
@@ -369,9 +372,9 @@ public class RunTests
         Assert.Equal(1, b.Chamber);
         var e = b.Enemy!;
         Assert.Equal(Slots.All.Select(s => a.Enemy!.Loadout[s]?.Id), Slots.All.Select(s => e.Loadout[s]?.Id));
-        Assert.Equal(T("luohan_quan_1"), e.Loadout[Slot.Square]);
+        Assert.Contains(e.Loadout[Slot.Square]!.Id, Sheet.HitsOfBrain(e.BrainId)!); // its own attacks (Chan, 2026-12-25)
         Assert.Equal(2, Slots.All.Count(s => !e.Loadout.IsEmpty(s))); // Chan's table: 2 moves on floors 1-5
-        Assert.Equal(80, e.Stats.MaxHp);
+        Assert.Equal(e.BrainId == "thin" ? 60 : 80, e.Stats.MaxHp); // 鼠头僧 has less HP (Chan)
         Assert.Contains(e.BrainId, new[] { "novice", "thin" });
         Assert.Equal(EnemyTier.Common, e.Tier);
         Assert.False(e.IsMiniboss);
@@ -809,12 +812,19 @@ public class RunTests
             Assert.Equal(tier, e.Tier);
             tiers.Add(tier);
             var moves = Slots.All.Where(s => !e.Loadout.IsEmpty(s)).Select(s => e.Loadout[s]!).ToList();
-            Assert.Equal(Sheet.EnemyMoves(tier, n), moves.Count);
-            Assert.Single(moves, m => m.Category == Category.Waigong);
-            if (n < 3) Assert.Equal(T("luohan_quan_1"), e.Loadout[Slot.Square]);
+            bool ordinary = tier != EnemyTier.Boss && tier != EnemyTier.Miniboss;
+            // An ordinary enemy knows only its own kinds of moves (Chan, 2026-12-24; none has 轻功), so it may know fewer.
+            var kinds = ordinary ? Sheet.MovesOfBrain(e.BrainId) ?? Array.Empty<Category>() : null;
+            int most = kinds == null ? 8 : Math.Min(Sheet.EnemyMoves(tier, n), Sheet.StringsOf(e.BrainId)) + Learnable.Count(m => m.Category != Category.Waigong && kinds.Contains(m.Category));
+            Assert.Equal(Math.Min(Sheet.EnemyMoves(tier, n), most), moves.Count);
+            if (ordinary) Assert.All(moves, m => Assert.True(m.Category == Category.Waigong || kinds!.Contains(m.Category), m.Id));
+            if (ordinary) Assert.DoesNotContain(moves, m => m.Category == Category.Qinggong);
+            if (!ordinary) Assert.Single(moves, m => m.Category == Category.Waigong);
+            else Assert.All(moves.Where(m => m.Category == Category.Waigong), m => Assert.Contains(m.Id, Sheet.HitsOfBrain(e.BrainId)!));
+            if (!ordinary) Assert.DoesNotContain(moves, m => m.EnemyOnly);
             bool boss = n == 20, miniboss = tier == EnemyTier.Miniboss;
             Assert.Equal(boss, e.IsBoss);
-            Assert.Equal(boss ? 300 : 80 + 6 * (n - 1) + (miniboss ? 40 : 0), e.Stats.MaxHp);
+            Assert.Equal(boss ? 300 : miniboss ? 80 + 6 * (n - 1) + 40 : (80 + 6 * (n - 1)) * Sheet.HpPctOf(e.BrainId) / 100, e.Stats.MaxHp);
             Assert.Contains(e.BrainId, Sheet.BrainsOf(tier));
             if (n == 10) Assert.Equal((EnemyTier.Miniboss, 5), (tier, moves.Count));
             if (boss) Assert.Equal((EnemyTier.Boss, 8, "master"), (tier, moves.Count, e.BrainId));

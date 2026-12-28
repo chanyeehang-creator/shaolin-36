@@ -236,7 +236,7 @@ public class PoseTimelineTests
         var mine = new Loadout(book);
         var move = book.Find(first)!;
         mine.Assign(Slot.Square, move);
-        var d = new Duel(rules, mine, new Loadout(book), 0, Math.Max(rules.MinDistance + 10, move.FullReachCm - 20));
+        var d = new Duel(rules, mine, new Loadout(book), 0, Math.Max(rules.MinDistance + 10, move.FullReachCm - 20), move.QiCost);
         var me = d.One;
 
         var shown = new List<(int, FighterState, int, Pose)>();

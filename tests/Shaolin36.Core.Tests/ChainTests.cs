@@ -56,6 +56,33 @@ public class ChainTests
         return d.One.Technique?.Id ?? "";
     }
 
+    [Theory]
+    [InlineData("luohan_quan_1c")]
+    [InlineData("luohan_quan_f1")]
+    [InlineData("hexing_quan_2a")]
+    public void Wuxiang_zhi_falls_short_after_a_push_but_from_close_its_second_hit_lands(string first)
+    {
+        // Chan, 2026-12-26: standing still, 无相劫指 is "harder to chain combo from other move, but its second hit can still work".
+        var works = new List<int>();
+        for (int apart = Rules.MinDistance; apart <= Book.Find(first)!.FullReachCm; apart++)
+        {
+            var kit = Kit();
+            kit.Assign(Slot.Square, Book.Find(first)!);
+            var d = new Duel(Rules, kit, new Loadout(Book), 0, apart);
+            d.One.GainQi(100);
+            d.Step(P(Slot.Square), None);
+            Assert.Equal("wuxiang_zhi_1", ChainWith(d, Slot.L1));
+            Assert.Equal("wuxiang_zhi_2", ChainWith(d, Slot.L1));
+            for (int g = 0; g < 40; g++) d.Step(None, None);
+            var landed = d.Hits.Where(h => h.Landed).Select(h => h.Technique.Id).ToList();
+            Assert.DoesNotContain("wuxiang_zhi_1", landed);
+            if (landed.Contains("wuxiang_zhi_2")) works.Add(apart);
+        }
+        // Every start from touching out to some distance, and that is no nearer than an arm's length.
+        Assert.Equal(Enumerable.Range(Rules.MinDistance, works.Count), works);
+        Assert.True(works[^1] >= 105, $"{first}: only from {works[^1]} cm");
+    }
+
     private static int[] Numbers(Fighter f) => f.Chain.Select(l => l.Number).ToArray();
 
     // ---------------------------------------------------------------- chain numbers
@@ -347,12 +374,14 @@ public class ChainTests
 
     /// <summary>
     /// You play one 罗汉拳 string (hits 1-4, mashed) on the brain (Two) from 110 cm: while it stands there, or (<paramref name="interrupt"/>)
-    /// as its 铁砂掌 winds up. The most hits in a row your combo landed before it got out (4 if it never did). <paramref name="exhaust"/>:
+    /// as its 打穴冲指 winds up. The most hits in a row your combo landed before it got out (4 if it never did). <paramref name="exhaust"/>:
     /// its stamina runs out as your first hit lands.
     /// </summary>
     private static int HitsBeforeEscape(int escapeHits, int escapeHitsFree, bool interrupt, bool exhaust = false)
     {
-        var d = new Duel(Rules, Kit(), Kit(), 0, 110);
+        var its = Kit();
+        if (interrupt) its.Assign(Slot.Circle, Book.Find("fengxue")!); // a slow wind-up your hits can stop (铁砂掌 has hyper armor)
+        var d = new Duel(Rules, Kit(), its, 0, 110);
         d.FavourOne(false);
         var style = new BrainStyle("test", "test", 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, escapeHits: escapeHits, escapeHitsFree: escapeHitsFree);
         var brain = new Brain(style, 3);
@@ -438,6 +467,8 @@ public class ChainTests
             ["huxing_quan_4b"] = 4,
             // 鹤形拳 (Chan): the ready stance has none; the count starts at the kick it unleashes.
             ["hexing_quan_2"] = 1, ["hexing_quan_3"] = 2, ["hexing_quan_4"] = 3, ["hexing_quan_2a"] = 1, ["hexing_quan_2b"] = 1, ["hexing_quan_4a"] = 4, ["hexing_quan_4b"] = 4,
+            ["tongbei_quan_1"] = 1, ["tongbei_quan_2"] = 2, ["tongbei_quan_3"] = 3, ["tongbei_quan_4"] = 4,
+            ["tongbei_quan_1a"] = 1, ["tongbei_quan_1b"] = 1, ["tongbei_quan_4a"] = 5, ["tongbei_quan_4b"] = 5, // 通背拳 (Chan, 2026-12-26)
             // 虎鹤双形 (Chan, 2026-12-23): the finisher the two share, all three hits of its one press 5.
             ["huhe_shuangxing_1"] = 5, ["huhe_shuangxing_2"] = 5, ["huhe_shuangxing_3"] = 5,
             ["saotang_tui_1"] = 1, ["saotang_tui_2"] = 2, ["saotang_tui_c"] = 5,
@@ -484,7 +515,8 @@ public class ChainTests
     {
         var brains = BrainCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("brains.csv"))).Sheet!;
         Assert.Equal((0, 12, 9), (brains.Find("novice")!.CrossChain, brains.Find("novice")!.EscapeHits, brains.Find("novice")!.EscapeHitsFree));
-        Assert.Equal((35, 10, 7), (brains.Find("monk")!.CrossChain, brains.Find("monk")!.EscapeHits, brains.Find("monk")!.EscapeHitsFree));
+        // (No chains across its strings since they are its own: Chan, 2026-12-25.)
+        Assert.Equal((0, 10, 7), (brains.Find("monk")!.CrossChain, brains.Find("monk")!.EscapeHits, brains.Find("monk")!.EscapeHitsFree));
         Assert.Equal((60, 8, 6), (brains.Find("master")!.CrossChain, brains.Find("master")!.EscapeHits, brains.Find("master")!.EscapeHitsFree));
         var run = Runs.RunCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("run.csv"))).Sheet!;
         Assert.Equal((6, 4), (run.BossEscapeHits, run.BossEscapeHitsFree));

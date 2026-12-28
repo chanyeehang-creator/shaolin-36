@@ -68,6 +68,50 @@ public partial class FightShots : Node
     }
 
     /// <summary>
+    /// What the picture costs as the camera comes nearer (Chan, 2026-12-26: the fight camera; a 60th of a second is 16.7 ms): the
+    /// GPU time of a frame against the boss in the Buddha hall, from today's camera, behind the shoulder, beside the two, and close.
+    /// </summary>
+    private static Scene CameraCost()
+    {
+        const int settle = 20, count = 80;
+        int n = -30;
+        var sums = new double[4];
+        int View() => Mathf.Clamp(n / (settle + count), 0, 3);
+        return new Scene
+        {
+            Name = "perf_camera", Extra = true, Note = "the GPU cost of a frame from four cameras, nearer and nearer", MaxFrames = 1200,
+            Setup = a =>
+            {
+                a.ShotPractice("master");
+                a.ShotBuildRoom(ChamberRoom.RoomKind.BuddhaHall, big: true);
+                a.ShotStand((-55, 0), (55, 0));
+                a.ShotView = (me, them, forward, right) =>
+                {
+                    var up = Vector3.Up;
+                    var mid = (me + them) / 2;
+                    return View() switch
+                    {
+                        0 => (me - forward * 4.4f + right * 2.2f + up * 3.5f, them + up * 0.9f, 55f),
+                        1 => (mid - forward * 2.6f + right * 1.2f + up * 1.65f, mid + up, 48f),
+                        2 => (mid + right * 3f + up * 1.1f, mid + up, 45f),
+                        _ => (them - forward * 0.55f + right * 1.25f + up * 1.35f, them - forward * 0.2f + up * 1.25f, 50f),
+                    };
+                };
+                RenderingServer.ViewportSetMeasureRenderTime(a.GetViewport().GetViewportRid(), true);
+            },
+            FilmWhen = (a, _) =>
+            {
+                if (n >= 0 && n % (settle + count) >= settle)
+                    sums[View()] += RenderingServer.ViewportGetMeasuredRenderTimeGpu(a.GetViewport().GetViewportRid());
+                if (++n < 4 * (settle + count)) return false;
+                GD.Print("perf_camera: GPU ms a frame: " + string.Join(", ",
+                    new[] { "now", "shoulder", "side", "close" }.Select((v, i) => $"{v} {sums[i] / count:0.00}")));
+                return true;
+            },
+        };
+    }
+
+    /// <summary>
     /// The gauges through three chambers (Chan, 2026-12-22: they stay up and are never wrong): fight, take damage, gain Qi, win,
     /// practise in the cleared chamber, door, card, next fight. Every frame drawn is checked against the true values; a wrong one
     /// is printed as an error. The picture is the third fight's first moment. By name only.
@@ -151,6 +195,10 @@ public partial class FightShots : Node
             },
         };
     }
+
+    // Every enemy model and a brain that wears it.
+    private static readonly (string Type, string Brain)[] Types =
+        { ("easy", "novice"), ("thin", "thin"), ("medium", "monk"), ("skillful", "skillful"), ("boss", "master") };
 
     private static readonly (string View, float Degrees)[] HeroViews = { ("ahead", 0f), ("quarter", 40f), ("left", 90f), ("right", -90f), ("behind", 180f) };
 
@@ -295,6 +343,126 @@ public partial class FightShots : Node
                         a.ShotPlainFloor();
                     },
                     FilmWhen = (_, frames) => frames >= 25,
+                };
+        yield return CameraCost();
+        // The enemies' own attacks (Chan, 2026-12-25) from the fight's camera: the end of the wind-up and the hit. By name only.
+        foreach (var (type, brain, move) in new[]
+        {
+            ("easy", "novice", "npc_punch"), ("easy", "novice", "npc_headbutt"), ("easy", "novice", "npc_hook"), ("easy", "novice", "npc_knee"),
+            ("thin", "thin", "npc_low_kick"), ("thin", "thin", "npc_chop"), ("thin", "thin", "npc_kick"),
+            ("medium", "monk", "npc_hammer"), ("medium", "monk", "npc_shoulder"), ("medium", "monk", "npc_headbutt"),
+            ("skillful", "skillful", "npc_palm"), ("skillful", "skillful", "npc_chop"),
+        })
+            foreach (bool hit in new[] { false, true })
+                yield return new Scene
+                {
+                    Name = $"{type}_{move}_" + (hit ? "hit" : "tell"), Extra = true, Note = $"the {brain}'s {move}: " + (hit ? "the hit" : "the wind-up"),
+                    Setup = a =>
+                    {
+                        if (type == "skillful") a.ShotFoeTier = type;
+                        a.ShotPractice(brain, foePut: (Slot.Square, move));
+                    },
+                    Script = d => d.DistanceCm > 100 ? new ShotInput(SlotInput.None, MoveInput.WalkForward, SlotInput.None, MoveInput.None)
+                        : new ShotInput(SlotInput.None, MoveInput.None, d.Tick % 90 == 0 ? SlotInput.Press(Slot.Square) : SlotInput.None, MoveInput.None),
+                    FilmWhen = (a, _) => a.ShotDuel.Two.Technique?.Id == move && (hit ? a.ShotDuel.Two.State == FighterState.Active
+                        : a.ShotDuel.Two.State == FighterState.Startup && a.ShotDuel.Two.MoveFrame >= a.ShotDuel.Two.Technique.StartupFrames - 3),
+                };
+        // Each enemy type's own idle stance (poses.csv "stance.<type>"), whole and near. By name only.
+        foreach (var (type, brain) in new[] { ("easy", "novice"), ("medium", "monk"), ("boss", "master"), ("thin", "thin"), ("skillful", "skillful") })
+                foreach (var (view, degrees, off, high) in new[] { ("front", 25f, 2.4f, 0.95f), ("side", 90f, 2.4f, 0.95f), ("back", 155f, 2.4f, 0.95f), ("near", 25f, 1.1f, 1.25f), ("nearside", -60f, 1.1f, 1.25f) })
+                    yield return new Scene
+                    {
+                        Name = $"stance_{type}_{view}", Extra = true, Note = $"the {brain}'s idle stance: {view}",
+                        Setup = a =>
+                        {
+                            a.ShotRoundFoe = (degrees, off, high);
+                            a.ShotFoeTier = type;
+                            a.ShotPractice(brain);
+                            a.ShotPlainFloor();
+                        },
+                        FilmWhen = (_, frames) => frames >= 25,
+                    };
+        // A move of yours in each enemy's hands, and in yours (Chan, 2026-12-26: hands that meet on you meet on them): 佛心法's prayer. By name only.
+        foreach (var (type, brain) in Types.Append(("hero", "dummy")))
+            foreach (var (view, degrees) in new[] { ("front", 20f), ("side", 80f) })
+            {
+                bool hero = type == "hero";
+                yield return new Scene
+                {
+                    Name = $"prayer_{type}_{view}", Extra = true, Note = $"佛心法 by {type}: {view}",
+                    Setup = a =>
+                    {
+                        if (hero) a.ShotRoundMe = (degrees, 1.0f, 1.25f);
+                        else
+                        {
+                            a.ShotRoundFoe = (degrees, 1.0f, 1.25f);
+                            a.ShotFoeTier = type;
+                        }
+                        a.ShotPractice(hero ? "dummy" : brain, foePut: (Slot.Square, "xianliao_shu"));
+                        if (hero) a.ShotDuel.One.Loadout.Assign(Slot.Square, a.ShotDuel.One.Loadout.Book!.Find("xianliao_shu"));
+                        foreach (var f in new[] { a.ShotDuel.One, a.ShotDuel.Two })
+                        {
+                            f.TakeHit(20, 0);
+                            f.GainQi(60);
+                        }
+                        a.ShotPlainFloor();
+                    },
+                    Script = d => new ShotInput(hero && d.Tick == 5 ? SlotInput.Press(Slot.Square) : SlotInput.None, MoveInput.None,
+                        !hero && d.Tick == 5 ? SlotInput.Press(Slot.Square) : SlotInput.None, MoveInput.None),
+                    FilmWhen = (a, _) => (hero ? a.ShotDuel.One : a.ShotDuel.Two) is { State: FighterState.Active, MoveFrame: 70 },
+                };
+            }
+        // Your moves in the enemies' hands, near: the end of the wind-up and the strike. By name only: theirs_<type>_<move>_<windup|strike>.
+        foreach (var (type, brain) in Types)
+            foreach (var id in new[] { "luohan_quan_1", "tiesha_zhang", "huxing_quan_1", "fengxue", "yijinjing", "shihou_gong", "timed_parry", "qinna_shou" })
+                foreach (bool strike in new[] { false, true })
+                    yield return new Scene
+                    {
+                        Name = $"theirs_{type}_{id}_" + (strike ? "strike" : "windup"), Extra = true, Note = $"{id} by the {brain}",
+                        Setup = a =>
+                        {
+                            a.ShotRoundFoe = (45f, 1.7f, 1.15f);
+                            a.ShotFoeTier = type;
+                            a.ShotPractice(brain, foePut: (Slot.Square, id));
+                            a.ShotDuel.Two.GainQi(60);
+                            a.ShotPlainFloor();
+                        },
+                        Script = d => new ShotInput(SlotInput.None, MoveInput.None, d.Tick == 5 ? SlotInput.Press(Slot.Square) : SlotInput.None, MoveInput.None),
+                        FilmWhen = (a, _) => a.ShotDuel.Two.Technique is { } t && a.ShotDuel.Two.MoveFrame == (strike ? t.StartupFrames : t.StartupFrames * 2 / 3),
+                    };
+        // Dizzy, the hand on the brow, the head turned each way, on each enemy. By name only.
+        foreach (var (type, brain) in Types)
+            foreach (var (view, degrees, left) in new[] { ("front", 20f, 100), ("side", -70f, 100), ("turned", 20f, 116) })
+                yield return new Scene
+                {
+                    Name = $"dizzy_{type}_{view}", Extra = true, Note = $"the {brain} dizzy: {view}",
+                    Setup = a =>
+                    {
+                        a.ShotRoundFoe = (degrees, 1.5f, 1.15f);
+                        a.ShotFoeTier = type;
+                        a.ShotPractice(brain);
+                        a.ShotDuel.Two.TakeStunDamage(a.ShotDuel.Two.MaxStunGauge);
+                        a.ShotPlainFloor();
+                    },
+                    FilmWhen = (a, _) => a.ShotDuel.Two.DizzyFramesLeft == left,
+                };
+        // The blow that breaks the stun gauge, from the side, through its reel. By name only.
+        foreach (var (type, brain) in Types)
+            foreach (int at in new[] { 0, 3, 6, 10, 14, 20, 26, 32, 38 })
+                yield return new Scene
+                {
+                    Name = $"break_{type}_{at:00}", Extra = true, Note = $"the {brain}'s stun gauge broken, {at} frames on",
+                    Setup = a =>
+                    {
+                        a.ShotRoundFoe = (75f, 2.4f, 0.95f);
+                        a.ShotFoeTier = type;
+                        a.ShotPractice(brain);
+                        a.ShotDuel.Two.TakeStunDamage(a.ShotDuel.Two.MaxStunGauge - 1);
+                        a.ShotStand((-50, 0), (50, 0));
+                        a.ShotPlainFloor();
+                    },
+                    Script = d => new ShotInput(d.Tick % 60 == 2 ? SlotInput.Press(Slot.Square) : SlotInput.None, MoveInput.None, SlotInput.None, MoveInput.None),
+                    FilmWhen = (a, _) => a.ShotDuel.Two.StunBreakFrame == at,
                 };
         // You alone, near, from each side: his drawing (scripts/hero_sheets.py). By name only.
         foreach (var (view, degrees) in HeroViews)
@@ -1336,6 +1504,7 @@ public partial class FightShots : Node
         arena.Script = script ?? (_ => ShotInput.None);
         _view.AddChild(arena);
         arena.ReduceFlashing = false;
+        arena.DramaticCamera = arena.BossCamera = false;
         scene.Setup(arena);
         // The same glyphs on every machine: the keyboard's unless the scene asks for the pad's.
         arena.ShotGlyphs ??= GlyphSet.Keyboard;

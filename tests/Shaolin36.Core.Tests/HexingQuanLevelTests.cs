@@ -85,7 +85,7 @@ public class HexingQuanLevelTests
         Assert.True(b.Damage < a.Damage && a.Damage < k.Damage);
         Assert.True(a.StaminaCost < k.StaminaCost);
         Assert.True(a.StunOnSheet < b.StunOnSheet && b.StunOnSheet < k.StunOnSheet);
-        Assert.True(b.QiGainPct > a.QiGainPct && a.QiGainPct == k.QiGainPct);
+        Assert.True(b.QiGainPct > a.QiGainPct && a.QiGainPct > k.QiGainPct);
         Assert.Equal((Weight.Medium, Weight.Light), (a.Weight, b.Weight));
         Assert.Equal((HitHeight.High, HitHeight.Mid), (a.Heights[0], b.Heights[0]));
         // How far off the whole string (its stance's step counted) still lands: 2a, the default, 2b, then 虎形拳.

@@ -30,7 +30,7 @@ public class KnackTests
         var r = KnackCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("knacks.csv")));
         Assert.True(r.Ok, string.Join("\n", r.Errors));
         Assert.Empty(r.Sheet!.Check());
-        Assert.Equal(12, r.Sheet.All.Count);
+        Assert.Equal(13, r.Sheet.All.Count);
         Assert.Equal(KnackIds.All.OrderBy(i => i), r.Sheet.All.Select(k => k.Id).OrderBy(i => i));
         var wuzhao = r.Sheet.Find(KnackIds.WuzhaoRuyi)!;
         Assert.Equal("无招如意", wuzhao.Name);
@@ -165,8 +165,8 @@ public class KnackTests
         none.Step(P(Slot.Circle), None);
         Assert.Equal("tiesha_zhang", ChainWith(none, Slot.Square));
 
-        // 9 Qi: one short (铁砂掌 at under 30 Qi isn't empowered, so it spends none).
-        var short9 = Far(qi: 9);
+        // 9 Qi left once 铁砂掌 has spent its 20: one short.
+        var short9 = Far(qi: 29);
         short9.Step(P(Slot.Circle), None);
         Assert.Equal("tiesha_zhang", ChainWith(short9, Slot.Square));
         Assert.Equal(9, short9.One.Qi);
@@ -177,14 +177,13 @@ public class KnackTests
     [Fact]
     public void The_move_must_also_be_paid_for_on_top()
     {
-        // 铁砂掌 (5) then 狮吼功 (5, 2 Qi icons): 1 + 2 = 3 icons (30 tenths). The Qi comes once the palm has started, so it
-        // stays the plain palm (with 3 icons as it starts, it would spend them on its empowered version).
-        var poor = Far(qi: 0);
+        // 铁砂掌 (5) then 狮吼功 (5, 2 Qi icons): 1 + 2 = 3 icons (30 tenths). The palm spends its own 2 first.
+        var poor = Far(qi: 20);
         poor.Step(P(Slot.Circle), None);
         poor.One.GainQi(29);
         Assert.Equal("tiesha_zhang", ChainWith(poor, Slot.R1));
         Assert.Equal(29, poor.One.Qi);
-        var enough = Far(qi: 0);
+        var enough = Far(qi: 20);
         enough.Step(P(Slot.Circle), None);
         enough.One.GainQi(30);
         Assert.Equal("shihou_gong", ChainWith(enough, Slot.R1));

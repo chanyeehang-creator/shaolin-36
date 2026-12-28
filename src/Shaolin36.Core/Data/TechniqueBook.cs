@@ -39,7 +39,7 @@ namespace Shaolin36.Core.Data
             get
             {
                 var followUps = new HashSet<string>(_byId.Values.SelectMany(t => t.FollowUps), StringComparer.Ordinal);
-                return _byId.Values.Where(t => !followUps.Contains(t.Id) && !t.Air && !t.IsUpgradeHit && !t.IsMix).ToList();
+                return _byId.Values.Where(t => !followUps.Contains(t.Id) && !t.Air && !t.IsUpgradeHit && !t.IsMix && !t.EnemyOnly).ToList();
             }
         }
 
@@ -47,7 +47,7 @@ namespace Shaolin36.Core.Data
         /// True if <paramref name="id"/> is a later hit of a string, a jump's air move or a hit a skill level adds (never on a button).
         /// </summary>
         public bool IsFollowUp(string id) =>
-            _byId.Values.Any(t => t.FollowUps.Contains(id)) || Find(id)?.Air == true || Find(id)?.IsUpgradeHit == true || Find(id)?.IsMix == true;
+            _byId.Values.Any(t => t.FollowUps.Contains(id)) || Find(id)?.Air == true || Find(id)?.IsUpgradeHit == true || Find(id)?.IsMix == true || Find(id)?.EnemyOnly == true;
 
         /// <summary>
         /// The finisher the moves <paramref name="a"/> and <paramref name="b"/> (as they sit on buttons) share, either way round

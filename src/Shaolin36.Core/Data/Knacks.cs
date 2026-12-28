@@ -6,7 +6,7 @@ using System.Linq;
 namespace Shaolin36.Core.Data
 {
     /// <summary>
-    /// The 12 窍门 knacks the game knows (Chan, docs/action list.docx): passive effects the player finds in a run at the 顿悟之房
+    /// The 13 窍门 knacks the game knows (Chan, docs/action list.docx): passive effects the player finds in a run at the 顿悟之房
     /// Awakening door, gone when a new run starts. Each id's numbers sit on knacks.csv under the keys <see cref="KeysOf"/> names.
     /// </summary>
     public static class KnackIds
@@ -21,6 +21,8 @@ namespace Shaolin36.Core.Data
         public const string PogongLiquan = "pogong_liquan";
         /// <summary>擒王气崩: every damaging 擒拿 hit drains drain_qi_pct of the opponent's Qi.</summary>
         public const string QinwangQibeng = "qinwang_qibeng";
+        /// <summary>擒王震魄 (Chan, 2026-12-25): grabs take stun, stun_pct of what their weight would.</summary>
+        public const string QinlongZhenpo = "qinlong_zhenpo";
         /// <summary>阳气神功: a win heals heal_pct of max HP.</summary>
         public const string YangqiShengong = "yangqi_shengong";
         /// <summary>濒死逢生: once a chamber, at 0 HP, all your Qi drains and heals heal_pct of it.</summary>
@@ -46,6 +48,7 @@ namespace Shaolin36.Core.Data
             [ShenqingRuyan] = new[] { "stamina_pct" },
             [PogongLiquan] = new[] { "drain_stamina_pct" },
             [QinwangQibeng] = new[] { "drain_qi_pct" },
+            [QinlongZhenpo] = new[] { "stun_pct" },
             [YangqiShengong] = new[] { "heal_pct" },
             [BinsiFengsheng] = new[] { "heal_pct" },
             [NeijinJingtian] = new[] { "qi_pct" },
@@ -55,7 +58,7 @@ namespace Shaolin36.Core.Data
             [RuiyanKanpo] = new[] { "window_pct" },
         };
 
-        /// <summary>The knacks whose effect the game plays so far: only these are offered. All 12 (phase 6c).</summary>
+        /// <summary>The knacks whose effect the game plays so far: only these are offered. All of them (phase 6c).</summary>
         private static readonly HashSet<string> Built = new HashSet<string>(Keys.Keys, StringComparer.Ordinal);
 
         /// <summary>Every knack id, in the doc's order.</summary>

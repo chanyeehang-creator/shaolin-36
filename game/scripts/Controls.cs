@@ -40,6 +40,8 @@ public enum Command
     DebugText,
     /// <summary>Reduce flashing on and off (F11, saved): perfect clashes and knockouts no longer invert the screen (Q27).</summary>
     ReduceFlashing,
+    /// <summary>The big moments' camera angles on and off (F12, saved; off until Chan has tuned them).</summary>
+    DramaticCamera,
 }
 
 /// <summary>
@@ -201,6 +203,7 @@ public static class Controls
                     case Key.F9: return key.Echo ? Command.None : Command.DebugText;
                     case Key.F10: return key.Echo ? Command.None : Command.StateColours;
                     case Key.F11: return key.Echo ? Command.None : Command.ReduceFlashing;
+                    case Key.F12: return key.Echo ? Command.None : Command.DramaticCamera;
                     case Key.T: return key.Echo ? Command.None : Command.DummyToggle;
                     case Key.W:
                     case Key.Up: return Command.MenuUp;

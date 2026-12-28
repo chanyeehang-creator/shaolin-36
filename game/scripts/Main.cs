@@ -29,6 +29,8 @@ public partial class Main : Node3D
     private const string FacePath = "res://data/face.csv";
     private const string SoundsPath = "res://data/sounds.csv";
     private const string InkPath = "res://data/ink.csv";
+    private const string ShotsPath = "res://data/shots.csv";
+    private const string DuelCameraPath = "res://data/duel_camera.csv";
 
     /// <summary>The game's name on its window (Chan, 2026-12-22). project.godot keeps the English name: the saved settings' folder
     /// is named after it.</summary>
@@ -86,13 +88,17 @@ public partial class Main : Node3D
 
         var ink = InkCsv.Parse(FileAccess.GetFileAsString(InkPath) ?? string.Empty);
         foreach (var error in ink.Errors) GD.PushError($"{InkPath}: {error}");
+        var shots = CameraShotCsv.Parse(FileAccess.GetFileAsString(ShotsPath) ?? string.Empty);
+        foreach (var error in shots.Errors) GD.PushError($"{ShotsPath}: {error}");
+        var duelCamera = DuelCameraCsv.Parse(FileAccess.GetFileAsString(DuelCameraPath) ?? string.Empty);
+        foreach (var error in duelCamera.Errors) GD.PushError($"{DuelCameraPath}: {error}");
 
-        bool ok = ink.Ok && result.Ok && rules.Ok && feel.Ok && brains.Ok && run.Ok && runErrors.Count == 0 && poses.Ok && poseErrors.Count == 0
+        bool ok = ink.Ok && shots.Ok && duelCamera.Ok && result.Ok && rules.Ok && feel.Ok && brains.Ok && run.Ok && runErrors.Count == 0 && poses.Ok && poseErrors.Count == 0
             && upgrades.Ok && upgradeErrors.Count == 0 && knacks.Ok && knackErrors.Count == 0 && hands.Ok && handErrors.Count == 0 && face.Ok
             && sounds.Ok && soundErrors.Count == 0;
         int problems = result.Errors.Count + rules.Errors.Count + feel.Errors.Count + brains.Errors.Count + run.Errors.Count + runErrors.Count + poses.Errors.Count + poseErrors.Count
             + upgrades.Errors.Count + upgradeErrors.Count + knacks.Errors.Count + knackErrors.Count + hands.Errors.Count + handErrors.Count + face.Errors.Count
-            + sounds.Errors.Count + soundErrors.Count + ink.Errors.Count;
+            + sounds.Errors.Count + soundErrors.Count + ink.Errors.Count + shots.Errors.Count + duelCamera.Errors.Count;
         var summary = ok
             ? $"Shaolin 36 · {result.Techniques.Count} techniques, {Rules.Keys.Length} rules, {FeelSheet.EventNames.Count} feel events, {brains.Sheet?.Styles.Count} opponent brains and a {run.Sheet?.Fights}-fight run, {upgrades.Sheet?.Options.Count} skill options, {knacks.Sheet?.All.Count} 窍门, {poses.Sheet?.Count} poses, {hands.Sheet?.Count} hand forms, {face.Sheet?.Count} face controls and {sounds.Sheet?.All.Count} sound files loaded · sim {Sim.TicksPerSecond} Hz"
             : $"Data check failed: {problems} problem(s), see the Output panel";
@@ -148,6 +154,15 @@ public partial class Main : Node3D
             AddChild(new FaceStudio(poses.Sheet!, hands.Sheet!, face.Sheet!, FacePath, script));
             return;
         }
+        // "-- --camera-studio [--do "commands"]": tune the big moments' camera angles, saved into shots.csv (scripts\camera-studio.bat).
+        if (System.Array.IndexOf(userArgs, "--camera-studio") >= 0)
+        {
+            int doAt = System.Array.IndexOf(userArgs, "--do");
+            var script = doAt >= 0 && doAt + 1 < userArgs.Length ? userArgs[doAt + 1] : null;
+            AddChild(new CameraStudio(() => new Arena(rules.Rules!, result.Techniques, feel.Sheet!, brains.Sheet!, run.Sheet!, poses.Sheet!,
+                upgrades.Sheet!, knacks.Sheet!, 1, hands.Sheet, face.Sheet, sounds.Sheet, ink.Sheet, shots.Sheet, duelCamera.Camera), shots.Sheet!, ShotsPath, script));
+            return;
+        }
         // "-- --room-shots [folder]": pictures of the test chamber from the fight camera, and its frame time (ChamberRoom).
         int roomAt = System.Array.IndexOf(userArgs, "--room-shots");
         if (roomAt >= 0)
@@ -174,7 +189,7 @@ public partial class Main : Node3D
             bool checks = !rest.Remove("--pictures");
             var folder = rest.Count > 0 ? rest[0] : "pose-shots/fight";
             AddChild(new FightShots(() => new Arena(rules.Rules!, result.Techniques, feel.Sheet!, brains.Sheet!, run.Sheet!, poses.Sheet!,
-                upgrades.Sheet!, knacks.Sheet!, 1, hands.Sheet, face.Sheet, sounds.Sheet, ink.Sheet), folder, rest.Skip(1), res, checks));
+                upgrades.Sheet!, knacks.Sheet!, 1, hands.Sheet, face.Sheet, sounds.Sheet, ink.Sheet, shots.Sheet, duelCamera.Camera), folder, rest.Skip(1), res, checks));
             return;
         }
         // "-- --ink-shots <folder> [films...]": the ink marks filmed frame by frame (scripts/ink_strips.py makes strips and GIFs of them).
@@ -182,7 +197,7 @@ public partial class Main : Node3D
         if (inkAt >= 0 && inkAt + 1 < userArgs.Length)
         {
             AddChild(new InkShots(() => new Arena(rules.Rules!, result.Techniques, feel.Sheet!, brains.Sheet!, run.Sheet!, poses.Sheet!,
-                upgrades.Sheet!, knacks.Sheet!, 1, hands.Sheet, face.Sheet, sounds.Sheet, ink.Sheet), userArgs[inkAt + 1], userArgs[(inkAt + 2)..]));
+                upgrades.Sheet!, knacks.Sheet!, 1, hands.Sheet, face.Sheet, sounds.Sheet, ink.Sheet, shots.Sheet, duelCamera.Camera), userArgs[inkAt + 1], userArgs[(inkAt + 2)..]));
             return;
         }
         int shotsAt = System.Array.IndexOf(userArgs, "--pose-shots");
@@ -195,7 +210,7 @@ public partial class Main : Node3D
         }
 
         // A fresh run each launch: the seed is rolled here, and every choice in the run follows from it.
-        var arena = new Arena(rules.Rules!, result.Techniques, feel.Sheet!, brains.Sheet!, run.Sheet!, poses.Sheet!, upgrades.Sheet!, knacks.Sheet!, (int)(GD.Randi() & 0x7fffffff), hands.Sheet, face.Sheet, sounds.Sheet, ink.Sheet);
+        var arena = new Arena(rules.Rules!, result.Techniques, feel.Sheet!, brains.Sheet!, run.Sheet!, poses.Sheet!, upgrades.Sheet!, knacks.Sheet!, (int)(GD.Randi() & 0x7fffffff), hands.Sheet, face.Sheet, sounds.Sheet, ink.Sheet, shots.Sheet, duelCamera.Camera);
         if (smoke)
         {
             // Run a short fight with no screen: a training dummy's presses against the opponent brain.
@@ -204,6 +219,9 @@ public partial class Main : Node3D
             int runHits = arena.SimulateRun(Sim.TicksPerSecond * 20, out var runSummary);
             GD.Print($"Demo run: {runHits} hits in 20 simulated seconds, {runSummary}");
             bool fought = hits > 0 && runHits > 0;
+            AddChild(arena); // the menus need their page
+            var menuSounds = arena.CheckMenuSounds();
+            GD.Print("Menu sounds: " + (menuSounds ?? "each press plays its own"));
             arena.Free();
             // The hero's 3D model loads, with its skeleton and meshes.
             var model = FighterModel.Load(FighterModel.HeroPath, hands.Sheet, face.Sheet, out var modelProblem);
@@ -245,7 +263,7 @@ public partial class Main : Node3D
             var wordProblems = WordCheck.Run(result.Techniques, upgrades.Sheet!, knacks.Sheet!, out var wordNotes);
             foreach (var note in wordNotes) GD.Print("Words: " + note);
             foreach (var problem in wordProblems) GD.Print("Words, PROBLEM: " + problem);
-            bool passed = fought && model != null && faced && enemies && soundsLoad && wordProblems.Count == 0;
+            bool passed = fought && menuSounds == null && model != null && faced && enemies && soundsLoad && wordProblems.Count == 0;
             GD.Print(passed ? "SMOKE OK" : "SMOKE FAIL");
             GetTree().Quit(passed ? 0 : 1);
             return;

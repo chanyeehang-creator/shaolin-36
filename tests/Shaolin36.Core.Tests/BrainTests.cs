@@ -60,9 +60,8 @@ public class BrainTests
     public void Engage_distance_is_the_shortest_full_reach_less_the_margin()
     {
         var d = DuelAt(400);
-        // 罗汉拳 hit 1: 125 reach (its 10 cm lunge on the hit doesn't count: it walks in until the punch reaches as it
-        // comes out); 铁砂掌: 130 + 20 step-in. The parry has no reach.
-        Assert.Equal(125 - Brain.EngageMarginCm, Brain.EngageDistance(d.Two));
+        // 罗汉拳 hit 1: 125 reach + its 10 cm step in; 铁砂掌: 160, standing. The parry has no reach.
+        Assert.Equal(135 - Brain.EngageMarginCm, Brain.EngageDistance(d.Two));
     }
 
     [Fact]
@@ -128,15 +127,42 @@ public class BrainTests
     {
         int Of(string id) => Brain.PressReach(Book.Find(id)!, Book, Rules.BrainPressBeyond);
         Assert.Equal(15, Rules.BrainPressBeyond);
-        // 罗汉拳: hit 1 reaches 135 (125 + its 10 cm lunge); the hits after it step in 15 cm each, so from 150 its string catches you.
+        // 罗汉拳: hit 1 reaches 135 (125 + its 10 cm step); the hits after it step in 15 cm each, so from 150 its string catches you.
         Assert.Equal(150, Of("luohan_quan_1"));
-        // 无相劫指: hit 1 reaches 100, hit 2 (after hit 1's 5 cm step) 120: so 115.
-        Assert.Equal(115, Of("wuxiang_zhi_1"));
-        // One-hit moves press from their full reach only: 铁砂掌 150 (130 + 20), 打穴冲指 255 (115 + its 140 cm lunge).
-        Assert.Equal(150, Of("tiesha_zhang"));
+        // 无相劫指: hit 1 reaches 95 standing, hit 2 115: so 110.
+        Assert.Equal(110, Of("wuxiang_zhi_1"));
+        // One-hit moves press from their full reach only: 铁砂掌 160 (it doesn't step), 打穴冲指 255 (115 + its 140 cm lunge).
+        Assert.Equal(160, Of("tiesha_zhang"));
         Assert.Equal(255, Of("fengxue"));
         // 0 beyond: the full reach.
         Assert.Equal(135, Brain.PressReach(Book.Find("luohan_quan_1")!, Book, 0));
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(100, true)]
+    public void After_its_attack_an_enemy_that_flees_runs_with_a_quick_step_back(int flee, bool runs)
+    {
+        var d = DuelAt(110);
+        var brain = new Brain(new BrainStyle("t", "t", 0, 120, 100, 0, 0, 0, 0, 0, 0, 0, 0, flee: flee), 1);
+        bool stepped = false;
+        Run(d, brain, 120, each: _ => stepped |= d.Two.State == FighterState.QuickStep && brain.Intent == BrainIntent.BackingOff);
+        Assert.Equal(runs, stepped);
+    }
+
+    [Fact]
+    public void A_slow_enemy_walks_at_its_share_of_the_speed()
+    {
+        int Walked(int pct)
+        {
+            var d = DuelAt(400);
+            d.Two.SetWalk(pct);
+            for (int i = 0; i < 60; i++) d.Step(SlotInput.None, SlotInput.None, MoveInput.None, MoveInput.WalkForward);
+            return 400 - d.DistanceCm;
+        }
+        int full = Walked(100);
+        Assert.True(full > 50);
+        Assert.InRange(Walked(70), full * 70 / 100 - 2, full * 70 / 100 + 2);
     }
 
     [Fact]
@@ -229,16 +255,20 @@ public class BrainTests
     [Fact]
     public void Heavy_100_picks_the_iron_palm()
     {
-        var d = DuelAt(110);
+        var d = DuelAt(110, brainQi: 20);
         var brain = new Brain(Style(aggression: 100, heavy: 100), 1);
         Run(d, brain, 2);
         Assert.Equal("tiesha_zhang", d.Two.Technique?.Id);
     }
 
     [Fact]
-    public void With_enough_Qi_it_uses_the_empowered_move_whatever_heavy_says()
+    public void With_enough_Qi_it_uses_the_iron_palm_whatever_heavy_says_and_without_it_never()
     {
-        var d = DuelAt(110, brainQi: 30);
+        var broke = DuelAt(110, brainQi: 19);
+        Run(broke, new Brain(Style(aggression: 100, heavy: 100), 1), 2);
+        Assert.NotEqual("tiesha_zhang", broke.Two.Technique?.Id);
+
+        var d = DuelAt(110, brainQi: 20);
         var brain = new Brain(Style(aggression: 100, heavy: 0), 1);
         Run(d, brain, 2);
         Assert.Equal("tiesha_zhang", d.Two.Technique?.Id);
@@ -309,6 +339,7 @@ public class BrainTests
     {
         // 铁砂掌 winds up for 36 frames: a 20-frame reaction still parries it.
         var d = DuelAt(110);
+        d.One.GainQi(20);
         var brain = new Brain(Style(reaction: 20, parry: 100, perfect: 100), 1);
         Run(d, brain, 60, PressOnce(Slot.Triangle));
         var hit = Assert.Single(d.Hits);

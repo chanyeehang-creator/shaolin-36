@@ -135,7 +135,7 @@ namespace Shaolin36.Core.Feel
             int freeze = 0;
             foreach (var hit in hits)
             {
-                var row = Sheet[FeelCue.Classify(hit)];
+                var row = Sheet.For(hit);
                 cues.Add(new FeelCue(hit, row));
                 freeze = Math.Max(freeze, row.HitStopFrames);
             }

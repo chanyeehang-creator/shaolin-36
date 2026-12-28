@@ -181,7 +181,8 @@ public class HuheShuangxingTests
         var three = Three.Select(T).ToList();
         Assert.True(three[0].StaminaCost > Book.All.Where(t => t.Category == Category.Waigong && !t.Id.StartsWith("huhe")).Max(t => t.StaminaCost));
         Assert.Equal(0, three[1].StaminaCost + three[2].StaminaCost);   // paid at once: running dry can't cut it short
-        Assert.True(three.Sum(t => t.Damage) > new[] { "luohan_quan_1", "luohan_quan_2", "luohan_quan_3", "luohan_quan_4" }.Sum(id => T(id).Damage));
+        // (Chan, 2026-12-28: 8 + 8 + 10, still the most of the finishers.)
+        Assert.True(three.Sum(t => t.Damage) > Book.All.Where(t => t.Category == Category.Waigong && !t.Id.StartsWith("huhe")).Max(t => t.Damage));
         Assert.True(three.Sum(t => t.StunOnSheet) <= 40);
 
         var d = Fight();
@@ -193,7 +194,7 @@ public class HuheShuangxingTests
             d.Step(d.One.InChainWindow ? SlotInput.Press(Crane) : SlotInput.None, SlotInput.None);
         }
         for (int i = 0; i < 150; i++) d.Step(SlotInput.None, SlotInput.None);
-        Assert.Equal(3 * 3 * Rules.QiPerHit, d.One.Qi - before);
+        Assert.Equal(3 * (Rules.QiPerHit * 3 / 2), d.One.Qi - before);
     }
 
     [Fact]

@@ -48,7 +48,10 @@ public partial class Arena
     private readonly float[] _lean = new float[2];
     private const float LeanRecoverPerSecond = 7f; // exponential: about half gone in 0.1 s
 
-    /// <summary>Lean kicks for each kind of strike: (defender, attacker) in degrees.</summary>
+    /// <summary>
+    /// Lean kicks for each kind of strike: (defender, attacker) in degrees. None where one is staggered (perfect parry, perfect or
+    /// lost clash): the whole body tipping looked like a tumbler up close (Chan, 2026-12-26); the reel is in the poses.
+    /// </summary>
     private static (float defender, float attacker) LeanKick(FeelEvent e) => e switch
     {
         FeelEvent.Hit => (10f, 0f),
@@ -56,11 +59,7 @@ public partial class Arena
         FeelEvent.EmpoweredHit => (26f, 0f),
         FeelEvent.ArmorHit => (3f, 0f),
         FeelEvent.Block => (5f, 0f),
-        FeelEvent.PerfectParry => (0f, 14f),
         FeelEvent.ClashRecoil => (10f, 10f),
-        FeelEvent.ClashBreak => (18f, 0f),
-        FeelEvent.ClashLost => (0f, 14f),
-        FeelEvent.PerfectClash => (20f, 4f),
         FeelEvent.Ko => (35f, 0f),
         FeelEvent.Grab => (6f, 0f),
         FeelEvent.Throw => (30f, 0f),
@@ -72,16 +71,13 @@ public partial class Arena
         if (degrees > _lean[(int)side]) _lean[(int)side] = degrees;
     }
 
-    /// <summary>How far the fighter on <paramref name="side"/> leans back now, with a wobble while staggered.</summary>
+    /// <summary>How far the fighter on <paramref name="side"/> leans back now.</summary>
     private float LeanDegrees(Side side)
     {
         var f = _duel[side];
         // Lying down, falling, rolling and rising are in the poses (the pose sheet's "down" lies face up).
         if (f.IsDown || Shaolin36.Core.Fighters.FighterStates.IsGroundState(f.State)) return 0f;
-        float wobble = f.State == Shaolin36.Core.Fighters.FighterState.Stagger && _feelOn
-            ? 4f * Mathf.Sin(Time.GetTicksMsec() / 1000f * 14f)
-            : 0f;
-        return _lean[(int)side] + wobble;
+        return _lean[(int)side];
     }
     private readonly Dictionary<FeelSound, AudioStreamWav> _sounds = new();
     private readonly List<AudioStreamPlayer> _voices = new();
@@ -107,9 +103,12 @@ public partial class Arena
         Kick(cue.Hit.Defender, defenderLean);
         Kick(cue.Hit.Attacker, attackerLean);
 
-        if (row.ShakeCm > 0 && row.ShakeCm >= _shakeCm * Remaining(_shakeAge, _shakeLength))
+        // Struck yourself, the picture moves less (feel.csv hurt_pct), so you can still read the enemy.
+        float share = cue.Hit.Defender == Side.One ? row.HurtPct / 100f : 1f;
+        float shakeCm = row.ShakeCm * share;
+        if (shakeCm > 0 && shakeCm >= _shakeCm * Remaining(_shakeAge, _shakeLength))
         {
-            _shakeCm = row.ShakeCm;
+            _shakeCm = shakeCm;
             _shakeAge = 0;
             _shakeLength = freezeSeconds + ShakeTailSeconds;
         }
@@ -120,6 +119,13 @@ public partial class Arena
             _pushAge = 0;
             _pushHold = freezeSeconds;
             _pushDir = (at - _cameraBase).Normalized();
+        }
+
+        if (row.KickCm > 0) _kickDue = (cue.Hit, row.KickCm * share, freezeSeconds);
+        if (row.HushFrames > 0)
+        {
+            _hush = Mathf.Max(_hush, row.HushFrames / 60f);
+            _hushLevel = row.HushPct / 100f;
         }
 
         if (row.Sound == FeelSound.Hits)
@@ -210,6 +216,24 @@ public partial class Arena
         FeelSound.Grab => FeelSound.Smack,
         _ => s,
     };
+
+    // The menus' sounds, each on a voice of its own: pressed again, it starts over instead of piling up on its own tail.
+    private readonly Dictionary<string, AudioStreamPlayer> _uiVoices = new();
+    /// <summary>What <see cref="PlayUi"/> was asked for, while the boot check listens; null otherwise.</summary>
+    private List<string>? _uiHeard;
+
+    /// <summary>A menu sound (sounds.csv ui_... and the two cards'): heard with the feel kit off too.</summary>
+    private void PlayUi(string id)
+    {
+        _uiHeard?.Add(id);
+        if (!IsInsideTree() || !_recorded.ContainsKey(id)) return;
+        if (!_uiVoices.TryGetValue(id, out var voice))
+        {
+            _uiVoices[id] = voice = new AudioStreamPlayer { Name = "Menu_" + id };
+            AddChild(voice);
+        }
+        PlayOn(voice, id);
+    }
 
     private AudioStreamPlayer NextVoice()
     {
@@ -629,7 +653,9 @@ public partial class Arena
     {
         if (RunRoaming)
         {
+            _duelCameraUp = false;
             RoamCamera(delta);
+            _fightFov = Mathf.Lerp(_fightFov, FightFov, 1 - Mathf.Exp(-CameraFollowPerSecond * delta));
             return;
         }
         var me = Floor(_duel.One.Position);
@@ -644,11 +670,28 @@ public partial class Arena
         var look = them + Vector3.Up * CameraLookHeight;
 
         float k = _cameraPlaced ? 1 - Mathf.Exp(-CameraFollowPerSecond * delta) : 1;
+        float opening = FightFov, eased = k;
+        if (!DuelCameraWanted) _duelCameraUp = false;
+        else
+        {
+            if (!_duelCameraUp) _duelAge = _cameraPlaced ? 0 : DuelSettleSeconds;
+            _duelAge += delta;
+            opening = DuelView(me, them, forward, delta, out spot, out look);
+            // It eases by itself; turned on in the middle of a fight, the picture glides over to it first.
+            k = Mathf.Lerp(k, 1, Mathf.Min(1, _duelAge / DuelSettleSeconds));
+        }
+        _fightFov = Mathf.Lerp(_fightFov, opening, Mathf.Max(k, eased));
         if (ShotSideOn) SideOn(me, them, right, out spot, out look);
         if (ShotFromAhead) FromAhead(me, ref spot, ref look);
         if (ShotRoundFoe is { } round) RoundFoe(round, me, them, out spot, out look);
         if (ShotRoundMe is { } mine) RoundMe(mine, me, them, out spot, out look);
         if (ShotLook is { } free) (spot, look) = free;
+        if (ShotView != null)
+        {
+            (spot, look, float fov) = ShotView(me, them, forward, right);
+            _fightFov = fov;
+            k = 1;
+        }
         if (TitleUp)
         {
             TitleCamera(me, them, out spot, out look);
@@ -667,6 +710,8 @@ public partial class Arena
         FollowCamera(delta);
         _camera.Position = _cameraBase;
         _camera.LookAt(_cameraLook, Vector3.Up);
+        _camera.Fov = _fightFov;
+        bool dramatic = ShotCamera(delta);
 
         var offset = Vector3.Zero;
         if (_shakeLength > 0 && _shakeAge < _shakeLength)
@@ -676,7 +721,7 @@ public partial class Arena
             float amp = _shakeCm / 100f * left * left;
             float t = _shakeAge;
             var b = _camera.Basis;
-            offset += (b.X * (Mathf.Sin(t * 83f) + 0.5f * Mathf.Sin(t * 147f)) + b.Y * Mathf.Sin(t * 61f + 1.3f)) * amp;
+            offset += (b.X * (Mathf.Sin(t * 83f) + 0.5f * Mathf.Sin(t * 147f)) + b.Y * Mathf.Sin(t * 61f + 1.3f)) * amp * ShakeShare;
         }
 
         _pushAge += delta;
@@ -684,9 +729,16 @@ public partial class Arena
             : _pushAge < PushInSeconds + _pushHold ? 1f
             : Mathf.Max(0, 1 - (_pushAge - PushInSeconds - _pushHold) / PushOutSeconds);
         push = push * push * (3 - 2 * push); // ease in and out
-        offset += _pushDir * (_pushCm / 100f * push);
+        if (!dramatic) offset += _pushDir * (_pushCm / 100f * push);   // (an angle has its own way in)
 
-        _camera.Position = _cameraBase + offset;
+        _kickAge += delta;
+        float kick = _kickAge < KickOutSeconds ? _kickAge / KickOutSeconds
+            : _kickAge < KickOutSeconds + _kickHold ? 1f
+            : Mathf.Max(0, 1 - (_kickAge - KickOutSeconds - _kickHold) / KickBackSeconds);
+        if (!dramatic) offset += _kickDir * (_kickCm / 100f * kick * kick * (3 - 2 * kick) * ShakeShare);
+        HushMusic(delta);
+
+        _camera.Position += offset;
 
         // Leans hold while the fight is frozen in hit-stop, then spring back upright.
         if (!_clock.IsFrozen)

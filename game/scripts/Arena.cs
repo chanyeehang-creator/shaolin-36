@@ -80,12 +80,12 @@ public partial class Arena : Node3D
 
     /// <summary>
     /// The moves of each category, as the pause menu switches them (Chan's brief: a second move for every category; 外功 has a
-    /// third, 扫堂腿, and a fourth, 鹤形拳: Chan 2026-12-17, to try on □ like the others, not on a button of its own). The first is
+    /// third, 扫堂腿, a fourth, 鹤形拳: Chan 2026-12-17, to try on □ like the others, not on a button of its own, and a fifth, 通背拳). The first is
     /// the starting set; switching swaps it for the next on whatever button it sits on, round and round.
     /// </summary>
     private static readonly (string category, string[] moves)[] MoveSets =
     {
-        ("外功", new[] { "luohan_quan_1", "huxing_quan_1", "saotang_tui_1", "hexing_quan_1" }),
+        ("外功", new[] { "luohan_quan_1", "huxing_quan_1", "saotang_tui_1", "hexing_quan_1", "tongbei_quan_1" }),
         ("内功", new[] { "tiesha_zhang", "shihou_gong" }),
         ("轻功", new[] { "qinggong_dash", "zongyun_ti" }),
         ("点穴", new[] { "fengxue", "wuxiang_zhi_1" }),
@@ -136,6 +136,12 @@ public partial class Arena : Node3D
     private int _feelSlowEvery = 1;
     /// <summary>The slowdown is a big moment's (the knockout, a stun gauge broken): the bodies glide between ticks.</summary>
     private bool _feelSlowGlides;
+    /// <summary>The frames that slowdown takes to come back up to full speed (feel.csv slow_out).</summary>
+    private int _slowOut;
+    /// <summary>Coming back up: frames left of how many, from what speed, and how far between two ticks the picture is (0-1).</summary>
+    private int _slowOutLeft, _slowOutLength;
+    private float _slowOutFrom, _slowOutPhase;
+    private const float CatchUpSpeed = 1.1f;
     private int _physicsFrame;
     /// <summary>Ticks shown so far, and frames since the last: in the knockout's slowdown the bodies glide between ticks.</summary>
     private int _stepStamp, _framesSinceStep;
@@ -189,8 +195,10 @@ public partial class Arena : Node3D
     /// <param name="hands">The hand forms (hands.csv) the hero's 3D model shapes its fingers from.</param>
     /// <param name="face">The face controls (face.csv) the hero's 3D model shapes its head by.</param>
     public Arena(Rules rules, IReadOnlyList<Technique> techniques, FeelSheet feel, BrainSheet brains, RunSheet runSheet, PoseSheet poses, UpgradeSheet upgrades,
-        KnackSheet knacks, int runSeed, HandSheet? hands = null, FaceSheet? face = null, SoundSheet? sounds = null, InkSheet? ink = null)
+        KnackSheet knacks, int runSeed, HandSheet? hands = null, FaceSheet? face = null, SoundSheet? sounds = null, InkSheet? ink = null, CameraShotSheet? shots = null, DuelCamera? duelCamera = null)
     {
+        _shots = shots;
+        _duelCamera = duelCamera;
         _inkSheet = ink;
         _soundSheet = sounds;
         _hands = hands;
@@ -236,12 +244,22 @@ public partial class Arena : Node3D
     private Technique Find(string id) =>
         _book.Find(id) ?? throw new KeyNotFoundException($"techniques.csv has no '{id}', which the playtest needs");
 
+    private int _practiceBout;
+
+    /// <summary>
+    /// The practice opponent's moves: an ordinary enemy's own strings, rolled afresh every bout (Chan, 2026-12-25); the boss, the
+    /// dummy and a filmed scene keep the set they had.
+    /// </summary>
+    private Loadout PracticeFoe() =>
+        UsingDummy || ShotFilming ? _dummyLoadout : _run.PracticeLoadout(_brains.Styles[_opponentMode].Id, ++_practiceBout) ?? _dummyLoadout;
+
     private void NewDuel()
     {
         _hudView.Fight++;
         _textDue = true;   // the HUD is right on the very next frame, physics step or not
         _voice = "";
         InkFlashReset();
+        ClearShot();
         ClearMarks();
         _lean[0] = _lean[1] = 0;
         // A new fight: the guard hand starts from the stance's own, to be walked in again.
@@ -249,14 +267,17 @@ public partial class Arena : Node3D
         _opponent?.NewFight();
         _feelSlowTicks = 0;
         _feelSlowGlides = false;
+        _slowOutLeft = 0;
+        ClearKick();
         _cameraPlaced = false;
         _doubleTap?.Reset();
         _overFrames = 0;
-        _duel = RunFighting ? _run.StartFight() : RunRoaming ? RoamDuel() : Duel.Start(_rules, _playerLoadout, _dummyLoadout, twoQi: ShotFoeQi);
+        _duel = RunFighting ? _run.StartFight() : RunRoaming ? RoamDuel() : Duel.Start(_rules, _playerLoadout, PracticeFoe(), ShotQi, ShotFoeQi ?? ShotFoeMoveQi);
         // Chan's stun gauge (Dec 2026): the practice opponent (and the dummy) is an enemy too: no stamina, a stun gauge (rules stun_max).
         if (!RunFighting && !RunRoaming) _duel.Two.UseStunGauge(StunRules.FromRules(_rules));
         // A cleared chamber keeps the floor its fight was on (a mini boss's is bigger); chamber 0 has a normal one.
         if (_runMode) _duel.ArenaWidthCm = RunFloorCm;
+        else if (PracticeBoss) _duel.ArenaWidthCm = _rules.BossArenaWidth;
         if (IsInsideTree()) BuildFloor(_duel.ArenaWidthCm);
         _healSeenTick[0] = _healSeenTick[1] = -1;
         PickOpponentModel();
@@ -359,7 +380,7 @@ public partial class Arena : Node3D
         _world = InkPage.World();
         AddChild(new WorldEnvironment { Environment = _world });
         AddChild(InkPage.Sun());
-        _camera = new Camera3D { Fov = 55 };
+        _camera = new Camera3D { Fov = FightFov };
         AddChild(_camera);
         BuildSounds();
         BuildHealSounds();
@@ -532,6 +553,8 @@ public partial class Arena : Node3D
         EnemyTier.Rare => ChamberRoom.RoomKind.MoonGate,
         EnemyTier.Miniboss => ChamberRoom.RoomKind.BuddhaHall,
         EnemyTier.Boss => ChamberRoom.RoomKind.Summit,
+        // (practice against the 方丈: the mini boss's hall and the boss's courtyard, bout by bout)
+        null when PracticeBoss => _practiceBout % 2 == 1 ? ChamberRoom.RoomKind.BuddhaHall : ChamberRoom.RoomKind.Summit,
         _ => ChamberRoom.RoomKind.ScriptureHall,
     };
 
@@ -790,6 +813,11 @@ public partial class Arena : Node3D
             ToggleReduceFlashing();
             return;
         }
+        if (command == Command.DramaticCamera)
+        {
+            StepCameras();
+            return;
+        }
 
         if (_menuOpen)
         {
@@ -1023,11 +1051,32 @@ public partial class Arena : Node3D
         bool slowNow = _feelSlowTicks > 0 && !(_clock.IsFrozen && !_duel.IsOver);
         int every = slowNow ? _feelSlowEvery : _slowMotion ? 2 : 1;
         if (_duel.IsOver) _overFrames++;
+        // A slowdown over: back up to full speed over its slow_out frames, the bodies gliding between ticks.
+        bool easing = _slowOutLeft > 0 && _feelSlowTicks == 0 && !_slowMotion && !(_clock.IsFrozen && !_duel.IsOver)
+            && !_menuOpen && !RunScreenUp && !HoldStill;
+        float easeSpeed = 1f;
+        bool due = _framesSinceStep + 1 >= every;
+        if (easing)
+        {
+            float t = (_slowOutLength - _slowOutLeft + 1f) / (_slowOutLength + 1f);
+            easeSpeed = Mathf.Lerp(_slowOutFrom, 1f, t * t * (3 - 2 * t));
+            // (at the end a touch over full speed until the picture has caught up with the latest tick, so nothing skips)
+            if (_slowOutLeft > 1) _slowOutLeft--;
+            else easeSpeed = CatchUpSpeed;
+            _slowOutPhase += easeSpeed;
+            due = _slowOutPhase > 1.0001f;
+            if (due) _slowOutPhase -= 1f;
+            if (_slowOutLeft == 1 && _slowOutPhase >= 2f - CatchUpSpeed) _slowOutLeft = 0;
+        }
         // The ink marks' time: the fight's on screen, held in hit-stop, a part of a frame at a time in slow motion.
         bool paused = _menuOpen || RunScreenUp || HoldStill, held = _clock.IsFrozen && !_duel.IsOver, stepped = false;
-        if (!_menuOpen && !RunScreenUp && !HoldStill && _framesSinceStep + 1 >= every)
+        if (!_menuOpen && !RunScreenUp && !HoldStill && due)
         {
-            if (slowNow) _feelSlowTicks--;
+            if (slowNow && --_feelSlowTicks == 0)
+            {
+                _slowOutLeft = _slowOutLength = _slowOut;
+                _slowOutFrom = _slowOutPhase = 1f / _feelSlowEvery;
+            }
             stepped = true;
             Step();
             LandingThuds();
@@ -1038,15 +1087,16 @@ public partial class Arena : Node3D
         if (!_menuOpen && !RunScreenUp && !HoldStill) InkFlashTick();
         // The knockout's slowdown: each body glides from what it showed toward the latest tick (look only), so a quarter
         // speed plays smoothly instead of in jumps. Otherwise each frame shows the latest tick as it is.
-        bool glide = (_duel.IsOver || _feelSlowGlides) && slowNow && _feelSlowEvery > 1;
-        float tween = glide ? System.Math.Min(1f, (_framesSinceStep + 1f) / _feelSlowEvery) : 1f;
+        bool glide = easing || (_duel.IsOver || _feelSlowGlides) && slowNow && _feelSlowEvery > 1;
+        float tween = easing ? System.Math.Min(1f, _slowOutPhase) : glide ? System.Math.Min(1f, (_framesSinceStep + 1f) / _feelSlowEvery) : 1f;
         foreach (var body in new[] { _player, _opponent })
         {
             body.StepStamp = glide ? _stepStamp : -1;
             body.Tween = tween;
         }
         Draw();
-        MarksThisFrame(paused || held ? 0f : 1f / every, stepped && !held);
+        MarksThisFrame(paused || held ? 0f : easing ? easeSpeed : 1f / every, stepped && !held);
+        if (stepped) KickThisTick();
         _textDue = true;
         Ticked?.Invoke();
     }
@@ -1108,8 +1158,10 @@ public partial class Arena : Node3D
                 _feelSlowTicks = System.Math.Max(_feelSlowTicks, cue.Row.SlowFrames);
                 _feelSlowEvery = System.Math.Max(1, (int)System.Math.Round(100.0 / cue.Row.SlowPct));
                 _feelSlowGlides = big;
+                _slowOut = cue.Row.SlowOutFrames;
             }
         }
+        foreach (var cue in _clock.Cues) ShotFrom(cue);   // (after the slowdowns: an angle may make one longer)
         EscapeStarted(Side.One, oneWasStunned);
         EscapeStarted(Side.Two, twoWasStunned);
         foreach (var hit in hits)
@@ -1238,6 +1290,9 @@ public partial class Arena : Node3D
     /// <summary>Say so when a 炼气 heal lands, or when a hit cancels one before it does.</summary>
     private readonly int[] _healSeenTick = { -1, -1 };
 
+    /// <summary>A 炼气 channel (its hum, and what breaking it says), not 通背拳's quick power-up.</summary>
+    private static bool IsChannel(Technique t) => t.IsHeal || t.IsBuff && t.Category == Category.Lianqi;
+
     private void HealsThisTick(Side side, Technique? before, IReadOnlyList<HitEvent> hits)
     {
         var f = _duel[side];
@@ -1245,12 +1300,12 @@ public partial class Arena : Node3D
         // During hit-stop the duel doesn't tick, so only act on a tick the duel actually ran.
         if (_healSeenTick[(int)side] == _duel.Tick) return;
         _healSeenTick[(int)side] = _duel.Tick;
-        if (f.Technique != before && f.Technique != null && (f.Technique.IsHeal || f.Technique.IsBuff)) PlayHealChannel(side);
+        if (f.Technique != before && f.Technique != null && IsChannel(f.Technique)) PlayHealChannel(side);
         if (f.BuffedThisTick)
         {
             PlayHealDone(side, buff: true);
             _event.Text = $"[color=#ffd640][b]{f.Technique!.Name}[/b][/color] {(you ? "Your" : "Your opponent's")} damage is x{f.BuffDamagePct / 100.0:0.0#} for {Seconds(f.BuffFramesLeft)}.";
-            if (_floatingText) Float(side, $"易筋经 x{f.BuffDamagePct / 100.0:0.0#}!", QiColor);
+            if (_floatingText) Float(side, $"{f.Technique!.Name.Split(' ')[0]} x{f.BuffDamagePct / 100.0:0.0#}!", QiColor);
             return;
         }
         if (f.HealedThisTick > 0 || f.CleansedThisTick)
@@ -1264,7 +1319,7 @@ public partial class Arena : Node3D
             if (_floatingText && f.CleansedThisTick) Float(side, "Debuffs cleared!", HealColor);
             return;
         }
-        if (before == null || !(before.IsHeal || before.IsBuff) || f.Technique == before) return;
+        if (before == null || !IsChannel(before) || f.Technique == before) return;
         // Interrupted any way (a hit, a parry stagger, a clash): cut the hum.
         if (f.Technique != before) StopHealChannel(side);
         foreach (var hit in hits)
@@ -1290,11 +1345,11 @@ public partial class Arena : Node3D
         return false;
     }
 
-    /// <summary>Say so when a fighter starts the Qi-empowered version of a move (such as 铁砂掌 at 30+ Qi).</summary>
+    /// <summary>Say so when a fighter starts the Qi-empowered version of a move (not one that always needs its Qi, 铁砂掌).</summary>
     private void EmpoweredStarted(Side side, Technique? before)
     {
         var f = side == Side.One ? _duel.One : _duel.Two;
-        if (!f.Empowered || f.Technique == before || f.MoveFrame != 0) return;
+        if (!f.Empowered || f.Technique == before || f.MoveFrame != 0 || f.Technique!.AlwaysEmpowered) return;
         var t = f.Technique!;
         if (side == Side.One && !RunRoaming) Say(Words.Fill("say.with_qi", Words.Move(t), QiText.Of(t.EmpowerQi)));
         _event.Text = $"[color=#ffd640][b]Qi {t.Name}![/b][/color] {(side == Side.One ? "You spent" : "Your opponent spent")} {QiText.Of(t.EmpowerQi)}: " +
@@ -1710,7 +1765,7 @@ public partial class Arena : Node3D
 
         if (hit.Landed)
         {
-            Float(defender, $"-{hit.Damage}{(hit.Empowered ? $" (x{hit.Technique.EmpowerDamagePct / 100.0:0.#})" : "")}{(hit.DefenderExhausted ? " (exhausted)" : "")}",
+            Float(defender, $"-{hit.Damage}{(hit.Empowered && hit.Technique.EmpowerDamagePct != 100 ? $" (x{hit.Technique.EmpowerDamagePct / 100.0:0.#})" : "")}{(hit.DefenderExhausted ? " (exhausted)" : "")}",
                 defender == Side.One ? DamageOnYouColor : DamageOnDummyColor);
             if (hit.DefenderArmored) Float(defender, "Armor!", QiColor);
             if (hit.PoiseHeld) Float(defender, "Unmoved", new Color(0.75f, 0.75f, 0.75f));
@@ -1883,7 +1938,9 @@ public partial class Arena : Node3D
         var other = side == Side.One ? _opponent : _player;
         body.Grip = grip.Permille > 0 ? (other.GripPoint(grip.Hand, grip.ToHand, grip.ToPermille / 1000f), grip.Arm, grip.Permille / 1000f) : null;
         // Chan's guard hand lock: as you walk in your stance, your guard hand slowly turns to point at the opponent's head.
-        body.Show(f, _poses, side == Side.One ? _opponent.HeadCentre : null, (side == Side.One ? _opponent : _player).HeadCentre);
+        // An opponent stands in its own stance (poses.csv "stance.<tier>"; Chan: only the hero has his 起式).
+        var poses = side == Side.One ? _poses : _poses.WithStance(OpponentTier() ?? "");
+        body.Show(f, poses, side == Side.One ? _opponent.HeadCentre : null, (side == Side.One ? _opponent : _player).HeadCentre);
         // A wind-up is read from the body alone: nothing is tinted and nothing is drawn round it (Chan, 2026-12-20).
         if (_stateColours)
         {

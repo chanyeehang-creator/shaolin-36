@@ -76,9 +76,9 @@ public class SaotangTests
         Assert.False(Kick1.Sweep || Kick2.Sweep);
         // Every hit is 下路, so the kicks strike a fighter lying down.
         Assert.True(Kick1.HitsDown && Kick2.HitsDown && Charged.HitsDown);
-        // Damage: the kicks a little under 虎形拳's, the charged sweep as strong as 铁砂掌 without Qi.
+        // Damage: the kicks a little under 虎形拳's, the charged sweep half of 铁砂掌, which costs Qi.
         Assert.True(Kick1.Damage < T("huxing_quan_2").Damage && Kick2.Damage < T("huxing_quan_2").Damage);
-        Assert.Equal(T("tiesha_zhang").Damage, Charged.Damage);
+        Assert.Equal(T("tiesha_zhang").Damage, Charged.Damage * 2);
         // The charge comes first in its wind-up, then the flow onto the hands and the swing.
         Assert.InRange(Charged.ChargeFrames, 1, Charged.StartupFrames - 1);
     }
@@ -90,9 +90,11 @@ public class SaotangTests
         // lands on frame 12, still sooner than the old 15.
         Assert.Equal(8, Kick1.ChargeAt);
         Assert.Equal(12, Kick1.StartupFrames);
-        // Every kick reaches 30% further than 120 / 120 / 125, and the two tap kicks lunge further (10 to 20 cm).
-        Assert.Equal((156, 156, 163), (Kick1.ReachCm, Kick2.ReachCm, Charged.ReachCm));
-        Assert.Equal((20, 20), (Kick1.LungeCm, Kick2.LungeCm));
+        // Every kick reaches 30% further than 120 / 120 / 125, and the two tap kicks step in further (10 to 20 cm).
+        // Chan, 2026-12-26: the charged sweep doesn't move at all; its old 15 cm step went into its reach (163 to 178).
+        Assert.Equal((156, 156, 178), (Kick1.ReachCm, Kick2.ReachCm, Charged.ReachCm));
+        Assert.Equal((20, 20), (Kick1.AdvanceCm, Kick2.AdvanceCm));
+        Assert.Equal((0, 0, 0, 0), (Kick1.LungeCm, Kick2.LungeCm, Charged.LungeCm, Charged.AdvanceCm));
         // The charge is 30% shorter (30 to 21), and the whole charged sweep about 15% faster (49 to 42 frames from the press).
         Assert.Equal(21, Charged.ChargeFrames);
         Assert.Equal(42, Kick1.ChargeAt + Charged.StartupFrames);
@@ -125,7 +127,7 @@ public class SaotangTests
     }
 
     [Fact]
-    public void Only_kick_1_is_ever_on_a_button_the_start_offers_all_three_waigong_and_its_levels_reach_the_charged_hit()
+    public void Only_kick_1_is_ever_on_a_button_the_start_offers_all_five_waigong_and_its_levels_reach_the_charged_hit()
     {
         var learnable = Book.Learnable.Select(t => t.Id).ToList();
         Assert.Contains("saotang_tui_1", learnable);
@@ -134,7 +136,7 @@ public class SaotangTests
         Assert.True(Book.IsFollowUp("saotang_tui_c"));
         Assert.Equal(new[] { "saotang_tui_1", "saotang_tui_c", "saotang_tui_2", "saotang_tui_4a", "saotang_tui_4b" }, Book.HitsOf(Kick1).Select(t => t.Id));
         var run = RunCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("run.csv"))).Sheet!;
-        Assert.Equal(new[] { "luohan_quan_1", "huxing_quan_1", "saotang_tui_1" }, run.Starters);
+        Assert.Equal(new[] { "luohan_quan_1", "huxing_quan_1", "saotang_tui_1", "hexing_quan_1", "tongbei_quan_1" }, run.Starters);
         Assert.Contains("saotang_tui_1", run.EnemyWaigong);
     }
 
@@ -381,8 +383,10 @@ public class SaotangTests
         Assert.False(hit.Swept);
         Assert.NotEqual(FighterState.KnockedDown, guarded.Two.State);
 
-        // 铁砂掌 with 30 Qi has hyper armor in its wind-up: damage only.
-        var armored = new Duel(Rules, Sweeper(), With((Slot.Triangle, "tiesha_zhang")), 0, 100, null, 100);
+        // 铁砂掌 with 30 Qi has hyper armor in its wind-up: damage only (without the height triangle: its 中路 would block the sweep).
+        var noTriangle = RulesCsv.Parse(string.Join("\n", File.ReadAllLines(GameDataTests.SheetPath("rules.csv"))
+            .Select(l => l.StartsWith("opponent_ready,") ? "opponent_ready,0,test" : l.StartsWith("height_triangle,") ? "height_triangle,0,test" : l))).Rules!;
+        var armored = new Duel(noTriangle, Sweeper(), With((Slot.Triangle, "tiesha_zhang")), 0, 100, null, 100);
         armored.FavourOne(false);
         int palmAt = Kick1.ChargeAt + Charged.StartupFrames - 10; // the palm's wind-up is still going when the sweep lands
         var armorHit = Sweep(armored, t => t == palmAt ? SlotInput.Press(Slot.Triangle) : None);

@@ -172,6 +172,9 @@ namespace Shaolin36.Core.Poses
             return p;
         }
 
+        /// <summary>This pose under another name.</summary>
+        public Pose Named(string name) => new Pose(name, (int[])_angles.Clone(), (HandMix[])_hands.Clone());
+
         /// <summary>This pose with the whole body (<see cref="Joint.Body"/>) set to these angles, the rest as they are.</summary>
         public Pose WithBody(int pitch, int yaw, int roll) => With(Joint.Body, pitch, yaw, roll);
 

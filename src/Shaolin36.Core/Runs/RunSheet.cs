@@ -25,6 +25,7 @@ namespace Shaolin36.Core.Runs
             "enemy_hp", "enemy_hp_step", "miniboss_hp_bonus", "boss_hp", "enemy_stun", "rare_stun", "miniboss_stun", "boss_stun", "enemy_qi", "enemy_qi_start", "enemy_tiger_from",
             "miniboss_opening", "boss_opening", "miniboss_step_escape", "boss_step_escape",
             "boss_escape_hits", "boss_escape_hits_free",
+            "enemy_tell", "borrowed_damage_pct", "borrowed_reach_pct", "enemy_clash_window", "enemy_perfect_clash", "enemy_high_hits",
         };
 
         /// <summary>Every text key the sheet must have: ids, categories or numbers, separated by spaces.</summary>
@@ -36,6 +37,103 @@ namespace Shaolin36.Core.Runs
             "poise_common", "poise_uncommon", "poise_rare", "poise_trial", "poise_miniboss_room", "poise_boss",
             "starters", "enemy_first", "enemy_waigong", "first_doors_a", "first_doors_b",
         };
+
+        /// <summary>
+        /// What sets one ordinary enemy apart from another (Chan, 2026-12-24), as "brain:value" pairs: its HP and damage in percent,
+        /// its poise and the categories its moves come from (joined by +). Optional; a brain not named is as its door makes it.
+        /// Mini bosses and the boss never use them.
+        /// </summary>
+        public static readonly string[] OptionalTextKeys = { "brain_hp_pct", "brain_damage_pct", "brain_poise", "brain_moves", "brain_hits", "brain_strings", "brain_string_hits" };
+
+        private string? OfBrain(string key, string brain)
+        {
+            if (!_texts.TryGetValue(key, out var pairs)) return null;
+            foreach (var p in pairs)
+                if (p.StartsWith(brain + ":", StringComparison.Ordinal)) return p.Substring(brain.Length + 1);
+            return null;
+        }
+
+        private int PctOfBrain(string key, string brain) =>
+            int.TryParse(OfBrain(key, brain), NumberStyles.None, CultureInfo.InvariantCulture, out int v) ? v : 100;
+
+        /// <summary>The HP of an ordinary enemy with this brain, percent of its chamber's.</summary>
+        public int HpPctOf(string brain) => PctOfBrain("brain_hp_pct", brain);
+        /// <summary>The damage of its moves, percent of yours.</summary>
+        public int DamagePctOf(string brain) => PctOfBrain("brain_damage_pct", brain);
+        /// <summary>Its poise, or null for its door's.</summary>
+        public Weight? PoiseOfBrain(string brain) => BrainCsv.TryParsePoise(OfBrain("brain_poise", brain) ?? "", out var p) ? p : (Weight?)null;
+        /// <summary>The categories its moves beside its 外功 come from, or null for any.</summary>
+        public IReadOnlyList<Category>? MovesOfBrain(string brain) =>
+            OfBrain("brain_moves", brain)?.Split('+').Select(c => Enum.TryParse<Category>(c, true, out var v) ? (Category?)v : null)
+                .Where(c => c != null).Select(c => c!.Value).ToList();
+
+        /// <summary>The hits its own strings are rolled from (<see cref="EnemyStrings"/>), or null: it plays the player's moves.</summary>
+        public IReadOnlyList<string>? HitsOfBrain(string brain) => OfBrain("brain_hits", brain)?.Split('+');
+        /// <summary>The most strings it knows (each on a button of its own).</summary>
+        public int StringsOf(string brain) => int.TryParse(OfBrain("brain_strings", brain), NumberStyles.None, CultureInfo.InvariantCulture, out int v) ? v : 2;
+        /// <summary>The shortest and longest string it throws, in hits.</summary>
+        public (int Shortest, int Longest) StringHitsOf(string brain) => TryRange(OfBrain("brain_string_hits", brain) ?? "", out var r) ? r : (1, 2);
+
+        /// <summary>The fewest wind-up frames any attack of an ordinary enemy has.</summary>
+        public int EnemyTell => N("enemy_tell");
+        public int BorrowedDamagePct => N("borrowed_damage_pct");
+        public int BorrowedReachPct => N("borrowed_reach_pct");
+        /// <summary>The last frames of an ordinary enemy's wind-up in which your strike clashes, and the first of those that are a perfect clash.</summary>
+        public int EnemyClashWindow => N("enemy_clash_window");
+        /// <summary>The most 上路 hits an ordinary enemy's strings have in a fight.</summary>
+        public int EnemyHighHits => N("enemy_high_hits");
+        public int EnemyPerfectClash => N("enemy_perfect_clash");
+
+        private static bool TryRange(string raw, out (int Shortest, int Longest) range)
+        {
+            range = (1, 1);
+            var parts = raw.Split('-');
+            if (parts.Length != 2 || !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out int a)
+                || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int b) || a < 1 || b < a || b > 6) return false;
+            range = (a, b);
+            return true;
+        }
+
+        private void CheckHits(TechniqueBook book, List<string> errors)
+        {
+            if (EnemyTell < 1 || EnemyTell > 120) errors.Add("enemy_tell: 1 to 120 frames");
+            if (BorrowedDamagePct < 10 || BorrowedDamagePct > 100) errors.Add("borrowed_damage_pct: 10 to 100");
+            if (EnemyClashWindow < 1 || EnemyClashWindow > EnemyTell) errors.Add("enemy_clash_window: 1 to enemy_tell frames");
+            if (EnemyPerfectClash > EnemyClashWindow) errors.Add("enemy_perfect_clash: no longer than enemy_clash_window");
+            if (BorrowedReachPct < 50 || BorrowedReachPct > 100) errors.Add("borrowed_reach_pct: 50 to 100");
+            if (!_texts.TryGetValue("brain_hits", out var pairs)) return;
+            foreach (var p in pairs)
+            {
+                var hits = p.Substring(p.IndexOf(':') + 1).Split('+');
+                if (hits.Distinct().Count() != hits.Length) errors.Add($"brain_hits: '{p}' names a hit twice");
+                foreach (var id in hits)
+                {
+                    var t = book.Find(id);
+                    if (t == null) errors.Add($"brain_hits: no technique '{id}' in techniques.csv");
+                    else if (t.ReachCm == 0 || t.IsGrab || t.AutoChain || t.ChargeFrames > 0 || t.IsMix) errors.Add($"brain_hits: '{id}' must be a plain strike (no grab, charge or hit that goes on by itself)");
+                    else if (t.ChainWindowFrames == 0) errors.Add($"brain_hits: '{id}' has no chain_window, so nothing can follow it");
+                    else if (t.EnemyOnly && t.StartupFrames < EnemyTell) errors.Add($"brain_hits: '{id}' has a wind-up of {t.StartupFrames} frames, under enemy_tell ({EnemyTell})");
+                }
+            }
+        }
+
+        private void CheckBrains(BrainSheet brains, List<string> errors)
+        {
+            foreach (var key in OptionalTextKeys)
+                if (_texts.TryGetValue(key, out var pairs))
+                    foreach (var p in pairs)
+                    {
+                        int at = p.IndexOf(':');
+                        string id = at < 0 ? p : p.Substring(0, at), value = at < 0 ? "" : p.Substring(at + 1);
+                        if (brains.Find(id) == null) errors.Add($"{key}: no brain '{id}' in brains.csv");
+                        bool ok = key == "brain_poise" ? BrainCsv.TryParsePoise(value, out _)
+                            : key == "brain_moves" ? value.Split('+').All(c => Enum.TryParse<Category>(c, true, out _))
+                            : key == "brain_hits" ? value.Length > 0
+                            : key == "brain_string_hits" ? TryRange(value, out _)
+                            : int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int v) && (key == "brain_strings" ? v >= 1 && v <= 4 : v >= 10 && v <= 500);
+                        if (!ok) errors.Add($"{key}: '{p}' needs {(key == "brain_poise" ? "light, medium or heavy" : key == "brain_moves" ? "categories joined by +" : key == "brain_hits" ? "techniques joined by +" : key == "brain_string_hits" ? "the shortest and longest string (1-2)" : key == "brain_strings" ? "1 to 4 strings" : "a percent from 10 to 500")} after the colon");
+                    }
+        }
 
         private readonly Dictionary<string, int> _numbers;
         private readonly Dictionary<string, string[]> _texts;
@@ -53,6 +151,7 @@ namespace Shaolin36.Core.Runs
             foreach (var k in NumberKeys) n[k] = numbers[k];
             var t = new Dictionary<string, string[]>(StringComparer.Ordinal);
             foreach (var k in TextKeys) t[k] = Split(texts[k]);
+            foreach (var k in OptionalTextKeys) if (texts.TryGetValue(k, out var own)) t[k] = Split(own);
             return new RunSheet(n, t);
         }
 
@@ -273,6 +372,8 @@ namespace Shaolin36.Core.Runs
                     if (book.Find(id) == null) errors.Add($"{key}: no technique '{id}' in techniques.csv");
                     else if (book.IsFollowUp(id)) errors.Add($"{key}: '{id}' is a later hit of a string or a jump's air move, never on a button");
             }
+            CheckBrains(brains, errors);
+            CheckHits(book, errors);
             Ids("starters", Starters);
             Ids("enemy_first", new[] { EnemyFirst });
             Ids("enemy_waigong", EnemyWaigong);
@@ -356,7 +457,7 @@ namespace Shaolin36.Core.Runs
             var errors = new List<string>();
             var lines = CsvText.SplitLines(text);
             var numberKeys = new HashSet<string>(RunSheet.NumberKeys, StringComparer.Ordinal);
-            var textKeys = new HashSet<string>(RunSheet.TextKeys, StringComparer.Ordinal);
+            var textKeys = new HashSet<string>(RunSheet.TextKeys.Concat(RunSheet.OptionalTextKeys), StringComparer.Ordinal);
             var numbers = new Dictionary<string, int>(StringComparer.Ordinal);
             var texts = new Dictionary<string, string[]>(StringComparer.Ordinal);
             var lineOf = new Dictionary<string, int>(StringComparer.Ordinal);

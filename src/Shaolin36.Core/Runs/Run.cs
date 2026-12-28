@@ -766,33 +766,76 @@ namespace Shaolin36.Core.Runs
         /// enemy_tiger_from on) on □, and the rest random moves from the other categories on random buttons. HP rises each
         /// chamber; a mini boss has miniboss_hp_bonus more.
         /// </summary>
+        private List<List<string>> RollStrings(string brain, IReadOnlyList<string> hits, int count, int seed)
+        {
+            var (shortest, longest) = Sheet.StringHitsOf(brain);
+            return EnemyStrings.Roll(hits.Select(id => _book.Find(id)!).ToList(), count, shortest, longest, Sheet.EnemyHighHits, new Dice(seed));
+        }
+
+        /// <summary>
+        /// What an ordinary enemy with this brain fights with in practice: its own strings, rolled from <paramref name="seed"/>, and
+        /// every move of its categories there's a button for. Null for a brain that plays the player's moves (mini boss, boss).
+        /// </summary>
+        public Loadout? PracticeLoadout(string brain, int seed)
+        {
+            var hits = Sheet.HitsOfBrain(brain);
+            if (hits == null) return null;
+            var strings = RollStrings(brain, hits, Sheet.StringsOf(brain), seed);
+            var book = EnemyStrings.Book(_book, strings, Sheet.EnemyTell, Sheet.BorrowedDamagePct, Sheet.BorrowedReachPct, Sheet.DamagePctOf(brain),
+                Sheet.EnemyClashWindow, Sheet.EnemyPerfectClash);
+            var knows = Sheet.MovesOfBrain(brain) ?? Array.Empty<Category>();
+            var moves = strings.Select(s => s[0]).Concat(_pool.Where(t => knows.Contains(t.Category)).Select(t => t.Id)).ToList();
+            var loadout = new Loadout(book);
+            for (int i = 0; i < moves.Count && i < Slots.Count; i++) loadout.Assign(Slots.All[i], book.Find(moves[i])!);
+            return loadout;
+        }
+
         private EnemyPlan PlanEnemy(int n, Door door)
         {
             var tier = n >= Sheet.Fights ? EnemyTier.Boss : door.Tier;
             bool boss = tier == EnemyTier.Boss;
             bool miniboss = tier == EnemyTier.Miniboss;
-            var loadout = new Loadout(_book);
+            // What its kind is like (Chan, 2026-12-24): HP, damage, poise and the categories it knows. Mini bosses and the boss as they were.
+            string brain = PickBrain(tier, n);
+            bool ordinary = !boss && !miniboss;
+            var knows = ordinary ? Sheet.MovesOfBrain(brain) : null;
+            var hits = ordinary ? Sheet.HitsOfBrain(brain) : null;
+            int count = Sheet.EnemyMoves(tier, n);
+            // The rolls every enemy uses, whoever it is, so who it is changes no other roll of the run.
             var waigong = n < Sheet.EnemyTigerFrom
                 ? Need(Sheet.EnemyFirst)
                 : Need(Sheet.EnemyWaigong[_dice.Below(Sheet.EnemyWaigong.Count)]);
-            loadout.Assign(Slot.Square, waigong);
-
-            int count = Sheet.EnemyMoves(tier, n);
             var others = _pool.Where(t => t.Category != Category.Waigong).ToList();
             Shuffle(others);
+            if (knows != null || hits != null) others.RemoveAll(t => knows == null || !knows.Contains(t.Category));
             var free = Slots.All.Where(s => s != Slot.Square).ToList();
             Shuffle(free);
-            for (int i = 0; i < count - 1 && i < others.Count && i < free.Count; i++) loadout.Assign(free[i], others[i]);
+
+            // Its own attacks (Chan, 2026-12-25): enemy-only strings, rolled with dice of their own.
+            var strings = new List<List<string>>();
+            if (hits != null)
+            {
+                strings = RollStrings(brain, hits, Math.Min(count, Sheet.StringsOf(brain)), unchecked(Seed * 1000 + n));
+            }
+            var book = !ordinary ? _book
+                : EnemyStrings.Book(_book, strings, Sheet.EnemyTell, Sheet.BorrowedDamagePct, Sheet.BorrowedReachPct, Sheet.DamagePctOf(brain),
+                Sheet.EnemyClashWindow, Sheet.EnemyPerfectClash);
+            var loadout = new Loadout(book);
+            var moves = strings.Count > 0 ? strings.Select(s => book.Find(s[0])!).ToList() : new List<Technique> { book.Find(waigong.Id)! };
+            moves.AddRange(others.Select(t => book.Find(t.Id)!));
+            loadout.Assign(Slot.Square, moves[0]);
+            for (int i = 1; i < count && i < moves.Count && i <= free.Count; i++) loadout.Assign(free[i - 1], moves[i]);
 
             int hp = boss ? Sheet.BossHp : Sheet.EnemyHp + (n - 1) * Sheet.EnemyHpStep + (miniboss ? Sheet.MinibossHpBonus : 0);
+            if (ordinary) hp = Math.Max(1, hp * Sheet.HpPctOf(brain) / 100);
             // Chan's stun gauge: an enemy has no stamina; a harder tier's gauge is bigger (rare 1.5x, mini boss 2x, boss 3x).
             int stun = Sheet.StunOf(tier);
             int enemyQi = Math.Min(Sheet.EnemyQi, _rules.QiMax);
             var stats = FighterStats.Enemy(hp, hp, stun, enemyQi, Math.Min(Sheet.EnemyQiStart, enemyQi));
             int opening = miniboss ? Sheet.MinibossOpening : boss ? Sheet.BossOpening : 0;
             int stepEscape = miniboss ? Sheet.MinibossStepEscape : boss ? Sheet.BossStepEscape : 0;
-            return new EnemyPlan(n, boss, miniboss, loadout, stats, PickBrain(tier, n), unchecked(Seed * 100 + n), opening, stepEscape, tier,
-                boss ? Sheet.BossEscapeHits : (int?)null, boss ? Sheet.BossEscapeHitsFree : (int?)null, Sheet.PoiseOf(tier, n));
+            return new EnemyPlan(n, boss, miniboss, loadout, stats, brain, unchecked(Seed * 100 + n), opening, stepEscape, tier,
+                boss ? Sheet.BossEscapeHits : (int?)null, boss ? Sheet.BossEscapeHitsFree : (int?)null, (ordinary ? Sheet.PoiseOfBrain(brain) : null) ?? Sheet.PoiseOf(tier, n));
         }
 
         /// <summary>

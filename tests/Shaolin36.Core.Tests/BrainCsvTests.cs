@@ -1,3 +1,4 @@
+using Shaolin36.Core.Runs;
 using Shaolin36.Core.Brains;
 using Xunit;
 
@@ -19,31 +20,25 @@ public class BrainCsvTests
     }
 
     [Fact]
-    public void The_thin_mob_plays_as_the_novice_for_now()
+    public void Each_ordinary_enemy_behaves_as_chan_described()
     {
-        // Chan (2026-12-21): a second easy enemy that differs only in his look until Chan gives him his own behaviour.
-        var sheet = BrainCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("brains.csv"))).Sheet!;
-        var novice = sheet.Find("novice")!;
-        var thin = sheet.Find("thin")!;
-        var differ = typeof(BrainStyle).GetProperties()
-            .Where(p => p.Name != nameof(BrainStyle.Id) && p.Name != nameof(BrainStyle.Name) && p.Name != "Note")
-            .Where(p => !Equals(p.GetValue(novice), p.GetValue(thin)))
-            .Select(p => p.Name);
-        Assert.Empty(differ);
-    }
-
-    [Fact]
-    public void The_skillful_enemy_plays_as_the_monk_for_now()
-    {
-        // Chan (2026-12-24): a second medium enemy that differs only in his look until Chan designs his moves and numbers.
-        var sheet = BrainCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("brains.csv"))).Sheet!;
-        var monk = sheet.Find("monk")!;
-        var skillful = sheet.Find("skillful")!;
-        var differ = typeof(BrainStyle).GetProperties()
-            .Where(p => p.Name != nameof(BrainStyle.Id) && p.Name != nameof(BrainStyle.Name) && p.Name != "Note")
-            .Where(p => !Equals(p.GetValue(monk), p.GetValue(skillful)))
-            .Select(p => p.Name);
-        Assert.Empty(differ);
+        // Chan, 2026-12-24: 莽僧 (novice), 鼠头僧 (thin), 巨僧 (monk), 修行僧 (skillful).
+        var brains = BrainCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("brains.csv"))).Sheet!;
+        var run = RunCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("run.csv"))).Sheet!;
+        BrainStyle reckless = brains.Find("novice")!, rat = brains.Find("thin")!, giant = brains.Find("monk")!, ascetic = brains.Find("skillful")!;
+        // The rat dodges and runs; the reckless monk and the giant almost never dodge and attack far more.
+        Assert.True(rat.Step >= 50 && rat.Flee >= 50 && rat.BackOff == 100);
+        Assert.True(reckless.Step <= 5 && giant.Step <= 5 && reckless.Flee == 0 && giant.Flee == 0);
+        Assert.True(reckless.Aggression >= 2 * rat.Aggression && giant.Aggression >= 2 * rat.Aggression);
+        // The giant is slow and grabs.
+        Assert.True(giant.Walk < 100 && giant.Grab > ascetic.Grab);
+        Assert.All(new[] { reckless, rat, ascetic }, b => Assert.Equal(100, b.Walk));
+        // HP: rat, reckless, ascetic, giant. The rat hits weaker; only the giant has poise.
+        Assert.True(run.HpPctOf("thin") < run.HpPctOf("novice") && run.HpPctOf("novice") < run.HpPctOf("skillful") && run.HpPctOf("skillful") < run.HpPctOf("monk"));
+        Assert.True(run.DamagePctOf("thin") < 100 && run.DamagePctOf("novice") == 100);
+        Assert.Equal(Shaolin36.Core.Data.Weight.Medium, run.PoiseOfBrain("monk"));
+        Assert.All(new[] { "novice", "thin", "skillful" }, b => Assert.Equal(Shaolin36.Core.Data.Weight.Light, run.PoiseOfBrain(b)));
+        Assert.Null(run.PoiseOfBrain("master")); // the bosses stay as they were
     }
 
     [Fact]

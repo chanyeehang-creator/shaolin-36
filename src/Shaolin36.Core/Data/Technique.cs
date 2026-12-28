@@ -18,7 +18,8 @@ namespace Shaolin36.Core.Data
     /// Empowered version (optional, <see cref="EmpowerQi"/> above 0): if the fighter has at least
     /// EmpowerQi Qi when the technique starts, it spends that Qi and the move is empowered: its hit
     /// deals <see cref="EmpowerDamagePct"/> of its damage and, with <see cref="EmpowerArmor"/>, it has
-    /// hyper armor through its startup and active frames.
+    /// hyper armor through its startup and active frames. A move with a <see cref="QiCost"/> instead of an EmpowerQi is always
+    /// empowered (<see cref="AlwaysEmpowered"/>).
     /// </summary>
     public sealed class Technique
     {
@@ -109,8 +110,18 @@ namespace Shaolin36.Core.Data
             int dodgeCancelFrom = 0,
             string back = "",
             int strikeGuardAngle = 0,
-            bool fallForward = false)
+            bool fallForward = false,
+            bool enemyOnly = false,
+            int advanceFrames = 0,
+            int recoveryAdvanceFrames = 0,
+            bool blockTouch = false,
+            int nextStartupPct = 100)
         {
+            NextStartupPct = nextStartupPct;
+            BlockTouch = blockTouch;
+            AdvanceFramesOnSheet = advanceFrames;
+            RecoveryAdvanceFramesOnSheet = recoveryAdvanceFrames;
+            EnemyOnly = enemyOnly;
             Back = back ?? "";
             StrikeGuardAngle = strikeGuardAngle;
             FallForward = fallForward;
@@ -267,6 +278,16 @@ namespace Shaolin36.Core.Data
         public int AdvanceCm { get; }
 
         /// <summary>
+        /// The last frames of the wind-up the <see cref="AdvanceCm"/> step takes (Chan, 2026-12-26: a fighter moves only in the
+        /// wind-up and stands still through the hit and the recovery): a quick step into the blow, over as it comes out, instead
+        /// of a creep through a long wind-up. techniques.csv advance_frames; empty (0 here) = the whole wind-up.
+        /// </summary>
+        public int AdvanceFramesOnSheet { get; }
+
+        /// <summary>Frames the <see cref="AdvanceCm"/> step slides over (<see cref="AdvanceFramesOnSheet"/>, at most the wind-up).</summary>
+        public int AdvanceFrames => AdvanceFramesOnSheet <= 0 ? StartupFrames : Math.Min(AdvanceFramesOnSheet, StartupFrames);
+
+        /// <summary>
         /// 轻功 dash: how far the move carries the fighter, in whole centimetres, slid over its startup and active
         /// frames. The way it goes is the stick held on the tick it starts (relative to the lock-on), or straight at
         /// the other fighter when no direction is held. 0 = not a dash.
@@ -355,24 +376,32 @@ namespace Shaolin36.Core.Data
         public int RecoveryAdvanceCm { get; }
 
         /// <summary>
+        /// The first frames of the recovery the <see cref="RecoveryAdvanceCm"/> takes, slowing to a stop (Chan, 2026-12-26: 鹤形拳's
+        /// jumping kick carries on over its landing); techniques.csv recovery_advance_frames. Empty (0) = the whole recovery at one
+        /// speed (虎形拳 1's roll).
+        /// </summary>
+        public int RecoveryAdvanceFramesOnSheet { get; }
+
+        /// <summary>Whole cm of the <see cref="RecoveryAdvanceCm"/> slid once <paramref name="done"/> recovery frames have passed, at <paramref name="cm"/> in all.</summary>
+        public int RecoveryAdvancedCm(int cm, int done)
+        {
+            if (done <= 0 || cm <= 0) return 0;
+            if (RecoveryAdvanceFramesOnSheet > 0)
+            {
+                // Slowing evenly: what is left falls as the square of the frames left.
+                int n = Math.Min(RecoveryAdvanceFramesOnSheet, RecoveryFrames), left = Math.Max(0, n - done);
+                return cm - (int)((long)cm * left * left / ((long)n * n));
+            }
+            int rest = cm;
+            for (int ticks = RecoveryFrames; done > 0 && ticks > 0 && rest > 0; done--, ticks--) rest -= (rest + ticks - 1) / ticks;
+            return cm - rest;
+        }
+
+        /// <summary>
         /// Centimetres of the <see cref="RecoveryAdvanceCm"/> slid before the next hit can start: the first
         /// <see cref="ChainAt"/> recovery frames' shares (whole centimetres, larger steps first, as the duel slides it).
         /// </summary>
-        public int RecoveryAdvanceBeforeChainCm
-        {
-            get
-            {
-                int left = RecoveryAdvanceCm, ticks = RecoveryFrames, done = 0;
-                for (int k = 0; k < ChainAt && ticks > 0 && left > 0; k++)
-                {
-                    int step = (left + ticks - 1) / ticks;
-                    left -= step;
-                    ticks--;
-                    done += step;
-                }
-                return done;
-            }
-        }
+        public int RecoveryAdvanceBeforeChainCm => RecoveryAdvancedCm(RecoveryAdvanceCm, ChainAt);
 
         /// <summary>
         /// 擒拿 grab: how long the attacker holds the defender once the grab catches them, in frames, before the throw
@@ -468,6 +497,24 @@ namespace Shaolin36.Core.Data
 
         /// <summary>The Qi its landed hit gives, as a % of rules qi_per_hit (techniques.csv qi_gain_pct; 100 = as usual).</summary>
         public int QiGainPct { get; }
+
+        /// <summary>
+        /// A block that moves (通背拳 1a, Chan 2026-12-28; techniques.csv block_touch): it guards from the press to its last active frame (not the
+        /// recovery), and its hit does nothing at all unless it meets a wind-up in the frames of a perfect clash.
+        /// </summary>
+        public bool BlockTouch { get; }
+
+        /// <summary>
+        /// The wind-up of <see cref="Next"/> when it is chained straight from this hit, as a % of its own (techniques.csv
+        /// next_startup_pct; 100 = as usual). 通背拳 1a (Chan, 2026-12-28): hit 2 comes out quicker after the block, and only then.
+        /// </summary>
+        public int NextStartupPct { get; }
+
+        /// <summary>
+        /// A generic punch, kick or headbutt only enemies throw (Chan, 2026-12-25; techniques.csv enemy_only): never learnt or offered.
+        /// An enemy's strings are rolled from these (<see cref="Runs.EnemyStrings"/>).
+        /// </summary>
+        public bool EnemyOnly { get; }
 
         /// <summary>True for a hit only a skill level adds (<see cref="UpgradeOf"/>).</summary>
         public bool IsUpgradeHit => UpgradeOf.Length > 0;
@@ -798,6 +845,12 @@ namespace Shaolin36.Core.Data
         }
 
         public bool CanEmpower => EmpowerQi > 0;
+
+        /// <summary>
+        /// A move that needs its Qi (<see cref="QiCost"/>) and is always its empowered version: 铁砂掌 (Chan, 2026-12-28: like 狮吼功,
+        /// it can't be used without the Qi). It has no empower_qi of its own.
+        /// </summary>
+        public bool AlwaysEmpowered => EmpowerQi == 0 && QiCost > 0 && (EmpowerArmor || EmpowerDamagePct != 100);
 
         public bool HasNext => Next.Length > 0;
 

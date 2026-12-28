@@ -103,7 +103,7 @@ public class GrabTests
         Assert.Equal(Grab.Damage, thrown.Damage);
         Assert.Equal(Rules.HpMax - Grab.Damage, d.Two.Hp);
         Assert.Equal(Grab.KnockbackCm, thrown.KnockbackCm);
-        Assert.Equal(Rules.QiPerHit, thrown.AttackerQiGained);
+        Assert.Equal(Rules.QiPerHit / 2, thrown.AttackerQiGained);
         Assert.True(thrown.KnockedDown);
         Assert.Equal(FighterState.KnockedDown, d.Two.State);
         Assert.False(d.One.IsHolding);

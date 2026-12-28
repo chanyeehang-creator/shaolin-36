@@ -325,6 +325,62 @@ public class ClashParryDuelTests
         Assert.Equal(R.HpMax - Punch2.Damage, d.Two.Hp);
     }
 
+    // ---------- Chan (2026-12-26): the player acts at once out of a perfect parry or clash ----------
+
+    [Fact]
+    public void The_player_cuts_the_clashing_move_into_the_next_hit_on_the_tick_after_a_perfect_clash()
+    {
+        var d = Run(Punch, Heavy, twoPressTick: 3, untilTick: 9);
+        d.One.CancelsPerfect = true;
+        d.Step(None, None);
+        Assert.Equal(ClashOutcome.PerfectClash, Assert.Single(d.Hits).Clash);
+        Assert.True(d.One.PerfectOpen);
+        d.Step(Square, None); // still in Punch's hit frames
+        Assert.Same(Punch2, d.One.Technique);
+        Assert.Equal(2, d.One.StringHit);
+        Assert.False(d.One.PerfectOpen); // once a clash
+    }
+
+    [Fact]
+    public void A_clashing_move_with_nothing_to_chain_is_cut_into_a_fresh_attack_or_a_quick_step()
+    {
+        var d = Run(Light, Heavy, twoPressTick: 3, untilTick: 9);
+        d.One.CancelsPerfect = true;
+        d.Step(None, None);
+        Assert.True(d.One.InEvadeCancel); // a quick step or a 轻功 too
+        Assert.Equal(d.One.QuickStepRules != null, d.One.CanQuickStep);
+        d.Step(Circle, None);
+        Assert.Same(Punch, d.One.Technique);
+    }
+
+    [Fact]
+    public void With_no_press_the_clashing_move_plays_out_and_an_enemy_never_cuts_it()
+    {
+        var d = Run(Light, Heavy, twoPressTick: 3, untilTick: 9);
+        d.One.CancelsPerfect = true;
+        StepTo(d, Light.TotalFrames - 1);
+        Assert.Same(Light, d.One.Technique);
+        StepTo(d, Light.TotalFrames);
+        Assert.Equal(FighterState.Idle, d.One.State);
+
+        d = Run(Light, Heavy, twoPressTick: 3);
+        d.Step(Circle, None);
+        Assert.Same(Light, d.One.Technique);
+    }
+
+    [Fact]
+    public void The_player_attacks_on_the_tick_after_a_perfect_parry()
+    {
+        var d = new Duel(R, Holding(Parry), Holding(Punch), 0, 100);
+        d.One.CancelsPerfect = true;
+        for (int t = 0; d.Hits.Count == 0; t++) d.Step(t == 6 ? Square : None, t == 0 ? Square : None);
+        Assert.Equal(ParryOutcome.PerfectParry, d.Hits[0].Parry);
+        d.Step(Circle, None);
+        Assert.Same(Punch, d.One.Technique);
+        StepTo(d, d.Tick + Punch.StartupFrames);
+        Assert.True(d.Hits.Last().Landed);
+    }
+
     [Fact]
     public void A_perfect_clash_cuts_a_hit_recovery_move_short_like_a_landed_hit()
     {

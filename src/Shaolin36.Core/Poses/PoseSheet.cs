@@ -101,9 +101,10 @@ namespace Shaolin36.Core.Poses
         /// into the stance; "roll.back@p" and "roll.forward@p" rolling away from and toward the opponent (roll_frames) into the
         /// stance, the back (or the front) leading, turned for the other ways; "stop@p" braking out of a run (run_stop_frames);
         /// "pushback@p" a hit's push of pushback_min or more, over the hitstun; "wall@p" slammed into a wall, from that frame.
+        /// "parried@p" staggered by a perfect parry and "clashed@p" by a perfect clash or anything else, waist up only (<see cref="StaggerLine"/>);
         /// "front.&lt;name&gt;" ("front.fall@p", "front.down", ...) = the same for a fighter knocked down face down (鹤形拳 Lv4 B).
         /// </summary>
-        public static readonly string[] Timelines = { "fall", "land", "die", "rise", "kipup", "roll.back", "roll.forward", "stop", "pushback", "wall",
+        public static readonly string[] Timelines = { "fall", "land", "die", "rise", "kipup", "roll.back", "roll.forward", "stop", "pushback", "wall", "parried", "clashed", "stunbreak",
             "front.fall", "front.land", "front.rise", "front.kipup", "front.roll.back", "front.roll.forward" };
 
         /// <summary>
@@ -593,6 +594,24 @@ namespace Shaolin36.Core.Poses
 
         public Pose Stance { get; }
 
+        /// <summary>An opponent's own idle stance is a pose called "stance.&lt;name&gt;" (Chan, 2026-12-24: only the hero stands in his 起式).</summary>
+        public const string StancePrefix = "stance.";
+
+        private readonly Dictionary<string, PoseSheet> _stances = new Dictionary<string, PoseSheet>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// This sheet for a fighter that stands in "stance.&lt;name&gt;": the same keys, but every move, walk, step and reaction
+        /// starts from and eases back into that stance. This sheet itself when there is no such pose. Made once per name.
+        /// </summary>
+        public PoseSheet WithStance(string name)
+        {
+            if (_stances.TryGetValue(name, out var sheet)) return sheet;
+            var own = Find(StancePrefix + name);
+            sheet = own == null ? this : new PoseSheet(_poses.Values.Select(p => p.Name.Equals("stance", StringComparison.OrdinalIgnoreCase) ? own.Named("stance") : p));
+            _stances[name] = sheet;
+            return sheet;
+        }
+
         public Pose? Find(string name) => _poses.TryGetValue(name, out var p) ? p : null;
 
         private Pose Base(string name) => Find(name) ?? Stance;
@@ -921,6 +940,7 @@ namespace Shaolin36.Core.Poses
             {
                 // The state poses with a dot in their name ("hitstun.high") aren't move keys.
                 if (Array.IndexOf(OptionalBasePoses, name.ToLowerInvariant()) >= 0) continue;
+                if (name.StartsWith(StancePrefix, StringComparison.OrdinalIgnoreCase) && name.Length > StancePrefix.Length) continue;
                 var jogKey = TryParseJogKey(name, out _);
                 if (jogKey == KeyName.BadPercent) errors.Add($"pose '{name}': a jog key needs its share of the cycle, @0 to @99, like 'jog@25'");
                 if (jogKey != KeyName.NotAMoveKey) continue;
@@ -1071,7 +1091,11 @@ namespace Shaolin36.Core.Poses
                     return Reaction(f, entry, hitTail);
                 case FighterState.Recoil:
                     return f.SteppingBack ? StepBack(f, entry) : Base("hitstun");
-                case FighterState.Stagger: return Base("stagger");
+                case FighterState.Stagger:
+                {
+                    var line = StaggerLine(f, entry, hitTail, out var staggerFrom, out int staggerFrame);
+                    return line == null ? Base("stagger") : line.At(staggerFrame, staggerFrom);
+                }
                 case FighterState.Dizzy:
                 {
                     int since = f.StunTotalFrames - f.StunFramesLeft;
@@ -1357,6 +1381,73 @@ namespace Shaolin36.Core.Poses
             if (f.LastHitSide == HitSide.Left) keys = Mirrored(keys);
             frame -= f.WallFrame;
             return MoveTimeline.Segment(Math.Max(1, total - f.WallFrame), keys, end, tail);
+        }
+
+        /// <summary>
+        /// How far into a stagger the feet are back in the stance from the move it broke, in percent: parried (a kick's foot has
+        /// to come down), and clashed (a low stance rises slowly).
+        /// </summary>
+        public const int ParriedFeetPercent = 30, ClashedFeetPercent = 50;
+
+        /// <summary>The most the waist turns to bring the chest round to the front in a stagger, in degrees.</summary>
+        private const int StaggerWaistTurn = 40;
+
+        /// <summary>
+        /// Staggered (Chan, 2026-12-26: perfectly parried or clashed it rocked back and forth like a tumbler): "parried@p" or
+        /// "clashed@p" over the stagger and <paramref name="tail"/> frames on into the stance. Only the waist up reels: the feet
+        /// step from the move that was stopped into the fighter's own stance and stay there. Null without keys for it.
+        /// </summary>
+        public MoveTimeline? StaggerLine(Fighter f, Pose? entry, int tail, out Pose from, out int frame)
+        {
+            from = entry ?? Stance;
+            frame = f.StunTotalFrames - f.StunFramesLeft;
+            var keys = TimelineKeys(f.WasParried ? "parried" : "clashed");
+            if (keys.Count == 0) return null;
+            if (f.StoppedStrikeSide == HitSide.Left) keys = Mirrored(keys);
+            int feet = f.WasParried ? ParriedFeetPercent : ClashedFeetPercent;
+            var own = new MoveKey[keys.Count];
+            for (int i = 0; i < own.Length; i++)
+                own[i] = new MoveKey(OnFeetOf(keys[i].Pose, Pose.Blend(from, Stance, Math.Min(1000, keys[i].Percent * 1000 / feet))), keys[i].Phase, keys[i].Percent);
+            return MoveTimeline.Segment(Math.Max(1, f.StunTotalFrames), own, After(f, f.StunFramesLeft), tail);
+        }
+
+        /// <summary>
+        /// The waist-up <paramref name="p"/> (posed with the hips square to the opponent) on the legs and hips of <paramref name="feet"/>:
+        /// its lean stays toward or away from the opponent however far the hips are turned, the waist turns the chest back to where
+        /// it was posed as far as it can, and the head keeps looking where it did.
+        /// </summary>
+        private static Pose OnFeetOf(Pose p, Pose feet)
+        {
+            int hips = feet.Yaw(Joint.Hips);
+            double a = hips * Math.PI / 180, cos = Math.Cos(a), sin = Math.Sin(a);
+            int pitch = (int)Math.Round(p.Pitch(Joint.Hips) * cos - p.Roll(Joint.Hips) * sin);
+            int roll = (int)Math.Round(p.Pitch(Joint.Hips) * sin + p.Roll(Joint.Hips) * cos);
+            int chest = Math.Max(-StaggerWaistTurn, Math.Min(StaggerWaistTurn, p.Yaw(Joint.Chest) - hips));
+            int head = Math.Max(-70, Math.Min(70, p.Yaw(Joint.Chest) + p.Yaw(Joint.Head) - hips - chest));
+            return p.WithLegsOf(feet).With(Joint.Hips, pitch, hips, roll)
+                .With(Joint.Chest, p.Pitch(Joint.Chest), chest, p.Roll(Joint.Chest))
+                .With(Joint.Head, p.Pitch(Joint.Head), head, p.Roll(Joint.Head))
+                .WithBody(feet.Pitch(Joint.Body), feet.Yaw(Joint.Body), feet.Roll(Joint.Body));
+        }
+
+        /// <summary>
+        /// The blow that breaks a stun gauge (Chan, 2026-12-26; look only): the frames its own reel ("stunbreak@p") takes before the head shake.
+        /// The rules' ticks: the slowdown (feel.csv stun_break) plays the first of them slowed.
+        /// </summary>
+        public const int StunBreakFrames = 38;
+
+        /// <summary>True if the sheet has the stun break's own reel, and the head shake it runs into.</summary>
+        public bool HasStunBreak => HasDizzy && HasTimeline("stunbreak");
+
+        /// <summary>
+        /// <paramref name="since"/> frames after the blow that broke the stun gauge: from pose <paramref name="from"/> through the
+        /// "stunbreak@p" keys (<paramref name="mirrored"/> for a blow from the attacker's left) into the dizzy's slump, then the head shake.
+        /// </summary>
+        public Pose StunBreak(Pose from, int since, bool mirrored)
+        {
+            if (since >= StunBreakFrames) return Cycle(_dizzy, ((since - StunBreakFrames) * 1000 / DizzyCycleFrames + SlumpPermille) % 1000)!;
+            var keys = TimelineKeys("stunbreak");
+            return MoveTimeline.Segment(StunBreakFrames, mirrored ? Mirrored(keys) : keys, Slump).At(since, from);
         }
 
         private MoveTimeline? HitLine(Fighter f, int total, int tail, Pose end)

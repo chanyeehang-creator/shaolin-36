@@ -222,7 +222,7 @@ public class SecondMoveTests
 
         var d = DuelOf(Second(), Second(), 200, oneQi: 20);
         var hits = RunTo(d, 30, one: At(0, Slot.Triangle));
-        Assert.Equal(Rules.QiPerHit, d.One.Qi); // spent both icons, then earned a hit's worth
+        Assert.Equal(0, d.One.Qi); // spent both icons and earned none back: a Qi attack earns no Qi (Chan, 2026-12-28)
         var roar = Assert.Single(hits, h => h.Attacker == Side.One);
         Assert.Equal(T("shihou_gong").StartupFrames, roar.Tick);
         Assert.Equal(20, roar.Damage);
@@ -252,6 +252,8 @@ public class SecondMoveTests
         var hit = Assert.Single(hits, h => h.Attacker == Side.One);
         Assert.InRange(hit.Tick, roar.StartupFrames + 6, roar.StartupFrames + roar.ActiveFrames - 1);
         Assert.True(hit.Landed);
+        // Chan, 2026-12-28: a Qi attack earns no Qi.
+        Assert.Equal((0, 0), (hit.AttackerQiGained, d.One.Qi));
     }
 
     [Fact]
@@ -320,7 +322,7 @@ public class SecondMoveTests
     [Fact]
     public void Yingqi_gong_takes_half_of_a_heavy_hit_and_no_debuff_or_knockdown()
     {
-        var palm = DuelOf(First(), Second(), 100);
+        var palm = DuelOf(First(), Second(), 100, oneQi: 20);
         var hit = Assert.Single(RunTo(palm, 40, one: At(0, Slot.Triangle), two: Holding(Slot.L1)));
         Assert.True(hit.Guarded);
         Assert.Equal((T("tiesha_zhang").Damage * Rules.BlockHeavyDamagePct + 50) / 100, hit.Damage);
@@ -616,7 +618,7 @@ public class SecondMoveTests
     public void Huamian_zhang_blocks_like_yingqi_gong_half_a_heavy_hit_and_no_debuff()
     {
         // 铁砂掌 lands on frame 36; 少林柔掌's plain block frames are 2-4 and 9-18 of its press: press 10 frames before.
-        var palm = DuelOf(First(), First(), 100);
+        var palm = DuelOf(First(), First(), 100, oneQi: 20);
         var p = Assert.Single(RunTo(palm, 40, one: At(0, Slot.Triangle), two: At(26, Slot.L1)));
         Assert.Equal(ParryOutcome.Parried, p.Parry);
         Assert.Equal((T("tiesha_zhang").Damage * Rules.BlockHeavyDamagePct + 50) / 100, p.Damage);
@@ -949,7 +951,7 @@ public class SecondMoveTests
     {
         var mine = new Loadout(Book);
         mine.Assign(Slot.L1, T("yingqi_gong"));
-        var d = DuelOf(First(), mine, 100);
+        var d = DuelOf(First(), mine, 100, oneQi: 20);
         var brain = new Brain(Style(parry: 100), 5);
         var all = new List<HitEvent>();
         while (d.Tick < 60 && !d.IsOver)
