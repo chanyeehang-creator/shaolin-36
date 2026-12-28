@@ -23,8 +23,8 @@
 event,hitstop,shake,push,spark,sound,slow,slow_pct,kick,hurt_pct,slow_out,hush,hush_pct,note
 light_hit,3,1,0,25,hit,0,,2,50,,,,A light hit lands: shorter and stiller than a medium one, so quick strings stay quick
 hit,5,2,0,25,hit,0,,4,50,,,,A medium hit lands
-heavy_hit,8,5,0,45,hit,0,,8,50,,,,A heavy hit lands (罗汉拳 finisher; plain 铁砂掌)
-empowered_hit,12,9,20,80,heavy,0,,10,60,,,,A Qi-empowered hit lands (Qi 铁砂掌)
+heavy_hit,8,5,0,45,hit,0,,8,50,,,,A heavy hit lands (罗汉拳 finisher)
+empowered_hit,12,9,20,80,heavy,0,,10,60,,,,A Qi-empowered hit lands (铁砂掌)
 armor_hit,4,3,0,30,hit,0,,2,50,,,,A hit lands on hyper armor: damage but no flinch
 block,3,1,0,20,block,0,,,,,,,少林柔掌 or 硬气功 blocks a hit (string carries on)
 perfect_parry,10,4,25,60,parry,0,,,,10,,,少林柔掌 perfect parry: the attacker is staggered

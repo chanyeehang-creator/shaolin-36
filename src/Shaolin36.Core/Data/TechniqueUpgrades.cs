@@ -212,7 +212,7 @@ namespace Shaolin36.Core.Data
             if (t.IsGrab && (level.Unblockable || level.StaggerFrames > 0)) Fail("'unblockable' or 'stagger_frames' on a grab (grabs go through blocks already)");
             if (level.GrabRefund && !t.IsGrab) Fail("'grab_refund' on a move that isn't a grab");
             if (level.DownDamagePct != 100 && !t.HitsDown) Fail("'down_damage_pct' on a move that can't hit a fighter lying down (not 下路)");
-            if ((level.EmpoweredHeal > 0 || level.EmpoweredReachPct != 100) && t.EmpowerQi == 0)
+            if ((level.EmpoweredHeal > 0 || level.EmpoweredReachPct != 100) && !t.CanEmpower && !t.AlwaysEmpowered)
                 Fail("an 'empowered_' effect on a move with no empowered version (empower_qi 0)");
             bool blocks = t.IsGuard || t.PerfectParryFrames > 0;
             if (!blocks && (level.BlockThroughPct != 100 || level.BlockDrainStamina > 0 || level.BlockHeal > 0 || level.BlockQi > 0

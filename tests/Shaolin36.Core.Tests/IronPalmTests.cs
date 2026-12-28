@@ -220,11 +220,34 @@ public class IronPalmTests
         Assert.Equal(3, palm.ActiveFrames);
         Assert.Equal(32, palm.RecoveryFrames);
         Assert.Equal(20, palm.StaminaCost);
-        Assert.Equal(15, palm.Damage);
-        Assert.Equal(30, palm.EmpowerQi);
-        Assert.Equal(200, palm.EmpowerDamagePct);
+        // Chan, 2026-12-28: needs 2 Qi, like 狮吼功, and is always the Qi version: 30 damage and hyper armor.
+        Assert.Equal((30, 20, 0, 100), (palm.Damage, palm.QiCost, palm.EmpowerQi, palm.EmpowerDamagePct));
+        Assert.True(palm.AlwaysEmpowered);
         Assert.True(palm.EmpowerArmor);
         Assert.False(palm.HasNext);
+    }
+
+    [Fact]
+    public void Tiesha_zhang_needs_its_Qi_and_earns_none_back()
+    {
+        var book = new TechniqueBook(TechniqueCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("techniques.csv"))).Techniques);
+        var rules = RulesCsv.Parse(File.ReadAllText(GameDataTests.SheetPath("rules.csv"))).Rules!;
+        var mine = new Loadout(book);
+        mine.Assign(Slot.Square, book.Find("tiesha_zhang")!);
+
+        var broke = new Duel(rules, mine, new Loadout(book), 0, 110, oneQi: 19);
+        broke.Step(Square, None);
+        Assert.Null(broke.One.Technique);
+        Assert.Equal(19, broke.One.Qi);
+
+        var d = new Duel(rules, mine, new Loadout(book), 0, 110, oneQi: 25);
+        d.Step(Square, None);
+        Assert.True(d.One.Empowered && d.One.HasArmor);
+        Assert.Equal(5, d.One.Qi);
+        for (int i = 0; i < 40; i++) d.Step(None, None);
+        var hit = Assert.Single(d.Hits);
+        Assert.True(hit.Landed && hit.Empowered);
+        Assert.Equal((30, 0, 5), (hit.Damage, hit.AttackerQiGained, d.One.Qi));
     }
 
     [Fact]

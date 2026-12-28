@@ -401,11 +401,11 @@ public class NewActionTests
         Assert.True(Assert.Single(hits).Guarded);
         Assert.NotEqual(FighterState.Stagger, d.Two.State);
 
-        // 铁砂掌 empowered has hyper armor through its wind-up: the wave doesn't move it.
+        // 铁砂掌 has hyper armor through its wind-up: the wave doesn't move it.
         var palm = T("tiesha_zhang");
         var buff = T("yijinjing");
         var a = new Duel(Rules, With(Slot.R1, "yijinjing", "buff_wave=1"), With(Slot.Triangle, "tiesha_zhang"), 0, 100, oneQi: 10,
-            twoQi: palm.EmpowerQi);
+            twoQi: palm.QiCost);
         var armored = RunTo(a, buff.StartupFrames + buff.ActiveFrames, one: At(0, Slot.R1),
             two: At(buff.StartupFrames + buff.ActiveFrames - 5, Slot.Triangle));
         var wave = Assert.Single(armored);

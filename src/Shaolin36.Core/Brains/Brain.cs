@@ -1341,7 +1341,7 @@ namespace Shaolin36.Core.Brains
                 if ((beyond >= 0 ? PressReach(t, me.Loadout.Book, beyond, me.SizePct) : me.FullReachCm(t)) < distance) continue;
                 if (t.SealFrames > 0 && foe.IsSealed) continue;
                 if (t.HasNext && me.Loadout.Book?.Find(t.Next)?.CrippleFrames > 0 && foe.IsCrippled) continue;
-                if (empowered == null && t.CanEmpower && me.Qi - t.QiCost >= t.EmpowerQi) empowered = s;
+                if (empowered == null && (t.AlwaysEmpowered || t.CanEmpower && me.Qi - t.QiCost >= t.EmpowerQi)) empowered = s;
                 if (t.Weight >= Weight.Heavy) heavy[heavyCount++] = s;
                 else light[lightCount++] = s;
             }

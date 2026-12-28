@@ -38,8 +38,8 @@ public class TongbeiQuanTests
         {
             Assert.True(hits.Sum(t => t.Damage) > other.Sum(t => t.Damage));
             Assert.True(hits.Sum(t => t.StaminaCost) > other.Sum(t => t.StaminaCost));
-            // The least Qi a hit, but more over the string than 扫堂腿's two.
-            Assert.All(other, t => Assert.True(t.QiGainPct > hits[0].QiGainPct));
+            // The least Qi a hit (鹤形拳's heavy opening kick aside: Chan, 2026-12-28), but more over the string than 扫堂腿's two.
+            Assert.All(other.Where(t => t.Id != "hexing_quan_2"), t => Assert.True(t.QiGainPct > hits[0].QiGainPct));
         }
         var luohan = StringOf("luohan_quan_1");
         Assert.All(hits, t => Assert.True(t.StartupFrames > luohan.Max(l => l.StartupFrames)));

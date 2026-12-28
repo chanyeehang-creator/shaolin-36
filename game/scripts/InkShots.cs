@@ -213,9 +213,9 @@ public partial class InkShots : Node
         ("dodge_side", FeelEvent.JustDodge, "novice", "qinggong_dash", "luohan_quan_1", -8, 105, 0),
         ("wall", FeelEvent.Wall, "novice", "huxing_quan_1", "", 0, 105, 0),
         ("wall_you", FeelEvent.Wall, "monk", "", "huxing_quan_1", 0, 105, 0),
-        ("near_back", FeelEvent.HeavyHit, "novice", "tiesha_zhang", "", 0, 100, 0),
-        ("near_side", FeelEvent.HeavyHit, "novice", "tiesha_zhang", "", 0, 100, 0),
-        ("near_corner", FeelEvent.HeavyHit, "novice", "tiesha_zhang", "", 0, 100, 0),
+        ("near_back", FeelEvent.EmpoweredHit, "novice", "tiesha_zhang", "", 0, 100, 0),
+        ("near_side", FeelEvent.EmpoweredHit, "novice", "tiesha_zhang", "", 0, 100, 0),
+        ("near_corner", FeelEvent.EmpoweredHit, "novice", "tiesha_zhang", "", 0, 100, 0),
         ("stun_corner", FeelEvent.StunBreak, "novice", "luohan_quan_1", "", 0, 100, 0),
         ("energy", FeelEvent.EnergyCancel, "monk", "shihou_gong", "shihou_gong", 0, 190, 100),
     };

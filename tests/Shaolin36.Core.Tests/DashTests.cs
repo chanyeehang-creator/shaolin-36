@@ -387,6 +387,7 @@ public class DashTests
     {
         // 铁砂掌's first half of the wind-up is no early just dodge (dodge_window_pct 50), so only the invincible frames count.
         var d = DuelAt(Rules.MinDistance);
+        d.Two.GainQi(20);
         var palm = Book.Find("tiesha_zhang")!;
         int press = palm.StartupFrames - palm.DodgeWindowFrames - Dash.InvincibleFrames; // first half, over well before the hit
         Assert.True(press >= 0);
@@ -476,6 +477,7 @@ public class DashTests
         var palm = Book.Find("tiesha_zhang")!;
         Assert.Equal(36, palm.StartupFrames);
         var d = DuelAt(Rules.MinDistance);
+        d.Two.GainQi(palm.QiCost);
         for (int t = 0; t <= press; t++) d.Step(t == press ? Cross : None, t == 0 ? Triangle : None);
         Assert.Equal(early, d.Hits.Any(h => h.JustDodged && h.Tick == press));
     }

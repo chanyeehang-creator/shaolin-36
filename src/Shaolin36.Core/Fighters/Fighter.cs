@@ -2415,7 +2415,7 @@ namespace Shaolin36.Core.Fighters
             // turns only the Qi left over into stamina).
             int stamina = StaminaCostOf(technique);
             Qi -= technique.QiCost;
-            Empowered = technique.CanEmpower && Qi >= technique.EmpowerQi;
+            Empowered = technique.AlwaysEmpowered || technique.CanEmpower && Qi >= technique.EmpowerQi;
             if (Empowered) Qi -= technique.EmpowerQi;
             LoseStamina(stamina);
             Technique = technique;

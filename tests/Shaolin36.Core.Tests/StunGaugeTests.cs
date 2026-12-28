@@ -134,12 +134,12 @@ public class StunGaugeTests
     [Fact]
     public void An_enemy_has_no_stamina_its_moves_are_free_and_it_never_tires()
     {
-        var palm = With((Slot.Square, "tiesha_zhang"));
+        var palm = With((Slot.Square, "fengxue"));
         var d = Fight(apart: 600, enemy: palm); // out of reach: every palm misses
         Assert.True(d.Two.HasStunGauge);
         Assert.False(d.Two.UsesStamina);
         Assert.Equal(100, d.Two.StunGauge);
-        // Ten 铁砂掌 in a row (20 stamina each, more than any stamina bar holds without a rest): all of them start.
+        // Ten 打穴冲指 in a row (25 stamina each, more than any stamina bar holds without a rest): all of them start.
         int palms = 0;
         for (int i = 0; i < 2000 && palms < 10; i++)
         {

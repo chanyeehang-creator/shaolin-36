@@ -35,7 +35,7 @@ public class BrainClashTests
     private static Duel YouStrike(Brain brain, Slot slot, int apart = 110, int ticks = 60, Loadout? you = null, Loadout? it = null,
         int brainWakes = 0)
     {
-        var d = new Duel(Rules, you ?? Starter(), it ?? Starter(), 0, apart);
+        var d = new Duel(Rules, you ?? Starter(), it ?? Starter(), 0, apart, oneQi: 20); // (the Qi 铁砂掌 needs)
         for (int i = 0; i < ticks && !d.IsOver; i++)
         {
             brain.Active = i >= brainWakes; // still watching your moves while it waits
@@ -67,7 +67,7 @@ public class BrainClashTests
     {
         var brain = new Brain(Style(clash: 100, perfect: 100), 1);
         var intents = new List<BrainIntent>();
-        var d = new Duel(Rules, Starter(), Starter(), 0, 110);
+        var d = new Duel(Rules, Starter(), Starter(), 0, 110, oneQi: 20);
         for (int i = 0; i < 16; i++)
         {
             var b = brain.Think(d, Side.Two);

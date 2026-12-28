@@ -180,14 +180,14 @@ public class HuxingQuanLevelTests
     }
 
     [Fact]
-    public void Lv1B_the_charged_pounce_is_heavy_with_double_stun_and_half_the_Qi()
+    public void Lv1B_the_charged_pounce_is_heavy_with_double_stun_and_more_Qi()
     {
         var d = Fight(Leveled("B"));
         var hit = Run(d, 80, HoldUntil(200), until: x => x.Hits.Any(h => h.Attacker == Side.One)).First(h => h.Attacker == Side.One);
         Assert.Equal("huxing_quan_1h", hit.Technique.Id);
         Assert.True(hit.Landed);
         Assert.Equal(1000 - 80, d.Two.StunGauge);
-        Assert.Equal(50, d.One.Loadout.Effective(T("huxing_quan_1h")).Level.QiGainPct);
+        Assert.Equal(150, d.One.Loadout.Effective(T("huxing_quan_1h")).Level.QiGainPct);
     }
 
     [Theory]

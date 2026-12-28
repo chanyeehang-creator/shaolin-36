@@ -268,7 +268,7 @@ public class TongbeiQuanLevelTests
     {
         var d = Fight("AAA" + pick, apart);
         var landed = new List<HitEvent>();
-        int want = pick == 'A' ? 6 : 5;
+        const int want = 5;
         for (int i = 0; i < 330 && landed.Count < want; i++)
         {
             if (landed.Count > 0) Assert.Equal(FighterState.Hitstun, d.Two.State);
@@ -283,7 +283,7 @@ public class TongbeiQuanLevelTests
         var last = landed[^1];
         if (pick == 'A')
         {
-            Assert.Equal(new[] { "tongbei_quan_4a1", "tongbei_quan_4a2" }, landed.Skip(4).Select(h => h.Technique.Id));
+            Assert.Equal("tongbei_quan_4a", last.Technique.Id); // (one punch: Chan, 2026-12-28)
             Assert.True(last.KnockbackCm > 100 && last.KnockbackCm < T("saotang_tui_4b").KnockbackCm);
         }
         else Assert.True(last.FellForward);
@@ -292,15 +292,15 @@ public class TongbeiQuanLevelTests
     [Fact]
     public void The_finishers_rank_as_Chan_asked()
     {
-        Technique a1 = T("tongbei_quan_4a1"), a2 = T("tongbei_quan_4a2"), b = T("tongbei_quan_4b"), side = T("saotang_tui_4b");
+        Technique a = T("tongbei_quan_4a"), b = T("tongbei_quan_4b"), side = T("saotang_tui_4b");
         var tiger = new[] { "huhe_shuangxing_1", "huhe_shuangxing_2", "huhe_shuangxing_3" }.Select(T).ToList();
-        Assert.All(new[] { a1, a2 }, t => Assert.Equal((Weight.Medium, HitHeight.Mid, 5, 100), (t.Weight, t.Heights[0], t.ChainNumber, t.QiGainPct)));
-        Assert.Equal((HitSide.Right, HitSide.Left), (a1.Side, a2.Side));
-        Assert.InRange(a1.Damage + a2.Damage, side.Damage + 1, tiger.Sum(t => t.Damage) - 1);
-        Assert.True(a1.StaminaCost + a2.StaminaCost > side.StaminaCost);
+        Assert.Equal((Weight.Medium, HitHeight.Mid, 5, 50), (a.Weight, a.Heights[0], a.ChainNumber, a.QiGainPct));
+        Assert.Equal(HitSide.Left, a.Side);
+        Assert.InRange(a.Damage, side.Damage + 1, tiger.Sum(t => t.Damage) - 1);
+        Assert.True(a.StaminaCost > side.StaminaCost);
         Assert.Equal((Weight.Heavy, HitHeight.High, 5), (b.Weight, b.Heights[0], b.ChainNumber));
-        Assert.True(b.Damage > a1.Damage + a2.Damage && b.StaminaCost > a1.StaminaCost + a2.StaminaCost && b.QiGainPct < 100);
-        Assert.True(b.StartupFrames > a1.StartupFrames);
+        Assert.True(b.Damage > a.Damage && b.StunOnSheet < a.StunOnSheet && b.StaminaCost > a.StaminaCost && b.QiGainPct < 100);
+        Assert.True(b.StartupFrames > a.StartupFrames);
     }
 
     [Fact]

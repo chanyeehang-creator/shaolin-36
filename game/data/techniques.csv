@@ -1,6 +1,6 @@
 # Technique sheet. Frames are 1/60 s sim ticks. Stage 1 starting values: tune freely, then run scripts/test.sh.
 # category: waigong/外功 neigong/内功 qinggong/轻功 dianxue/点穴 fangshen/防身 (was huajin/化劲, still accepted) qinna/擒拿 lianqi/炼气 (was qigong/气功, still accepted)
-# weight: light/medium/heavy, or energy for pure energy (狮吼功; see below) (Chan's weights, Dec 2026: 罗汉拳 light, light, light, medium; 虎形拳 medium, light, light; 铁砂掌 heavy with or without Qi; 打穴冲指 medium; 无相劫指 light, light; 小擒拿手's kick medium; 龙爪手 light). The weight decides clashes, the block's stamina and how much a block lets through. clash_window = last N frames of startup; perfect_clash = first N frames of that window.
+# weight: light/medium/heavy, or energy for pure energy (狮吼功; see below) (Chan's weights, Dec 2026: 罗汉拳 light, light, light, medium; 虎形拳 medium, light, light; 铁砂掌 heavy; 打穴冲指 medium; 无相劫指 light, light; 小擒拿手's kick medium; 龙爪手 light). The weight decides clashes, the block's stamina and how much a block lets through. clash_window = last N frames of startup; perfect_clash = first N frames of that window.
 # hitstun = frames the defender is frozen after the hit. reach = centimetres.
 # 罗汉拳 rhythm (Chan's 2nd playtest, then 30% faster after hit-stop arrived): 0.22 s wind-up, hit 1, 0.37 s, hit 2, 0.15 s, hit 3, 0.37 s, hit 4.
 # Chained on the first frame the hits land on frames 13, 35, 44, 66 (were 19, 49, 61, 91). Each link still has 5 frames to chain and combo.
@@ -23,9 +23,9 @@
 # 少林柔掌 (Chan's balance patch): 2 wind-up, then 3 block + 4 perfect + 10 block = 17-frame window, 10 recovery if nothing hits.
 #           Press 2-4 frames early: blocked. 5-8 frames before the hit: perfect. After a block you're free in parry_recovery (5).
 #           You and the boss (chamber 10) can raise 少林柔掌 or 硬气功 out of hitstun, in the middle of a combo; no other opponent can (Chan).
-# empower_qi = if you have this many Qi icons when the move starts, it spends them and is empowered (0 = no empowered version).
+# empower_qi = if you have this many Qi icons when the move starts, it spends them and is empowered (0 = no empowered version). With empower_qi 0 but a qi cost, empower_armor or empower_damage_pct make the move always empowered (铁砂掌).
 # empower_damage_pct = empowered damage as % of damage (200 = double). empower_armor = empowered move has hyper armor in startup and active (hits deal damage but don't interrupt it).
-# 铁砂掌 (Chan's test): one heavy palm, 0.6 s wind-up, 3 hit frames, 0.53 s recovery. With 3 Qi icons: spends 3, hyper armor, double damage.
+# 铁砂掌 (Chan's test): one heavy palm, 0.6 s wind-up, 3 hit frames, 0.53 s recovery. Needs and spends 2 Qi icons, like 狮吼功 (Chan, 2026-12-28; it was free, or 3 for hyper armor and double damage): always hyper armor and the double damage, 30.
 #           It stands its ground through the wind-up; its 20 cm step comes with the palm (a lunge over the hit frames, Chan).
 # knockback = cm a landed hit pushes the defender back (slid over knockback_frames in rules.csv; hyper armor ignores it).
 # 罗汉拳 hits 1-3 push 4 cm each (the step forward more than makes up for it); the finisher sends them 70 cm away
@@ -207,6 +207,7 @@
 #           percents of the hold (the same frames as the hold@ keys), eased, and stays there until the hold ends ("@15" alone:
 #           at once). 小擒拿手 (Chan 2026-12-10): r>l;l@15-37: the right hand catches the opponent's left forearm; at hold@15 the
 #           left hand takes it over (the right hand goes free), pulling it in by hold@37, and keeps it until the kick.
+# Qi, Chan's rule (2026-12-28): a high single damage hit earns less Qi, one for stun or that takes precision more (exceptions: his word). An attack that costs Qi (狮吼功, 铁砂掌, the dive kick) never earns any back.
 # mix_of = Chan's shared finisher (2026-12-23, 虎鹤双形): "a+b", two moves on buttons. Going straight from any hit of one into the
 #           other's button (either way round) plays this row instead of the other move's next hit in line. Straight only: another
 #           move between them breaks it. Never on a button; needs chain 5. Yours only: opponents don't do it. For a new pair, add rows
@@ -237,11 +238,11 @@ luohan_quan_5b1,罗汉拳 5 三连掌 1 (triple palm),waigong,light,false,14,3,8
 luohan_quan_5b2,罗汉拳 5 三连掌 2 (triple palm),waigong,light,false,7,3,8,4,2,4,0,3,true,20,130,luohan_quan_5b3,1,0,0,100,false,25,60,33,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,5,,中路,,,,,,,,,,l,50,luohan_quan_1,,,,,,,,,,,,,,
 luohan_quan_5b3,罗汉拳 5 三连掌 3 (triple palm),waigong,light,false,7,3,22,4,2,4,0,3,true,20,130,,6,0,0,100,false,50,60,33,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,5,,中路,,,,,,,,,,r,50,luohan_quan_1,,,,,,,,,,,,,,
 timed_parry,少林柔掌 (timed parry),fangshen,light,false,2,17,10,0,0,10,0,0,false,0,0,,0,4,0,100,false,0,,0,,,,,,,,,,3,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
-tiesha_zhang,铁砂掌 (iron palm),neigong,heavy,false,36,3,32,8,2,20,0,15,true,40,160,,6,0,3,200,true,50,60,,,,,,,,,,,,,,,,,,,,,,,,,,,50,,,,5,false,中路,,,,,,,,,,r,,,,,,,,,,,,,,,,
+tiesha_zhang,铁砂掌 (iron palm),neigong,heavy,false,36,3,32,8,2,20,2,30,true,40,160,,6,0,,,true,50,60,,,,,,,,,,,,,,,,,,,,,,,,,,,50,,,,5,false,中路,,,,,,,,,,r,,,,,,,,,,,,,,,,,,
 qinggong_dash,瞬身术 (flash step dash),qinggong,light,false,2,23,32,0,0,15,0,0,false,0,0,,0,0,0,100,false,0,,0,260,10,true,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,60,,,,,,,,,,,,
-fengxue,打穴冲指 (acupoint thrust),dianxue,medium,false,30,8,60,6,2,25,0,4,true,30,115,,6,0,0,100,false,10,50,0,0,0,false,300,0,140,,,,,24,,,,,,,,,,,,,,,,,,,1,,中路,,,,,,,,,,r,,,,,,,,,,,,,,,,
+fengxue,打穴冲指 (acupoint thrust),dianxue,medium,false,30,8,60,6,2,25,0,4,true,30,115,,6,0,0,100,false,10,50,0,0,0,false,300,0,140,,,,,24,,,,,,,,,,,,,,,,,,,1,,中路,,,,,,,,,,r,,,,,,,,,,200,,,,,,,,
 xianliao_shu,佛心法 (healing 炼气),lianqi,light,false,30,60,20,0,0,5,2,0,false,0,0,,0,0,0,100,false,0,,0,0,0,false,0,20,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
-qinna_shou,小擒拿手 (grab),qinna,medium,false,10,4,32,0,0,15,0,14,false,0,115,,0,0,0,100,false,130,60,0,0,0,false,0,0,,40,true,false,,,,,,,,,,,,,110,,30,21,,,,,4,,中路,,,,,,,,r>l;l@15-37,,r,,,,,,,,,,,,,,,,
+qinna_shou,小擒拿手 (grab),qinna,medium,false,10,4,32,0,0,15,0,14,false,0,115,,0,0,0,100,false,130,60,0,0,0,false,0,0,,40,true,false,,,,,,,,,,,,,110,,30,21,,,,,4,,中路,,,,,,,,r>l;l@15-37,,r,,,,,,,,,,50,,,,,,,,
 # ---- Second move in each category (Chan's brief). Pick between the two in the pause menu.
 # 虎形拳 (外功): 3 hits, each a leap, 26 damage (罗汉拳 31). Hit 1 leaps 125 cm (打穴冲指's lunge is 140) and rolls on 90 cm,
 #           hit 3 leaps 45 cm (罗汉拳 lunges 10-15).
@@ -293,7 +294,7 @@ huxing_quan_4a1,虎形拳 4 旋爪 1 (spinning claws),waigong,light,false,16,3,4
 huxing_quan_4a2,虎形拳 4 旋爪 2 (spinning claws),waigong,light,false,8,3,4,4,2,5,0,4,true,20,125,huxing_quan_4a3,1,0,,,,10,70,14,,,,,,6,,,,,,,,true,,,,,,,,,,,,,,,,4,,中路,,,,,,,,,,r,5,huxing_quan_1,,,,,,,,,,,,,,
 huxing_quan_4a3,虎形拳 4 旋爪 3 (spinning claws),waigong,light,false,6,3,4,4,2,5,0,4,true,20,125,huxing_quan_4a4,1,0,,,,10,70,13,,,,,,7,,,,,,,,true,,,,,,,,,,,,,,,,4,,中路,,,,,,,,,,l,5,huxing_quan_1,,,,,,,,,,,,,,
 huxing_quan_4a4,虎形拳 4 旋爪 4 (spinning claws),waigong,light,false,12,4,26,4,2,5,0,4,true,26,125,,6,0,,,,60,70,20,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,4,,中路,,,,,,,,,,r,5,huxing_quan_1,,,,,,,,,,,,,,
-huxing_quan_4b,虎形拳 4 伏虎重击 (crouching heavy blow),waigong,heavy,false,18,4,26,6,2,10,0,8,true,30,122,,6,0,,,,60,70,50,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,4,,下路,,,,,,,,,,r,,huxing_quan_1,,,,,,,,,,,,,12,
+huxing_quan_4b,虎形拳 4 伏虎重击 (crouching heavy blow),waigong,heavy,false,18,4,26,6,2,10,0,8,true,30,122,,6,0,,,,60,70,50,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,4,,下路,,,,,,,,,,r,,huxing_quan_1,,,,,,,,200,,,,,12,,,
 # 鹤形拳 (外功, Chan 2026-12-17; reference D:\Shaolin 36 pose reference\鹤形拳): the crane. Default moves only: its skill levels
 #           come later with 虎形拳's (Chan: mixing 虎形拳 and 鹤形拳 in a set order will make new 虎鹤双形 moves).
 #   1 亮翅 is no hit but a ready stance (ready): wings spread, one knee up, reached over an 18-frame prepare. It holds there until
@@ -311,7 +312,7 @@ huxing_quan_4b,虎形拳 4 伏虎重击 (crouching heavy blow),waigong,heavy,fal
 #   Damage 15 + 7 + 9 = 31 like 罗汉拳's 31. Stamina 0 + 16 + 6 + 8 = 30 (罗汉拳 28, 虎形拳 20). Stun 40 on the kick, then 20 + 20
 #           by weight: 80 like 罗汉拳's and 虎形拳's strings. Qi: the usual qi_per_hit a hit.
 hexing_quan_1,鹤形拳 1 亮翅 (ready stance),waigong,light,false,18,1,20,0,0,0,0,0,false,0,0,hexing_quan_2,6,0,,,,,,,,,,,,,,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,,,,,,,true,,,,,,,,,,
-hexing_quan_2,鹤形拳 2 飞踢 (jumping kick),waigong,heavy,false,16,4,22,6,2,16,0,15,true,30,150,hexing_quan_3,6,0,,,,20,60,80,,,,,,20,,,,,,,,,,,,,,20,,,,,,,,,,1,,上路,,,,,,,,,,r,40,,,,,,28,7,,,,,,,,12
+hexing_quan_2,鹤形拳 2 飞踢 (jumping kick),waigong,heavy,false,16,4,22,6,2,16,0,15,true,30,150,hexing_quan_3,6,0,,,,20,60,80,,,,,,20,,,,,,,,,,,,,,20,,,,,,,,,,1,,上路,,,,,,,,,,r,40,,,,,,28,7,,50,,,,,,12,,
 hexing_quan_3,鹤形拳 3 挑翅 (rising wing),waigong,light,false,12,4,20,4,2,6,0,7,true,26,125,hexing_quan_4,6,0,,,,4,60,15,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,2,,上路,,,,,,,,,,r,,,,,,,,,,,,,,,8,
 hexing_quan_4,鹤形拳 4 鹤嘴 (crane beak),waigong,light,false,10,4,24,4,2,8,0,9,true,24,125,,6,0,,,,50,60,15,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,3,,上路,,,,,,,,,,l,,,,,,,,,,,,,,,8,
 # 鹤形拳's skill levels (Chan, 2026-12-24, docs/action list.docx Lv up 2-4 = levels 1-3 here; references 鹤形拳1a and 鹤形拳1b):
@@ -351,20 +352,20 @@ hexing_quan_4b,鹤形拳 4乙 撩阴 (groin jab),waigong,light,false,15,4,26,4,2
 #           Landed, its 32-frame hitstun and 50 cm push let you quick-step out 1 frame before they're free.
 #   Hold: still held on the 8th wind-up frame (the crouch), the charge starts: 21 frames sinking from the crouch into the deeper
 #           coil (hands off the floor), then 13 frames that flow without a stop onto both hands and into one fast medium sweep
-#           (saotang_tui_c, chain 5 since 2026-12-24, Chan: nothing follows it; was 1): 15 damage like 铁砂掌 without Qi, and it sweeps (knocks down face up, whatever their poise).
+#           (saotang_tui_c, chain 5 since 2026-12-24, Chan: nothing follows it; was 1): 15 damage, and it sweeps (knocks down face up, whatever their poise).
 #           It lands 42 frames (0.7 s) after the press (was 49). Its finish is held as the recovery (28 frames), which a quick step
 #           or 轻功 cuts at once (evade_cancel): step in and tap for kicks 1 and 2 on the floor. Let go during the charge: the tap's
 #           flow plays from there, and kick 1 lands 4 frames later. The charge costs 8 more stamina, paid when it commits.
 saotang_tui_1,扫堂腿 1 前扫,waigong,light,false,12,6,34,4,2,6,0,7,true,40,156,saotang_tui_2,34,0,0,100,false,4,120,20,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,1,,下路,,,saotang_tui_c,,8,11,true,,,r,,,,,,,,,,,,,,,4,
 saotang_tui_2,扫堂腿 2 后扫,waigong,light,false,10,6,50,4,2,6,0,7,true,32,156,,6,0,0,100,false,50,120,20,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,2,,下路,,,,,,,true,,,l,,,,,,,,,,,,,,,8,
-saotang_tui_c,扫堂腿 蓄力扫 (charged sweep),waigong,medium,false,34,6,28,4,2,8,0,15,true,30,178,,6,0,0,100,false,20,150,0,,,,,,,,,,,,,,,,,,,,,true,,,,,50,,,,5,,下路,,true,,21,,,true,,,r,,,,,,,,,,,,,,,,
+saotang_tui_c,扫堂腿 蓄力扫 (charged sweep),waigong,medium,false,34,6,28,4,2,8,0,15,true,30,178,,6,0,0,100,false,20,150,0,,,,,,,,,,,,,,,,,,,,,true,,,,,50,,,,5,,下路,,true,,21,,,true,,,r,,,,,,,,,,50,,,,,,,,
 # 扫堂腿's skill levels (Chan, docs/action list.docx Lv up 2-5 = levels 1-4 here). Lv4 adds a 3rd kick after the two sweeps (press
 #           again; the references 扫堂腿4a and 扫堂腿4b, so the ids say 4a and 4b), chain 5:
 #   A 4a, a jumping outward kick: the back sweep's spin carries on one more turn, up off the floor. 上路, medium, fast (21). It
-#           knocks down an enemy whose poise is gone already (knockdown, like 罗汉拳's 5a). The usual Qi. hop is look only.
+#           knocks down an enemy whose poise is gone already (knockdown, like 罗汉拳's 5a). Double Qi (Chan, 12-28: swapped with 5a's). hop is look only.
 #   B 4b, a stepping side kick: he stands up onto the leg the sweep left out in front, steps in behind it and kicks. 中路, heavy,
 #           medium speed (24), 18 damage, half Qi, pushes 200 cm. Both land inside kick 2's hitstun (32). No head_lock on 4b (Chan, 2026-12-24: it turned the posed head into the shoulder).
-saotang_tui_4a,扫堂腿 3甲 腾空摆莲 (jumping lotus kick),waigong,medium,false,21,6,26,5,2,10,0,12,true,32,150,,6,0,,,,80,90,80,,,,,,20,,true,,,,,,,,,,,,20,,,,,,,,,,5,,上路,,,,,,,true,,,r,,saotang_tui_1,,,,,36,13,,,,,,,,12
+saotang_tui_4a,扫堂腿 3甲 腾空摆莲 (jumping lotus kick),waigong,medium,false,21,6,26,5,2,10,0,12,true,32,150,,6,0,,,,80,90,80,,,,,,20,,true,,,,,,,,,,,,20,,,,,,,,,,5,,上路,,,,,,,true,,,r,,saotang_tui_1,,,,,36,13,,200,,,,,,12,,
 saotang_tui_4b,扫堂腿 3乙 侧踹 (side kick),waigong,heavy,false,24,5,26,6,2,12,0,18,true,34,155,,6,0,,,,200,60,90,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,5,,中路,,,,,,,,,,r,,saotang_tui_1,,,,,,,,50,,,,,,
 # 狮吼功 (内功): pure energy (weight energy). Stands still; 0.4 s wind-up, then a 220 cm ring all round (hit_angle empty = 360) that stays live
 #           for 12 frames (0.2 s; Chan: was 6, so a roar a little early still catches someone stepping in). Needs and spends 2 Qi icons (Chan's roguelike update: was 0.5; 1.5 rounded up when Qi went to icons, 2026-12-21).
@@ -414,7 +415,7 @@ yingqi_gong,硬气功 (iron shirt guard),fangshen,light,false,1,1,8,0,0,0,0,0,fa
 #           pushes them back 40 cm with 34 frames of hitstun, 4 more than your 30-frame recovery, so you are still first to act. Each window is 45 frames (0.75 s):
 #           no tap in time and they slip free while you play the 0.5 s recovery. Held by any grab, press a grab of your own to break out (both recoil):
 #           any time in 小擒拿手's hold, but only before 龙爪手's 1st and 2nd strikes (the 3rd window is too late).
-longzhua_shou,龙爪手 (dragon claw),qinna,light,false,12,4,30,0,0,18,0,7,false,34,115,,0,0,,,,40,60,0,,,,,,,45,false,false,,,,,,,3,,,,,,85,,,,,,,,2,,中路;上路;下路,,,,,,,,,,l;r;r,,,,,,,,,,,,,,,,
+longzhua_shou,龙爪手 (dragon claw),qinna,light,false,12,4,30,0,0,18,0,7,false,34,115,,0,0,,,,40,60,0,,,,,,,45,false,false,,,,,,,3,,,,,,85,,,,,,,,2,,中路;上路;下路,,,,,,,,,,l;r;r,,,,,,,,,,50,,,,,,,,
 # 易筋经 (炼气): 0.3 s wind-up and 0.6 s channel (Chan: 40% quicker to power up than 佛心法's 0.5 s + 1 s), 0.33 s finish, for 1 Qi icon;
 #           when the channel ends, all your damage is 1.5x for 10 s (Chan: was 1.2x for 5 s). Hit before then: lost.
 yijinjing,易筋经 (sinew-changing classic),lianqi,light,false,18,36,20,0,0,5,1,0,false,0,0,,0,0,,,,,,,,,,,,,,,,,,,,,,,600,150,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
@@ -440,24 +441,23 @@ tongbei_quan_4,通背拳 4 冲天炮 (rising punch),waigong,medium,false,26,4,30
 #           four hits take about 1.7), whatever move follows. A longer or stronger 易筋经 is never cut short by it.
 #   Lv2 A 30% less stamina, B 30% faster (speed_pct); Lv3 A light hits never stop it, B grabs never catch it: from the first frame of
 #           each move to its last, 1a, 1b and the finishers too (upgrades.csv).
-#   Lv4 A, 4a: a right then a left punch from one press, medium, 中路, chain 5. 24 damage (扫堂腿's side kick 18, 虎鹤双形 34), 18 stamina
-#           (12, 30), pushes 150 cm (200, 250), the usual Qi. The feet stay down between the two.
-#   Lv4 B, 4b: a jumping, turning kick that comes down on them, heavy, 上路, chain 5: 30 damage, 24 stamina, half Qi, and they fall
+#   Lv4 A, 4a: one strong left punch drawn like a bow, medium, 中路, chain 5 (Chan, 12-28: its first right punch looked like hit 4, so it went). 20 damage, 44 stun (4b 25 and 36: less stun, as its slam face down is its perk; Chan, 12-28) (扫堂腿's side kick 18, 虎鹤双形 26), 18 stamina
+#           (12, 30), pushes 150 cm (200, 250), half Qi. He steps in 90 cm.
+#   Lv4 B, 4b: a jumping, turning kick that comes down on them, heavy, 上路, chain 5: 25 damage, 24 stamina, half Qi, and they fall
 #           forward, face down, whatever their poise. A little slower than 4a (27 against 22), so hit 4's hitstun is 20% longer with it. The
 #           landing is held: no quick step or 轻功 before the last 30% of its recovery, as he goes back into his stance.
 tongbei_quan_1a,通背拳 1甲 进步架 (advancing block),waigong,light,false,14,16,7,6,2,8,0,0,true,0,125,tongbei_quan_2,7,0,,,,,60,65,,,,,,45,,,,,,,,,,,,,,,,,,,,,,,,1,,中路,,,,,,1,,,,l,0,tongbei_quan_1,,,,,,,,,,180,,,9,,true,67
 tongbei_quan_1b,通背拳 1乙 蓄劲 (power-up),waigong,medium,false,22,4,24,0,0,8,0,0,false,0,0,tongbei_quan_2,6,0,,,,,,,,,,,,,,,,,,,,,,,120,140,,,,,,,,,,,,1,,,,,,,,,,,,,,tongbei_quan_1,,,,,,,,,,,,,,,
-tongbei_quan_4a1,通背拳 5甲 右冲 (right punch),waigong,medium,false,22,4,4,6,2,18,0,10,true,36,135,tongbei_quan_4a2,1,0,,,,5,60,90,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,5,false,中路,,,,,,,,,,r,20,tongbei_quan_1,,,,,,,,,,,,,,,
-tongbei_quan_4a2,通背拳 5甲 左弓 (left punch),waigong,medium,false,22,4,34,6,2,0,0,14,true,36,145,,6,0,,,,150,60,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,5,,中路,,,,,,,,,,l,30,tongbei_quan_1,,,,,,,,,,,,,,,
-tongbei_quan_4b,通背拳 5乙 腾空劈腿 (jumping downward kick),waigong,heavy,false,27,4,42,6,2,24,0,30,true,34,150,,6,0,,,,90,60,95,,,,,,20,,,,,,,,,,,,,,,,,,,,,,,,5,,上路,,,,,,,,,,r,50,tongbei_quan_1,,,,,45,11,,50,70,,true,,,,
+tongbei_quan_4a,通背拳 5甲 左弓 (bow punch),waigong,medium,false,22,4,34,6,2,18,0,20,true,36,145,,6,0,,,,150,60,90,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,5,,中路,,,,,,,,,,l,44,tongbei_quan_1,,,,,,,,50,,,,,,,,
+tongbei_quan_4b,通背拳 5乙 腾空劈腿 (jumping downward kick),waigong,heavy,false,27,4,42,6,2,24,0,25,true,34,150,,6,0,,,,90,60,95,,,,,,20,,,,,,,,,,,,,,,,,,,,,,,,5,,上路,,,,,,,,,,r,36,tongbei_quan_1,,,,,45,11,,50,70,,true,,,,,
 # ---- 虎鹤双形 (Chan, 2026-12-23): the finisher 虎形拳 and 鹤形拳 share, one press, three medium hits: a left upper strike, a right upper
-#           strike, a double palm that pushes them very far. High damage (34) and Qi (3 x qi_per_hit a hit), low stun (20). Its whole
+#           strike, a double palm that pushes them very far. High damage (26; 34 till Chan, 12-28) and Qi (1.5 x qi_per_hit a hit; was 3 x), low stun (20). Its whole
 #           stamina (30) is paid as it starts, so running dry never cuts it short, and no quick step or 轻功 cuts it before its
 #           last hit is out and 70% of its recovery has passed (0.38 s; it ends at 0.53 s): its weakness. Hit 1 pushes 60 cm and hit 2 steps through after them, so the feet
 #           change places with a real step. Numbers are Claude's first guess, for Chan to tune.
-huhe_shuangxing_1,虎鹤双形 1 左挑 (left upper strike),waigong,medium,false,18,3,4,5,2,30,0,10,true,32,130,huhe_shuangxing_2,1,0,,,,60,100,90,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,5,false,上路,,,,,,,,,,l,5,,,,,,,,huxing_quan_1+hexing_quan_1,300,,,,,,
-huhe_shuangxing_2,虎鹤双形 2 右挑 (right upper strike),waigong,medium,false,24,3,4,5,2,0,0,10,true,30,130,huhe_shuangxing_3,1,0,,,,25,100,75,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,5,false,上路,,,,,,,,,,r,5,,,,,,,,,300,,,,,,
-huhe_shuangxing_3,虎鹤双形 3 双推掌 (double palm),waigong,medium,false,20,4,32,5,2,0,0,14,true,36,130,,6,0,,,,250,100,30,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,5,true,中路,,,,,,,,,,m,10,,,,,,,,,300,70,,,,,
+huhe_shuangxing_1,虎鹤双形 1 左挑 (left upper strike),waigong,medium,false,18,3,4,5,2,30,0,8,true,32,130,huhe_shuangxing_2,1,0,,,,60,100,90,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,5,false,上路,,,,,,,,,,l,5,,,,,,,,huxing_quan_1+hexing_quan_1,150,,,,,,,,
+huhe_shuangxing_2,虎鹤双形 2 右挑 (right upper strike),waigong,medium,false,24,3,4,5,2,0,0,8,true,30,130,huhe_shuangxing_3,1,0,,,,25,100,75,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,5,false,上路,,,,,,,,,,r,5,,,,,,,,,150,,,,,,,,
+huhe_shuangxing_3,虎鹤双形 3 双推掌 (double palm),waigong,medium,false,20,4,32,5,2,0,0,10,true,36,130,,6,0,,,,250,100,30,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,5,true,中路,,,,,,,,,,m,10,,,,,,,,,150,70,,,,,,,
 # ---- the enemies' own attacks (Chan, 2026-12-25): generic punches, kicks and a headbutt only enemies throw (enemy_only true; never
 #           learnt or offered). Against yours: longer wind-ups (0.47 to 0.77 s; run.csv enemy_tell is the least), less damage, less
 #           reach, and at least 28 frames of recovery to punish. run.csv brain_hits says who throws which; the strings are rolled per

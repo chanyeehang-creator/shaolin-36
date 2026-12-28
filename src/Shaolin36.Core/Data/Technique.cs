@@ -18,7 +18,8 @@ namespace Shaolin36.Core.Data
     /// Empowered version (optional, <see cref="EmpowerQi"/> above 0): if the fighter has at least
     /// EmpowerQi Qi when the technique starts, it spends that Qi and the move is empowered: its hit
     /// deals <see cref="EmpowerDamagePct"/> of its damage and, with <see cref="EmpowerArmor"/>, it has
-    /// hyper armor through its startup and active frames.
+    /// hyper armor through its startup and active frames. A move with a <see cref="QiCost"/> instead of an EmpowerQi is always
+    /// empowered (<see cref="AlwaysEmpowered"/>).
     /// </summary>
     public sealed class Technique
     {
@@ -844,6 +845,12 @@ namespace Shaolin36.Core.Data
         }
 
         public bool CanEmpower => EmpowerQi > 0;
+
+        /// <summary>
+        /// A move that needs its Qi (<see cref="QiCost"/>) and is always its empowered version: 铁砂掌 (Chan, 2026-12-28: like 狮吼功,
+        /// it can't be used without the Qi). It has no empower_qi of its own.
+        /// </summary>
+        public bool AlwaysEmpowered => EmpowerQi == 0 && QiCost > 0 && (EmpowerArmor || EmpowerDamagePct != 100);
 
         public bool HasNext => Next.Length > 0;
 

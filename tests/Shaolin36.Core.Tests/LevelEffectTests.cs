@@ -113,7 +113,7 @@ public class LevelEffectTests
         // Two's 铁砂掌 winds up for 36 frames; One's jab lands on tick 13 (outside the palm's clash window).
         int Taken(Loadout two)
         {
-            var d = new Duel(Rules, Jab(), two, 0, 100);
+            var d = new Duel(Rules, Jab(), two, 0, 100, twoQi: 20);
             return Assert.Single(RunTo(d, 13, one: At(0, Slot.Square), two: At(0, Slot.Triangle))).Damage;
         }
         Assert.Equal(6, Taken(With(Slot.Triangle, "tiesha_zhang")));
@@ -124,17 +124,17 @@ public class LevelEffectTests
     public void An_empowered_palm_reaches_further_and_heals()
     {
         // 200 cm apart: the palm (130 cm, 20 cm lunge) misses unless its empowered reach is doubled.
-        var plain = new Duel(Rules, With(Slot.Triangle, "tiesha_zhang"), new Loadout(Book), 0, 200, oneQi: 30);
+        var plain = new Duel(Rules, With(Slot.Triangle, "tiesha_zhang"), new Loadout(Book), 0, 200, oneQi: 20);
         Assert.Empty(RunTo(plain, 45, one: At(0, Slot.Triangle)));
 
-        var far = new Duel(Rules, With(Slot.Triangle, "tiesha_zhang", "empowered_reach_pct=200", "empowered_heal=10"), new Loadout(Book), 0, 200, oneQi: 30);
+        var far = new Duel(Rules, With(Slot.Triangle, "tiesha_zhang", "empowered_reach_pct=200", "empowered_heal=10"), new Loadout(Book), 0, 200, oneQi: 20);
         far.One.TakeHit(20, 0);
         var hit = Assert.Single(RunTo(far, 45, one: At(0, Slot.Triangle)));
         Assert.True(hit.Empowered);
         Assert.True(hit.Landed);
         Assert.Equal(Rules.HpMax - 20 + 10, far.One.Hp);
 
-        // Not empowered (no Qi): plain reach, no heal.
+        // No Qi: no palm.
         var noQi = new Duel(Rules, With(Slot.Triangle, "tiesha_zhang", "empowered_reach_pct=200", "empowered_heal=10"), new Loadout(Book), 0, 200, oneQi: 0);
         Assert.Empty(RunTo(noQi, 45, one: At(0, Slot.Triangle)));
     }

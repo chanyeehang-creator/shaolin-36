@@ -358,8 +358,8 @@ namespace Shaolin36.Core.Data
                 if (hitRecovery > 0 && hitRecovery >= active + recovery)
                     rowErrors.Add($"'hit_recovery' ({hitRecovery}) must be shorter than 'active' + 'recovery' ({active + recovery}), or it isn't a shorter recovery");
 
-                if (empowerQi == 0 && (empowerPct != 100 || empowerArmor))
-                    rowErrors.Add("'empower_damage_pct' or 'empower_armor' is set but 'empower_qi' is 0, so the empowered version can never happen");
+                if (empowerQi == 0 && qi == 0 && (empowerPct != 100 || empowerArmor))
+                    rowErrors.Add("'empower_damage_pct' or 'empower_armor' is set but 'empower_qi' and 'qi' are 0, so the empowered version can never happen");
                 if (knockback > MaxKnockback) rowErrors.Add($"'knockback' ({knockback}) must be {MaxKnockback} cm or less");
                 if (knockback > 0 && reach == 0) rowErrors.Add("'knockback' is set but 'reach' is 0, so the move never hits");
                 if (hitAngle < 1 || hitAngle > Technique.FullCircle) rowErrors.Add($"'hit_angle' ({hitAngle}) must be between 1 and {Technique.FullCircle} degrees ({Technique.FullCircle} = all round)");
@@ -428,7 +428,7 @@ namespace Shaolin36.Core.Data
                 if (lungeStops && lunge == 0) rowErrors.Add("'lunge_stops' is set but 'lunge' is 0, so there's no lunge to stop");
                 if (evadeCancel && recovery == 0) rowErrors.Add("'evade_cancel' is set but 'recovery' is 0, so there's no recovery to cut short");
                 if (hold > 0 && empowerQi > 0) rowErrors.Add("a grab has no empowered version yet: leave 'empower_qi' 0");
-                if (empowerQi > 0 && empowerPct == 0) rowErrors.Add("'empower_damage_pct' must be above 0");
+                if (empowerPct == 0) rowErrors.Add("'empower_damage_pct' must be above 0");
                 if (jump && dash == 0) rowErrors.Add("'jump' is set but 'dash' is 0: a jump is a dash that leaps, so it needs a distance");
                 if (dashFrom != 0 && (dash == 0 || jump)) rowErrors.Add("'dash_from' is set, but only a 轻功 dash that isn't a jump slides from a later frame");
                 if (dashFrom < 0 || dashFrom >= startup + active)

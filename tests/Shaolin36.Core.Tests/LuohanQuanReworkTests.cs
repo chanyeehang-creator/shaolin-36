@@ -276,8 +276,8 @@ public class LuohanQuanReworkTests
         Assert.All(reel, s => Assert.Equal(FighterState.Hitstun, s));
         // Pushed very far: the elbow's push is well over the plain 4th hit's.
         Assert.Equal(T("luohan_quan_4c").KnockbackCm, elbow.Technique.KnockbackCm);
-        // More Qi (medium): twice a plain hit's.
-        Assert.Equal(200, d.One.Loadout.Effective(T("luohan_quan_4c")).Level.QiGainPct);
+        // A plain hit's Qi (Chan, 2026-12-28; was double).
+        Assert.Equal(100, d.One.Loadout.Effective(T("luohan_quan_4c")).Level.QiGainPct);
 
         // A tap on the 4th press is the plain palm.
         var tap = Fight(Leveled("B"));
@@ -591,7 +591,8 @@ public class LuohanQuanReworkTests
         Assert.Equal(new[] { "luohan_quan_1", "luohan_quan_2", "luohan_quan_3", "luohan_quan_4", "luohan_quan_5a" }, Mine(hits));
         Assert.True(hits.Last().Landed);
         Assert.Equal(FighterState.KnockedDown, d.Two.State);
-        Assert.Equal(200, d.One.Loadout.Effective(T("luohan_quan_5a")).Level.QiGainPct); // medium Qi
+        // Chan, 2026-12-28: the usual Qi; the double went to 扫堂腿's jumping lotus kick.
+        Assert.Equal((100, 100, 200), (T("luohan_quan_5a").QiGainPct, d.One.Loadout.Effective(T("luohan_quan_5a")).Level.QiGainPct, T("saotang_tui_4a").QiGainPct));
     }
 
     [Fact]

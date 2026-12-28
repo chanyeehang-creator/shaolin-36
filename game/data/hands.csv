@@ -1886,3 +1886,27 @@ longzhua_shou_hit3_25_r,pinky,16,10,65,55,,,
 longzhua_shou_hit3_25_r,thumb1,,,,,0.74,0.274,-0.614
 longzhua_shou_hit3_25_r,thumb2,,,,,0.677,0.603,-0.422
 longzhua_shou_hit3_25_r,thumb3,,,,,0.414,0.892,-0.179
+# hand studio: palm spread=0 bend=0 thumb=1
+tongbei_quan_4b_windup_17_r,index,2,0,0,0,,,
+tongbei_quan_4b_windup_17_r,middle,0,0,0,0,,,
+tongbei_quan_4b_windup_17_r,ring,-2,0,0,0,,,
+tongbei_quan_4b_windup_17_r,pinky,-4,0,0,0,,,
+tongbei_quan_4b_windup_17_r,thumb1,,,,,0.958,0.051,-0.283
+tongbei_quan_4b_windup_17_r,thumb2,,,,,0.756,0.201,0.623
+tongbei_quan_4b_windup_17_r,thumb3,,,,,0.359,0.351,0.865
+# hand studio: palm spread=2 bend=1 thumb=2
+tongbei_quan_4b_recovery_40_r,index,2,0,0,0,,,
+tongbei_quan_4b_recovery_40_r,middle,0,0,0,0,,,
+tongbei_quan_4b_recovery_40_r,ring,-2,0,0,0,,,
+tongbei_quan_4b_recovery_40_r,pinky,-3,0,0,0,,,
+tongbei_quan_4b_recovery_40_r,thumb1,,,,,0.957,0.052,-0.286
+tongbei_quan_4b_recovery_40_r,thumb2,,,,,0.762,0.202,0.615
+tongbei_quan_4b_recovery_40_r,thumb3,,,,,0.368,0.353,0.86
+# hand studio: palm spread=2 bend=1 thumb=2
+tongbei_quan_4b_recovery_68_r,index,2,0,0,0,,,
+tongbei_quan_4b_recovery_68_r,middle,0,0,0,0,,,
+tongbei_quan_4b_recovery_68_r,ring,-2,0,0,0,,,
+tongbei_quan_4b_recovery_68_r,pinky,-3,0,0,0,,,
+tongbei_quan_4b_recovery_68_r,thumb1,,,,,0.957,0.052,-0.286
+tongbei_quan_4b_recovery_68_r,thumb2,,,,,0.762,0.202,0.615
+tongbei_quan_4b_recovery_68_r,thumb3,,,,,0.368,0.353,0.86

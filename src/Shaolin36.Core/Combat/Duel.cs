@@ -1356,9 +1356,10 @@ namespace Shaolin36.Core.Combat
         }
 
         /// <summary>The Qi a landed hit of <paramref name="move"/> gives the striker: qi_per_hit, at its own qi_gain_pct, with its skill levels' bonus.
-        /// A share that isn't a whole point (通背拳: 1.5) gives the left-over half on a later hit.</summary>
+        /// A share that isn't a whole point (通背拳: 1.5) gives the left-over half on a later hit. An attack that costs Qi (狮吼功, 铁砂掌, the dive kick) never earns any back (Chan, 2026-12-28).</summary>
         private int HitQi(Fighter striker, Technique move)
         {
+            if (move.QiCost > 0 || move.IsEnergy) return 0;
             var level = move.Level;
             int perHit = move.QiGainPct == 100 ? Rules.QiPerHit : striker.WholeQi(Rules.QiPerHit * move.QiGainPct);
             int qi = level.QiGainPct == 100 ? perHit : (perHit * level.QiGainPct + 50) / 100;

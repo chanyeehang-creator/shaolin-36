@@ -272,7 +272,7 @@ public partial class Arena : Node3D
         _cameraPlaced = false;
         _doubleTap?.Reset();
         _overFrames = 0;
-        _duel = RunFighting ? _run.StartFight() : RunRoaming ? RoamDuel() : Duel.Start(_rules, _playerLoadout, PracticeFoe(), twoQi: ShotFoeQi);
+        _duel = RunFighting ? _run.StartFight() : RunRoaming ? RoamDuel() : Duel.Start(_rules, _playerLoadout, PracticeFoe(), ShotQi, ShotFoeQi ?? ShotFoeMoveQi);
         // Chan's stun gauge (Dec 2026): the practice opponent (and the dummy) is an enemy too: no stamina, a stun gauge (rules stun_max).
         if (!RunFighting && !RunRoaming) _duel.Two.UseStunGauge(StunRules.FromRules(_rules));
         // A cleared chamber keeps the floor its fight was on (a mini boss's is bigger); chamber 0 has a normal one.
@@ -1345,11 +1345,11 @@ public partial class Arena : Node3D
         return false;
     }
 
-    /// <summary>Say so when a fighter starts the Qi-empowered version of a move (such as 铁砂掌 at 30+ Qi).</summary>
+    /// <summary>Say so when a fighter starts the Qi-empowered version of a move (not one that always needs its Qi, 铁砂掌).</summary>
     private void EmpoweredStarted(Side side, Technique? before)
     {
         var f = side == Side.One ? _duel.One : _duel.Two;
-        if (!f.Empowered || f.Technique == before || f.MoveFrame != 0) return;
+        if (!f.Empowered || f.Technique == before || f.MoveFrame != 0 || f.Technique!.AlwaysEmpowered) return;
         var t = f.Technique!;
         if (side == Side.One && !RunRoaming) Say(Words.Fill("say.with_qi", Words.Move(t), QiText.Of(t.EmpowerQi)));
         _event.Text = $"[color=#ffd640][b]Qi {t.Name}![/b][/color] {(side == Side.One ? "You spent" : "Your opponent spent")} {QiText.Of(t.EmpowerQi)}: " +
@@ -1765,7 +1765,7 @@ public partial class Arena : Node3D
 
         if (hit.Landed)
         {
-            Float(defender, $"-{hit.Damage}{(hit.Empowered ? $" (x{hit.Technique.EmpowerDamagePct / 100.0:0.#})" : "")}{(hit.DefenderExhausted ? " (exhausted)" : "")}",
+            Float(defender, $"-{hit.Damage}{(hit.Empowered && hit.Technique.EmpowerDamagePct != 100 ? $" (x{hit.Technique.EmpowerDamagePct / 100.0:0.#})" : "")}{(hit.DefenderExhausted ? " (exhausted)" : "")}",
                 defender == Side.One ? DamageOnYouColor : DamageOnDummyColor);
             if (hit.DefenderArmored) Float(defender, "Armor!", QiColor);
             if (hit.PoiseHeld) Float(defender, "Unmoved", new Color(0.75f, 0.75f, 0.75f));

@@ -76,9 +76,9 @@ public class SaotangTests
         Assert.False(Kick1.Sweep || Kick2.Sweep);
         // Every hit is 下路, so the kicks strike a fighter lying down.
         Assert.True(Kick1.HitsDown && Kick2.HitsDown && Charged.HitsDown);
-        // Damage: the kicks a little under 虎形拳's, the charged sweep as strong as 铁砂掌 without Qi.
+        // Damage: the kicks a little under 虎形拳's, the charged sweep half of 铁砂掌, which costs Qi.
         Assert.True(Kick1.Damage < T("huxing_quan_2").Damage && Kick2.Damage < T("huxing_quan_2").Damage);
-        Assert.Equal(T("tiesha_zhang").Damage, Charged.Damage);
+        Assert.Equal(T("tiesha_zhang").Damage, Charged.Damage * 2);
         // The charge comes first in its wind-up, then the flow onto the hands and the swing.
         Assert.InRange(Charged.ChargeFrames, 1, Charged.StartupFrames - 1);
     }

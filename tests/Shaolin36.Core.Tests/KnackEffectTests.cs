@@ -144,6 +144,7 @@ public class KnackEffectTests
         int Left(params string[] knacks)
         {
             var d = At(100, knacks);
+            d.One.GainQi(20);
             Play(d, P(Slot.Triangle), x => x.Two.Hp < x.Two.MaxHp);
             Assert.True(d.Two.Hp < d.Two.MaxHp, "铁砂掌 lands");
             return d.Two.Stamina;
@@ -227,10 +228,10 @@ public class KnackEffectTests
         d.One.GainQi(1);
         Assert.Equal(0, d.One.StaminaCostOf(T("tiesha_zhang")));
         Assert.Equal(6, d.One.StaminaCostOf(T("luohan_quan_1")));
-        // Checked before the move pays its Qi: 铁砂掌 at 50 Qi is empowered (30 Qi) and still free.
+        // Checked before the move pays its Qi: 铁砂掌 at 50 Qi spends 20 and is still free.
         d.Step(P(Slot.Triangle), None);
         Assert.True(d.One.Empowered);
-        Assert.Equal(20, d.One.Qi);
+        Assert.Equal(30, d.One.Qi);
         Assert.Equal(d.One.MaxStamina, d.One.Stamina);
         Assert.Equal(20, You().StaminaCostOf(T("tiesha_zhang")));
     }

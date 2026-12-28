@@ -228,7 +228,7 @@ public class UpgradeTests
 
         var through = With((Slot.L1, "yingqi_gong"));
         through.AddPick(T("yingqi_gong"), Sheet.Sheet!.At("yingqi_gong", 1)[1]); // 50% less through
-        var d = new Duel(Rules, With((Slot.Triangle, "tiesha_zhang")), through, 0, 100);
+        var d = new Duel(Rules, With((Slot.Triangle, "tiesha_zhang")), through, 0, 100, oneQi: 20);
         var hit = Assert.Single(RunTo(d, 40, one: At(0, Slot.Triangle), two: Holding(Slot.L1)));
         Assert.True(hit.Guarded);
         Assert.Equal((plain * 50 + 50) / 100, hit.Damage);

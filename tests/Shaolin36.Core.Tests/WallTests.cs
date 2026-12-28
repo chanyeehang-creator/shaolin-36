@@ -311,7 +311,7 @@ public class WallTests
     {
         // 铁砂掌 (50 cm push) from 120 cm: Two at 470 is pushed toward 520, 30 cm past the wall.
         var palm = Book.Find("tiesha_zhang")!;
-        var d = new Duel(Sheet, With(Slot.Square, "tiesha_zhang"), new Loadout(Book), 350, 470, 0, null);
+        var d = new Duel(Sheet, With(Slot.Square, "tiesha_zhang"), new Loadout(Book), 350, 470, 20, null);
         var hits = RunSheet(d, Slot.Square, x => x.Hits.Any(h => h.Wall));
         var hit = Assert.Single(hits, h => h.Landed);
         var wall = Assert.Single(hits, h => h.Wall);
@@ -332,7 +332,7 @@ public class WallTests
     [Fact]
     public void Stamina_refills_while_kneeling()
     {
-        var d = new Duel(Sheet, With(Slot.Square, "tiesha_zhang"), new Loadout(Book), 350, 470, 0, null);
+        var d = new Duel(Sheet, With(Slot.Square, "tiesha_zhang"), new Loadout(Book), 350, 470, 20, null);
         var palm = Book.Find("tiesha_zhang")!;
         // Out of breath just before the palm lands (so it doesn't refill first).
         for (int i = 0; i < palm.StartupFrames - 1; i++) d.Step(i == 0 ? Square : None, None);

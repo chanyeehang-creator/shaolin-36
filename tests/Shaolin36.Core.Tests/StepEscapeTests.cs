@@ -25,6 +25,7 @@ public class StepEscapeTests
         var l = new Loadout(Book);
         l.Assign(Slot.Square, Book.Find("luohan_quan_1")!);
         l.Assign(Slot.Triangle, Book.Find("tiesha_zhang")!);
+        l.Assign(Slot.Circle, Book.Find("fengxue")!); // a slow wind-up a hit can stop
         l.Assign(Slot.L1, Book.Find("timed_parry")!);
         if (dash) l.Assign(Slot.Cross, Book.Find("qinggong_dash")!);
         return l;
@@ -119,7 +120,7 @@ public class StepEscapeTests
     private static readonly BrainStyle Still = new("test", "test", 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
     /// <summary>
-    /// You land 罗汉拳 hit 1 on the brain (Two). <paramref name="caught"/>: while it stands there (from 100 cm); while its 铁砂掌
+    /// You land 罗汉拳 hit 1 on the brain (Two). <paramref name="caught"/>: while it stands there (from 100 cm); while its 打穴冲指
     /// winds up (it presses first, you hit it early in the wind-up); or right after its own 罗汉拳 whiffs from 180 cm (you quick
     /// step in through its strike, then punch as soon as you can: it lands just after it's free). True if it got out of the combo (a quick step, or a dash with <paramref name="dash"/>).
     /// It notices <paramref name="reaction"/> frames late.
@@ -136,7 +137,7 @@ public class StepEscapeTests
         {
             var b = brain.Think(d, Side.Two);
             var two = b.Slots;
-            if (i == 0 && caught == Caught.Attacking) two = SlotInput.Press(Slot.Triangle);
+            if (i == 0 && caught == Caught.Attacking) two = SlotInput.Press(Slot.Circle);
             if (i == 0 && caught == Caught.InItsOpening) two = SlotInput.Press(Slot.Square);
             var one = SlotInput.None;
             var oneMove = MoveInput.None;

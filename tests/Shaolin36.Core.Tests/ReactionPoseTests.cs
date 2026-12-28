@@ -220,7 +220,7 @@ public class ReactionPoseTests
             mine.Assign(Slot.Triangle, book.Find(strike)!);
             var theirs = new Loadout(book);
             theirs.Assign(Slot.R1, book.Find(defence)!);
-            var d = new Duel(rules, mine, theirs, 0, 100);
+            var d = new Duel(rules, mine, theirs, 0, 100, book.Find(strike)!.QiCost);
             d.Two.TakeHit(d.Two.Hp - 1, 0);
             var tracker = new PoseTracker();
             while (!d.IsOver && d.Tick < 120)

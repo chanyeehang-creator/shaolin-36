@@ -19,7 +19,7 @@
 #               has none since Chan's stun gauge (Dec 2026), never tires and never backs off to rest (it pauses to observe instead: observe).
 # guess       = at each choice in your reach where it doesn't attack, the chance it throws its parry on a guess, the way a person predicts a strike
 #               too fast to react to (罗汉拳 hit 1 lands in 13 frames, quicker than anyone reacts). A wrong guess leaves it open (an enemy pays no stamina for it now): bait it and punish.
-# heavy       = when it attacks, the chance it picks a heavy technique (such as 铁砂掌) over a lighter one. With enough Qi it always uses the empowered one.
+# heavy       = when it attacks, the chance it picks a heavy technique (such as 铁砂掌) over a lighter one. With the Qi for 铁砂掌 (2) it always uses it.
 # heal        = rolled every think_every frames while it is hurt by at least a heal's worth and 60 cm beyond your longest reach (打穴冲指's lunge reaches 255 cm, so that's 315 cm; resting, it backs off that far to heal) (you not mid-move):
 #               the chance it channels its 炼气 heal (佛心法, 2 Qi icons for 20 HP). Hit it in the 1.5 s before the heal lands to cancel it.
 # It uses 点穴 打穴冲指 like its other light attacks (but not on you while you're already sealed), and while you have it sealed it can't use 外功 either.

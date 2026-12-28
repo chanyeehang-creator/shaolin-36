@@ -255,16 +255,20 @@ public class BrainTests
     [Fact]
     public void Heavy_100_picks_the_iron_palm()
     {
-        var d = DuelAt(110);
+        var d = DuelAt(110, brainQi: 20);
         var brain = new Brain(Style(aggression: 100, heavy: 100), 1);
         Run(d, brain, 2);
         Assert.Equal("tiesha_zhang", d.Two.Technique?.Id);
     }
 
     [Fact]
-    public void With_enough_Qi_it_uses_the_empowered_move_whatever_heavy_says()
+    public void With_enough_Qi_it_uses_the_iron_palm_whatever_heavy_says_and_without_it_never()
     {
-        var d = DuelAt(110, brainQi: 30);
+        var broke = DuelAt(110, brainQi: 19);
+        Run(broke, new Brain(Style(aggression: 100, heavy: 100), 1), 2);
+        Assert.NotEqual("tiesha_zhang", broke.Two.Technique?.Id);
+
+        var d = DuelAt(110, brainQi: 20);
         var brain = new Brain(Style(aggression: 100, heavy: 0), 1);
         Run(d, brain, 2);
         Assert.Equal("tiesha_zhang", d.Two.Technique?.Id);
@@ -335,6 +339,7 @@ public class BrainTests
     {
         // 铁砂掌 winds up for 36 frames: a 20-frame reaction still parries it.
         var d = DuelAt(110);
+        d.One.GainQi(20);
         var brain = new Brain(Style(reaction: 20, parry: 100, perfect: 100), 1);
         Run(d, brain, 60, PressOnce(Slot.Triangle));
         var hit = Assert.Single(d.Hits);

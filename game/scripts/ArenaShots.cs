@@ -38,6 +38,10 @@ public partial class Arena
     /// <summary>The practice opponent's Qi at the start (null: the rules' own), for a shot of a Qi strike.</summary>
     internal int? ShotFoeQi { get; set; }
 
+    /// <summary>A film's or the camera studio's fighters start with the Qi their given move costs (铁砂掌), so it comes out.</summary>
+    internal int? ShotQi { get; private set; }
+    internal int? ShotFoeMoveQi { get; private set; }
+
     /// <summary>The model the opponent wears whatever style it fights with (a new enemy, before the sheets have his row).</summary>
     internal string? ShotFoeTier { get; set; }
 
@@ -160,6 +164,7 @@ public partial class Arena
         if (staminaLost > 0) you.LoseStamina(staminaLost);
         // Run dry, some breath is back but not enough: the stroke shows hollow, as while exhausted in play.
         if (you.IsExhausted) you.GainStamina(you.MaxStamina / 4);
+        you.LoseQi(you.Qi);
         if (qi > 0) you.GainQi(qi);
         if (foeHpLost > 0) foe.TakeHit(foeHpLost, 0);
         if (foeStunLost > 0) foe.TakeStunDamage(foeStunLost);
@@ -197,6 +202,9 @@ public partial class Arena
         ShotFilming = true;
         if (put is { } p) _playerLoadout.Assign(p.slot, Find(p.id));
         if (foePut is { } q) _dummyLoadout.Assign(q.slot, Find(q.id));
+        static int? Needed(int cost) => cost > 0 ? cost : null;
+        ShotQi = put is { } mine ? Needed(Find(mine.id).QiCost) : null;
+        ShotFoeMoveQi = foePut is { } its ? Needed(Find(its.id).QiCost) : null;
         if (_runMode) ToggleRunMode();
         int at = -1;
         for (int i = 0; i < _brains.Styles.Count; i++)
